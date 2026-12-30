@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { studioFetch } from '../sidecar-url.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
-import type { StudioCustomPetEntry, StudioPetAtlasInfo, StudioPetSpriteSheet } from '../types.js';
+import type { StudioCustomPetEntry, StudioPetAtlasInfo } from '../types.js';
+export { resolveStudioSpriteSheet } from './pet-atlas-preview.js';
 
 export const PET_DEFAULT_CFG: DesktopPetConfig = {
   enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
@@ -324,26 +325,4 @@ export function useResolvedCustomRosterArt(
     return () => { cancelled = true; };
   }, [api, direct, rpcMode, sig]);
   return resolved;
-}
-
-export function resolveStudioSpriteSheet(
-  atlas: ResolvedPetAtlas | null,
-  mood: VectorCompanionMood,
-  strolling: boolean,
-  dancing: boolean,
-): StudioPetSpriteSheet | null {
-  if (!atlas) return null;
-  const states = Object.fromEntries(Object.entries(atlas.states).map(([k, v]) => [k.toLowerCase(), v]));
-  const active = mood === 'reading' ? 'working' : mood;
-  const happy = active === 'complete' || (dancing && !['working', 'error', 'waiting'].includes(active));
-  const st = (strolling ? states.walkright ?? states.walk ?? states.happy
-    : happy ? states.happy ?? states.excited : states[active]) ?? states.idle;
-  if (!st) return null;
-  return {
-    url: atlas.url, cols: atlas.cols, rows: atlas.rows,
-    row: st.row, startCol: st.startCol ?? 0, frames: st.frames, fps: st.fps,
-    frameWidth: atlas.frameWidth, frameHeight: atlas.frameHeight,
-    flipX: st.flipX ?? (strolling && !states.walkright && st === states.walk && atlas.facing === 'left'),
-    loop: st.mode, blendMode: atlas.blendMode,
-  };
 }

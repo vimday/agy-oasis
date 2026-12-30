@@ -1,4 +1,5 @@
 import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui/chrome';
+import { auxiliaryTrack, clippingBounds } from '../host-layout.js';
 import { detectNativeHostLang } from '../shadow-theme.js';
 import { awaitingSound } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
@@ -178,6 +179,10 @@ export function resolveNativeSnapshot(
 export const rightPanes = (doc: Document) =>
   Array.from(doc.querySelectorAll?.('[data-testid="side-panel-body"],[data-testid="aux-pane"]') ?? []);
 
+// During Toggle Sidebar the navigation can stay full-width inside a collapsing track.
+export const sidebarTrack = (doc: Document) =>
+  doc.querySelector('[data-testid="sidebar-split"] > :first-child:not(:only-child)');
+
 export function computeNativePageInsets(
   doc: Document, win: Window, sidebarEl: HTMLElement | null,
 ): { left: number; right: number } {
@@ -185,7 +190,10 @@ export function computeNativePageInsets(
   let left = 0;
   if (sidebarEl) {
     const sr = sidebarEl.getBoundingClientRect();
-    if (sr.width > 0 && sr.right < vw) left = Math.max(0, Math.round(sr.right));
+    const track = sidebarTrack(doc);
+    const clip = track !== sidebarEl && track?.contains?.(sidebarEl) ? clippingBounds(win, track) : null;
+    const edge = clip ? Math.min(sr.right, clip.right) : sr.right;
+    if (sr.width > 0 && edge < vw) left = Math.max(0, Math.round(edge));
   }
   const sash = doc.querySelector('[data-testid="side-panel-sash"]');
   const r = sash?.getBoundingClientRect();
@@ -193,10 +201,14 @@ export function computeNativePageInsets(
   const panes = rightPanes(doc);
   for (const pane of panes) {
     const p = pane.getBoundingClientRect();
-    if (p.width <= 0 || p.height <= 0 || p.left < left || p.left >= vw || p.right < vw - 40) continue;
+    if (p.width <= 0 || p.height <= 0 || p.left >= vw || p.right < vw - 40) continue;
+    const clip = clippingBounds(win, auxiliaryTrack(pane));
+    const start = clip ? Math.max(p.left, clip.left) : p.left;
+    const end = Math.min(vw, p.right, clip?.right ?? vw);
+    if (start < left || start >= end || end < vw - 40) continue;
     const cs = win.getComputedStyle?.(pane);
     if (cs?.display === 'none' || cs?.visibility === 'hidden' || cs?.opacity === '0' || pane.closest?.('[aria-hidden="true"]')) continue;
-    const edge = handle && Math.abs(p.left - handle.left) <= handle.width + 1 ? Math.min(p.left, handle.left) : p.left;
+    const edge = handle && Math.abs(start - handle.left) <= handle.width + 1 ? Math.min(start, handle.left) : start;
     return { left, right: Math.round(vw - edge) };
   }
   if (panes.length) return { left, right: 0 };

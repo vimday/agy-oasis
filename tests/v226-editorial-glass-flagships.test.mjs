@@ -216,7 +216,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     }
 
     const view = new El('div', { 'data-testid': 'conversation-view' });
-    // Exact nested flex header from live screenshot: Running search existing S029 tests for instruction_id 23s ⌄
+    // Nested flex header with a live activity label and a separate clock
     const focusBtn = view.appendChild(new El('button', { 'aria-expanded': 'true' }));
     const leftWrap = focusBtn.appendChild(new El('div'));
     leftWrap.appendChild(new El('span')).appendChild(new El('svg')); // decorative icon wrap
@@ -225,7 +225,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     const focusClock = rightWrap.appendChild(new El('span', { class: 'text-muted-foreground' }, '23s'));
     rightWrap.appendChild(new El('svg'));
 
-    // 3-part live reading row with filename kept upright
+    // 3-part live reading row with clock kept upright
     const readRow = view.appendChild(new El('button'));
     const readVerb = readRow.appendChild(new El('span', {}, 'Reading'));
     const readFile = readRow.appendChild(new El('span', {}, 'test_s029_pipeline.py'));
@@ -282,7 +282,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     };
     try {
       thoughtCursive.syncThoughtCursiveMarkers(doc, true, view);
-      for (const el of [focusCap, readVerb, readFile, editVerb, editFile, execVerb, exploreSpan, readPhase, mixedBtn, rebaseCap, checkedBtn, finishedMrBtn, rebaseFooter, checkingFooter]) {
+      for (const el of [focusCap, readVerb, readFile, editVerb, editFile, execVerb, exploreSpan, readPhase, rebaseCap, checkedBtn, finishedMrBtn, rebaseFooter, checkingFooter, mixedBtn]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on ${el.textContent}`);
       }
       for (const el of [focusClock, readClock, execCode, mixedClock, proseChunk, rebaseClock, proseExclaim]) {

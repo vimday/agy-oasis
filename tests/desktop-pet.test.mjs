@@ -629,7 +629,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     header[20] = 0x10;
     header.writeUIntLE(2304 - 1, 24, 3);
     header.writeUIntLE(2048 - 1, 27, 3);
-    for (const id of ['whale', 'joi']) {
+    for (const id of ['whale', 'joi', ...sensory.AI_COMPANION_IDS]) {
       fs.mkdirSync(path.join(art, id), { recursive: true });
       fs.mkdirSync(path.join(home, id), { recursive: true });
       const pose = id === 'joi' ? 'coat' : 'idle';
@@ -641,14 +641,27 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       assert.equal(load(id, 'greet_chibi'), null, 'chibi needs its own Whale portrait');
     }
     fs.copyFileSync('plugin/assets/pet/whale/chibi.webp', path.join(art, 'whale/chibi.webp'));
+    const variants = ['rain', 'noir', 'sync'];
+    for (const pose of variants) {
+      fs.copyFileSync('plugin/assets/pet/joi/' + pose + '.webp', path.join(art, 'joi', pose + '.webp'));
+      fs.writeFileSync(path.join(art, 'joi/greet_' + pose + '.webp'), header);
+    }
     const manifest = petAssetsMod.loadDesktopPetPoseManifest(base, paths);
     const uri = 'data:image/webp;base64,' + header.toString('base64');
-    for (const [id, key] of [['whale', 'greet'], ['whale', 'greet_chibi'], ['joi', 'greet']]) {
+    for (const [id, key] of [['whale', 'greet'], ['whale', 'greet_chibi'], ['joi', 'greet'],
+      ...variants.map(pose => ['joi', 'greet_' + pose]), ...sensory.AI_COMPANION_IDS.map(id => [id, 'greet'])]) {
       assert.match(manifest[id][key], /^[0-9a-f]{12}\.w$/);
       assert.equal(petAssetsMod.loadDesktopPetCharPoseUris(id, base, paths)[key], uri);
       assert.equal(petAssetsMod.loadDesktopPetCharPoseUris(id, base, paths, false)[key], undefined);
     }
     assert.equal(manifest.joi.greet_chibi, undefined);
+    fs.writeFileSync(path.join(home, 'joi/rain.webp'), header);
+    assert.equal(load('joi', 'greet_rain'), null);
+    assert.equal(load('joi', 'greet_noir').dataUri, uri);
+    for (const id of sensory.AI_COMPANION_IDS) {
+      fs.writeFileSync(path.join(home, id, 'idle.png'), header);
+      assert.equal(load(id), null);
+    }
     fs.writeFileSync(path.join(home, 'whale/chibi.png'), header);
     assert.equal(load('whale', 'greet_chibi'), null);
     assert.equal(load('whale').dataUri, uri, 'default and chibi art are independent');
@@ -671,7 +684,32 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     }
   });
 
-  it('confines walk sheets to three allowlisted characters and never substitutes a portrait', (t) => {
+  it('keeps all four AI greetings available with custom walks without inlining motion in stage portraits', (t) => {
+    const tmp = makeTempDir('oasis-ai-walks-');
+    t.after(() => rmTempDir(tmp));
+    const base = path.join(process.cwd(), 'packages/daemon/src');
+    const sheet = testWalkPng(9, 8, 352);
+    for (const id of sensory.AI_COMPANION_IDS) {
+      const dir = path.join(tmp, 'pet-art', id);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'walk.png'), sheet);
+    }
+    petAssetsMod.clearDesktopPetArtCache();
+    const paths = { oasisHome: tmp };
+    const first = petAssetsMod.loadDesktopPetArtAsset('pup', base, paths, 'idle');
+    const poses = petAssetsMod.loadDesktopPetPoseManifest(base, paths);
+    for (const id of sensory.AI_COMPANION_IDS) {
+      assert.match(poses[id].walk, /^[0-9a-f]{12}\.p$/);
+      assert.match(poses[id].greet, /^[0-9a-f]{12}\.w$/, id);
+      const portraits = petAssetsMod.loadDesktopPetCharPoseUris(id, base, paths, false);
+      assert.equal(portraits.walk, undefined);
+      assert.equal(portraits.greet, undefined);
+    }
+    assert.equal(new Set(sensory.AI_COMPANION_IDS.map(id => poses[id].greet)).size, 4);
+    assert.strictEqual(petAssetsMod.loadDesktopPetArtAsset('pup', base, paths, 'idle'), first);
+  });
+
+  it('confines walk sheets to supported characters and never substitutes a portrait', (t) => {
     const tmp = makeTempDir('oasis-walk-assets-');
     t.after(() => rmTempDir(tmp));
     const paths = { oasisHome: path.join(tmp, 'oasis') };
@@ -690,6 +728,23 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const replacement = testWalkPng(4, 3);
     const clip = testWalkPng(6, 6);
     const clip98 = testWalkPng(9, 8);
+    const manifest = petAssetsMod.loadDesktopPetPoseManifest(base);
+    for (const id of sensory.AI_COMPANION_IDS) {
+      const file = path.join('plugin/assets/pet', id, 'walk.webp');
+      if (fs.existsSync(file)) {
+        const bundled = load(id);
+        assert.deepEqual(bundled.buffer, fs.readFileSync(file));
+        assert.equal(manifest[id].walk, bundled.hash + '.w');
+        assert.equal(petAssetsMod.loadDesktopPetCharPoseUris(id, base, paths, false).walk, undefined);
+      } else assert.equal(manifest[id].walk, undefined);
+      fs.mkdirSync(path.join(root, id), { recursive: true });
+      fs.writeFileSync(path.join(root, id, 'idle.png'), replacement);
+      assert.equal(load(id), null, 'do not replace a custom AI portrait with the bundled actor');
+      for (const bad of [clip, clip98]) {
+        fs.writeFileSync(path.join(root, id, 'walk.png'), bad);
+        assert.equal(load(id), null, 'AI walks require the calibrated 352px cells');
+      }
+    }
     for (const id of ['pup', 'joi', 'whale', 'golden', 'tars']) {
       fs.mkdirSync(path.join(root, id), { recursive: true });
       fs.writeFileSync(path.join(root, id, 'walk.png'), id === 'pup' ? replacement : id === 'golden' || id === 'whale' ? clip98 : clip);

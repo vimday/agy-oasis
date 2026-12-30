@@ -145,6 +145,9 @@ enum PetArtCache {
 }
 
 enum PetVectorRenderer {
+    // Keep both the portrait and every recorded stride on the same square plane.
+    static let aiPortraitRect = CGRect(x: 2, y: 1.5, width: 60, height: 60)
+
     // Compose speech, breath and impact without changing the aspect ratio.
     // Contact and weight shifts belong to the rig.
     static func artScale(_ scale: CGFloat, _ phys: PetPhysicsPose, _ life: PetLifePose, _ speech: PetSpeechMotion) -> CGFloat {
@@ -174,6 +177,7 @@ enum PetVectorRenderer {
             }
             let cell: CGRect
             switch slice.isRecorded ? snap.state.character : "" {
+            case let id where DesktopPetState.isAiPersona(id): cell = aiPortraitRect
             case "pup", "golden", "rocky", "whale", "tars": cell = CGRect(x: 3, y: 3, width: 58, height: 58)
             case "joi": cell = CGRect(x: 1, y: 1, width: 62, height: 62)
             default: cell = CGRect(x: 4, y: 4, width: 56, height: 54)
@@ -218,7 +222,7 @@ enum PetVectorRenderer {
         ctx.rotate(by: fx.angle + phys.angle + lp.angle + spm.angle)
         if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
-        let drawRect = CGRect(x: 2.0, y: 1.5, width: 60.0, height: 60.0)
+        let drawRect = aiPortraitRect
         let baseAlpha: CGFloat = (snap.effectiveMood == "sleep" && snap.pokeProgress <= 0.001) ? 0.92 : 1.0
         let mp = max(0.0, min(1.0, snap.morphProgress))
         if mp < 0.999, let prevChar = snap.previousCharacter,

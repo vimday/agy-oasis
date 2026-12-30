@@ -27,10 +27,26 @@ test('the portable offline demo includes walks and wake sequences within its ori
   assert.ok(total < 8 * 1024 * 1024, 'offline demo must fit the 8 MiB preview transport');
 });
 
-test('the local full-motion preview embeds each optional greeting once, independent of the portable preview', () => {
-  const full = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--full-motion', '--stdout'], {
-    cwd: ROOT, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024,
+test('the local full-motion preview embeds each optional greeting and AI walk once, outside the portable preview', () => {
+  const optional = [
+    ...['claude', 'gemini', 'chatgpt', 'grok'].flatMap(id => [[id, 'walk'], [id, 'greet']]),
+    ...['rain', 'noir', 'sync'].map(pose => ['joi', 'greet_' + pose]),
+  ].flatMap(([id, name]) => {
+    const file = join(ROOT, 'plugin/assets/pet', id, name + '.webp');
+    if (!existsSync(file)) return [];
+    const bytes = readFileSync(file);
+    assert.ok(bytes.length <= 1536 * 1024, id + '/' + name);
+    return [{ id, name, uri: 'data:image/webp;base64,' + bytes.toString('base64') }];
   });
+  const motionBytes = optional.reduce((sum, asset) => sum + asset.uri.length, 0);
+  const full = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--full-motion', '--stdout'], {
+    cwd: ROOT, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 + motionBytes,
+  });
+  for (const { id, name, uri } of optional) {
+    assert.ok(!html.includes(uri), id + '/' + name);
+    assert.ok(full.includes('"' + name + '":"' + uri + '"'), id + '/' + name);
+    assert.equal(full.indexOf(uri), full.lastIndexOf(uri), id + '/' + name);
+  }
   assert.ok(full.includes("connect-src 'none'"));
   assert.ok(!html.includes('"greet":"data:') && !html.includes('"greet_chibi":"data:'));
   for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {

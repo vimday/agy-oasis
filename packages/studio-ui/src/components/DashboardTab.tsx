@@ -20,7 +20,7 @@ import {
   resolveExactModelId,
 } from './UsageInsightsDeck.js';
 import { IconDownload } from './Icons.js';
-import { downloadRequests, measurement, rankRequests, requestCost, requestTokens } from './usage-data.js';
+import { backendKeyOf, downloadRequests, measurement, rankRequests, requestCost, requestTokens } from './usage-data.js';
 import { defaultRequests, type RequestSortKey, type RequestView } from './view-state.js';
 
 interface DashboardTabProps {
@@ -81,7 +81,7 @@ function ExportRequests({ rows, t }: { rows: RequestLogItem[]; t: TranslatorFn }
 }
 
 export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hostActions }: DashboardTabProps) {
-  const { source, model, exact, anomalies, sortBy, session, page, expandedId } = view;
+  const { source, model, exact, backendKey, anomalies, sortBy, session, page, expandedId } = view;
   const explorer = useRef<HTMLElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   const jump = useRef(false);
@@ -92,6 +92,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
       if (session && r.conversationId !== session) return false;
       if (source !== 'all' && r.source !== source) return false;
       if (anomalies && !r.anomalies.length) return false;
+      if (backendKey && backendKeyOf(r) !== backendKey) return false;
       if (exact) return (r.modelId ?? r.model) === model;
       return !q || [
         r.model, r.modelId ?? '', r.responseModel ?? '', r.responseModelFull ?? '', r.requestedModel ?? '',
@@ -99,12 +100,12 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
         r.source, r.id, r.conversationId ?? '', ...r.anomalies,
       ].some((text) => text.toLowerCase().includes(q));
     }).sort((a, b) => b.ts - a.ts);
-  }, [snapshot.requests, session, source, model, exact, anomalies]);
+  }, [snapshot.requests, session, source, model, exact, backendKey, anomalies]);
   const filteredRequests = useMemo(() => rankRequests(recent, sortBy), [recent, sortBy]);
   const totals = useMemo(() => computeUsageTelemetry(recent), [recent]);
 
   const count = filteredRequests.length;
-  const hasFilters = !!(session || source !== 'all' || model || anomalies);
+  const hasFilters = !!(session || source !== 'all' || model || backendKey || anomalies);
   const pageSize = 20;
   const pages = Math.max(1, Math.ceil(count / pageSize));
   const expandedIndex = expandedId ? filteredRequests.findIndex((r) => r.id === expandedId) : -1;
@@ -125,11 +126,11 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
 
   const today = !session && <>
     <TodayUsage snapshot={snapshot} t={t} model={exact ? model : ''} onModel={(key) => {
-      filter({ model: key, exact: !!key });
+      filter({ model: key, exact: !!key, backendKey: '' });
       explorer.current?.scrollIntoView?.({ block: 'start' });
     }} />
     <CacheAdvisorCard snapshot={snapshot} onStatus={onStatus} hostActions={hostActions} onInspectSession={(cid) => {
-      filter({ session: cid });
+      filter({ session: cid, backendKey: '' });
       explorer.current?.scrollIntoView?.({ block: 'start' });
     }} />
   </>;
@@ -163,7 +164,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
           </div>
           <input class="oasis-input" type="search" value={model}
             aria-label={t('oasis.dashboard.filterModel')} placeholder={t('oasis.dashboard.filterModel')}
-            onInput={(e) => filter({ model: e.currentTarget.value, exact: false })} />
+            onInput={(e) => filter({ model: e.currentTarget.value, exact: false, backendKey: '' })} />
           <button type="button" aria-pressed={anomalies} class="oasis-btn" data-active={String(anomalies)}
             onClick={() => filter({ anomalies: !anomalies })}>{t('oasis.dashboard.anomalies')}</button>
         </div>
@@ -171,8 +172,8 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
 
       {count > 0 && <>
         <UsageKpiDeck totals={totals} snapshot={snapshot} t={t} />
-        <ModelIdentityMatrix rows={recent} snapshot={snapshot} activeQuery={exact ? '' : model}
-          onSelectBackend={(id) => filter({ model: id, exact: false })} onStatus={onStatus} t={t} />
+        <ModelIdentityMatrix rows={recent} snapshot={snapshot} activeKey={backendKey}
+          onSelectBackend={(backendKey) => filter({ backendKey })} onStatus={onStatus} t={t} />
         <RequestTrends rows={recent} t={t} inspect={inspect} />
       </>}
       <section class="oasis-card oasis-requests">

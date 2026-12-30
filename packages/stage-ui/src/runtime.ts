@@ -34,6 +34,7 @@ export class StageRuntime {
   private readonly runtimeCtx: StageRuntimeContext; private state: StageState;
   private sharedMO: DebouncedHostObserverHandle | null = null;
   private readonly layout: ReturnType<typeof observeHostLayout>;
+  private readonly sidecarAbort = typeof AbortController === 'function' ? new AbortController() : undefined;
   private readonly i18n: OasisI18n; private parsedOverlay: CustomI18nOverlay | null = null;
   private lastCascadeId = '';
   private popoverController: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null = null;
@@ -116,7 +117,8 @@ export class StageRuntime {
   }
 
   async openSidecarPane(): Promise<boolean> {
-    const result = await openAntigravitySidecarPane(this.doc);
+    if (this.disposed) return false;
+    const result = await openAntigravitySidecarPane(this.doc, undefined, this.sidecarAbort?.signal);
     if (this.disposed || result.method === 'cancelled') return false;
     if (result.ok) return true;
     if (!this.nativePageController?.isOpen()) this.openNativePage('overview');
@@ -240,6 +242,7 @@ export class StageRuntime {
 
   teardownAll(): void {
     this.disposed = true;
+    this.sidecarAbort?.abort();
     cancelStageWrites(this.runtimeCtx);
     this.doc.removeEventListener('keydown', this.onGlobalKeydown, true);
     this.win.removeEventListener('resize', this.onWindowResize);

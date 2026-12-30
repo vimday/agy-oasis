@@ -68,6 +68,8 @@ function createMiniDom() {
         if (t === 'div:has(>div>svg)') return this.tagName === 'DIV' && this.children.some((c) => c.tagName === 'DIV' && c.children.some((g) => g.tagName === 'SVG'));
         const m = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(t);
         if (m) return this.getAttribute(m[1]) === m[2];
+        const sub = /^\[([a-z0-9-]+)\*="([^"]+)"\]$/i.exec(t);
+        if (sub) return (this.getAttribute(sub[1]) || '').includes(sub[2]);
         const am = /^\[([a-z0-9-]+)\]$/i.exec(t);
         if (am) return this.hasAttribute(am[1]);
         if (t.startsWith('.')) return (this.getAttribute('class') || '').split(/\s+/).includes(t.slice(1));
@@ -87,7 +89,7 @@ function createMiniDom() {
 }
 
 describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardening', () => {
-  it('marks Message from (inline badge), standalone Explored, and compound Explored/Ran rows cursive while rejecting prose & non-gerunds', () => {
+  it('unifies cursive activity rows (Message from, Explored, Ran, Analyzed, Edited, MCP) while keeping code, font-mono, and diff counters upright', () => {
     const El = createMiniDom();
     const view = new El('div', { 'data-testid': 'conversation-view' });
 
@@ -116,14 +118,14 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
     const ex4 = view.appendChild(new El('button')).appendChild(new El('span', {}, 'Ran commands, edited files'));
     const ex5 = view.appendChild(new El('button')).appendChild(new El('span', {}, 'Started 2 subagents'));
 
-    // 3. Unified expanded tool rows: Ran summaries (sibling spans + direct text), Analyzed file chips (<button>/<a>), and MCP calls
+    // 3. Selective expanded tool rows: Ran summaries (sibling spans + direct text), Analyzed file chips (<button>/<a>), and MCP calls
     const ranSibBtn = view.appendChild(new El('button'));
     const ranSibVerb = ranSibBtn.appendChild(new El('span', {}, 'Ran'));
     const ranSibDesc = ranSibBtn.appendChild(new El('span', {}, 'fetch and pull agy-oasis v2.34.2'));
     ranSibBtn.appendChild(new El('svg'));
 
     const ranDirectBtn = view.appendChild(new El('button'));
-    ranDirectBtn.appendChild(new El('span', {}, 'Ran'));
+    const ranDirectVerb = ranDirectBtn.appendChild(new El('span', {}, 'Ran'));
     ranDirectBtn.appendText(' build native binaries, bundle, test, and hygiene check v2.34.2');
     ranDirectBtn.appendChild(new El('svg'));
 
@@ -152,6 +154,16 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
     const editDiffAdd = editDiffRow.appendChild(new El('span', {}, '+18'));
     const editDiffDel = editDiffRow.appendChild(new El('span', {}, '-2'));
 
+    const unicodeDel = editDiffRow.appendChild(new El('span', {}, '−2'));
+    const monoSpan = editDiffRow.appendChild(new El('span', { class: 'font-mono' }, 'src/app.ts'));
+    const filePair = view.appendChild(new El('button'));
+    const fileName = filePair.appendChild(new El('span', {}, 'editor.css'));
+    const fileAction = filePair.appendChild(new El('span', {}, 'Open'));
+    const naturalActivity = [
+      '已运行 3 条命令', 'Reviewing A/B theme comparison', 'Checking CI/CD workflow',
+      'Message from PR #42 reviewer (research)',
+    ].map(text => view.appendChild(new El('button', {}, text)));
+
     // 4. Prose single-period & non-gerund false positives must stay upright
     const prosePeriod = view.appendChild(new El('div', { role: 'status' }, 'Checking your settings. Done.'));
     const nonGerund1 = view.appendChild(new El('button', {}, 'Nothing running 5s'));
@@ -175,13 +187,28 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
       for (const el of [
         msgSpan1, msgBtn2, msgSpan3, ex1, ex2, ex3, ex4, ex5, staleSpan,
         ranSibVerb, ranSibDesc, ranDirectBtn, analyzedVerb, analyzedFile, analyzedLine,
-        mcpTool, mcpSrv, mcpSingle, ranCodeVerb, editDiffVerb, editDiffFile,
+        mcpTool, mcpSrv, mcpSingle, ranCodeVerb, editDiffVerb, editDiffFile, ...naturalActivity,
       ]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on "${el.textContent}"`);
       }
-      for (const el of [prosePeriod, nonGerund1, nonGerund2, ranCodeArg, editDiffAdd, editDiffDel]) {
+      for (const el of [
+        prosePeriod, nonGerund1, nonGerund2, ranCodeArg, editDiffAdd, editDiffDel, unicodeDel, monoSpan,
+        filePair, fileName, fileAction,
+      ]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), null, `expected upright on "${el.textContent}"`);
       }
+
+      // Virtualized rows that gain data-language / code scope drop cursive immediately.
+      staleSpan.textContent = 'Checking changes';
+      notify([{ type: 'characterData', target: staleSpan.childNodes[0], addedNodes: [] }]);
+      assert.equal(staleSpan.getAttribute('data-oasis-cursive'), '1');
+
+      staleWrap.setAttribute('data-language', 'ts');
+      notify([{ type: 'attributes', target: staleWrap, attributeName: 'data-language', addedNodes: [] }]);
+      assert.equal(staleSpan.getAttribute('data-oasis-cursive'), null);
+      staleWrap.removeAttribute('data-language');
+      notify([{ type: 'attributes', target: staleWrap, attributeName: 'data-language', addedNodes: [] }]);
+      assert.equal(staleSpan.getAttribute('data-oasis-cursive'), '1');
 
       // Removing <svg> demotes div:has(>svg):has(>span) so stale cursive attribute must be cleared
       staleWrap.removeChild(staleSvg);
@@ -200,6 +227,8 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
       italicComments: true,
     });
     assert.ok(css.includes('[data-oasis-cursive="1"] :is(span,strong,b,em,i)'), 'emits inner cursive cascade for nested inline badges');
+    assert.ok(css.includes(':not([data-language]):not([class*="font-mono"]):not([data-testid*="diff"])'), 'direct mono/diff/language spans are not italicized by inner cascade');
+    assert.ok(css.includes(':not(:is(pre,code,kbd,samp,'), 'stale status labels do not re-italicize descendants of inline code');
     const composite = themeEngine.buildGhosttyCompositeFontFace({
       monoFontFamily: 'JetBrains Mono, PingFang SC, monospace',
       italicComments: true,
@@ -288,7 +317,7 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
     assert.ok(modelSwift.includes('let isTallAnime = character == "whale" || DesktopPetState.isAiPersona(character)'), 'opticalScale & hitInsetX match tall anime framing');
 
     const walkSwift = read('native/audio-macos/OasisDesktopPetWalk.swift');
-    assert.ok(walkSwift.includes('if ai {') && walkSwift.includes('ai ? 320'), 'aiBiped walk uses centered symmetrical pivots and skips whale tail/ahoge warps');
+    assert.ok(walkSwift.includes('if let a = anchors') && walkSwift.includes('a?.face'), 'AI gait uses per-portrait shoe channels and face pivots');
 
     assert.ok(read('native/audio-macos/OasisDesktopPetPresentation.swift').includes('DesktopPetState.isAiPersona(state.character)'), 'AI persona walk forces idle pose for Metal walk profile');
     assert.ok(read('native/audio-macos/OasisDesktopPet.swift').includes('PetArtCache.image(for: state.character, pose: cameo, allowFallback: false) != nil'), 'cameo event guards pose existence');

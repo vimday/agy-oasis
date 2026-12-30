@@ -132,6 +132,45 @@ struct PetAtlasBundle {
     let manifest: PetAtlasManifest
     let image: CGImage
     let key: String
+    let hasLookDirections: Bool
+    let hasReview: Bool
+
+    init(manifest: PetAtlasManifest, image: CGImage, key: String) {
+        self.manifest = manifest
+        self.image = image
+        self.key = key
+        hasReview = manifest.states["review"].map { Self.visibleCells([$0], in: manifest, image: image) } ?? false
+        if manifest.cols == 8, manifest.rows == 11, manifest.states["idle"] != nil,
+           let first = manifest.states["look1"], first.row == 9,
+           let second = manifest.states["look2"], second.row == 10,
+           [first, second].allSatisfy({ $0.startCol == 0 && $0.frames == 8 && $0.flipX != true }) {
+            hasLookDirections = Self.visibleCells([first, second], in: manifest, image: image)
+        } else {
+            hasLookDirections = false
+        }
+    }
+
+    // A row's declared length can hide an empty cell in the middle. Check
+    // coverage once on load, never crop or read back pixels during tracking.
+    private static func visibleCells(_ strips: [PetAtlasStateAnim], in m: PetAtlasManifest, image: CGImage) -> Bool {
+        guard image.width == m.frameWidth * m.cols, image.height == m.frameHeight * m.rows else { return false }
+        let side = 16
+        guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
+                                  bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixels = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        ctx.setBlendMode(.copy)
+        for strip in strips {
+            for column in strip.startCol..<(strip.startCol + strip.frames) {
+                let rect = CGRect(x: column * m.frameWidth, y: strip.row * m.frameHeight,
+                                  width: m.frameWidth, height: m.frameHeight)
+                guard let cell = image.cropping(to: rect) else { return false }
+                ctx.draw(cell, in: CGRect(x: 0, y: 0, width: side, height: side))
+                guard (0..<(side * side)).contains(where: { pixels[$0 * 4 + 3] >= 64 }) else { return false }
+            }
+        }
+        return true
+    }
 }
 
 struct PetAtlasFrameSlice {
@@ -410,6 +449,7 @@ struct PetActionMachine {
     private var animCursor: Double = 0.0
     private var walkDistPx: Double = 0.0
     private var facingLeft = false
+    private var lookSector: Int?
     private var transitionFromRect: SIMD4<Float>? = nil
     private var transitionElapsed: Double = 0.0
     private let transitionDuration: Double = 0.16
@@ -421,6 +461,7 @@ struct PetActionMachine {
         animCursor = 0.0
         walkDistPx = 0.0
         facingLeft = false
+        lookSector = nil
         transitionFromRect = nil
         transitionElapsed = 0.0
         lastSlice = nil
@@ -438,6 +479,7 @@ struct PetActionMachine {
             "error": ["error", "idle"],
             "waiting": ["waiting", "idle"],
             "working": ["working", "idle"],
+            "reading": ["working", "idle"],
             "happy": ["happy", "excited", "idle"],
             "sleep": ["sleep", "idle"],
             "idle": ["idle"],
@@ -445,8 +487,33 @@ struct PetActionMachine {
         for key in (chains[wanted] ?? [wanted, "idle"]) {
             if let hit = states[key] { return (key, hit) }
         }
-        if let first = states.first { return (first.key, first.value) }
+        // Direction samples are never playable animation strips.
+        if let first = states.first(where: { $0.key != "look1" && $0.key != "look2" && $0.key != "review" }) {
+            return (first.key, first.value)
+        }
         return nil
+    }
+
+    private mutating func lookFrame(_ point: SIMD2<Double>?, in bundle: PetAtlasBundle) -> PetAtlasStateAnim? {
+        // Inputs already include proximity falloff. Keep a neutral centre
+        // and a smaller release radius so tiny movements don't flicker.
+        guard let point, bundle.hasLookDirections, point.x.isFinite, point.y.isFinite,
+              hypot(point.x, point.y) >= (lookSector == nil ? 0.18 : 0.11) else {
+            lookSector = nil
+            return nil
+        }
+        // The view supplies x right, y down. Codex starts at twelve o'clock
+        // and advances clockwise, wrapping from look2[7] to look1[0].
+        let angle = atan2(point.x, -point.y) * 8 / Double.pi
+        let sector: Int
+        if let previous = lookSector, abs((angle - Double(previous)).remainder(dividingBy: 16)) < 0.68 {
+            sector = previous
+        } else {
+            sector = (Int(angle.rounded()) + 16) % 16
+        }
+        lookSector = sector
+        return PetAtlasStateAnim(row: 9 + sector / 8, frames: 1, startCol: sector % 8,
+                                 fps: 1, mode: "oneshot", stridePx: 0, flipX: false)
     }
 
     private static func physicsMode(character: String, manifestPhysics: String) -> Int {
@@ -495,7 +562,8 @@ struct PetActionMachine {
         isPoke: Bool,
         isSleeping: Bool,
         hasCameo: Bool,
-        reduceMotion: Bool
+        reduceMotion: Bool,
+        proximity: SIMD2<Double>? = nil
     ) -> PetAtlasFrameSlice? {
         let isCustom = PetAtlasCache.isCustomCharacter(character)
         // Non-default outfit skins or friend cameos on built-in characters render via single-pose art cache.
@@ -518,7 +586,7 @@ struct PetActionMachine {
         } else if effectiveMood == "waiting" {
             wanted = "waiting"
         } else if effectiveMood == "working" || effectiveMood == "reading" {
-            wanted = "working"
+            wanted = effectiveMood
         } else if effectiveMood == "happy" || isDancing || isPoke {
             wanted = "happy"
         } else if isSleeping || effectiveMood == "sleep" {
@@ -528,12 +596,14 @@ struct PetActionMachine {
         }
 
         return frame(in: bundle, character: character, wanted: wanted, dt: dt,
-                     walkDeltaX: walkDeltaX, walkDirX: walkDirX, reduceMotion: reduceMotion)
+                     walkDeltaX: walkDeltaX, walkDirX: walkDirX, reduceMotion: reduceMotion,
+                     proximity: effectiveMood == "idle" && !hasCameo ? proximity : nil)
     }
 
     mutating func frame(in bundle: PetAtlasBundle, character: String, wanted: String, dt: Double,
-                        walkDeltaX: Double, walkDirX: Double, reduceMotion: Bool) -> PetAtlasFrameSlice? {
-        if lastCharacter != character {
+                        walkDeltaX: Double, walkDirX: Double, reduceMotion: Bool,
+                        proximity: SIMD2<Double>? = nil) -> PetAtlasFrameSlice? {
+        if lastCharacter != character || lastSlice?.bundleKey != bundle.key {
             reset()
             lastCharacter = character
         }
@@ -543,14 +613,29 @@ struct PetActionMachine {
         // state names to lowercase. Keep a single distance cursor across rows.
         let states = bundle.manifest.states
         let directional = wanted == "walk" ? states[facingLeft ? "walkleft" : "walkright"] : nil
-        let selection = directional.map { ("walk", $0) } ?? Self.resolveState(wanted, in: states)
+        let canLook = wanted == "idle" && !reduceMotion && proximity != nil && PetAtlasCache.isCustomCharacter(character)
+        let gaze = lookFrame(canLook ? proximity : nil, in: bundle)
+        let selection: (String, PetAtlasStateAnim)?
+        if let gaze {
+            selection = ("look", gaze)
+        } else if let directional {
+            selection = ("walk", directional)
+        } else if wanted == "reading", bundle.hasReview, PetAtlasCache.isCustomCharacter(character),
+                  let review = states["review"] {
+            selection = ("review", review)
+        } else {
+            selection = Self.resolveState(wanted, in: states)
+        }
         guard let (resolvedKey, anim) = selection else {
             lastSlice = nil
             return nil
         }
         let turning = resolvedKey == "walk" && activeStateKey == "walk" && facingLeft != previousFacing
         if activeStateKey != resolvedKey {
-            transitionFromRect = lastSlice?.frameRect
+            // A stopped display link can deliver only a single dt=0 frame.
+            // Never leave the last gaze visible over sleep or a higher-priority action.
+            let leaveLook = activeStateKey == "look" && (wanted != "idle" || dt <= 0)
+            transitionFromRect = leaveLook || (resolvedKey == "look" && dt <= 0) ? nil : lastSlice?.frameRect
             transitionElapsed = 0.0
             activeStateKey = resolvedKey
             animCursor = 0.0

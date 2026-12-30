@@ -249,11 +249,6 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"][data-oasis-scheme="dark"] .oasis-color-choices .oasis-palette-chip { border-color: color-mix(in srgb, var(--oasis-fg) 11%, transparent); }
 .oasis-shell[data-flat="1"] .oasis-preset-group-label::after { opacity: 0; }
 .oasis-shell[data-flat="1"] .oasis-workbench { border-color: transparent; box-shadow: none; }
-@media (min-height: 640px) {
-  @container content (max-width: 620px) {
-    .oasis-shell[data-flat="1"] .oasis-workbench { box-shadow: 0 -18px 0 0 var(--oasis-s1); }
-  }
-}
 .oasis-shell[data-flat="1"] .oasis-card { border-radius: var(--oasis-r-md); }
 .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0)); border-radius: 0 6px 6px 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
 .oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }

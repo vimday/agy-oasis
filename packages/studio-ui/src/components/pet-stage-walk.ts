@@ -1,8 +1,9 @@
 import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { approach, backToRest, createApproach, landApproach, stepApproach } from './pet-stage-approach.js';
-import { canUseWalkingLook, hasStageRig } from './pet-stage-motion.js';
-import type { WalkSheet } from './pet-stage-sheet.js';
+import { canUseWalkingLook, hasStageRig, isSeatedGolden, prefersCoatForDrag } from './pet-stage-motion.js';
+import { AI_ANCHORS } from './pet-stage-gait.js';
+import { useWalkSheet, type WalkSheet } from './pet-stage-sheet.js';
 
 // The ground shadow sits at the painted sole, not at the bottom of its
 // transparent square. All three measurements are in stage CSS pixels.
@@ -13,16 +14,17 @@ const PROFILE: Record<VectorCompanionId, [size: number, radius: number, floorIns
 };
 const BRAKE_RATE = 5.8;
 
-export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
+export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet, token?: string) {
   const [size, bodyRadius, floorInset] = PROFILE[id];
+  const feet = isAiCompanionId(id) ? AI_ANCHORS[id] : undefined;
   const sheet = art?.id === id && id !== 'tars' ? art : undefined;
   const front = !sheet && (id === 'whale' || id === 'tars' || isAiCompanionId(id)) ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {
     id, radius: pose === 'chibi' ? 68 : crossing ? 92 : bodyRadius, size, floorInset,
-    footCenter: id === 'whale' ? (pose === 'chibi' ? -7 : -15) : 0,
-    sheet, front, canWalk: !!(sheet || front), forward: id !== 'rocky', elapsed: 0,
+    footCenter: feet ? ((feet[2] + feet[3]) / 2 - 320) * size / 640 : id === 'whale' ? (pose === 'chibi' ? -7 : -15) : 0,
+    sheet, strollSheet: sheet, dragSheet: undefined as WalkSheet | undefined, front, seated: isSeatedGolden(id, token), canWalk: !!(sheet || front), forward: id !== 'rocky', elapsed: 0,
     dragging: false, continuous: false, guideLeft: Infinity, dragTake: false,
     cycle, cruise: cycle / (sheet ? sheet.frames / sheet.fps : 1.5), bound: 0, offset: 0, velocity: 0,
     goal: 0, facing: 0, phase: 0, weight: 0, landing: 0, moving: false,
@@ -36,11 +38,13 @@ type Portraits = Readonly<Record<string, string>> | undefined;
 export function useStageWalk(id: VectorCompanionId, pose: string, enabled: boolean, tokens: Portraits, art: Portraits, sheet?: WalkSheet) {
   const [moving, setMoving] = useState(false);
   const walkPose = pose === 'chibi' ? pose : undefined;
+  const coat = useWalkSheet(id, enabled && id === 'joi' && prefersCoatForDrag(pose, tokens ?? art ?? {}) ? art?.walk : undefined);
   const candidate = useMemo(() => {
-    const next = createStageWalk(id, walkPose, sheet);
+    const next = createStageWalk(id, walkPose, sheet, tokens?.walk);
     next.onMoving = setMoving;
+    if (coat && sheet && sheet.cell === coat.cell && sheet.frames === coat.frames) next.dragSheet = coat;
     return next;
-  }, [id, walkPose, sheet]);
+  }, [id, walkPose, sheet, tokens?.walk, coat]);
   // Finishing the capture on the same sheet matters even if a new mood
   // supplies a different recording halfway through the gesture.
   const captured = useRef(candidate);
@@ -79,6 +83,7 @@ function syncApproach(w: StageWalk) {
 
 export function walkTo(w: StageWalk, x: number, instant = false) {
   if (!w.canWalk) return;
+  if (!w.moving) w.sheet = w.strollSheet;
   w.queue.length = 0;
   w.dragTake = false;
   w.continuous = false;
@@ -106,6 +111,7 @@ export function walkTo(w: StageWalk, x: number, instant = false) {
 
 export function startContinuousWalk(w: StageWalk) {
   if (!w.canWalk) return;
+  if (!w.moving) w.sheet = w.strollSheet;
   w.dragging = false;
   w.guideLeft = 0;
   w.continuous = true;
@@ -140,9 +146,12 @@ export function stopContinuousWalk(w: StageWalk) {
 }
 
 export function guideStageWalk(w: StageWalk, target: number) {
-  if (!w.canWalk) return;
+  if (!w.canWalk || w.seated) return;
   w.continuous = false;
-  if (!w.moving) walkTo(w, w.forward ? 1 : target);
+  if (!w.moving) {
+    walkTo(w, w.forward ? 1 : target);
+    if (w.dragSheet) w.sheet = w.dragSheet;
+  }
   if (!w.forward) {
     w.goal = confine(w, target);
     if (!w.facing) w.facing = 1;
@@ -182,11 +191,15 @@ function stepRecording(w: StageWalk, elapsed: number, guided: boolean) {
   w.elapsed += elapsed;
   const fit = sheet.fit;
   const loopActive = guided || w.continuous;
-  if (!loopActive && w.dragTake && fit && w.id === 'joi' && fit.loopStart > 0) {
-    if (sheet.frames === 72 && prev * sheet.fps < 10) {
+  if (!loopActive && w.dragTake && fit && (w.id === 'joi' || isAiCompanionId(w.id)) && fit.loopStart > 0) {
+    const toeOff = w.id === 'joi' ? 10 : 4;
+    if (sheet.frames === 72 && prev * sheet.fps < toeOff) {
       // Unwind the pre-step weight shift only while both feet are down.
       w.elapsed = Math.max(0, prev - elapsed);
-      if (w.elapsed < 1e-8) w.moving = w.dragTake = false;
+      if (w.elapsed < 1e-8) {
+        w.elapsed = 0;
+        w.moving = w.dragTake = false;
+      }
       return;
     }
     // A short drag can land directly at the matching contact in the outro.

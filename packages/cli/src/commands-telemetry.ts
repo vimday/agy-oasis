@@ -1,6 +1,7 @@
 import {
   formatCompactTokens, formatCurrency, formatUsageCost, formatDailyFocusRecapMarkdown, formatDurationMinutes, OASIS_PROTOCOL_VERSION,
 } from '@agy-oasis/protocol';
+import { TELEMETRY_RETENTION_DAYS } from '@agy-oasis/store';
 import { buildUsageSummary, dateRange, ExchangeRateCache, summarizeUsageGroups } from '@agy-oasis/telemetry';
 import {
   localDateKey, notifySettingsChange, openCliContext, readMonitor, resolveQuotaSnapshot, setMuted,
@@ -60,16 +61,17 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
   const option = (key: string) => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
   const today = flags.has('--today');
   const days = today ? 1 : parseDaysOption(option('--days'));
+  const effectiveDays = Math.min(days, TELEMETRY_RETENTION_DAYS);
   const source = option('--source');
   const by = option('--by');
-  const period = today ? 'today' : `last ${days}d`;
+  const period = today ? 'today' : `last ${effectiveDays}d`;
   const ctx = openCliContext(env);
   try {
     syncTelemetryAndFocus(ctx);
     const cfg = ctx.settings.getConfig();
     const quotaSnap = cfg.telemetry.enabled ? await resolveQuotaSnapshot(ctx.quotaService, env) : null;
     const endMs = Date.now();
-    const startMs = today ? dateRange('today', endMs).start : endMs - days * 86_400_000;
+    const startMs = today ? dateRange('today', endMs).start : endMs - effectiveDays * 86_400_000;
     const { enabled, includeCli, includeAcp } = cfg.telemetry;
     const visible = enabled && (!source || visibleSource(source, cfg.telemetry));
     const fxRates = new ExchangeRateCache({ db: ctx.db }).getRates();
@@ -80,7 +82,8 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
     };
     const usage = summarize({ startMs, endMs });
     const prior = flags.has('--compare') && visible ? previousPeriod({ startMs, endMs }, today) : null;
-    const comparison = prior ? compareUsage(usage, summarize(prior), prior, by) : null;
+    const comparisonLimited = prior !== null && !today && 2 * days > TELEMETRY_RETENTION_DAYS;
+    const comparison = prior && !comparisonLimited ? compareUsage(usage, summarize(prior), prior, by) : null;
     const bySource: Record<string, number> = {};
     for (const s of usage.bySource) bySource[s.key] = s.requests;
 
@@ -88,6 +91,8 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
     const summary = {
       startMs, endMs, source, by, breakdown, byModel: usage.byModel, telemetryEnabled: enabled,
       ...(flags.has('--compare') && { comparison }),
+      ...(comparisonLimited && { comparisonUnavailable: 'retention' }),
+      ...((comparisonLimited || days > effectiveDays) && { retentionDays: TELEMETRY_RETENTION_DAYS, effectiveDays }),
       days, requests: usage.totalRequests, conversations: usage.totalConversations,
       inputTokens: usage.totalInputTokens, cacheReadTokens: usage.totalCacheReadTokens,
       outputTokens: usage.totalOutputTokens, unpricedRequests: usage.unpricedRequests,
@@ -108,6 +113,10 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
         io.stdout(wrapMessage(!enabled ? 'Telemetry is turned off.' : `Telemetry for ${source} is turned off.`, width));
         return 0;
       }
+      if (days > effectiveDays || comparisonLimited) {
+        const advice = comparisonLimited ? ` Comparison unavailable. Use --days ${Math.floor(TELEMETRY_RETENTION_DAYS / 2)} or less to compare.` : '';
+        io.stdout(wrapMessage(`Only the last ${TELEMETRY_RETENTION_DAYS} days of requests are retained.${advice}`, width));
+      }
       if (!summary.requests && !comparison?.previous.requests) {
         const label = source ? ` from ${source}` : '';
         io.stdout(wrapMessage(`No requests${label} recorded ${today ? period : 'in the ' + period}. Start a chat or run "agy-oasis doctor".`, width));
@@ -115,7 +124,7 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
       }
       const totalTok = summary.inputTokens + summary.cacheReadTokens + summary.outputTokens;
       const amount = formatCurrency(usage.totalCostUsd, currency, fxRates);
-      const heading = foldMetrics(['Oasis Usage', today ? 'today' : `${days}d`, source ?? ''], width);
+      const heading = foldMetrics(['Oasis Usage', today ? 'today' : `${effectiveDays}d`, source ?? ''], width);
       const cache = usage.totalInputTokens + usage.totalCacheReadTokens ? summary.cacheHitPct + '%' : '—';
       const metrics = foldMetrics([
         ...(comparison ? [] : [

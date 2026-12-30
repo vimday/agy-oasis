@@ -160,7 +160,11 @@ test('a paused drag resumed during the outro finishes on neutral before looping'
       guideStageWalk(walk, n);
       tick();
     }
-    for (let n = 0; n < 2 * hz && walk.elapsed * sheet.fps < sheet.frames - 4; n++) tick();
+    // The full-size whale now has a two-frame outro. A fixed four-frame
+    // lead would resume before its loop boundary and never test this path.
+    const resumeAt = Math.max(sheet.frames - 4, sheet.fit.loopEnd + 1);
+    for (let n = 0; n < 2 * hz && walk.elapsed * sheet.fps < resumeAt; n++) tick();
+    assert.ok(walk.elapsed * sheet.fps >= sheet.fit.loopEnd && walk.elapsed * sheet.fps < sheet.frames, id);
     assert.ok(walk.moving && walk.dragging && !walk.guideLeft, id);
     const elapsed = walk.elapsed;
     for (let n = 1; n <= hz; n++) {

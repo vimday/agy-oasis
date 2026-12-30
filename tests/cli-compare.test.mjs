@@ -97,6 +97,34 @@ test('rolling compare preserves 24-hour days and never counts an endpoint twice'
   assert.equal((await json('--compare')).comparison.previous.startMs, now - 14 * day);
 });
 
+test('comparison never treats pruned history as a zero baseline or a full prior period', async (t) => {
+  const now = +new Date(2026, 5, 10, 12);
+  const { json, write, run } = fixture(t, now);
+  write([
+    ['outside', now - 30 * day - 1, 'app', 100], ['boundary', now - 30 * day, 'app', 1],
+    ['recent', now - day, 'app', 3],
+  ]);
+  const valid = await json('--days', '15', '--compare');
+  assert.equal(valid.comparison.previous.costUsd, 1);
+  assert.equal(valid.comparison.delta.costUsd, 2);
+  for (const days of [16, 30, 60]) {
+    const args = ['--days', String(days), '--compare'];
+    const limited = await json(...args);
+    assert.equal(limited.comparison, null);
+    assert.equal(limited.comparisonUnavailable, 'retention');
+    assert.equal(limited.retentionDays, 30);
+    assert.equal(limited.days, days);
+    assert.equal(limited.effectiveDays, Math.min(30, days));
+    assert.equal(limited.startMs, now - limited.effectiveDays * day);
+    assert.equal(limited.costUsd, days < 30 ? 3 : 4);
+    const text = await run(...args);
+    assert.match(text, /Comparison unavailable/);
+    assert.doesNotMatch(text, /vs previous/);
+  }
+  assert.match(await run('--days', '90'), /Oasis Usage · 30d/);
+  assert.match(await run('--days', '30', '--compare', '--source=cli'), /Comparison unavailable/);
+});
+
 test('local yesterday follows both DST changes while rolling windows remain elapsed time', (t) => {
   const previousZone = process.env.TZ;
   t.after(() => {

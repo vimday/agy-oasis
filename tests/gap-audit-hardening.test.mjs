@@ -169,7 +169,9 @@ describe('Aesthetic & Engineering Gap Audit Hardening', () => {
     assert.match(css, /\.oasis-connection\[data-state="connecting"\]/);
     assert.match(css, /\.oasis-kpi-grid\s+\.oasis-kpi-bay\s*\{[^}]*overflow-wrap:\s*anywhere/s);
     assert.match(css, /top:\s*var\(--oasis-head-inset\);/);
-    assert.match(css, /0\s+-18px\s+0\s+0\s+var\(--oasis-s0\)/);
+    // A solid shadow extending above the pinned preview masks the opt-in hint.
+    assert.match(css, /\.oasis-comparison\s*\{[^}]*position:\s*sticky;[^}]*box-shadow:\s*0\s+\d+px/);
+    assert.doesNotMatch(css, /\.oasis-(?:workbench|comparison)\s*\{[^}]*box-shadow:\s*0\s+-\d+px\s+0\s+0\b/);
     assert.match(css, /background:\s*color-mix\(in srgb,\s*var\(--oasis-s2\)\s*96%,\s*var\(--oasis-s0\)\);/);
 
     assert.match(stageUi.SHADOW_POLARITY_CSS, /--oasis-glass-surface:/);

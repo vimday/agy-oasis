@@ -1,16 +1,31 @@
 import { getReactFiber } from '../host-fiber.js';
+import { auxiliaryTrack, clippingBounds } from '../host-layout.js';
 
 const SIDECAR_URL = 'sidecar://agy-oasis/oasis/';
 const AUX_TOGGLE = '[data-testid="toggle-aux-sidebar"]';
 const DEFAULT_WAIT_MS = 220;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    function done() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    }
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+}
 
 // The host can retain both old and new tab strips during a split transition.
 function visible(el: HTMLElement): boolean {
   if (el.isConnected === false || el.closest?.('[hidden],[aria-hidden="true"]') ||
     el.checkVisibility?.({ visibilityProperty: true }) === false) return false;
-  const rect = el.getClientRects?.()[0];
-  return !el.getClientRects || Boolean(rect && rect.width !== 0 && rect.height !== 0);
+  if (!el.getClientRects) return true;
+  const rect = el.getClientRects()[0];
+  if (!rect || rect.width === 0 || rect.height === 0) return false;
+  const clip = clippingBounds(el.ownerDocument?.defaultView, auxiliaryTrack(el));
+  return !clip || Math.max(rect.left, clip.left) < Math.min(rect.right, clip.right);
 }
 
 function findVisible(doc: Document, selector: string): HTMLElement | null {
@@ -66,7 +81,8 @@ function findSidecarLinkHandler(doc: Document): ((url: string) => void) | null {
   return null;
 }
 
-const pendingLaunches = new WeakMap<Document, Promise<{ ok: boolean; method: string }>>();
+type LaunchResult = { ok: boolean; method: string };
+const pendingLaunches = new WeakMap<Document, { run: Promise<LaunchResult>; signal?: AbortSignal }>();
 
 /**
  * Opens or focuses Antigravity's native right-side Aux Sidebar Oasis Sidecar pane
@@ -75,20 +91,23 @@ const pendingLaunches = new WeakMap<Document, Promise<{ ok: boolean; method: str
 export function openAntigravitySidecarPane(
   doc: Document = document,
   waitMs = DEFAULT_WAIT_MS,
-): Promise<{ ok: boolean; method: string }> {
+  signal?: AbortSignal,
+): Promise<LaunchResult> {
+  if (signal?.aborted) return Promise.resolve({ ok: false, method: 'cancelled' });
   const existing = pendingLaunches.get(doc);
-  if (existing) return existing;
-  const run = openAntigravitySidecarPaneImpl(doc, waitMs).finally(() => {
-    if (pendingLaunches.get(doc) === run) pendingLaunches.delete(doc);
+  if (existing && !existing.signal?.aborted) return existing.run;
+  const run = openAntigravitySidecarPaneImpl(doc, waitMs, signal).finally(() => {
+    if (pendingLaunches.get(doc)?.run === run) pendingLaunches.delete(doc);
   });
-  pendingLaunches.set(doc, run);
+  pendingLaunches.set(doc, { run, signal });
   return run;
 }
 
 async function openAntigravitySidecarPaneImpl(
   doc: Document,
   waitMs: number,
-): Promise<{ ok: boolean; method: string }> {
+  signal?: AbortSignal,
+): Promise<LaunchResult> {
   const toggleBtn = findVisible(doc, AUX_TOGGLE);
   const expanded = toggleBtn?.getAttribute('aria-expanded');
   const existingTab = findOasisTabButton(doc);
@@ -121,17 +140,20 @@ async function openAntigravitySidecarPaneImpl(
       for (;;) {
         // Respect a native close while waiting. Without ARIA, tolerate transient
         // zero-width frames until the current wait expires.
-        const state = doc.querySelector(AUX_TOGGLE)?.getAttribute('aria-expanded');
+        if (signal?.aborted) return { ok: false, method: 'cancelled' };
+        const state = findVisible(doc, AUX_TOGGLE)?.getAttribute('aria-expanded');
         const expired = Date.now() >= deadline;
-        if (state === 'true' || (state == null && pane())) seenOpen = true;
-        else if (seenOpen && (state === 'false' || expired)) return { ok: false, method: 'cancelled' };
+        if (state === 'false') {
+          if (seenOpen || expired) return { ok: false, method: 'cancelled' };
+        } else if (state === 'true' || pane()) seenOpen = true;
+        else if (seenOpen && expired) return { ok: false, method: 'cancelled' };
         const item = state !== 'false' && find(doc);
         if (item) {
           item.click();
           return { ok: true, method };
         }
         if (expired) break;
-        await sleep(step);
+        await sleep(step, signal);
       }
     }
   }

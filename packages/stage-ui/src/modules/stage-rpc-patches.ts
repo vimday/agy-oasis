@@ -1,5 +1,5 @@
 import { normalizeMarketSymbols } from '@agy-oasis/protocol';
-import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '@agy-oasis/studio-ui/chrome';
+import type { SpreadsheetPreviewResult, StudioSensoryPatch } from '@agy-oasis/studio-ui/chrome';
 
 const VALID_PROXY_SCHEMES = new Set(['http', 'https', 'socks5', 'socks5h']);
 const SENSORY_PASS_KEYS = [
@@ -142,61 +142,7 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
   return out;
 }
 
-export function buildThemeConfigPatch(
-  patch: Partial<ThemeParams> & {
-    mode?: 'auto' | 'light' | 'dark'; applyToHost?: boolean; enabled?: boolean;
-    borderBeamEnabled?: boolean; perimeterRingEnabled?: boolean; circadianWarmth?: boolean; resetToNative?: boolean;
-  },
-): Record<string, unknown> {
-  if (patch.resetToNative === true) return { theme: { resetToNative: true } };
-  const params: Record<string, unknown> = {};
-  if (typeof patch.hue === 'number') params.accentHue = patch.hue;
-  if (typeof patch.surfaceHue === 'number') params.surfaceHue = patch.surfaceHue;
-  if (typeof patch.chroma === 'number') params.accentChroma = patch.chroma;
-  if (typeof patch.lightness === 'number') params.baseL = patch.lightness;
-  if (typeof patch.stepDeltaL === 'number') params.stepDeltaL = patch.stepDeltaL;
-  if (typeof patch.contrast === 'number') params.contrast = patch.contrast;
-  if (typeof patch.surfaceChroma === 'number') params.surfaceChroma = patch.surfaceChroma;
-  if (typeof patch.warmth === 'number') params.warmth = patch.warmth;
-  if (typeof patch.inkWarmth === 'number') params.inkWarmth = patch.inkWarmth;
-  if (typeof patch.radiusScale === 'number') params.radiusScale = patch.radiusScale;
-  if (typeof patch.fontWeightScale === 'number') params.fontWeightScale = patch.fontWeightScale;
-  if (typeof patch.mode === 'string') params.mode = patch.mode;
-  if (typeof patch.circadianWarmth === 'boolean') params.circadianWarmth = patch.circadianWarmth;
-  if (typeof patch.compactLayout === 'boolean') params.compactLayout = patch.compactLayout;
-  if (typeof patch.userBubbleTint === 'boolean') params.userBubbleTint = patch.userBubbleTint;
-  if (typeof patch.surfaceStyle === 'string') { params.surfaceStyle = patch.surfaceStyle; params.flatBorderless = patch.surfaceStyle === 'flat'; }
-  if (typeof patch.glassMaterial === 'string') params.glassMaterial = patch.glassMaterial;
-  if (typeof patch.ambientWash === 'string') params.ambientWash = patch.ambientWash;
-  if (typeof patch.syntaxStyle === 'string') params.syntaxStyle = patch.syntaxStyle;
-  if (typeof patch.composerFocusStyle === 'string') params.composerFocusStyle = patch.composerFocusStyle;
-  if (typeof patch.proseAccent === 'string') params.proseAccent = patch.proseAccent;
-  if (typeof patch.surfaceGrain === 'boolean') params.surfaceGrain = patch.surfaceGrain;
-  if (typeof patch.editorialHeadings === 'boolean') params.editorialHeadings = patch.editorialHeadings;
-  if (typeof patch.fontFamily === 'string') params.fontFamily = patch.fontFamily;
-  if (typeof patch.monoFontFamily === 'string') params.monoFontFamily = patch.monoFontFamily;
-  if (typeof patch.italicFontFamily === 'string') params.italicFontFamily = patch.italicFontFamily;
-  if (typeof patch.codeFontSizePx === 'number') params.codeFontSizePx = patch.codeFontSizePx;
-  if (typeof patch.ligatures === 'boolean') params.ligatures = patch.ligatures;
-  if (typeof patch.fontFeatures === 'string') params.fontFeatures = patch.fontFeatures;
-  if (typeof patch.italicComments === 'boolean') params.italicComments = patch.italicComments;
-  if (typeof patch.italicKeywords === 'boolean') params.italicKeywords = patch.italicKeywords;
-  if (typeof patch.fontThicken === 'boolean') params.fontThicken = patch.fontThicken;
-  if (typeof patch.applyMonoToUi === 'boolean') params.applyMonoToUi = patch.applyMonoToUi;
-  if (typeof patch.flatBorderless === 'boolean' && typeof patch.surfaceStyle !== 'string') { params.flatBorderless = patch.flatBorderless; params.surfaceStyle = patch.flatBorderless ? 'flat' : 'layered'; }
-  return {
-    theme: {
-      ...(typeof patch.applyToHost === 'boolean' ? { applyToHost: patch.applyToHost } : {}),
-      ...(typeof patch.applyTypographyToHost === 'boolean' ? { applyTypographyToHost: patch.applyTypographyToHost } : {}),
-      ...(typeof patch.enabled === 'boolean' ? { enabled: patch.enabled } : {}),
-      ...(typeof patch.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: patch.borderBeamEnabled } : {}),
-      ...(typeof patch.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: patch.perimeterRingEnabled } : {}),
-      ...(typeof patch.preset === 'string' ? { preset: patch.preset } : {}),
-      ...(typeof patch.customCssTheme === 'string' ? { customCssThemeId: patch.customCssTheme } : {}),
-      ...(Object.keys(params).length ? { params } : {}),
-    },
-  };
-}
+export { buildThemeConfigPatch } from '@agy-oasis/theme-engine';
 
 export function normalizeOfficeSpreadsheet(raw: Record<string, unknown>, sheetIndex: number): SpreadsheetPreviewResult {
   const totalRows = Number(raw.totalRows ?? 0) || 0;

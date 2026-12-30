@@ -73,8 +73,8 @@ function buildCodexStates(rows: number, rowFrames: readonly number[], fps = 10):
     working:  { row: 7, frames: f(7, 6), startCol: 0, fps: Math.max(8, fps), loop: true, mode: 'loop' },
     drag:     { row: 4, frames: f(4, 5), startCol: 0, fps: Math.max(8, fps), loop: true, mode: 'loop' },
   };
-  if (rows >= 9) states.review = { row: 8, frames: f(8, 6), startCol: 0, fps: 8, loop: true, mode: 'loop' };
-  if (rows >= 11) {
+  if (rows >= 9 && rowFrames[8]) states.review = { row: 8, frames: f(8, 6), startCol: 0, fps: 8, loop: true, mode: 'loop' };
+  if (rows >= 11 && rowFrames[9] === 8 && rowFrames[10] === 8) {
     states.look1 = { row: 9, frames: f(9, 8), startCol: 0, fps: 8, loop: true, mode: 'loop' };
     states.look2 = { row: 10, frames: f(10, 8), startCol: 0, fps: 8, loop: true, mode: 'loop' };
   }

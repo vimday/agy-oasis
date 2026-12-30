@@ -3,13 +3,13 @@ import type { StageState } from '../types.js';
 const ATTR = 'data-oasis-cursive';
 const MARKED = `[${ATTR}="1"]`;
 const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),div:has(>div>svg),div:has(>button>svg),div:has(>a>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
-const EXCLUDED = 'p,pre,code,kbd,samp,a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="artifact-view"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
-const ACTION_BLOCKED = 'pre,code,kbd,samp,table,p,blockquote,[contenteditable],.markdown-body,.prose,[data-oasis-root]';
+const EXCLUDED = 'p,pre,code,kbd,samp,[data-language],[class*="font-mono"],[data-testid*="diff"],a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="artifact-view"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
+const ACTION_BLOCKED = 'pre,code,kbd,samp,[data-language],[class*="font-mono"],[data-testid*="diff"],table,p,blockquote,[contenteditable],.markdown-body,.prose,[data-oasis-root]';
 const PLAN = '[data-testid="step-plan"]';
 const CURRENT = '[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
 const PROSE_PUNCT = /[。！？]|[!?](?:\s|$)|(?:^|[^.])\.(?:\s|$)/;
 const CLOCK = /^(?:[·•]\s*)?(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
-const DIFF_STAT = /^[+-]\d+$/;
+const DIFF_STAT = /^[+−-]\d+$/;
 const MCP_CALL = /^(?:@[a-z0-9_-]+\/)?[a-z][a-z0-9_./-]{1,48}(?:\s*[·•]\s*|:)[a-z][a-z0-9_.-]{1,64}$/i;
 const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}\s*[hms]\s*){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
 const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Explored|Auditing|Verifying|Building|Running|Reading|Editing|Executing|Writing|Testing|Debugging|Diagnosing|Checking|Inspecting|Updating|Creating|Deleting|Fetching|Loading|Listing|Probing|Viewing|Rebasing|Pushing|Pulling|Merging|Cloning|Compiling|Installing|Deploying|Formatting|Linting|Fixing|Packaging|Publishing|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索))(?:\.{2,3}|…)?$/i;
@@ -150,9 +150,10 @@ function reconcile(root: Element, viewRoot?: Element): void {
       return;
     }
     const isMcpPair = parts.length === 2
-      && /^(?:@[a-z0-9_-]+\/)?[a-z][a-z0-9_./-]{1,48}$/i.test(parts[0]!.textContent?.trim() || '')
-      && /[_./-]/.test(parts[0]!.textContent?.trim() || '')
-      && /^[a-z][a-z0-9_.-]{1,64}$/i.test(parts[1]!.textContent?.trim() || '');
+      && (/[·•:]/.test(norm) || /[_/-]/.test(parts[1]!.textContent?.trim() || ''))
+      && /^(?:@[a-z0-9_-]+\/)?[a-z][a-z0-9_./-]{1,48}$/.test(parts[0]!.textContent?.trim() || '')
+      && /[_/-]/.test(parts[0]!.textContent?.trim() || '')
+      && /^[a-z][a-z0-9_.-]{1,64}$/.test(parts[1]!.textContent?.trim() || '');
     if (plain && cleanText && el.matches('button,summary,.cursor-pointer,[role="button"],[aria-expanded],div:has(>svg):has(>span),div:has(>span>svg),div:has(>div>svg)') && (MCP_CALL.test(norm) || isMcpPair)) {
       if (parts.length && !directText) parts.forEach(mark);
       else mark(el);
@@ -195,7 +196,7 @@ function reconcile(root: Element, viewRoot?: Element): void {
     const first = parts[0]!;
     const firstText = first.textContent?.trim() || '';
     // Unify expanded activity rows (e.g. Ran ..., Analyzed file #L1-32, Edited file) into cursive
-    // while keeping inline <code>, diff +/- counters, and elapsed clocks crisp and upright.
+    // while keeping inline <code>, font-mono, diff +/- counters, and elapsed clocks crisp and upright.
     if (ACTION.test(firstText)) {
       if (text !== firstText && !first.childElementCount && !first.closest(EXCLUDED)) {
         const hasAux = parts.slice(1).some(p => {
@@ -276,13 +277,14 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
     for (const r of records) {
       const target = r.target.nodeType === 1 ? r.target as Element : r.target.parentElement;
       if (!target || !view.contains(target)) continue;
-      if (r.attributeName === 'class' && !/cursor-pointer|text-muted-foreground|italic|markdown-body|prose|bg-sidebar|surface-composer-card/.test(
+      if (r.attributeName === 'class' && !/cursor-pointer|text-muted-foreground|italic|font-mono|markdown-body|prose|bg-sidebar|surface-composer-card/.test(
         (r.oldValue || '') + ' ' + (target.getAttribute('class') || ''))) continue;
       if (r.attributeName === 'style' && !/italic/i.test(
         (r.oldValue || '') + ' ' + (target.getAttribute('style') || ''))) continue;
       const exclClassFlip = r.attributeName === 'class'
-        && /markdown-body|prose|bg-sidebar|surface-composer-card/.test((r.oldValue || '') + ' ' + (target.getAttribute('class') || ''));
-      if (!exclClassFlip && !target.hasAttribute(ATTR) && target.closest(EXCLUDED)) continue;
+        && /font-mono|markdown-body|prose|bg-sidebar|surface-composer-card/.test((r.oldValue || '') + ' ' + (target.getAttribute('class') || ''));
+      const scopeChanged = exclClassFlip || r.attributeName === 'data-testid' || r.attributeName === 'data-language' || r.attributeName === 'contenteditable';
+      if (!scopeChanged && !target.hasAttribute(ATTR) && target.closest(EXCLUDED)) continue;
       const control = findOuterControl(target);
       if (control && control !== view && view.contains(control)) pendingRoots.add(control);
       else if (r.type === 'attributes' || target.hasAttribute(ATTR) || ((r.removedNodes?.length ?? 0) > 0 && target.querySelector?.(MARKED))) pendingRoots.add(target);
@@ -297,7 +299,7 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
       flushRoots();
     }
   });
-  observer.observe(view, { subtree: true, childList: true, characterData: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-current', 'data-status', 'role', 'aria-live', 'aria-expanded', 'data-testid', 'contenteditable'] });
+  observer.observe(view, { subtree: true, childList: true, characterData: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-current', 'data-status', 'role', 'aria-live', 'aria-expanded', 'data-testid', 'data-language', 'contenteditable'] });
   active.set(doc, {
     view,
     observer,

@@ -333,7 +333,8 @@ extension OasisDesktopPetPanel {
               !physicsState.isActive(now: now), !trickState.isActive(now: now),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         guard panel.occlusionState.contains(.visible) else { return }
-        if ProcessInfo.processInfo.isLowPowerModeEnabled
+        if presentation.greetingActive(now) || presentation.waking(now)
+            || ProcessInfo.processInfo.isLowPowerModeEnabled
             || Self.safeSecondsSinceLastInput() > 120.0 {
             scheduleAutoRoamWorkItem()
             return

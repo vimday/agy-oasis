@@ -50,6 +50,7 @@ export function usePetPreview(actor: string, mode?: string) {
   const reduced = useReducedMotion();
   const [follow, setFollow] = useState(false);
   const [state, update] = useState(() => initialPreview(actor));
+  const [greeting, setGreeting] = useState<{ clip: string }>();
   const current = state.actor === actor ? state : initialPreview(actor);
   const { mood, wake, shownAt, sleepAfter } = current;
   // A double click can dispatch another event before the next render.
@@ -59,6 +60,7 @@ export function usePetPreview(actor: string, mode?: string) {
   useLayoutEffect(() => {
     locked.current = false;
     busySince.current = undefined;
+    setGreeting(undefined);
     update(s => s.actor === actor ? s : initialPreview(actor));
   }, [actor]);
 
@@ -95,6 +97,8 @@ export function usePetPreview(actor: string, mode?: string) {
     if (!changing) return;
     const now = Date.now();
     if (busy(live) && !busy(mood)) busySince.current ??= now;
+    // Let the tap finish while still tracking the latest live status.
+    if (greeting && !urgent(live)) return;
     const apply = () => {
       if (locked.current) return;
       if (mood === 'sleep' && !reduced) { awaken(); return; }
@@ -104,9 +108,9 @@ export function usePetPreview(actor: string, mode?: string) {
     if (delay <= 0) { apply(); return; }
     const timer = setTimeout(apply, delay);
     return () => clearTimeout(timer);
-  }, [actor, follow, wake, mood, live, shownAt, sleepAfter, awaken, reduced]);
+  }, [actor, follow, wake, mood, live, shownAt, sleepAfter, awaken, reduced, greeting]);
   return {
-    mood, live, follow, select, toggle: () => { if (!locked.current) setFollow(v => !v); },
+    mood, live, follow, select, greeting, setGreeting, toggle: () => { if (!locked.current) setFollow(v => !v); },
     wake, sequence, awaken, endWake, reduced, resting: mood === 'sleep' || !!wake, justWoke: sleepAfter > Date.now(),
   };
 }

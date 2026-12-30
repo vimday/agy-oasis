@@ -1,6 +1,6 @@
 import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { stageJoints, type StageMotion, type StageVariant } from './pet-stage-motion.js';
-import { animateGait } from './pet-stage-gait.js';
+import { AI_ANCHORS, animateGait } from './pet-stage-gait.js';
 import { armWeights, bearing } from './pet-stage-arms.js';
 
 export const PORTRAIT_SIZE = 640;
@@ -17,7 +17,7 @@ function smooth(from: number, to: number, x: number) {
 // attachment zones surround rigid interiors. Never cut, trace or fill the art.
 // Slots 0–5 control expression, arms and tail. Slots 6–11 carry the
 // individual supports, knee joints and shoulders. Slots 12–15 are elbows and wrists.
-function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVariant): number[] {
+function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVariant, rightLeg = false): number[] {
   const left = (full: number, off: number) => smooth(off, full, x);
   const right = (off: number, full: number) => smooth(off, full, x);
   const top = (full: number, off: number) => smooth(off, full, y);
@@ -100,14 +100,20 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
     ], x, y, variant);
   }
   if (isAiCompanionId(id)) {
-    const thigh = below(330, 445) * right(110, 235) * left(405, 530);
-    const knee = below(415, 500);
-    const r = thigh * split(302, 338), l = thigh - r;
+    const [, , , , face, hip] = AI_ANCHORS[id];
+    const magic = id === 'chatgpt' || id === 'gemini';
+    const thigh = below(354, 444) * (id === 'chatgpt' ? 1 - right(310, 330) * top(407, 485) : 1);
+    const knee = below(414, 514);
+    const centre = right(hip - 42, hip + 42);
+    const r = thigh * (centre + ((rightLeg ? 1 : 0) - centre) * below(382, 444)), l = thigh - r;
+    const palm = left(face - 73, face - 31) * top(230, 289) * below(18, 96) * cap(face - 54, 209, 132);
+    const toy = right(hip - 32, hip + 17) * left(414, 458) * below(141, 195) * top(289, 354);
     return [
-      top(165, 255) * cap(320, 155, 165), top(40, 125) * cap(320, 82, 85), 0,
-      below(180, 245) * top(330, 395) * left(225, 290) * cap(245, 250, 110),
-      below(180, 245) * top(330, 395) * right(350, 415) * cap(395, 250, 110), 0,
-      l * (1 - knee), r * (1 - knee), l * knee, r * knee, below(155, 215) * top(345, 435),
+      top(154, 245) * (magic ? 1 - palm : 1) * cap(face, 155, 165),
+      top(40, 111) * right(face - 75, face - 48) * cap(face, 82, 85), 0,
+      magic ? palm : palm * below(id === 'claude' ? 72 : 140, 162) * cap(face - 61, 191, 77),
+      magic ? 0 : toy, 0,
+      l * (1 - knee), r * (1 - knee), l * knee, r * knee, below(147, 215) * top(333, 428),
     ];
   }
   // Four independent rigid titanium monolith slabs (exact seams 232 / 320 / 408).
@@ -158,16 +164,21 @@ export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: 
   if (id === 'tars' && !typing) return buildTarsSlabMesh();
   const grid = typing ? 160 : 80;
   const weightAt = typing ? typingWeights : weights;
+  const anchors = !typing && isAiCompanionId(id) ? AI_ANCHORS[id] : undefined;
   const width = grid + 1;
   const vertices = new Float32Array(width * width * STRIDE);
   const indices = new Uint16Array(grid * grid * 6);
   let next = 0;
   for (let row = 0; row <= grid; row++) {
+    const y = row * PORTRAIT_SIZE / grid;
+    const seam = anchors && anchors[5] + (anchors[6] - anchors[5]) * smooth(380, 558, y);
     for (let col = 0; col <= grid; col++) {
       const i = row * width + col;
-      const x = col * PORTRAIT_SIZE / grid, y = row * PORTRAIT_SIZE / grid;
-      vertices.set([x, y, ...weightAt(id, x, y, variant)], i * STRIDE);
-      if (row === grid || col === grid) continue;
+      // Duplicate one UV column. No triangle may stretch from the moving
+      // shoe to the planted shoe across a six-pixel transparent gap.
+      const x = seam ? (col <= 40 ? col * seam / 40 : seam + (col - 41) * (640 - seam) / 39) : col * PORTRAIT_SIZE / grid;
+      vertices.set([x, y, ...weightAt(id, x, y, variant, col > 40)], i * STRIDE);
+      if (row === grid || col === grid || (seam && col === 40)) continue;
       // Retain every cell. The source alpha, including soft ankle edges,
       // determines the gaps between limbs throughout the stride.
       const b = i + width;
@@ -236,11 +247,14 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(0, headX, 104, limit(roll, 4.6), motion.x * 3.4 - 2.4 * balance, nod * 0.1 - 3.6 * motion.look - 1.8 * balance * balance + settle);
     rotation(1, headX, 175, 1.45 * balance, -2.6 * balance, -3.4 * balance * balance + settle);
   } else if (isAiCompanionId(id)) {
-    rotation(0, 320, 155, limit(j.tilt * 0.28, 2.3), motion.x * 2 + 1.1 * balance, nod * 0.14 - 2 * motion.look);
-    rotation(10, 320, 265, 0, 2.8 * balance, 1.8 * motion.landing);
-    rotation(1, 320, 82, limit(j.earL * 0.35 + nod * 0.18, 5.5));
-    rotation(3, 245, 250, limit(j.pawL * 0.055, 6));
-    rotation(4, 395, 250, limit(j.pawR * 0.055, 6));
+    const face = AI_ANCHORS[id][4];
+    rotation(0, face, 155, limit(j.tilt * 0.28, 2.3), motion.x * 2 + 1.1 * balance, nod * 0.14 - 2 * motion.look);
+    rotation(10, face, 265, 0, 2.8 * balance, 1.8 * motion.landing);
+    rotation(1, face, 82, limit(j.earL * 0.23 + nod * 0.14, 3));
+    // The star and orb follow the palm. Move the crab and plush with the
+    // forearm, even while reaching toward the pointer.
+    rotation(3, face - 54, 209, limit(j.pawL * 0.034, id === 'claude' ? 1.6 : 3));
+    rotation(4, face + 55, 247, limit(j.pawR * 0.021, 2), 0, -3 * motion.reachR);
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
     const hingeScale = 1 - motion.dance;

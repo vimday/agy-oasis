@@ -19,6 +19,6 @@ export async function copyStudioText(text: string): Promise<boolean> {
     return false;
   } finally {
     field.remove();
-    if (active instanceof HTMLElement) active.focus({ preventScroll: true });
+    if (typeof HTMLElement !== 'undefined' && active instanceof HTMLElement) active.focus({ preventScroll: true });
   }
 }

@@ -10,7 +10,7 @@ import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@
 import { isBundledPetMotion, isPetWalkPose, loadBundledPetMotion, loadPetWalkSheet } from './pet-walk-art.js';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
-const MAX_FILE_CACHE_ENTRIES = 128;
+const MAX_FILE_CACHE_ENTRIES = 160; // A complete scan with all 4 AI walks + 4 AI greets needs 134 slots.
 const MAX_FILE_CACHE_BYTES = 48 * 1024 * 1024;
 const SNAPSHOT_ASSET_TTL_MS = 15_000;
 const CHARACTERS: readonly BuiltinDesktopPetCharacter[] = DESKTOP_PET_CHARACTERS;

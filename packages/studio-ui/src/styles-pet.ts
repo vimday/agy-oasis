@@ -160,10 +160,9 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-sheet[data-blend="crisp"]{image-rendering:-webkit-optimize-contrast}
 .oasis-pet-composite[data-mood="sleep"] .oasis-pet-sheet{filter:brightness(.92)}
 .oasis-pet-specimen[data-curiosity]>.oasis-pet-composite[data-atlas="1"]{animation:none}
-.oasis-pet-choice{position:relative}
-.oasis-pet-custom-badge{position:absolute;top:5px;right:6px;padding:1px 5px;border-radius:999px;font:600 9px/1.3 var(--oasis-mono);color:var(--oasis-fg3);background:color-mix(in srgb,var(--oasis-s2) 86%,transparent);border:1px solid var(--oasis-b1)}
-.oasis-pet-custom-del{position:absolute;top:4px;left:5px;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--oasis-b1);background:var(--oasis-s1);color:var(--oasis-fg3);font:600 11px/1 var(--oasis-font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:.75;transition:opacity 120ms,color 120ms,border-color 120ms}
-.oasis-pet-custom-del:hover{opacity:1;color:var(--oasis-err);border-color:color-mix(in srgb,var(--oasis-err) 40%,transparent)}
+.oasis-pet-custom{display:grid;position:relative;grid-template-columns:minmax(0,1fr)}
+.oasis-pet-custom-del{position:absolute;top:4px;left:4px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid transparent;background:none;color:var(--oasis-fg2);font:500 14px/1 var(--oasis-font);cursor:pointer;transition:color 120ms,border-color 120ms}
+.oasis-pet-custom-del:is(:hover,:focus-visible){color:var(--oasis-err);border-color:currentColor;background:var(--oasis-s1)}
 .oasis-pet-import{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed var(--oasis-b2);background:color-mix(in srgb,var(--oasis-s1) 70%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;transition:border-color 140ms,background-color 140ms}
 .oasis-pet-import[data-drag="1"]{border-color:var(--oasis-accent);background:color-mix(in srgb,var(--oasis-accent) 10%,var(--oasis-s1))}
 .oasis-pet-import-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}

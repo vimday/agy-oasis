@@ -9,7 +9,7 @@ import {
 import { awaitingChannel, recordSoundIntent, type SoundIntent } from './stage-audio.js';
 import { SCENE_PRESET_PATCHES, type OasisConfig, type OasisConfigPatch, type ScenePreset, type ThemePresetId } from '@agy-oasis/protocol';
 import {
-  PRESET_SEEDS,
+  presetThemeParams,
   type AppliedThemeHandle,
   type AppliedTypographyHandle,
   applyThemeToDocument,
@@ -17,7 +17,6 @@ import {
   compileFromThemeConfig,
   compileStandaloneTypographyCss,
   detectNativeHostIsDark,
-  getThemePreset,
   syncStandaloneTypography,
   typographyOptionsFromParams,
 } from '@agy-oasis/theme-engine';
@@ -27,23 +26,7 @@ import type { StageRuntimeContext, StageState } from './types.js';
 export const SCENE_DEFAULTS: Record<ScenePreset, OasisConfigPatch> = SCENE_PRESET_PATCHES;
 
 export function buildPresetThemePatch(preset: ThemePresetId): OasisConfigPatch {
-  const meta = getThemePreset(preset);
-  const seed = PRESET_SEEDS[preset] ?? meta.seed;
-  return {
-    theme: {
-      preset,
-      params: {
-        mode: meta.adaptive ? 'auto' : seed.mode,
-        baseL: seed.baseL,
-        stepDeltaL: seed.stepDeltaL,
-        accentHue: seed.accentHue,
-        accentChroma: seed.accentChroma,
-        surfaceHue: seed.surfaceHue,
-        surfaceChroma: seed.surfaceChroma,
-        warmth: seed.warmth, inkWarmth: seed.inkWarmth ?? 0, contrast: seed.contrast, flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered',
-      },
-    },
-  };
+  return { theme: { preset, params: presetThemeParams(preset) } };
 }
 
 export function normalizeI18nOverlay(raw: StageState['customI18nOverlay']): CustomI18nOverlay | null {

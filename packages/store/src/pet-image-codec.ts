@@ -302,7 +302,9 @@ export function detectRowActiveFrames(img: DecodedRgbaImage, cols: number, rows:
   const cw = Math.floor(img.width / cols), ch = Math.floor(img.height / rows);
   const out: number[] = [];
   for (let r = 0; r < rows; r++) {
-    let lastActive = 0;
+    // Inferred states always start at column zero. A hole cannot be
+    // represented by a contiguous range, and a blank row has no frames.
+    let active = 0;
     for (let c = 0; c < cols; c++) {
       let opaque = 0;
       for (let y = r * ch; y < (r + 1) * ch && opaque < 4; y += 2) {
@@ -310,9 +312,11 @@ export function detectRowActiveFrames(img: DecodedRgbaImage, cols: number, rows:
           if (img.rgba[(y * img.width + x) * 4 + 3]! >= 24) opaque++;
         }
       }
-      if (opaque >= 4) lastActive = c;
+      if (opaque < 4) continue;
+      if (c !== active) { active = 0; break; }
+      active++;
     }
-    out.push(lastActive + 1);
+    out.push(active);
   }
   return out;
 }

@@ -1,4 +1,5 @@
 import type { VectorCompanionId, VectorCompanionMood } from './companion-vector-ir.js';
+import { isAiCompanionId } from './vector-companions.js';
 
 export type DesktopPetStyleId =
   | 'auto' | 'billboard' | 'cyber' | 'rain' | 'noir' | 'coat' | 'sync' | 'glitch' | 'hologram'
@@ -22,19 +23,28 @@ export function getStyleIdsForCompanion(id: VectorCompanionId): readonly Desktop
   return [];
 }
 
+// Zero-based [entry, exit) contacts for each independently recorded stride.
+const AI_STRIDES = {
+  claude: [20, 53], gemini: [3, 69], chatgpt: [22, 58], grok: [30, 61],
+} as const;
+
 // Camera offsets are calibrated on a 320-unit plane, independent of cell size. Legacy
 // 4×3 and 6×6 sheets (including locally imported clips) retain their timing.
 export function companionTake(id: string, width: number, height: number, pose?: string) {
+  if (isAiCompanionId(id) && width === 3168 && height === 2816) {
+    const [loopStart, loopEnd] = AI_STRIDES[id];
+    return { cols: 9, rows: 8, loopStart, loopEnd, scale: 1.125, dx: 0, dy: 0 };
+  }
   if (id === 'pup' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 14, loopEnd: 38, scale: 1.125, dx: 0, dy: 0 };
   if (id === 'pup' && width === 2560 && height === 1920) return { cols: 8, rows: 6, loopStart: 17, loopEnd: 37, scale: 1.02, dx: 0, dy: -3 };
   if (id === 'golden' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 22, loopEnd: 44, scale: 1.125, dx: 0, dy: 0 };
   if (id === 'whale' && width === 2880 && height === 2560) {
     return pose === 'chibi'
-      ? { cols: 9, rows: 8, loopStart: 21, loopEnd: 46, scale: 1.125, dx: 0, dy: 0 }
-      : { cols: 9, rows: 8, loopStart: 19, loopEnd: 59, scale: 1.125, dx: 0, dy: 0 };
+      ? { cols: 9, rows: 8, loopStart: 5, loopEnd: 63, scale: 1.125, dx: 0, dy: 0 }
+      : { cols: 9, rows: 8, loopStart: 2, loopEnd: 70, scale: 1.125, dx: 0, dy: 0 };
   }
   if (id === 'joi' && width === 3168 && height === 2816) {
-    if (pose === 'cyber') return { cols: 9, rows: 8, loopStart: 5, loopEnd: 68, scale: 1.125, dx: 0, dy: 0 };
+    if (pose === 'cyber') return { cols: 9, rows: 8, loopStart: 29, loopEnd: 59, scale: 1.125, dx: 0, dy: 0 };
     if (pose === 'billboard') return { cols: 9, rows: 8, loopStart: 4, loopEnd: 69, scale: 1.125, dx: 0, dy: 0 };
     return { cols: 9, rows: 8, loopStart: 4, loopEnd: 65, scale: 1.125, dx: 0, dy: 0 };
   }
@@ -88,7 +98,7 @@ export function resolveCompanionPoseKey(
     if (m === 'working' || m === 'reading' || m === 'waiting' || m === 'happy') return m;
     return 'idle';
   }
-  if (id === 'claude' || id === 'gemini' || id === 'chatgpt' || id === 'grok') {
+  if (isAiCompanionId(id)) {
     if (m === 'reading') return 'working';
     if (m === 'working' || m === 'waiting' || m === 'happy' || m === 'sleep' || m === 'error') return m;
     return 'idle';

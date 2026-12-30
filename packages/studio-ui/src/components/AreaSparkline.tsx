@@ -1,7 +1,7 @@
 import { useId, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import type { RequestLogItem } from '../types.js';
-import { measurement } from './usage-data.js';
+import { measurement, returnedModel } from './usage-data.js';
 
 type Value = number | null;
 const W = 300, H = 72, pad = 6;
@@ -114,7 +114,7 @@ export function RequestTrends({ rows, inspect, t }: {
   });
   const speed = series.map((r) => measurement(r.tps));
   const ttftSec = series.map((r) => { const ms = measurement(r.ttftMs); return ms === null ? null : ms / 1000; });
-  const backendTag = row.responseModelFull || row.responseModel || row.requestedModel || '';
+  const backendTag = returnedModel(row);
   const empty = t('oasis.dashboard.awaiting');
   const time = new Date(row.ts).toLocaleTimeString();
   const order = (event: PointerEvent | MouseEvent) => {

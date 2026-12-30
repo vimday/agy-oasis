@@ -329,7 +329,7 @@ export function OasisEmbeddedApp({
                 {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
                 {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={effectiveDark} accentRgb={accentRgb} hostActions={hostActions} />}
                 {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} onStatus={flashNotice} hostActions={hostActions} />}
-                {page === 'atelier' && <AtelierTab {...props} isDark={effectiveDark} revealPreset={preset} onRevealed={() => setPreset(null)} onLiveTheme={setLiveThemeDraft} />}
+                {page === 'atelier' && <AtelierTab {...props} isDark={nativeDark} revealPreset={preset} onRevealed={() => setPreset(null)} onLiveTheme={setLiveThemeDraft} />}
                 {page === 'stage' && <StageControlsTab t={t} writes={stageWrites} isDark={effectiveDark} />}
                 {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
               </div>

@@ -5,7 +5,7 @@ import {
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
-import { getThemePreset, PRESET_SEEDS } from '@agy-oasis/theme-engine';
+import { buildThemeConfigPatch } from '@agy-oasis/theme-engine';
 import { discoverLocalTypography, loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
 import { petWalkIssue } from './desktop-pet-helpers.js';
@@ -201,47 +201,8 @@ export async function handleConfigAndThemeRoutes(
 
   if (req.method === 'POST' && url.pathname === '/api/theme') {
     const body = await readJsonBody(req);
-    const preset = body.preset === undefined ? undefined : ThemePresetIdSchema.parse(body.preset);
-    const updated = body.resetToNative === true
-      ? ctx.settings.updateConfig({ theme: { resetToNative: true } })
-      : (() => {
-          const p: Record<string, unknown> = {};
-          const curPreset = ctx.settings.getConfig().theme.preset;
-          if (preset && preset !== curPreset && preset in PRESET_SEEDS) {
-            const meta = getThemePreset(preset), seed = PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS];
-            Object.assign(p, seed);
-            if (meta.adaptive) p.mode = 'auto';
-            p.inkWarmth = (seed as { inkWarmth?: number }).inkWarmth ?? 0;
-            p.flatBorderless = Boolean(meta.flat);
-            p.surfaceStyle = meta.flat ? 'flat' : 'layered';
-          }
-          const numMap: ReadonlyArray<readonly [string, string]> = [
-            ['hue', 'accentHue'], ['surfaceHue', 'surfaceHue'], ['chroma', 'accentChroma'], ['lightness', 'baseL'],
-            ['stepDeltaL', 'stepDeltaL'], ['contrast', 'contrast'], ['surfaceChroma', 'surfaceChroma'], ['warmth', 'warmth'],
-            ['inkWarmth', 'inkWarmth'], ['radiusScale', 'radiusScale'], ['fontWeightScale', 'fontWeightScale'], ['codeFontSizePx', 'codeFontSizePx'],
-          ];
-          for (const [src, dst] of numMap) if (isFiniteNum(body[src])) p[dst] = body[src];
-          for (const k of ['mode', 'glassMaterial', 'ambientWash', 'syntaxStyle', 'composerFocusStyle', 'proseAccent', 'fontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures'] as const) {
-            if (typeof body[k] === 'string') p[k] = body[k];
-          }
-          for (const k of ['circadianWarmth', 'compactLayout', 'userBubbleTint', 'surfaceGrain', 'editorialHeadings', 'ligatures', 'italicComments', 'italicKeywords', 'fontThicken', 'applyMonoToUi'] as const) {
-            if (typeof body[k] === 'boolean') p[k] = body[k];
-          }
-          if (typeof body.surfaceStyle === 'string') { p.surfaceStyle = body.surfaceStyle; p.flatBorderless = body.surfaceStyle === 'flat'; }
-          if (typeof body.flatBorderless === 'boolean' && typeof body.surfaceStyle !== 'string') { p.flatBorderless = body.flatBorderless; p.surfaceStyle = body.flatBorderless ? 'flat' : 'layered'; }
-          return ctx.settings.updateConfig({
-            theme: {
-              ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),
-              ...(typeof body.applyTypographyToHost === 'boolean' ? { applyTypographyToHost: body.applyTypographyToHost } : {}),
-              ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
-              ...(typeof body.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: body.borderBeamEnabled } : {}),
-              ...(typeof body.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: body.perimeterRingEnabled } : {}),
-              ...(preset ? { preset } : {}),
-              ...(typeof body.customCssTheme === 'string' ? { customCssThemeId: body.customCssTheme } : {}),
-              ...(Object.keys(p).length ? { params: p } : {}),
-            },
-          });
-        })();
+    if (body.preset !== undefined) ThemePresetIdSchema.parse(body.preset);
+    const updated = ctx.settings.updateConfig(buildThemeConfigPatch(body, ctx.settings.getConfig().theme.preset));
     refreshExportedTheme(ctx.paths.cliDataDir, updated.theme);
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();

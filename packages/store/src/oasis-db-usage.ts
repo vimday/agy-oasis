@@ -5,6 +5,13 @@ import type { SqliteDatabase, SqliteStatement } from './sqlite-loader.js';
 const stmtCacheByDb = new WeakMap<SqliteDatabase, Map<string, SqliteStatement>>();
 const MAX_CACHED_USAGE_STMTS = 64;
 
+// The journal outlives individual request rows and their focus_seeded flags.
+// All live collectors must therefore use the same inclusive lower bound as pruning.
+export const TELEMETRY_RETENTION_DAYS = 30;
+export function telemetryCutoffMs(nowMs: number, days = TELEMETRY_RETENTION_DAYS): number {
+  return Math.floor(nowMs - days * 86_400_000);
+}
+
 function cachedStmt(db: SqliteDatabase, sql: string): SqliteStatement {
   let map = stmtCacheByDb.get(db);
   if (!map) {
@@ -66,9 +73,9 @@ export function queryRequestEvents(db: SqliteDatabase, filter: RequestFilter) {
 
 /** Keep filtered scans on pending rows. Otherwise SQLite can choose the entire source history. */
 export function pendingFocusRequests(db: SqliteDatabase, nowMs: number,
-  sources: Pick<RequestFilter, 'includeCli' | 'includeAcp'> = {}, limit = 1024,
+  sources: Pick<RequestFilter, 'includeCli' | 'includeAcp'> = {}, limit = 1024, startMs = 1,
 ): FocusRequest[] {
-  const { where, params } = requestConditions({ startMs: 1, endMs: nowMs,
+  const { where, params } = requestConditions({ startMs: Math.max(1, startMs), endMs: nowMs,
     includeCli: sources.includeCli, includeAcp: sources.includeAcp });
   return cachedStmt(db, `
     SELECT id, conversation_id, timestamp_ms, input_tokens, cache_read_tokens, output_tokens
@@ -121,7 +128,7 @@ export function queryUsageGroups(db: SqliteDatabase, startMs: number, endMs: num
   }));
 }
 
-function tokenCount(value: number): number {
+export function tokenCount(value: number): number {
   const n = Math.trunc(value);
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
@@ -130,6 +137,7 @@ export function upsertRequestEvents(
   db: SqliteDatabase,
   transaction: <T>(fn: () => T) => T,
   events: readonly StoredRequestEvent[],
+  retentionDays?: number,
 ): number {
   if (!events.length) return 0;
   const stmt = cachedStmt(db, `
@@ -160,7 +168,10 @@ export function upsertRequestEvents(
   `);
   let count = 0;
   transaction(() => {
+    // A long scan may have started before another process pruned this database.
+    const cutoff = retentionDays ? telemetryCutoffMs(Date.now(), retentionDays) : -Infinity;
     for (const e of events) {
+      if (!Number.isFinite(e.timestampMs) || e.timestampMs < cutoff) continue;
       const extra = (e.requestedModel || e.modelEnumName)
         ? { ...(e.extra ?? {}), ...(e.requestedModel ? { requestedModel: e.requestedModel } : {}), ...(e.modelEnumName ? { modelEnumName: e.modelEnumName } : {}) }
         : (e.extra ?? {});

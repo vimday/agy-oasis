@@ -49,7 +49,13 @@ enum PetLocalClipProbe {
     private static func waitFor(line: UInt = #line, _ condition: () -> Bool) {
         let end = Date().addingTimeInterval(15)
         while !condition() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-        precondition(condition(), "Timed out waiting for player at line \(line)")
+        let panel = OasisDesktopPetPanel.shared
+        let clip = panel.localClip
+        precondition(condition(), "Timed out waiting for player at line \(line)"
+            + " auto=\(panel.presentation.autoPortrait.showing) occluded=\(clip.occluded)"
+            + " running=\(panel.displayDriver.isRunning) attached=\(panel.displayDriver.isAttached)"
+            + " metal=\(panel.canvas?.isMetalHologramReady == true)"
+            + " idleFrames=\(clip.portraitIdleFrameCount) talkFrames=\(clip.portraitTalkFrameCount)")
     }
 
     static func projection(_ controller: OasisDesktopPetPanel, click: (CGPoint) -> Void) {
@@ -132,11 +138,19 @@ enum PetLocalClipProbe {
 
     static func transparent(_ controller: OasisDesktopPetPanel, invalid: Bool, click: (CGPoint) -> Void) {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        // An alpha-zero window may stop receiving NSView display-link ticks
+        // even while the link reports running. Keep the panel invisible and
+        // use the driver's headless clock. Each apply can reattach the link.
+        func applyToHiddenPanel(_ state: DesktopPetState) {
+            controller.applyOnMain(state)
+            controller.displayDriver.detach()
+            controller.reconcileTimers()
+        }
         var state = controller.state
         state.character = "joi"
         state.style = "hologram"
         state.clipVolume = 0
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         // The in-process probe window stays fully transparent. Drive the same
         // occlusion transition as the window observer without exposing UI.
         controller.localClip.occluded = false
@@ -179,12 +193,12 @@ enum PetLocalClipProbe {
 
         // Pinned Hologram stays in Hologram during error mood (no jarring eviction to error.webp).
         state.mood = "error"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
         precondition(controller.bodyPoseForTouch == "hologram" && controller.localClip.hasMovingPortrait)
         state.mood = "idle"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
 
@@ -248,7 +262,7 @@ enum PetLocalClipProbe {
         controller.stopJoiClip()
         state.character = "pup"
         state.style = "auto"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(!controller.isPlayingJoiClip && !controller.localClip.hasMovingPortrait && controller.localClip.portraitIdlePlayer == nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.32))
         let baseLayers = (canvas.layer?.sublayers ?? []).filter { $0.zPosition == 1 }
@@ -256,24 +270,26 @@ enum PetLocalClipProbe {
 
         state.character = "joi"
         state.style = "coat"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(!controller.localClip.hasMovingPortrait)
 
         // Automatic portrait visit uses the local pair without writing a preference.
         state.style = "auto"
         state.mood = "waiting"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
         waitFor { controller.presentation.autoPortrait.deadline != nil }
         precondition(controller.bodyPoseForTouch != "hologram" && !controller.localClip.hasMovingPortrait)
         func eligible(_ mood: String, elapsed: Double) {
+            state.mood = mood
+            applyToHiddenPanel(state)
+            controller.localClip.occluded = false
+            // Reordering an alpha-zero panel during apply can reset the clock
+            // as occluded. Count visible time only after simulating its reveal.
             controller.presentation.autoPortrait = PetAutoPortraitClock()
             controller.presentation.autoPortrait.update(mood, at: CFAbsoluteTimeGetCurrent() - elapsed,
                 enabled: true, ready: false, occupied: false, speaking: false)
-            state.mood = mood
-            controller.applyOnMain(state)
-            controller.localClip.occluded = false
             controller.renderCurrentFrame()
             controller.reconcileTimers()
         }
@@ -288,7 +304,7 @@ enum PetLocalClipProbe {
         controller.presentation.autoPortrait.update("working", at: CFAbsoluteTimeGetCurrent() - 1,
             enabled: true, ready: true, occupied: false, speaking: true)
         state.mood = "working"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(controller.isPlayingJoiClip && controller.bodyPoseForTouch == "hologram")
         waitFor { !controller.localClip.hasMovingPortrait && controller.canWalkCurrentLook && controller.bodyPoseForTouch != "hologram" }
         // An idle visit becoming due during a gesture waits for its last frame.
@@ -310,7 +326,7 @@ enum PetLocalClipProbe {
         eligible("idle", elapsed: 45.1)
         waitFor { controller.localClip.isPortraitDisplayed }
         state.zenMode = true
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         waitFor { !controller.localClip.hasMovingPortrait }
         precondition(!controller.presentation.autoPortrait.showing && controller.canWalkCurrentLook)
 
@@ -318,7 +334,7 @@ enum PetLocalClipProbe {
         state.zenMode = false
         state.style = "hologram"
         state.mood = "idle"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
         waitFor { controller.localClip.isPortraitDisplayed }
@@ -332,7 +348,7 @@ enum PetLocalClipProbe {
         waitFor { controller.localClip.isPortraitDisplayed }
         controller.handleQuickPlay("hologram_morph")
         state.style = "rain"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(controller.presentation.standingLook == nil && controller.presentationStyle == "rain",
                      "An explicit outfit selection must supersede Quick Play")
 
@@ -358,14 +374,14 @@ enum PetLocalClipProbe {
         precondition(controller.bodyPoseForTouch == "rain")
 
         state.style = "hologram"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
         waitFor { controller.localClip.isPortraitDisplayed }
         controller.handleQuickPlay("stroll")
         precondition(controller.state.style == "hologram" && controller.presentationStyle == "coat")
         precondition(!controller.localClip.hasMovingPortrait && controller.physicsState.isWalking)
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(!controller.isJoiPortrait && controller.physicsState.isWalking,
                      "An ordinary state refresh cannot take over a running walk")
         controller.handleQuickPlay("stroll")
@@ -375,7 +391,7 @@ enum PetLocalClipProbe {
         controller.handleQuickPlay("stroll")
         precondition(controller.physicsState.isWalking && controller.physicsState.gait.clip != nil)
         state.style = "noir"
-        controller.applyOnMain(state)
+        applyToHiddenPanel(state)
         precondition(!controller.physicsState.isWalking && controller.physicsState.gait.clip == nil)
         precondition(controller.presentation.standingLook == nil && controller.bodyPoseForTouch == "noir",
                      "A new user-selected outfit must release the previous walk immediately")

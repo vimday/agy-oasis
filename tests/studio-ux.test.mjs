@@ -126,7 +126,13 @@ test('switching pages immediately flushes the last theme slider input once and d
   }
   assert.deepEqual(writes, []);
   await root.by('data-page', 'general').fire('click');
-  assert.deepEqual(writes, [{ hue: 252 }]);
+  assert.equal(writes.length, 1);
+  const { resolvePreviewSeed } = await loadWorkspaceModule('studio-ui', 'host-theme-detect');
+  const theme = createDefaultSnapshot().theme;
+  const before = resolvePreviewSeed(theme, true);
+  const saved = resolvePreviewSeed({ ...theme, ...writes[0] }, true);
+  assert.deepEqual(saved, { ...before, accentHue: 252 });
+  assert.equal(writes[0].applyToHost, undefined);
 });
 
 test('tool filter is offered only for tool events and its value survives a failed save', async (t) => {

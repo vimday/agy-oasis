@@ -184,9 +184,9 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         })
         .finally(() => { marketInFlight = false; });
     }
-    if (deps.onUsageSync && syncCfg.usageSyncEnabled && syncCfg.usageSyncTarget && Date.now() - lastUsageSyncAtMs >= 300_000) {
+    if (telemetry.enabled && deps.onUsageSync && syncCfg.usageSyncEnabled && syncCfg.usageSyncTarget && Date.now() - lastUsageSyncAtMs >= 300_000) {
       try {
-        if (deps.onUsageSync() && telemetry.enabled) usageChanged = true;
+        if (deps.onUsageSync()) usageChanged = true;
         lastUsageSyncAtMs = Date.now();
       } catch (err) {
         deps.diagnostics?.record('warn', 'daemon', 'USAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
@@ -261,16 +261,16 @@ export function startDaemonMaintenanceLoop(deps: {
   db: OasisDb; env: NodeJS.ProcessEnv; settings: SettingsStore; updateService: OasisUpdateService;
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onRestartForUpgrade: () => void;
 }): ReturnType<typeof setInterval> {
-  const bootPrune = setTimeout(() => {
-    if (deps.isClosing()) return;
-    try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch {}
-  }, 15_000);
-  bootPrune.unref?.();
-  const timer = setInterval(() => {
-    if (deps.isClosing()) return;
+  const prune = () => {
     try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch (err) {
       deps.diagnostics.record('warn', 'daemon', 'DB_MAINTENANCE_ERROR', err instanceof Error ? err.message : String(err));
     }
+  };
+  const bootPrune = setTimeout(() => { if (!deps.isClosing()) prune(); }, 15_000);
+  bootPrune.unref?.();
+  const timer = setInterval(() => {
+    if (deps.isClosing()) return;
+    prune();
     const diskVer = readInstalledPluginVersion(deps.env);
     const updateStatus = deps.updateService.getState().updateStatus ?? 'idle';
     if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && !ACTIVE_UPDATE_PHASES.has(updateStatus)) {

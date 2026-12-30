@@ -98,6 +98,36 @@ enum PetWalkProbe {
         }
     }
 
+    // Validate against actual opaque pixels, independent of the hand-measured
+    // landmarks. A centre split can put both shoes on the same support.
+    private static func shoeChannels(_ id: String) {
+        let profile = PetWalkProfile(character: id, pose: "idle")!
+        let image = PetArtCache.image(for: id)!
+        precondition(image.width == 640 && image.height == 640)
+        let ctx = CGContext(data: nil, width: 640, height: 640, bitsPerComponent: 8, bytesPerRow: 640 * 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 640))
+        let rgba = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { rgba[4 * (y * 640 + x) + 3] }
+        for y in Int(profile.splitStart)..<600 {
+            let x = Int(profile.seam(at: Float(y)).rounded())
+            precondition(alpha(x, y) < 32, "Seam cuts \(id) at \(x),\(y)")
+        }
+        var count = [0, 0]
+        for x in 0..<640 where alpha(x, 582) > 160 {
+            let p = SIMD2<Float>(Float(x), 582) / 640
+            let weights = profile.weights(at: p)
+            let side = Float(x) < profile.seam(at: 582) ? 0 : 1
+            count[side] += 1
+            for support in 0...1 {
+                let phase = Float.pi * (0.5 + Float(support))
+                let shift = weights.offset(PetWalkPose(front: phase, amount: 1)) * 640
+                precondition(side == support ? shift.y < -18 : simd_length(shift) < 0.01)
+            }
+        }
+        precondition(count.min()! >= 24, "Missing foot in \(id)")
+    }
+
     private static func puppy(hz: Int) -> [CGRect] {
         let layout = PetLayoutMetrics.forSize("md", character: "pup")
         var physics = PetPhysicsState()
@@ -143,6 +173,10 @@ enum PetWalkProbe {
         move(4, 0, at: 0.1)
         precondition(pet.isDragging && !pet.isWalking && !pet.isLifted)
         let clip = pet.gait.clip
+        if id == "joi" {
+            let expected = pose == "cyber" ? pose : "coat"
+            precondition(clip?.walkingPose == expected, "Incorrect drag take for \(pose)")
+        }
         let loop = clip?.dragLoop(id)
         var frames = Set<Int>()
         var peaks = 0
@@ -208,8 +242,8 @@ enum PetWalkProbe {
 
     // Check the delivered artwork as well as the clock. Compare premultiplied
     // thumbnails so transparent RGB padding cannot dominate a silhouette jump.
-    private static func checkRunwaySeam(_ clip: PetWalkClip) {
-        let loop = clip.dragLoop("joi")
+    private static func checkRunwaySeam(_ clip: PetWalkClip, _ character: String = "joi") {
+        let loop = clip.dragLoop(character)
         let side = 88, bytes = side * side * 4
         let rect = CGRect(x: 0, y: 0, width: side, height: side)
         let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
@@ -235,6 +269,12 @@ enum PetWalkProbe {
             previous = next
         }
         let seam = difference(previous, first), median = samples.sorted()[samples.count / 2]
+        if DesktopPetState.isAiPersona(character) || (character == "joi" && clip.walkingPose == "cyber") {
+            // A perfectly still seam can hide a foot reset. Catch empty
+            // holds and internal cuts even when the endpoint pair matches.
+            precondition(seam > median / 4 && samples.allSatisfy { $0 > median / 6 && $0 < 3 * median },
+                         "Hold or cut inside \(clip.clipKey)")
+        }
         precondition(median > 0 && seam < 2 * median, "Runway cut \(clip.clipKey): \(seam) vs median \(median)")
     }
 
@@ -304,11 +344,32 @@ enum PetWalkProbe {
         precondition(MemoryLayout<PetWalkPose>.stride == 48 && MemoryLayout<PetWalkVertex>.stride == 112)
         precondition(puppy(hz: 60) == puppy(hz: 120))
         for hz in [60, 120] {
-            for id in ["pup", "golden", "rocky", "joi", "whale", "tars"] {
+            for id in ["pup", "rocky", "joi", "whale", "tars", "claude", "chatgpt", "gemini", "grok"] {
                 drag(id, pose: DesktopPetState.defaultPose(for: id), hz: hz)
             }
             drag("whale", pose: "chibi", hz: hz)
             resumeDuringOutro(hz: hz)
+        }
+        for pose in ["idle", "chibi"] { checkRunwaySeam(PetWalkClip.load("whale", pose: pose)!, "whale") }
+        var seated = PetPhysicsState()
+        _ = seated.beginDrag(pointer: .zero, origin: .zero, character: "golden", pose: "idle", wakeEnd: 0, reduceMotion: false, now: 0)
+        _ = seated.updateDrag(pointer: .zero, origin: .init(x: 90, y: 40), now: 0.1)
+        precondition(seated.isDragging && !seated.isWalking && !seated.isLifted && seated.walkFrame == nil)
+        _ = seated.endDrag(origin: .zero, size: .zero, character: "golden", now: 0.1)
+        seated.triggerStroll(character: "golden", origin: .zero, size: .zero, now: 1)
+        precondition(seated.isWalking && seated.walkFrame != nil)
+        for id in ["claude", "gemini", "chatgpt", "grok"] {
+            shoeChannels(id)
+            geometry(id, pose: "idle")
+            if let clip = PetWalkClip.load(id) {
+                precondition(clip.frameCount == 72 && clip.fps == 24 && clip.bundled)
+                checkRunwaySeam(clip, id)
+            } else {
+                let bin = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+                let file = bin.appendingPathComponent("../assets/pet/\(id)/walk.webp")
+                precondition(!FileManager.default.fileExists(atPath: file.path), "\(id) walk failed frame validation")
+                resumeAtContact(id)
+            }
         }
         shortRunwayDrag()
         resumeAtContact("tars")

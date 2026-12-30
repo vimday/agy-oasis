@@ -84,7 +84,13 @@ final class PetCanvasView: NSView {
         if !metalInitAttempted {
             metalInitAttempted = true
             if let mr = PetMetalRenderer(onReady: { [weak self] in
-                self?.controller?.renderCurrentFrame()
+                guard let self, let controller = self.controller, controller.canvas === self else { return }
+                controller.renderCurrentFrame()
+                // AVFoundation can finish before the hologram pipeline. A
+                // single draw may still have no buffer, so arm its frame clock.
+                if self.isMetalHologramReady && controller.localClip.isPortraitLoadingOrActive {
+                    controller.reconcileTimers()
+                }
             }) {
                 mr.metalLayer.zPosition = 1
                 layer?.insertSublayer(mr.metalLayer, above: backFXLayer)
@@ -418,7 +424,10 @@ final class PetCanvasView: NSView {
                 let slice = snap.atlasSlice
                 let fit = PetClipFit.framing(slice)
                 let stillSize: Float = ch == "joi" && activePose == "hologram" ? 62 : 64
-                let clipSize: Float = slice?.isRecorded == true ? (ch == "joi" ? 62 : 58) * fit.scale : stillSize
+                let aiRect = DesktopPetState.isAiPersona(ch) && (slice == nil || slice?.isRecorded == true)
+                    ? PetVectorRenderer.aiPortraitRect : nil
+                let cellSize = aiRect.map { Float($0.width) } ?? (slice?.isRecorded == true ? (ch == "joi" ? 62 : 58) : stillSize)
+                let clipSize = cellSize * fit.scale
                 let fallbackImg = slice?.image ?? PetArtCache.image(for: ch, pose: activePose)
                 let fallbackKey = slice?.bundleKey ?? "\(ch)/\(activePose)"
                 liveHitGeometry = PetLiveHitGeometry(
@@ -430,8 +439,8 @@ final class PetCanvasView: NSView {
                     tailAngleRad: 0,
                     tailTipBend: 0,
                     atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
-                    dxNorm: fit.x * clipSize / (64 * fit.scale),
-                    dyNorm: fit.y * clipSize / (64 * fit.scale),
+                    dxNorm: fit.x * cellSize / 64,
+                    dyNorm: (fit.y * cellSize + Float((aiRect?.midY ?? 32) - 32)) / 64,
                     angleRad: 0,
                     scaleX: 1,
                     scaleY: 1,

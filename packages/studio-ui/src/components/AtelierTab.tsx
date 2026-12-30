@@ -1,8 +1,9 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  applySyntaxStyle, generateThemeTokens, getPresetMeta, getThemePreset, PRESET_SEEDS,
+  applySyntaxStyle, generateThemeTokens, getPresetMeta,
   resolvePresetSyntax, resolveSurfaceStyle, type ThemePresetId,
 } from '@agy-oasis/theme-engine';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import { resolvePreviewSeed } from '../host-theme-detect.js';
@@ -13,7 +14,9 @@ import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
 import { AtelierTypographyCard } from './AtelierTypographyCard.js';
 import { resolveLocalizedThemeDescription } from './theme-descriptions.js';
 import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
-import { paletteOf, useAppearanceSession, type Palette } from './AppearanceSession.js';
+import { useAppearanceSession, useRangeCommit } from './AppearanceSession.js';
+import { differs, paletteOf, presetColorPatch, presetPatch, type Palette } from './theme-palette.js';
+export { presetColorPatch, presetPatch } from './theme-palette.js';
 
 interface Props {
   snapshot: StudioSnapshot; onLocalPatch: (patch: Partial<StudioSnapshot>) => void; onStatus: (message: string) => void;
@@ -21,17 +24,7 @@ interface Props {
 }
 
 type ThemePatch = Parameters<StudioTransport['updateTheme']>[0];
-export function presetColorPatch(preset: ThemePresetId): Partial<Palette> {
-  const meta = getThemePreset(preset), seed = PRESET_SEEDS[preset] ?? meta.seed;
-  return {
-    preset, mode: meta.adaptive ? 'auto' : seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
-    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
-    inkWarmth: seed.inkWarmth ?? 0, flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered',
-  };
-}
-export function presetPatch(preset: ThemePresetId): Palette {
-  return { ...(presetColorPatch(preset) as Palette), radiusScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true, glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto', proseAccent: 'balanced', surfaceGrain: false };
-}
+type Edit = 'tune' | 'choose' | 'import';
 
 export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPreset, onRevealed, onLiveTheme, t }: Props) {
   const api = useStudioApi();
@@ -50,7 +43,6 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     if (lastComparing.current !== comparing) compareButton.current?.focus?.({ preventScroll: true });
     lastComparing.current = comparing;
   }, [comparing, busy]);
-  const ranges = useRef<(HTMLInputElement | null)[]>([]);
   const pending = useRef<ThemePatch>({});
   const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
   useLayoutEffect(() => { onLiveTheme?.(busy ? active : null); }, [active, busy, onLiveTheme]);
@@ -59,9 +51,11 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const seed = resolvePreviewSeed(theme, isDark);
   const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
   const previewId = hoveredPreset ?? theme.preset;
+  const previewPalette = previewId === theme.preset ? theme : previewId === comparison?.baseline.preset
+    ? comparison.baseline : { ...theme, ...presetColorPatch(previewId) };
   const previewTokens = useMemo(
     () => previewId === theme.preset ? tokens : previewId === comparison?.baseline.preset ? comparison.tokens :
-      generateThemeTokens(resolvePreviewSeed({ ...theme, ...presetPatch(previewId) }, isDark)),
+      generateThemeTokens(resolvePreviewSeed({ ...theme, ...previewPalette }, isDark)),
     [previewId, theme.preset, theme.radiusScale, theme.circadianWarmth, tokens, isDark, comparison],
   );
   const allPresets = useMemo(() => getPresetMeta(), []);
@@ -88,24 +82,24 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     onRevealed?.();
   }, [revealPreset, filter, presetQuery, onRevealed]);
   const dark = seed.mode === 'dark';
+  // The sliders control the unshifted palette, even when the preview is warmed at night.
+  const editSeed = theme.circadianWarmth ? resolvePreviewSeed({ ...theme, circadianWarmth: false }, isDark) : seed;
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
     ['chroma', 'oasis.atelier.chroma', 0.04, 0.24, 0.001, 3, ''],
     ['lightness', 'oasis.atelier.lightness', dark ? 0.13 : 0.88, dark ? 0.32 : 0.986, 0.001, 3, ''],
     ['contrast', 'oasis.theme.contrast', 0.8, 1.4, 0.01, 2, '×'],
   ] as const;
-  const values = { ...theme, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, contrast: seed.contrast, warmth: seed.warmth, surfaceChroma: seed.surfaceChroma };
+  const values = {
+    hue: editSeed.accentHue, chroma: editSeed.accentChroma, lightness: editSeed.baseL, contrast: editSeed.contrast,
+    warmth: editSeed.warmth, surfaceChroma: editSeed.surfaceChroma, surfaceHue: editSeed.surfaceHue,
+    stepDeltaL: editSeed.stepDeltaL, inkWarmth: editSeed.inkWarmth ?? 0,
+  };
   const defaults = presetPatch(theme.preset);
   const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset), curFlat = curSurface === 'flat';
   const prevNonFlat = useRef<'layered' | 'hairline' | 'framed'>('layered');
   if (curSurface !== 'flat') prevNonFlat.current = curSurface;
-  const modified = sliders.some(([field]) => theme[field] !== defaults[field]) ||
-    (theme.mode ?? defaults.mode) !== defaults.mode || curSurface !== defaults.surfaceStyle ||
-    (theme.warmth ?? defaults.warmth) !== defaults.warmth || (theme.surfaceChroma ?? defaults.surfaceChroma) !== defaults.surfaceChroma ||
-    (theme.radiusScale ?? 1.0) !== 1.0 || Boolean(theme.circadianWarmth) || Boolean(theme.compactLayout) || theme.userBubbleTint === false ||
-    (theme.glassMaterial ?? 'liquid') !== 'liquid' || (theme.ambientWash ?? 'subtle') !== 'subtle' ||
-    (theme.syntaxStyle ?? 'preset') !== 'preset' || (theme.composerFocusStyle ?? 'auto') !== 'auto' ||
-    (theme.proseAccent ?? 'balanced') !== 'balanced' || Boolean(theme.surfaceGrain);
+  const modified = differs(paletteOf(theme), defaults);
   const publish = (patch: Partial<ThemeParams>) => {
     if (queue.disposed) return;
     const next = { ...queue.latest, ...patch };
@@ -113,7 +107,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     onLocalPatch({ theme: next });
   };
 
-  const flush = (action?: 'tune' | 'choose' | 'undo', tuning?: ThemePatch) => {
+  const flush = (action?: Edit | 'undo', tuning?: ThemePatch) => {
     const patch = pending.current;
     if (!Object.keys(patch).length) return;
     pending.current = {};
@@ -124,7 +118,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
         throw new Error(t('oasis.atelier.themeUpdateFailed'));
       }
       publish(patch);
-      if (action === 'choose' || action === 'tune') {
+      if (action === 'import' && !queue.disposed) onStatus(t('oasis.theme.importedCode'));
+      if (action && action !== 'undo') {
         setUndo(paletteOf(before));
         if (comparison) setComparison(null);
       }
@@ -136,15 +131,9 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
       setDraft(Object.assign({}, ...queue.drafts));
     });
   };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useLayoutEffect(() => {
-    const controls = ranges.current.slice();
-    const commit = () => flushRef.current('tune');
-    controls.forEach((el) => el?.addEventListener('change', commit));
-    return () => { controls.forEach((el) => el?.removeEventListener('change', commit)); commit(); };
-  }, []);
-  const change = (patch: ThemePatch, action?: 'tune' | 'choose' | 'undo') => {
+  const commit = () => flush('tune');
+  const range = useRangeCommit(commit);
+  const change = (patch: ThemePatch, action?: Edit | 'undo') => {
     const tuning = pending.current;
     queue.drafts.delete(tuning);
     pending.current = { ...tuning, ...patch };
@@ -153,20 +142,15 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     if (action !== 'tune') flush(action, tuning);
   };
   const applying = comparing && busy;
-  const rebaseSeedIfFlipped = (patch: Partial<Palette> & { editorialHeadings?: boolean }): Partial<Palette> & { editorialHeadings?: boolean } => {
-    if (!('lightness' in patch) || (seed.mode === 'dark') === (theme.lightness < 0.5)) return patch;
-    return { hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth: seed.inkWarmth ?? 0, contrast: seed.contrast, ...patch };
-  };
-  const updateColors = (patch: Partial<Palette> & { editorialHeadings?: boolean }, action: 'tune' | 'choose') => {
-    const resolved = rebaseSeedIfFlipped(patch);
+  const updateColors = (patch: Partial<Palette>, action: Edit) => {
+    const rebase = dark !== (theme.lightness < 0.5) && !patch.preset && Object.keys(patch).some(k => Object.hasOwn(values, k));
+    const resolved = rebase ? { ...values, ...patch } : patch;
     if (!comparison) return change(resolved, action);
     if (!applying) {
-      const { editorialHeadings: _eh, ...pal } = resolved;
-      setComparison({ ...comparison, candidate: { ...comparison.candidate, ...pal } });
+      setComparison({ ...comparison, candidate: { ...comparison.candidate, ...resolved } });
     }
   };
-  const canApply = comparison && !busy && (Object.keys(comparison.candidate) as (keyof Palette)[])
-    .some((key) => comparison.candidate[key] !== comparison.baseline[key]);
+  const canApply = comparison && !busy && differs(comparison.candidate, comparison.baseline);
   const beginComparison = () => {
     if (busy || comparison) return;
     const baseline = paletteOf(active);
@@ -179,20 +163,18 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     compareButton.current?.scrollIntoView?.({ block: 'nearest' });
   });
   const cancelComparison = () => { setHoveredPreset(null); setComparison(null); };
-  const previewSurface = previewId === theme.preset ? curSurface : previewId === comparison?.baseline.preset ? resolveSurfaceStyle(comparison.baseline.surfaceStyle, comparison.baseline.flatBorderless, comparison.baseline.preset) : (getThemePreset(previewId).flat ? 'flat' : 'layered');
-  const previewFlat = previewSurface === 'flat';
-  const previewSyntax = useMemo(() => {
-    const raw = resolvePresetSyntax(previewId, previewTokens.mode === 'dark', previewTokens.syntax);
-    return applySyntaxStyle(raw, theme.syntaxStyle, previewTokens.surfaces.s1, previewTokens.inks.foreground, previewTokens.inks.mutedForeground, previewTokens.accent.primary, previewTokens.mode === 'dark');
-  }, [previewId, previewTokens, theme.syntaxStyle]);
-  const preview = {
-    tokens: previewTokens, syntax: previewSyntax,
-    description: resolveLocalizedThemeDescription(previewId, snapshot.language, snapshot.hostAppearance?.lang),
-    glassMaterial: theme.glassMaterial, surfaceStyle: previewSurface, composerFocusStyle: theme.composerFocusStyle,
-    ambientWash: theme.ambientWash, userBubbleTint: theme.userBubbleTint, italicComments: theme.italicComments,
-    proseAccent: theme.proseAccent, surfaceGrain: theme.surfaceGrain, editorialHeadings: active.editorialHeadings, bodyFontFamily: active.fontFamily, workedLabel: (snapshot.language || snapshot.hostAppearance?.lang || '').toLowerCase().startsWith('zh') ? '已思考 18s ›' : 'Worked for 18s ›',
-    perimeterRing: snapshot.sensory?.perimeterRing, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat,
+  const previewFor = (palette: Palette | ThemeParams, colors: typeof tokens) => {
+    const id = palette.preset, dark = colors.mode === 'dark';
+    const raw = resolvePresetSyntax(id, dark, colors.syntax);
+    const syntax = applySyntaxStyle(raw, palette.syntaxStyle, colors.surfaces.s1, colors.inks.foreground, colors.inks.mutedForeground, colors.accent.primary, dark);
+    return {
+      ...palette, tokens: colors, syntax, command: id, name: t(`oasis.theme.${id}`),
+      surfaceStyle: resolveSurfaceStyle(palette.surfaceStyle, palette.flatBorderless, id),
+      bodyFontFamily: active.fontFamily, italicComments: active.italicComments, perimeterRing: snapshot.sensory?.perimeterRing,
+      zh: resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null).startsWith('zh'),
+    };
   };
+  const preview = previewFor(previewPalette, previewTokens);
   const schoolKeys = { flagship: 'oasis.theme.groupFlagship', light: 'oasis.theme.groupLight', flatDark: 'oasis.theme.groupFlatDark', classicDark: 'oasis.theme.groupClassicDark' } as const;
 
   return (
@@ -227,8 +209,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           <div class="oasis-theme-choices">
             {comparison ? (
               <div class="oasis-comparison" role="group" aria-label={t('oasis.theme.compare')} aria-busy={busy}>
-                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens} flat={Boolean(comparison.baseline.flatBorderless)} surfaceStyle={resolveSurfaceStyle(comparison.baseline.surfaceStyle, comparison.baseline.flatBorderless, comparison.baseline.preset)}
-                  command={comparison.baseline.preset} name={t(`oasis.theme.${comparison.baseline.preset}`)} />
+                <ThemePreview compact {...previewFor(comparison.baseline, comparison.tokens)} title={t('oasis.theme.baseline')} />
                 <ThemePreview compact {...preview} title={t('oasis.recap.preview')} />
                 <div class="oasis-compare-actions">
                   <button type="button" ref={compareButton} class="oasis-btn sm ghost" disabled={busy} onClick={cancelComparison}>{t('oasis.action.cancel')}</button>
@@ -239,7 +220,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 </div>
               </div>
             ) : (
-              <ThemePreview {...preview} title={t('oasis.theme.previewTitle')} controls={
+              <ThemePreview {...preview} description={resolveLocalizedThemeDescription(previewId, snapshot.language, snapshot.hostAppearance?.lang)}
+                title={t('oasis.theme.previewTitle')} controls={
                 <button type="button" ref={compareButton} class="oasis-compare-start" disabled={busy}
                   title={t('oasis.theme.compareHint')} aria-description={t('oasis.theme.compareHint')} onClick={beginComparison}>
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
@@ -318,21 +300,26 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
               {sliders.map(([field, label, min, max, step, digits, suffix], index) => (
                 <label class="oasis-slider" key={field}>
                   <span>{t(label)}</span>
-                  <input type="range" ref={(el) => { ranges.current[index] = el; }}
+                  <input type="range" {...range(index)}
                     aria-valuetext={values[field].toFixed(digits) + suffix}
                     class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : 'oasis-contrast-range'}
-                    min={min} max={max} step={step} value={values[field]} disabled={applying} onBlur={() => flush('tune')}
+                    min={min} max={max} step={step} value={values[field]} disabled={applying}
                     onInput={(e) => updateColors({ [field]: Number(e.currentTarget.value) }, 'tune')} />
                   <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>
                 </label>
               ))}
             </div>
-            <AtelierCraftDrawer theme={values} tokens={tokens} applying={applying} onUpdate={updateColors} onStatus={onStatus} t={t} />
+            <AtelierCraftDrawer theme={theme} values={values} onCommit={commit} tokens={tokens} applying={applying} onUpdate={updateColors} onStatus={onStatus} t={t} />
           </div>
         </div>
       </section>
-      <AtelierTypographyCard theme={active} tokens={previewTokens} proseAccent={theme.proseAccent} isDark={previewTokens.mode === 'dark'} syntax={previewSyntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
-        onChange={(patch) => change(patch)} onStatus={onStatus} t={t} />
+      <AtelierTypographyCard theme={theme} tokens={previewTokens} proseAccent={theme.proseAccent} isDark={previewTokens.mode === 'dark'} syntax={preview.syntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+        onChange={(patch) => {
+          if (!comparison || patch.editorialHeadings === undefined) return change(patch);
+          const { editorialHeadings, ...local } = patch;
+          updateColors({ editorialHeadings }, 'choose');
+          if (Object.keys(local).length) change(local);
+        }} onStatus={onStatus} t={t} />
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
         const open = e.currentTarget.open;
         setEditor((prev) => prev.open === open ? prev : { ...prev, open });

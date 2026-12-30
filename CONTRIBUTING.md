@@ -18,6 +18,8 @@ npm run preview:studio    # Build offline interactive dist/studio-preview.html
 npm run typecheck         # Full monorepo tsc --noEmit (strict, 0 any)
 npm run check:hygiene     # Enforce LOC ceilings, bundle budgets, AGENTS.md cap, and 0 C heap symbols
 npm test                  # Run the full automated test suite (including built-bundle VM smoke)
+# Optional browser check after building. Set CHROME_BIN if Chrome is installed elsewhere.
+AGY_OASIS_BROWSER_SMOKE=1 node --test tests/studio-browser-layout.test.mjs
 npm run validate:dist     # Strictly validate dist/plugin via `agy plugin validate --strict`
 ```
 

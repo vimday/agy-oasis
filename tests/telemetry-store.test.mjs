@@ -646,6 +646,101 @@ describe('Suite 3: @agy-oasis/store & @agy-oasis/telemetry', () => {
   });
 
   describe('App + CLI Dual Aggregation & Deduplication', () => {
+    it('respects real times and IDs while keeping distinct generations separate when timing is absent', () => {
+      const row = { modelName: 'm', executionId: 'exec', inputTokens: 42, stepIndices: [4], index: 0 };
+      const inferredDates = {};
+      const extract = (generations, fallbackTimestampMs, times = new Map()) => telemetry.extractRequestEvents(
+        { generations, times, checkpointRequests: [] }, 'cid', { inferredDates, fallbackTimestampMs });
+      const original = extract([row], 100)[0];
+      assert.deepEqual(extract([row], 200)[0], original);
+      const actual = extract([row], 300, new Map([[4, { createdMs: 12 }]]))[0];
+      assert.equal(actual.timestampMs, 12);
+      assert.equal(actual.id, original.id);
+      const updated = extract([{ ...row, executionId: 'other' }], 400)[0];
+      assert.equal(updated.timestampMs, 400);
+      assert.notEqual(updated.id, original.id);
+      assert.equal(extract([{ ...row, requestId: 'real-request' }], 500)[0].id, 'real-request');
+      const anonymous = { modelName: 'm', stepIndices: [] };
+      const pair = extract([anonymous, anonymous], 600);
+      assert.notEqual(pair[0].id, pair[1].id);
+      assert.equal(extract([row], 700, new Map([[4, { createdMs: 99 }]]))[0].id, 'app:cid:exec:0:99:m');
+    });
+
+    it('keeps untimed generations stable through repeated scans, upgrade, restart and pruning', t => {
+      const home = makeTempDir('oasis-undated-');
+      const app = path.join(home, 'app'), cid = 'conv-undated-1';
+      const file = path.join(app, 'conversations', cid + '.db');
+      const env = { HOME: home, USERPROFILE: home, AGY_APP_HOME: app, AGY_CLI_HOME: path.join(home, 'cli') };
+      let now = 1_760_000_000_000;
+      t.mock.method(Date, 'now', () => now);
+      const db = new store.OasisDb({ memory: true, retentionDays: 30 });
+      t.after(() => { db.close(); rmTempDir(home); });
+      const raw = populateSyntheticConversationDb(file, { requestId: '', inputTokens: 100 });
+      raw.exec('DELETE FROM steps; INSERT INTO gen_metadata SELECT 1, data FROM gen_metadata WHERE idx=0');
+      raw.close();
+      const clock = new telemetry.FocusChronometer({ db });
+      const decoded = telemetry.readConversationDatabaseFile(file, { force: true });
+      const read = () => telemetry.extractRequestEvents(decoded, cid, { fallbackTimestampMs: now });
+      const [first, second] = read();
+      assert.notEqual(first.id, second.id);
+      const legacy = 'app:' + cid + ':exec-1:0:' + now + ':' + first.model;
+      db.upsertRequestEvents([{ ...first, id: legacy }]);
+      assert.equal(clock.seedFromDatabase(), 1);
+      const scan = () => {
+        fs.utimesSync(file, new Date(now), new Date(now));
+        const collector = new telemetry.TelemetryAggregator({ db, env, scanProcesses: false, includeCli: false, includeAcp: false });
+        return collector.scanIncremental({ force: true });
+      };
+      for (let i = 0; i < 3; i++) {
+        now += 100_000;
+        assert.equal(read()[0].id, first.id);
+        assert.equal(scan().eventsPersisted, 2);
+        assert.equal(clock.seedFromDatabase(), i === 0 ? 1 : 0);
+        assert.deepEqual(db.queryRequestEvents().map(e => e.id), [legacy, second.id]);
+        assert.equal(db.listFocusDaily()[0].inputTokens, 200);
+      }
+      now += 31 * 86_400_000;
+      db.pruneRetention();
+      assert.equal(scan().eventsPersisted, 0);
+      assert.equal(clock.seedFromDatabase(), 0);
+      assert.equal(db.listFocusDaily()[0].turns, 2);
+    });
+
+    it('allows a one-day file scan grace but never reimports expired requests on CLI or daemon rescans', async (t) => {
+      const day = 86_400_000;
+      const timestamp = 1_730_000_000_000; // Synthetic first step.
+      let now = timestamp + 30 * day;
+      t.mock.method(Date, 'now', () => now);
+      const home = makeTempDir('oasis-scan-retention-');
+      const app = path.join(home, 'app');
+      const file = path.join(app, 'conversations', 'conv-retention-1.db');
+      const env = { HOME: home, USERPROFILE: home, AGY_APP_HOME: app, AGY_CLI_HOME: path.join(home, 'cli'),
+        AGY_OASIS_HOME: path.join(home, 'oasis'), PLUGIN_DATA: path.join(home, 'plugin') };
+      const { openCliContext, syncTelemetryAndFocus } = await loadWorkspaceModule('cli', 'cli-context');
+      const ctx = openCliContext(env);
+      t.after(() => { ctx.db.close(); rmTempDir(home); });
+      populateSyntheticConversationDb(file, { requestId: 'retain-at-boundary' }).close();
+      const stamp = new Date(timestamp - day / 2);
+      fs.utimesSync(file, stamp, stamp);
+      syncTelemetryAndFocus(ctx);
+      assert.equal(ctx.db.queryRequestEvents()[0].id, 'retain-at-boundary');
+      const journal = ctx.db.listFocusDaily();
+      assert.equal(journal[0].turns, 1);
+      now++;
+      ctx.db.pruneRetention();
+      const collector = new telemetry.TelemetryAggregator({ db: ctx.db, env });
+      for (const source of [collector, ctx.aggregator]) {
+        const stats = source.scanIncremental({ force: true });
+        assert.equal(stats.databasesReparsed, 1);
+        assert.equal(stats.eventsPersisted, 0);
+        assert.equal(ctx.chronometer.seedFromDatabase(), 0);
+        assert.deepEqual(ctx.db.listFocusDaily(), journal);
+      }
+      const standalone = new telemetry.TelemetryAggregator({ env, retentionDays: 30 });
+      assert.equal(standalone.scanIncremental().eventsPersisted, 0);
+      assert.equal(standalone.scanIncremental({ force: true, nowMs: now + day }).databasesInspected, 0);
+    });
+
     it('aggregates Antigravity App and agy CLI DBs into oasis.db, deduplicates symlinks, and skips unchanged DBs on rescan', () => {
       const tmp = makeTempDir('oasis-dual-agg-');
       const appDir = path.join(tmp, 'antigravity');

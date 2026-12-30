@@ -197,6 +197,8 @@ export function exportUsageToSharedFolder(options: {
 export function importUsageFromSharedFolder(options: {
   syncDir: string;
   excludeDeviceId?: string;
+  /** Local storage can have a shorter lifetime than an existing shared envelope. */
+  startMs?: number;
   now?: number;
   home?: string;
   env?: NodeJS.ProcessEnv;
@@ -224,7 +226,7 @@ export function importUsageFromSharedFolder(options: {
       let count = 0;
       for (const item of Array.isArray(parsed.records) ? parsed.records.slice(0, USAGE_SYNC_MAX_REQUESTS) : []) {
         const clean = redactUsageRecord(item, now);
-        if (!clean) continue;
+        if (!clean || clean.timestampMs < (options.startMs ?? 0) || clean.id.startsWith('sync:')) continue;
         const dedupeKey = `${parsed.deviceId}:${clean.id}`;
         if (!merged.has(dedupeKey)) {
           merged.set(dedupeKey, clean);

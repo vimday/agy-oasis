@@ -1,7 +1,7 @@
 import { computeFocusStreakDays, formatDateKey } from './focus-calendar.js';
 import type { FocusJournalStats, TelemetryConfig, TerrariumTier } from '@agy-oasis/protocol';
 import { creditActivity, focusHour } from './focus-activity.js';
-import type { FocusRequest, OasisDb, StoredFocusDaily, StoredRequestEvent } from '@agy-oasis/store';
+import { tokenCount, type FocusRequest, type OasisDb, type StoredFocusDaily, type StoredRequestEvent } from '@agy-oasis/store';
 
 const SEED_CURSOR_KEY = 'focus_seed_cursor_v1';
 const SEED_OVERLAP_MS = 60_000;
@@ -207,9 +207,9 @@ export class FocusChronometer {
         prevTs = ts;
         maxTs = Math.max(ts, maxTs);
         for (const bucket of [day, focusHour(day, d)]) {
-          bucket.inputTokens += Math.max(0, e.inputTokens | 0);
-          bucket.cacheTokens += Math.max(0, e.cacheReadTokens | 0);
-          bucket.outputTokens += Math.max(0, e.outputTokens | 0);
+          bucket.inputTokens += tokenCount(e.inputTokens);
+          bucket.cacheTokens += tokenCount(e.cacheReadTokens);
+          bucket.outputTokens += tokenCount(e.outputTokens);
           bucket.turns += 1;
         }
       }

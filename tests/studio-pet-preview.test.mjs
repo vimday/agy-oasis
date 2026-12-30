@@ -297,14 +297,9 @@ test('broken portrait loads and canvas drawImage faults recover cleanly without 
   assert.equal(mood(), 'idle');
 });
 
-test('a greeting stays with its drawing, and changing mood cancels it without replaying', async t => {
-  const { greetingArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
-  const art = { greet: 'normal', greet_chibi: 'tiny' };
-  assert.equal(greetingArt('whale', 'chibi', art), 'tiny');
-  assert.equal(greetingArt('whale', 'chibi', { greet: 'wrong' }), undefined);
-  assert.equal(greetingArt('joi', 'coat', art), 'normal');
-  for (const pose of ['working', 'sleep', 'hologram', 'rain']) assert.equal(greetingArt('joi', pose, art), undefined);
-  const saved = new Map(['Image', 'requestAnimationFrame', 'cancelAnimationFrame'].map(k => [k, globalThis[k]]));
+async function greetingFixture(t) {
+  const saved = new Map(['window', 'Image', 'requestAnimationFrame', 'cancelAnimationFrame'].map(k => [k, globalThis[k]]));
+  globalThis.window = {};
   const originalContext = TestElement.prototype.getContext;
   const pending = new Map(), frames = [];
   let index = 0;
@@ -327,12 +322,28 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
     for (const fn of callbacks) fn(ms);
     await new Promise(setImmediate);
   };
-  const { snapshot, render, byClass, pet, choose } = await fixture(t);
+  const view = await fixture(t);
+  view.byClass('runway').dataset = {};
+  document.createElementNS = (_, tag) => Object.assign(new TestElement(tag), { dataset: {} });
   t.after(async () => {
     await step(8000);
     TestElement.prototype.getContext = originalContext;
     for (const [k, value] of saved) if (value === undefined) delete globalThis[k]; else globalThis[k] = value;
   });
+  return { ...view, frames, step };
+}
+
+test('a greeting stays with its drawing, and changing mood cancels it without replaying', async t => {
+  const { greetingArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  const art = { greet: 'normal', greet_chibi: 'tiny' };
+  assert.equal(greetingArt('whale', 'chibi', art), 'tiny');
+  assert.equal(greetingArt('whale', 'chibi', { greet: 'wrong' }), undefined);
+  assert.equal(greetingArt('joi', 'coat', art), 'normal');
+  for (const pose of ['working', 'sleep', 'hologram', 'rain']) assert.equal(greetingArt('joi', pose, art), undefined);
+  for (const pose of ['rain', 'noir', 'sync']) {
+    assert.equal(greetingArt('joi', pose, { ...art, ['greet_' + pose]: pose }), pose);
+  }
+  const { snapshot, render, byClass, pet, choose, step, frames } = await greetingFixture(t);
   const poses = { ...snapshot.desktopPetPoses.pup, greet: 'data:image/webp;base64,' + original('pup', 'greet').toString('base64') };
   render({ desktopPetPoses: { pup: poses } });
   await pet().fire('click', { detail: 1 });
@@ -347,6 +358,51 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
   assert.ok(!byClass('greet'));
   await step(5000);
   assert.equal(frames.length, 72);
+});
+
+test('AI greetings keep their frame across re-taps and ordinary updates, and yield to urgent signals', async t => {
+  const { greetingArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  const greet = 'data:image/webp;base64,' + original('pup', 'greet').toString('base64');
+  const actors = {};
+  for (const id of ['claude', 'gemini', 'chatgpt', 'grok']) {
+    const idle = original(id, 'idle');
+    actors[id] = { idle: 'data:image/webp;base64,' + idle.toString('base64'), greet };
+    const tokens = { idle: createHash('sha256').update(idle).digest('hex').slice(0, 12) + '.w' };
+    assert.equal(greetingArt(id, 'idle', actors[id]), greet);
+    assert.equal(greetingArt(id, 'idle', { greet: '/asset' }, tokens), '/asset');
+    assert.equal(greetingArt(id, 'idle', actors[id], { idle: 'other' }), undefined);
+    assert.equal(greetingArt(id, 'idle', tokens), undefined);
+    for (const pose of ['working', 'sleep']) assert.equal(greetingArt(id, pose, actors[id]), undefined);
+  }
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 50_000 });
+  const { snapshot, render, byClass, pet, step, frames, mood } = await greetingFixture(t);
+  render({ desktopPet: { ...snapshot.desktopPet, character: 'claude' }, desktopPetPoses: actors, desktopPetMood: 'idle' });
+  await byClass('follow').fire('click', {});
+  await pet().fire('click', { detail: 1 });
+  await step(0);
+  assert.equal(byClass('greet')?.getAttribute('data-phase'), 'playing');
+  render({ desktopPetMood: 'working' });
+  t.mock.timers.tick(900);
+  await step(900);
+  assert.equal(mood(), 'idle');
+  await pet().fire('click', { detail: 1 });
+  render({ desktopPetMood: 'reading' });
+  t.mock.timers.tick(1300);
+  await step(2200);
+  assert.deepEqual(frames, [0, 21, 52]);
+  t.mock.timers.tick(800);
+  await step(3000);
+  assert.equal(mood(), 'reading');
+  assert.ok(!byClass('greet'));
+  render({ desktopPet: { ...snapshot.desktopPet, character: 'gemini' }, desktopPetMood: 'idle' });
+  await step(3100);
+  await pet().fire('click', { detail: 1 });
+  await step(3200);
+  assert.ok(byClass('greet'));
+  render({ desktopPetMood: 'error' });
+  await step(3300);
+  assert.equal(mood(), 'error');
+  assert.ok(!byClass('greet'));
 });
 
 test('switching companions crossfades smoothly through usePortraitFade while respecting reduced motion', async t => {

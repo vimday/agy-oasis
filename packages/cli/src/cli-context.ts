@@ -3,7 +3,7 @@ import {
   type HookSourceProduct, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
   isAudioSuppressed, type ServerInfo, type TelemetryConfig,
 } from '@agy-oasis/protocol';
-import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import { OasisDb, PackManager, RulesEngine, SettingsStore, TELEMETRY_RETENTION_DAYS } from '@agy-oasis/store';
 import {
   FocusChronometer, hasExpiredResetWindow, OfficialQuotaService, TelemetryAggregator,
 } from '@agy-oasis/telemetry';
@@ -29,7 +29,7 @@ export function localDateKey(date = new Date()): string {
 // Settings commands should neither ingest hook events nor initialize telemetry.
 export function openSettingsContext(env: Env) {
   const paths = getOasisPaths(env, 'cli');
-  const db = new OasisDb({ dbPath: paths.dbPath });
+  const db = new OasisDb({ dbPath: paths.dbPath, retentionDays: TELEMETRY_RETENTION_DAYS });
   const settings = new SettingsStore({ db, configPath: paths.configPath });
   return { paths, db, settings };
 }

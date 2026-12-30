@@ -155,7 +155,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.35.0"
+assert probe["version"] == "2.36.0"
 assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
@@ -189,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.35.0"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.36.0"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"
@@ -263,8 +263,8 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
     r_relay_huge = send_cmd({"id": "relay-huge-3c", "cmd": "relay", "visible": False, "ctxPct": 1e30})
     assert r_relay_huge == {"cmd": "relay", "id": "relay-huge-3c", "ok": True, "visible": False}, r_relay_huge
 
-    # Verify all 6 companions + bondLevel + humorPct + all play event kinds cleanly handle hidden state
-    for idx, ch in enumerate(["pup", "golden", "whale", "rocky", "joi", "tars"]):
+    # Verify all 10 built-in companions + bondLevel + humorPct + all play event kinds cleanly handle hidden state
+    for idx, ch in enumerate(["pup", "golden", "whale", "rocky", "joi", "tars", "claude", "gemini", "chatgpt", "grok"]):
         r_ch = send_cmd({
             "id": f"pet-char-{idx}",
             "cmd": "pet.update",
@@ -289,7 +289,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
 
     # Opt-in live GUI panel smoke test (AGY_OASIS_PET_GUI_SMOKE=1) on interactive macOS desktop
     if os.environ.get("AGY_OASIS_PET_GUI_SMOKE") == "1":
-        for ch in ["pup", "golden", "whale", "rocky", "joi", "tars"]:
+        for ch in ["pup", "golden", "whale", "rocky", "joi", "tars", "claude", "gemini", "chatgpt", "grok"]:
             r_vis = send_cmd({
                 "id": f"gui-vis-{ch}",
                 "cmd": "pet.update",

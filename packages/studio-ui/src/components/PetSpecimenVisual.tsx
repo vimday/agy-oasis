@@ -6,7 +6,7 @@ import {
   type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { StudioPetSpriteSheet } from '../types.js';
+import { lookSector, visibleCells, type PreviewSheet } from './pet-atlas-preview.js';
 import type { PetFxParticle } from './pet-living-fx.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 import { stageVariant, type StageMotionInput } from './pet-stage-motion.js';
@@ -18,8 +18,10 @@ const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = {
 };
 const TARS_GAUGE_STEPS = [0, 60, 75, 90, 100] as const;
 
-function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteSheet; frozen: boolean; onBroken: (url: string) => void }) {
+function SpriteSheetLayer({ sheet: source, frozen, onBroken }: { sheet: PreviewSheet; frozen: boolean; onBroken: (url: string) => void }) {
   const root = useRef<HTMLSpanElement>(null), front = useRef<HTMLSpanElement>(null), back = useRef<HTMLSpanElement>(null);
+  const [coverage, setCoverage] = useState<{ url: string; has: ReturnType<typeof visibleCells> }>();
+  const [sector, setSector] = useState<number>();
   const [reduced, setReduced] = useState(() =>
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   useEffect(() => {
@@ -30,13 +32,27 @@ function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteS
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
   useEffect(() => {
-    if (typeof Image === 'undefined' || !sheet.url) return;
+    if (typeof Image === 'undefined' || !source.url) return;
     let alive = true;
     const probe = new Image();
-    probe.onerror = () => { if (alive) onBroken(sheet.url); };
-    probe.src = sheet.url;
-    return () => { alive = false; probe.onerror = null; };
-  }, [sheet.url, onBroken]);
+    probe.onerror = () => { if (alive) onBroken(source.url); };
+    if (source.optionalRows && !frozen) probe.onload = () => {
+      if (alive) setCoverage({ url: source.url, has: visibleCells(probe, source) });
+    };
+    probe.src = source.url;
+    return () => { alive = false; probe.onerror = probe.onload = null; };
+  }, [source.url, source.cols, source.rows, source.frameWidth, source.frameHeight, source.optionalRows, frozen, onBroken]);
+  const has = coverage?.url === source.url ? coverage.has : undefined;
+  const pointer = !frozen && !reduced && source.pointer && has?.(9, 0, 8) && has(10, 0, 8) ? source.pointer : undefined;
+  useLayoutEffect(() => {
+    if (!pointer) { setSector(undefined); return; }
+    pointer.onMove = () => setSector(previous => lookSector(pointer, previous));
+    pointer.onMove();
+    return () => { pointer.onMove = undefined; };
+  }, [pointer, source.url]);
+  const sheet = pointer && sector != null
+    ? { ...source, row: 9 + Math.floor(sector / 8), startCol: sector % 8, frames: 1, flipX: false }
+    : source.reviewFallback && !has?.(source.row, source.startCol ?? 0, source.frames) ? source.reviewFallback : source;
   const { cols, rows, row, frames, fps, loop } = sheet;
   const start = sheet.startCol ?? 0;
   const blend = sheet.blendMode === 'crossfade' && frames > 1 && !reduced && !frozen;
@@ -95,7 +111,7 @@ function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteS
     backgroundPosition: position(start),
   } as const;
   return (
-    <span ref={root} class="oasis-pet-sheet" data-blend={sheet.blendMode} data-frame={start} aria-hidden="true"
+    <span ref={root} class="oasis-pet-sheet" data-blend={sheet.blendMode} data-row={row} data-frame={start} aria-hidden="true"
       style={{
         isolation: 'isolate', margin: 'auto', transform: sheet.flipX ? 'scaleX(-1)' : undefined,
         width: `${100 * Math.min(1, aspect)}%`, height: `${100 * Math.min(1, 1 / aspect)}%`,
@@ -112,7 +128,7 @@ export interface PetSpecimenVisualProps {
   isDark: boolean;
   size: number;
   artUri?: string;
-  spriteSheet?: StudioPetSpriteSheet | null;
+  spriteSheet?: PreviewSheet | null;
   blinkArtUri?: string;
   showBlink?: boolean;
   talkArtUri?: string;

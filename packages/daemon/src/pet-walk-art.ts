@@ -2,7 +2,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuiltinDesktopPetCharacter } from '@agy-oasis/protocol';
 import { detectImageHeader, resolveConfinedPath } from '@agy-oasis/store';
-import { companionTake } from '@agy-oasis/sensory-engine';
+import { companionTake, isAiCompanionId } from '@agy-oasis/sensory-engine';
 import type { PetArtEntry } from './pet-assets.js';
 
 type ReadImage = (path: string, maxBytes: number, rootDir: string) => PetArtEntry | null;
@@ -100,7 +100,9 @@ export function loadPetWalkSheet(
         if (!asset || asset.ext !== ext) continue;
         const info = detectImageHeader(asset.buffer);
         if (!info) continue;
-        const { cols, rows } = companionTake(id, info.width, info.height, variant || undefined)
+        const fit = companionTake(id, info.width, info.height, variant || undefined);
+        if (!fit && isAiCompanionId(id)) continue;
+        const { cols, rows } = fit
           ?? (id === 'pup' ? { cols: 4, rows: 3 } : id === 'golden' || id === 'whale' ? { cols: 9, rows: 8 } : { cols: 6, rows: 6 });
         if (info.width % cols) continue;
         const cell = info.width / cols;

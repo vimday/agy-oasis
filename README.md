@@ -5,11 +5,11 @@
 **A calm, high-craft sensory workspace, telemetry cockpit & power suite for Antigravity Desktop and `agy` CLI.**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.35.0-1B5DAF?style=flat-square" alt="Release v2.35.0" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.36.0-1B5DAF?style=flat-square" alt="Release v2.36.0" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/themes-42%20OKLCH%20%2B%2028%20Native-2B3648?style=flat-square" alt="42 OKLCH Themes" />
   <img src="https://img.shields.io/badge/companions-10%20Built--In%20%2B%20Open%20Import-10A37F?style=flat-square" alt="10 Companions" />
-  <img src="https://img.shields.io/badge/tests-764%20passing-10A37F?style=flat-square" alt="764 tests passing" />
+  <img src="https://img.shields.io/badge/tests-808%20passing-10A37F?style=flat-square" alt="808 tests passing" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-334155?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -107,8 +107,8 @@ Configure **4-way surface materials** (`Layered` / `Hairline` / `Framed` / `Flat
 Powered by a native **macOS Metal 3.0 articulated skeleton engine** (`120 Hz` ProMotion interactive / `0.0%` CPU when occluded or sleeping) and **WebGL 2.5D Studio rigs**, Oasis includes **6 calibrated Classic companions**, **4 original AI Personas**, and full **Confirmo / Codex** community pack import.
 
 - **6 Classic Companions**: **Maltese (`pup`)** & **Golden (`golden`)** *(Moonlab ink + 72-frame walks & wake clips)* · **Blue Whale (`whale`)** *(DeepSeek community icon + grounded coding pose & 2-layer tail)* · **Rocky (`rocky`)** *(canon 5-leg tridactyl Eridian + Jazz Hands)* · **Joi (`joi`)** *(7 outfits + interactive Metal 3.0 Cinema Hologram)* · **TARS (`tars`)** *(2+2 crutch-stride + 360° Miller's Planet Pinwheel Roll)*.
-- **4 Original AI Personas**: **Claude-chan (`claude`)** · **Gemini Twin-Star (`gemini`)** · **ChatGPT White Dragon (`chatgpt`)** · **Grok Midnight (`grok`)** — each with **6 grounded poses** (`idle`, `working`, `waiting`, `happy`, `error`, `sleep`), calibrated `rig.png` Metal `mode == 6` breathing/hair sway, symmetric biped walking, and data-driven bilingual `companion.json` quips.
-- **Open Community Ecosystem**: Drag-and-drop any **Confirmo (`8×7`)** or **ChatGPT/Codex (`8×9` / `8×11`)** PNG, WebP, ZIP, or folder right into Studio (or run `agy-oasis pet import <path>`) with automatic `#FF00FF` chromakey + de-spill and full Oasis Haptics, Edge Peek, and Hook telemetry sync.
+- **4 Original AI Personas**: **Claude-chan (`claude`)** · **Gemini Twin-Star (`gemini`)** · **ChatGPT White Dragon (`chatgpt`)** · **Grok Midnight (`grok`)** — each with **6 grounded poses** (`idle`, `working`, `waiting`, `happy`, `error`, `sleep`), calibrated **72-frame 24 fps `walk.webp` & `greet.webp`** animation sheets, Metal `mode == 6` breathing/hair sway, and data-driven bilingual `companion.json` quips.
+- **Open Community Ecosystem**: Drag-and-drop any **Confirmo (`8×7`)** or **ChatGPT/Codex (`8×9` / `8×11` with 16-sector gaze tracking)** PNG, WebP, ZIP, or folder right into Studio (or run `agy-oasis pet import <path>`) with automatic `#FF00FF` chromakey + de-spill, custom `idle` + `walk` overrides, and full Oasis Haptics, Edge Peek, and Hook telemetry sync.
 - **Tactile & Context-Aware**: Force Touch haptics, zero-permission **Window-Edge Perching**, **Smart Presence** auto-peek, **Multi-Agent Orbital Satellites** (`1–4` clickable dots), SQLite-persisted **Bond `Lv.1..5`** & TARS Humor, optional glass **Market Ticker**, and Antigravity-synced bilingual context quips (`en` / `zh-CN` / `zh-TW`).
 
 ![All 10 built-in Oasis desktop companions: 6 Classics and 4 Original AI Personas (Claude-chan, Gemini Twin-Star, ChatGPT Dragon, Grok Midnight)](./docs/assets/oasis-companions-gallery.png)
@@ -126,10 +126,10 @@ Powered by a native **macOS Metal 3.0 articulated skeleton engine** (`120 Hz` Pr
 | Classic | `rocky` | **Rocky** | Canon 5-leg 3-claw Eridian, Xenonite & EVA skins, 24 fps 5-leg walk & *Fist My Bump* |
 | Classic | `joi` | **Joi** | 7 outfits, Metal 3.0 Cinema Hologram (`idle`/`talk` zero-copy HEVC), hand guides |
 | Classic | `tars` | **TARS** | 4-slab titanium monolith, 2+2 Crutch-Stride, 360° Pinwheel Roll, 5 humor tiers |
-| AI Persona | `claude` | **Claude-chan** | Terracotta scholar + pixel Clawd crab · 6 grounded poses · bilingual `companion.json` |
-| AI Persona | `gemini` | **Gemini Twin-Star** | Heterochromia star-cat aurora · 6 grounded poses · bilingual `companion.json` |
-| AI Persona | `chatgpt` | **ChatGPT Dragon** | Silver-haired emerald dragon senpai · 6 grounded poses · bilingual `companion.json` |
-| AI Persona | `grok` | **Grok Midnight** | Cyber-goth twin-tails + red panda · 6 grounded poses · bilingual `companion.json` |
+| AI Persona | `claude` | **Claude-chan** | Terracotta scholar + pixel Clawd crab · 6 poses + 72-frame walk & greet · `companion.json` |
+| AI Persona | `gemini` | **Gemini Twin-Star** | Heterochromia star-cat aurora · 6 poses + 72-frame walk & greet · `companion.json` |
+| AI Persona | `chatgpt` | **ChatGPT Dragon** | Silver-haired emerald dragon senpai · 6 poses + 72-frame walk & greet · `companion.json` |
+| AI Persona | `grok` | **Grok Midnight** | Cyber-goth twin-tails + red panda · 6 poses + 72-frame walk & greet · `companion.json` |
 
 - **Gestures**: Tap head/body for 24 fps greeting · Tap paws for high-five · Hold `380 ms` + slide to cuddle/rub · Drag body to walk smoothly across screen · `Option`-click (`⌥`) or **Quick Play → Walk** for continuous looping walk · Click task pill to inspect active sessions (waiting prompts pinned first).
 - **Hologram Joi (`--style auto` / `--style hologram`)**: Automatically surfaces once for ~24 s after 2.5 s of Waiting or ~12 s after 45 s of Idle (suppressed in Zen/Sleep/Error/Reduce Motion); tap to speak with audio, hover for 2.5D parallax, scroll for Emanator phase glitch, or attach your own local MP4/MOV clips via **Studio → Choose local video** or macOS **Joi Local Video** (stored locally only in `$AGY_OASIS_HOME/pet-local/joi.path`).
@@ -142,11 +142,15 @@ Powered by a native **macOS Metal 3.0 articulated skeleton engine** (`120 Hz` Pr
 ## 3 · Telemetry Cockpit & 20 Borderless Stages
 
 ### Mission Control, Exact Backend Model IDs, Burn-Rate ETA & Local Focus Cards
-Monitor every Antigravity App, `agy` CLI, ACP, Subagent, and External Worker session in a 3-lane **Mission Board** (`Needs Attention` · `Running` · `Recent Done`), inspect **exact backend model IDs** (`↳ gemini-4-neon`, A/B canary variants like `↳ gemini-4-neon-control`, requested slugs, and enum tags) with automatic **backend routing-shift detection**, **5-Bay KPI & TTFT P50/P90 percentiles**, **3-curve sparklines**, and a lightweight **30-day auto-pruned** SQLite index cache; track 5h & 7d quotas with **live burn-rate ETA**, surface `/compact` & `branch-session` hints proactively with **Cache & Context Advisor**, pin live **Indices / Crypto / US / HK (`0700.HK`) / China A-share (`600519.SH`)** tickers, and export privacy-safe `1600 × 840` local **Focus Cards**.
+The workspace groups Antigravity App, `agy` CLI, ACP, subagent and external worker sessions into Needs Attention, Running and Recent Done. Check time remaining against the 5-hour and 7-day quotas, review cache and context advice, pin market tickers or export a local `1600 × 840` Focus Card.
+
+Usage groups requests by **response model ID and numeric enum**. Selecting `gemini-4-neon` filters the totals, trends, request list and exports to that exact row (select again to clear), while typed searches still allow partial matches. Canary/experiment variants (e.g. `gemini-4-neon-control`) highlight with an amber **Variant** pill, missing response IDs appear as "Unconfirmed", and any display model routed across multiple backend IDs or enums raises an explicit **Backend Routing Shift** banner listing the conflicting IDs.
+
+Request details use a rolling 30-day window. Run `agy-oasis usage --days 15 --compare` to compare two consecutive 15-day periods. Longer comparisons show the current totals with an explanation of the history limit.
 
 ![Oasis Full Workspace Overview showing Quota Burn-Rate ETA rings, Multi-Agent Mission Lanes, Market Pulse, Focus Terrarium, and Sessions](./docs/assets/oasis-overview.png)
 
-![Oasis Usage Telemetry Cockpit showing the 5-Bay KPI & TTFT P50/P90 Deck, Exact Backend Models matrix with canary routing-shift detection, 3-Curve sparklines, and expanded Token/Latency waterfall](./docs/assets/oasis-usage.png)
+![Oasis Usage Telemetry Cockpit showing the 5-Bay KPI & TTFT P50/P90 Deck, backend model IDs and response counts, 3-Curve sparklines, and expanded Token/Latency waterfall](./docs/assets/oasis-usage.png)
 
 ### 20 Borderless Interactive Composer Stages + 10-Piece Felt Piano
 Floating organically above your prompt card with **zero rectangular frames (`0 roundRect`, `0 clip`)**, responding live to keystrokes and streaming speed, then settling smoothly to `0 FPS` at rest.
@@ -194,12 +198,12 @@ Antigravity App / agy CLI
   └── Shadow-DOM Stage UI (OasisMotionClock · Lazy Studio SPA & WebGL · 0% Idle CPU · Auto-Suspend Audio)
 ```
 
-| Engineering Gate | Verified Baseline (`v2.35.0`) |
+| Engineering Gate | Verified Baseline (`v2.36.0`) |
 | :--- | :--- |
-| **TypeScript Strictness** | **542** TS/TSX modules · **0 `any`** · `tsc --noEmit` 0 errors · every file **≤ 350 LOC** |
-| **Native macOS & C11 Probes** | **35** Swift modules (max `1,112 / 1,200 LOC`) · C hook **0 heap symbols** (`1.3 ms` median spawn) |
-| **Browser Bundle Purity** | Zero Zod · Zero `eval` / `innerHTML` · `stage-ui.js 924 / 1280 KB` · `studio-ui.js 956 / 960 KB` |
-| **Automated Verification** | **769 passing tests** (incl. built-bundle VM smoke) across 4 CI matrices (`macOS`, `Windows`, `Ubuntu Node 22 & 22.14`) + strict plugin validation (`0` findings on both `agy-oasis` and `agy-oasis-themes`) |
+| **TypeScript Strictness** | **545** TS/TSX modules · **0 `any`** · `tsc --noEmit` 0 errors · every file **≤ 350 LOC** |
+| **Native macOS & C11 Probes** | **35** Swift modules (max `1,112 / 1,200 LOC`) · C hook **0 heap symbols** (`1.5 ms` median spawn) |
+| **Browser Bundle Purity** | Zero Zod · Zero `eval` / `innerHTML` · `stage-ui.js 925 / 1280 KB` · `studio-ui.js 957 / 960 KB` |
+| **Automated Verification** | **808 passing tests** (incl. native Swift probes & built-bundle VM smoke) across 4 CI matrices (`macOS`, `Windows`, `Ubuntu Node 22 & 22.14`) + strict plugin validation (`0` findings on both `agy-oasis` and `agy-oasis-themes`) |
 | **Privacy & Host Safety** | Never patches `app.asar` or `~/.gemini/config/config.json` · strictly local `~/.gemini/oasis/` (`0o600`/`0o700`) · WebDAV, AI Assist & remote workers off by default · see [SECURITY.md](./SECURITY.md) |
 
 ---
@@ -259,7 +263,7 @@ npm run typecheck          # Full monorepo TypeScript strict check (0 any)
 npm run build:native       # Build universal native C11 hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ & dist/marketplace-themes/ (--strict)
 npm run check:hygiene      # Enforce <=350 TS LOC, <=1200 Swift LOC & bundle budgets
-npm test                   # Run all 769 automated tests (incl. built-bundle VM smoke)
+npm test                   # Run all 808 automated tests (incl. Swift probes & built-bundle VM smoke)
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html (--full-motion optional)
 ```

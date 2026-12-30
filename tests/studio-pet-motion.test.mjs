@@ -14,6 +14,7 @@ const { createStageWalk, fitStageWalk, walkTo, stepStageWalk, patrolStage, start
 const { walkSheet, sheetPainter, validCells } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-sheet');
 const { footLift } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-gait');
 const ids = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
+const aiIds = ['chatgpt', 'claude', 'grok', 'gemini'];
 const variants = ['cyber', 'rain', 'noir', 'sync', 'billboard', 'error', 'chibi'];
 
 function portrait(id, pose = id === 'joi' ? 'coat' : 'idle') {
@@ -166,7 +167,7 @@ test('the connected portrait mesh is identical at rest and never folds during ge
   const { JOINTS, buildStageMesh, stageTransforms } =
     await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
   const stride = JOINTS + 2;
-  for (const [id, variant] of [...ids.map(id => [id]), ...variants.map(v => [v === 'chibi' ? 'whale' : 'joi', v])]) {
+  for (const [id, variant] of [...[...ids, ...aiIds].map(id => [id]), ...variants.map(v => [v === 'chibi' ? 'whale' : 'joi', v])]) {
     const rest = initialStageMotion();
     const transform = state => stageTransforms(id, state, undefined, false, variant);
     assert.ok(transform(rest).every(value => value === 0), id + ' has a displaced rest pose');
@@ -232,6 +233,38 @@ test('the connected portrait mesh is identical at rest and never folds during ge
         max = Math.max(max, ratio);
       }
       assert.ok(min > 0.55 && max < 1.4, (variant ?? id) + ' mesh area range ' + min + ' – ' + max);
+    }
+  }
+});
+
+test('the two painted shoes remain on independent joints at mid-stride', async () => {
+  const { JOINTS, buildStageMesh, stageTransforms } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
+  // Opaque x spans at y=582 from the bundled artwork. Deliberately external
+  // to the rig so an accidental shared axis fails even if the mesh stays flat.
+  for (const [id, left, right] of [
+    ['chatgpt', [239, 268], [280, 309]], ['claude', [280, 309], [318, 348]],
+    ['gemini', [288, 320], [368, 400]], ['grok', [269, 306], [371, 409]],
+  ]) {
+    const { vertices } = buildStageMesh(id);
+    const walk = createStageWalk(id);
+    assert.ok(Math.abs(320 + walk.footCenter * 640 / walk.size - (left[0] + left[1] + right[0] + right[1]) / 4) < 1);
+    for (const side of [0, 1]) {
+      const matrix = stageTransforms(id, { ...initialStageMotion(), pace: 1, step: (0.5 + side) * Math.PI });
+      const counts = [0, 0];
+      for (let v = 0; v < vertices.length; v += JOINTS + 2) {
+        const x = vertices[v], y = vertices[v + 1];
+        if (y !== 584) continue;
+        const foot = x >= left[0] && x <= left[1] ? 0 : x >= right[0] && x <= right[1] ? 1 : -1;
+        if (foot === -1) continue;
+        counts[foot]++;
+        let dy = 0;
+        for (let j = 0; j < JOINTS; j++) {
+          const k = j * 6;
+          dy += vertices[v + 2 + j] * (matrix[k + 3] * x + matrix[k + 4] * y + matrix[k + 5]);
+        }
+        assert.ok(foot === side ? dy < -17 : Math.abs(dy) < 0.01, id + ' shoe ' + foot + ' drifted by ' + dy);
+      }
+      assert.ok(Math.min(...counts) >= 3, id + ' samples both boot interiors');
     }
   }
 });
@@ -310,6 +343,35 @@ test('sheet walkers never synthesize a walk without a valid sheet, and TARS neve
   assert.equal(createStageWalk('tars', undefined, { id: 'tars' }).sheet, undefined);
 });
 
+test('AI walks use the matching portrait only and fall back to the original front gait without a calibrated sheet', async () => {
+  const { poseWalkArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  for (const id of aiIds) {
+    for (const stamp of [
+      data => createHash('sha256').update(data).digest('hex').slice(0, 12) + '.w',
+      data => 'data:image/webp;base64,' + data.toString('base64'),
+    ]) {
+      for (const pose of ['idle', 'working', 'waiting', 'happy', 'error', 'sleep']) {
+        const art = { walk: id + '.walk', idle: stamp(portrait(id)), [pose]: stamp(portrait(id, pose)) };
+        assert.equal(poseWalkArt(id, pose, art), pose === 'sleep' ? undefined : art.walk, id + '/' + pose);
+        assert.equal(poseWalkArt(id, pose, art, { ...art, idle: 'replacement.w' }), undefined);
+        assert.equal(poseWalkArt(id, pose, art, { ...art, [pose]: 'replacement.w' }), undefined);
+      }
+    }
+    const customArt = { idle: 'replacement.w', working: 'replacement-work.w', walk: 'deadbeef0001.w' };
+    assert.equal(poseWalkArt(id, 'idle', customArt), 'deadbeef0001.w', id + ' custom idle + custom walk');
+    assert.equal(poseWalkArt(id, 'working', customArt), undefined, id + ' custom working still blocks bundled/idle walk');
+    for (const [naturalWidth, naturalHeight] of [[2304, 2304], [2880, 2560], [3168, 2815]]) {
+      const bad = walkSheet(id, { naturalWidth, naturalHeight });
+      assert.equal(bad, undefined);
+      assert.ok(createStageWalk(id, 'idle', bad).front);
+    }
+    const sheet = walkSheet(id, { naturalWidth: 3168, naturalHeight: 2816 });
+    const walk = createStageWalk(id, 'idle', sheet);
+    assert.ok(walk.sheet && walk.forward && !walk.front);
+    assert.deepEqual([sheet.cell, sheet.frames, sheet.fps, sheet.fit.scale], [352, 72, 24, 1.125]);
+  }
+});
+
 test('every decoded walk frame needs visible content and a transparent background', () => {
   const sheet = walkSheet('pup', { naturalWidth: 96, naturalHeight: 72 });
   const pixels = new Uint8ClampedArray(96 * 72 * 4);
@@ -331,6 +393,7 @@ test('calibrated walking takes play every authored frame at 24 fps on both 60 an
   for (const [id, pose, frames, cell] of [
     ['pup', 'walk', 72, 320], ['golden', 'walk', 72, 320], ['whale', 'walk', 72, 320],
     ['whale', 'walk_chibi', 72, 320], ['rocky', 'walk', 72, 320],
+    ...aiIds.map(id => [id, 'walk', 72, 352]),
     ['joi', 'walk', 72, 352], ['joi', 'walk_cyber', 72, 352], ['joi', 'walk_billboard', 72, 352],
   ]) {
     const { width, height } = detectImageHeader(portrait(id, pose));
@@ -353,6 +416,20 @@ test('calibrated walking takes play every authored frame at 24 fps on both 60 an
       assert.deepEqual(seen, Array.from({ length: frames }, (_, i) => i), id + ' at ' + hz + ' Hz');
       if (w.forward) assert.equal(w.moving, false);
       else assert.ok(Math.abs(w.offset - w.cycle) < 1e-7);
+    }
+  }
+});
+
+test('a tiny AI portrait drag settles directly, without starting a full three-second walk', () => {
+  for (const id of aiIds) {
+    const sheet = walkSheet(id, { naturalWidth: 3168, naturalHeight: 2816 });
+    for (const hz of [60, 120]) {
+      const w = createStageWalk(id, 'idle', sheet);
+      guideStageWalk(w, 2);
+      for (let n = 0; n < hz / 10; n++) stepStageWalk(w, 1 / hz);
+      releaseStageWalk(w);
+      for (let n = 0; n < hz / 4; n++) stepStageWalk(w, 1 / hz);
+      assert.ok(!w.dragging && !w.moving && w.elapsed === 0, id);
     }
   }
 });
@@ -442,7 +519,7 @@ test('whale and TARS lift alternating supports without a jump at either contact'
 
 test('drag loops the middle strides and releases through the last frame at 60 and 120 Hz', async () => {
   const { detectImageHeader } = await loadWorkspaceModule('store');
-  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi']) {
+  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', ...aiIds]) {
     const { width, height } = detectImageHeader(portrait(id, 'walk'));
     const sheet = walkSheet(id, { naturalWidth: width, naturalHeight: height });
     const { loopStart, loopEnd } = sheet.fit;
@@ -450,7 +527,7 @@ test('drag loops the middle strides and releases through the last frame at 60 an
     if (id === 'joi') assert.deepEqual([loopStart, loopEnd], [4, 65]);
     if (id === 'pup') assert.deepEqual([loopStart, loopEnd], [14, 38]);
     if (id === 'golden') assert.deepEqual([loopStart, loopEnd], [22, 44]);
-    if (id === 'whale') assert.deepEqual([loopStart, loopEnd], [19, 59]);
+    if (id === 'whale') assert.deepEqual([loopStart, loopEnd], [2, 70]);
     if (id === 'rocky') assert.deepEqual([loopStart, loopEnd], [18, 54]);
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, id === 'joi' ? 'rain' : undefined, sheet);
@@ -492,11 +569,11 @@ test('drag loops the middle strides and releases through the last frame at 60 an
 });
 
 test('front-facing rigs keep alternating contacts during a drag and settle before resuming', () => {
-  for (const [id, pose] of [['whale', 'idle'], ['whale', 'chibi'], ['tars', 'idle']]) {
+  for (const [id, pose] of [['whale', 'idle'], ['whale', 'chibi'], ['tars', 'idle'], ...aiIds.map(id => [id, 'idle'])]) {
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, pose);
       let previous = 0, previousContact = [0, 0];
-      for (let tick = 0; tick < hz * 10; tick++) {
+      for (let tick = 0; tick < hz * 30; tick++) {
         if (!(tick % 5)) guideStageWalk(w, 82);
         stepStageWalk(w, 1 / hz);
         assert.ok(w.moving && !w.offset && !w.facing);
@@ -507,7 +584,7 @@ test('front-facing rigs keep alternating contacts during a drag and settle befor
         assert.ok(contact.every((value, i) => Math.abs(value - previousContact[i]) < 1));
         previousContact = contact;
       }
-      assert.ok(w.phase > 20 * Math.PI);
+      assert.ok(w.phase > 60 * Math.PI);
       for (let i = 0; i < hz; i++) stepStageWalk(w, 1 / hz);
       assert.ok(!w.moving && w.dragging && !w.weight && !stageHop(w), 'held still, feet down');
       guideStageWalk(w, 99);
@@ -525,6 +602,21 @@ test('front-facing rigs keep alternating contacts during a drag and settle befor
   const seated = createStageWalk('golden');
   guideStageWalk(seated, 60);
   assert.ok(!seated.canWalk && !seated.dragging && !seated.moving);
+});
+
+test('seated Golden stays put during a drag but explicit strolls and replacement takes remain playable', () => {
+  const sheet = walkSheet('golden', { naturalWidth: 2880, naturalHeight: 2560 });
+  const art = portrait('golden', 'walk');
+  for (const token of [createHash('sha256').update(art).digest('hex').slice(0, 12) + '.w', 'data:image/webp;base64,' + art.toString('base64')]) {
+    const w = createStageWalk('golden', 'idle', sheet, token);
+    guideStageWalk(w, 100);
+    assert.ok(w.canWalk && !w.dragging && !w.moving);
+    patrolStage(w);
+    assert.ok(w.moving && !w.dragging);
+  }
+  const replacement = createStageWalk('golden', 'idle', sheet, 'custom.w');
+  guideStageWalk(replacement, 60);
+  assert.ok(replacement.moving && replacement.dragging);
 });
 
 test('Rocky does not flicker on a vertical drag and brakes at the last location', () => {
@@ -772,7 +864,7 @@ test('Joi borrows only the original coat recording and preserves dedicated takes
 });
 
 test('Joi releases before toe-off and never mirrors or restarts her recording on a short drag', () => {
-  for (const [pose, start, end] of [['coat', 4, 65], ['cyber', 5, 68], ['billboard', 4, 69]]) {
+  for (const [pose, start, end] of [['coat', 4, 65], ['cyber', 29, 59], ['billboard', 4, 69]]) {
     const sheet = walkSheet('joi', { naturalWidth: 3168, naturalHeight: 2816 }, pose);
     assert.deepEqual([sheet.fit.loopStart, sheet.fit.loopEnd], [start, end]);
     for (const hz of [60, 120]) {
@@ -927,5 +1019,43 @@ test('v2.13.0 continuous walk loops indefinitely until stopped, routes non-chibi
       maxThighWeight = Math.max(maxThighWeight, mesh.vertices[i + 8], mesh.vertices[i + 9]);
     }
     assert.equal(maxThighWeight, 0, `Joi ${variant} must keep dress/thighs strictly warp-free`);
+  }
+});
+
+test('Joi drag uses the approved recording and returns to dedicated strolls without a mid-take swap', async () => {
+  const { prefersCoatForDrag } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-motion');
+  for (const pose of ['cyber', 'billboard']) {
+    const keys = [pose, 'walk_' + pose, 'coat', 'walk'];
+    for (const stamp of [
+      art => createHash('sha256').update(art).digest('hex').slice(0, 12) + '.w',
+      art => 'data:image/webp;base64,' + art.toString('base64'),
+    ]) {
+      const tokens = Object.fromEntries(keys.map(key => [key, stamp(portrait('joi', key))]));
+      assert.equal(prefersCoatForDrag(pose, tokens), pose === 'billboard');
+      for (const key of keys) assert.equal(prefersCoatForDrag(pose, { ...tokens, [key]: 'custom.w' }), false);
+    }
+    const image = () => ({ naturalWidth: 3168, naturalHeight: 2816 });
+    const own = walkSheet('joi', image(), pose), coat = walkSheet('joi', image(), 'coat');
+    const w = createStageWalk('joi', pose, own);
+    if (pose === 'billboard') w.dragSheet = coat;
+    const active = w.dragSheet ?? own;
+    for (let i = 0; i < 1800; i++) {
+      if (i % 6 === 0) guideStageWalk(w, 0);
+      stepStageWalk(w, 1 / 60);
+      assert.equal(w.sheet, active);
+      assert.ok(w.moving && w.elapsed < active.fit.loopEnd / 24);
+    }
+    releaseStageWalk(w);
+    for (let i = 0; i < 190; i++) stepStageWalk(w, 1 / 60);
+    assert.equal(w.moving, false);
+    startContinuousWalk(w);
+    assert.equal(w.sheet, own);
+    guideStageWalk(w, 0);
+    assert.equal(w.sheet, own, 'an already playing stroll keeps its take');
+    const draws = [];
+    const paint = sheetPainter({ dataset: {}, getContext: () => ({ clearRect() {}, drawImage: img => draws.push(img) }) }, own);
+    paint(0); paint(0, coat.image); paint(0, coat.image); paint(0);
+    assert.deepEqual(draws, [own.image, coat.image, own.image]);
+    assert.equal(draws[1], coat.image);
   }
 });

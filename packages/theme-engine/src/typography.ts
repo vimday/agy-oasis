@@ -246,7 +246,7 @@ const KEYWORD_ITALIC_SEL =
   ':is(.hljs-keyword,.hljs-selector-tag,.hljs-attr,.cm-keyword,.tok-keyword,[data-oasis-syn="keyword"],.token.keyword,.token.attr-name,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
 // Only the verified label, never a disclosure's contents or its neighbors.
 const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"]${NO_SVG}`;
-const THOUGHT_CURSIVE_INNER_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"] :is(span,strong,b,em,i)${NO_SVG}`;
+const THOUGHT_CURSIVE_INNER_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"] :is(span,strong,b,em,i)${NO_SVG}:not([data-language]):not([class*="font-mono"]):not([data-testid*="diff"]):not(:is(pre,code,kbd,samp,[data-language],[class*="font-mono"],[data-testid*="diff"]) *)`;
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
@@ -296,7 +296,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl};opacity:.78}`);
     rules.push(`${rootSel} ${THOUGHT_CURSIVE_INNER_SEL}{${italicDecl}}`);
     // Host hydration can temporarily nest code under an old status label.
-    rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp){font-family:var(--oasis-mono)!important;font-style:normal!important}`);
+    rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp,[data-language],[class*="font-mono"],[data-testid*="diff"]){font-family:var(--oasis-mono)!important;font-style:normal!important}`);
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {

@@ -809,7 +809,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             isPoke: pokeDuration > 0 && now < pokeStartedAt + pokeDuration,
             isSleeping: effectiveMoodNow(now) == "sleep",
             hasCameo: fxState.activeCameoPose(now: now) != nil,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            proximity: atlasProximity(now)
         )
 
         if burstUntil > 0 && now >= burstUntil {
@@ -884,6 +885,17 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         return nextPose
     }
 
+    func atlasProximity(_ now: CFAbsoluteTime) -> SIMD2<Double>? {
+        guard isProximityTracked || isHovered, state.character.hasPrefix("custom:"),
+              state.mood == "idle", !state.zenMode, !screenAsleep, lastProximityMoveAt >= presentation.wakeStart,
+              !isAutoSleeping, !presentation.waking(now), !presentation.greetingActive(now),
+              !isDraggingPanel, !physicsState.isDragging, !physicsState.isFlinging,
+              !physicsState.isCatchingTreat(now: now),
+              !longPressActive, !touch.isHighFive(now), !trickState.isActive(now: now),
+              !speechEngine.isActive(now: now), now >= burstUntil else { return nil }
+        return SIMD2(fxState.hoverX, fxState.hoverY)
+    }
+
     func renderCurrentFrame() {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible, let canvas else { return }
         // A cancelled chase never emits chaseEnded. Style, sleep, Zen and
@@ -925,7 +937,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
                 isPoke: pokeProgress > 0,
                 isSleeping: effectiveMoodNow(now) == "sleep",
                 hasCameo: fxState.activeCameoPose(now: now) != nil,
-                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                reduceMotion: reduced,
+                proximity: atlasProximity(now)
             )
         let greeting = presentation.greetingFrame(now, pose: poseKey, allowed: !reduced && mood == "idle"
             && !isDraggingPanel && !physicsState.isWalking && !longPressActive && !touch.isHighFive(now)

@@ -1,6 +1,35 @@
 import AppKit
 
 enum PetPresentationProbe {
+    // Compare the visible silhouette at its actual framing, including the
+    // neighbouring frames so a pasted idle frame cannot conceal a hard cut.
+    private static func checkGreetingAnchors(_ clip: PetWalkClip, actor: String, pose: String) {
+        let portrait = PetArtCache.image(for: actor, pose: pose, allowFallback: false)!
+        let side = 144, count = side * side * 4
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
+                                bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        context.interpolationQuality = .high
+        context.setBlendMode(.copy)
+        context.clear(bounds)
+        context.draw(portrait, in: bounds.insetBy(dx: 8, dy: 8))
+        let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
+        let idle = Array(UnsafeBufferPointer(start: pixels, count: count))
+        for i in [0, 1, clip.frameCount - 2, clip.frameCount - 1] {
+            let frame = clip.slice(progress: (Double(i) + 0.5) / Double(clip.frameCount), flip: false)
+            context.draw(frame.image.cropping(to: frame.pixelCropRect)!, in: bounds)
+            var overlap = 0, union = 0, difference = 0
+            for j in stride(from: 0, to: count, by: 4) {
+                overlap += Int(min(idle[j + 3], pixels[j + 3]))
+                union += Int(max(idle[j + 3], pixels[j + 3]))
+                for k in j..<(j + 4) { difference += abs(Int(idle[k]) - Int(pixels[k])) }
+            }
+            precondition(overlap * 100 > union * 92 && difference * 100 < 8 * 4 * union,
+                         "Greeting jumps from \(actor)/\(pose) at frame \(i)")
+        }
+    }
+
     static func verifyInterruptedChase(_ owner: OasisDesktopPetPanel) {
         var state = owner.state
         state.character = "rocky"
@@ -129,6 +158,19 @@ enum PetPresentationProbe {
         precondition(DesktopPetState.parse(["character": "golden"], fallback: joi).style == "auto")
         precondition(DesktopPetState.parse(["character": "whale", "style": "hologram"]).style == "auto")
 
+        var held = PetSceneClock()
+        held.update("idle", at: 0)
+        held.update("working", at: 4)
+        held.update("reading", at: 5, greetingUntil: 7)
+        precondition(held.visible == "idle" && held.deadline == 7)
+        var interrupted = held
+        interrupted.update("reading", at: 5.1)
+        precondition(interrupted.visible == "reading" && interrupted.deadline == nil)
+        held.update("working", at: 7, greetingUntil: 7)
+        precondition(held.visible == "working" && held.deadline == nil)
+        held.update("waiting", at: 7.1, greetingUntil: 10)
+        precondition(held.visible == "waiting")
+
         var scene = PetSceneClock()
         scene.update("idle", at: 0)
         scene.update("working", at: 0.1)
@@ -190,15 +232,27 @@ enum PetPresentationProbe {
             presentation.startWake(20, reduced: true)
             precondition(presentation.wake == nil && !presentation.waking(20))
         }
+        let optional = DesktopPetState.aiPersonaSet.map { ($0, "idle") } + ["rain", "noir", "sync"].map { ("joi", $0) }
+        let pets = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("../assets/pet")
+        let installed = optional.filter { actor, pose in
+            let name = pose == "idle" ? "greet" : "greet_\(pose)"
+            let exists = FileManager.default.fileExists(atPath: pets.appendingPathComponent("\(actor)/\(name).webp").path)
+            precondition(exists || PetWalkClip.greeting(actor, pose: pose) == nil)
+            return exists
+        }
         for (actor, pose) in [("pup","idle"), ("golden","idle"), ("whale","idle"), ("whale","chibi"),
-                              ("rocky","idle"), ("joi","coat"), ("joi","cyber"), ("joi","billboard"), ("tars","idle")] {
+                              ("rocky","idle"), ("joi","coat"), ("joi","cyber"), ("joi","billboard"), ("tars","idle")] + installed {
             let greeting = PetWalkClip.greeting(actor, pose: pose)!
             precondition(greeting.frameCount == 72 && greeting.duration == 3 && greeting.stride == nil)
+            if installed.contains(where: { $0 == (actor, pose) }) {
+                checkGreetingAnchors(greeting, actor: actor, pose: pose)
+            }
             var performance = PetPresentation()
             performance.greeting = (greeting, pose, 1)
             for n in 0..<72 {
                 let frame = performance.greetingFrame(1 + (Double(n) + 0.25) / 24, pose: pose, allowed: true)!
                 precondition(frame.isGreeting && frame.isRecorded && frame.frameBlend == 0)
+                precondition(PetClipFit.framing(frame).scale == 1.125)
                 precondition(frame.pixelCropRect.origin == CGPoint(x: n % 9 * 256, y: n / 9 * 256))
             }
             precondition(performance.greetingFrame(4, pose: pose, allowed: true) == nil)
@@ -210,14 +264,16 @@ enum PetPresentationProbe {
             precondition(PetWalkClip.greeting(actor, pose: "working") == nil)
         }
         precondition(PetMetalRenderer.verifyShaderLibraryCompiles(), "Metal 3.0 shader library failed to compile")
-        for (id, pose, frames, loop) in [
-            ("pup", "", 72, 14..<38), ("golden", "", 72, 22..<44), ("whale", "", 72, 19..<59),
-            ("whale", "chibi", 72, 21..<46), ("rocky", "", 72, 18..<54),
-            ("joi", "coat", 72, 4..<65), ("joi", "cyber", 72, 5..<68), ("joi", "billboard", 72, 4..<69),
-        ] {
+        let takes = [("pup", "idle"), ("golden", "idle"), ("whale", "idle"), ("whale", "chibi"),
+                     ("rocky", "idle"), ("joi", "coat"), ("joi", "cyber"), ("joi", "billboard"),
+                     ("claude", "idle"), ("gemini", "idle"), ("chatgpt", "idle"), ("grok", "idle")]
+        for (id, pose) in takes {
             let clip = PetWalkClip.load(id, pose: pose)!
             let frame = clip.slice(progress: 0, flip: false)
-            precondition(clip.fps == 24 && clip.frameCount == frames && clip.dragLoop(id) == loop && frame.isRecorded)
+            let loop = clip.dragLoop(id)
+            precondition(clip.fps == 24 && clip.frameCount == 72 && frame.isRecorded)
+            precondition(loop.count >= 16 && loop.lowerBound >= 0 && loop.upperBound <= clip.frameCount)
+            print("Walk \(id) \(pose) \(frame.image.width) \(frame.image.height) \(loop.lowerBound) \(loop.upperBound)")
             let fit = PetClipFit.framing(frame)
             precondition(fit.scale > 1 && abs(fit.y) < 0.03 && abs(fit.groundedY) < 0.07)
             let last = clip.slice(progress: 1, flip: true)

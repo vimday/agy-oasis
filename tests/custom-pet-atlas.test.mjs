@@ -295,6 +295,26 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
     assert.equal(store.listCustomPetManifests(root).length, 2);
   });
 
+  it('requires every Codex gaze direction and ignores empty review strips', t => {
+    const root = makeTempDir('oasis-codex-rows-');
+    t.after(() => rmTempDir(root));
+    const png = makeGridPng(8, 11, 24, 24, { bg: [0, 0, 0, 0] });
+    const { width, height, rgba } = store.decodePngRgba(png);
+    const read = name => store.importCustomPetFromBuffers(root, {
+      filename: name + '.png', atlasBuffer: store.encodePngRgba(width, height, rgba),
+    }, { format: 'codex8x11' }).manifest.states;
+    const valid = read('complete');
+    assert.deepEqual([valid.review.frames, valid.look1.frames, valid.look2.frames], [8, 8, 8]);
+    for (let y = 8 * 24; y < 9 * 24; y++) rgba.fill(0, (y * width + 72) * 4, (y * width + 96) * 4);
+    const gap = read('review-gap');
+    assert.ok(!gap.review && gap.look1 && gap.look2, 'a missing middle cell invalidates only its own strip');
+    rgba.fill(0, 8 * 24 * width * 4, 9 * 24 * width * 4);
+    for (let y = 9 * 24; y < 10 * 24; y++) rgba.fill(0, (y * width + 72) * 4, (y * width + 96) * 4);
+    const missing = read('missing');
+    assert.ok(!missing.review && !missing.look1 && !missing.look2);
+    assert.equal(missing.working.frames, 8);
+  });
+
   it('imports Codex 8x9 folder & 8x11 ZIP archives and rejects symlinks, traversal & built-in collisions', (t) => {
     const tmp = makeTempDir('oasis-codex-');
     t.after(() => rmTempDir(tmp));

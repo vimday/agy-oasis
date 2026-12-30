@@ -58,6 +58,7 @@ export function formatCurrency(
   usdValue: number | null | undefined,
   currency: CurrencyCode | string = 'USD',
   fxRates?: Record<string, number> | null,
+  compact = false,
 ): string {
   if (usdValue == null || !Number.isFinite(Number(usdValue))) return '-';
   const code = CURRENCY_META[currency] ? currency : 'USD';
@@ -67,6 +68,12 @@ export function formatCurrency(
   const amt = Number(usdValue) * rate;
   const abs = Math.abs(amt);
   const sign = amt < 0 ? '-' : '';
+  if (compact && abs >= 1000) {
+    // Truncate so a partially priced lower bound can never round up.
+    const unit = Math.min(4, Math.floor(Math.log10(abs) / 3));
+    const short = Math.floor(abs / 10 ** (3 * unit - 2)) / 100;
+    return sign + meta.symbol + short + ' KMBT'[unit];
+  }
   if (meta.decimals === 0) {
     if (abs === 0) return `${meta.symbol}0`;
     if (abs >= 1) return `${sign}${meta.symbol}${Math.round(abs).toLocaleString('en-US')}`;

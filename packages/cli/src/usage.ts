@@ -1,4 +1,5 @@
 import { sceneHelp } from './scene-guide.js';
+import { TELEMETRY_RETENTION_DAYS } from '@agy-oasis/store';
 import { generateCompletion, type CompletionShell } from './completion.js';
 import {
   AmbientSoundscapeSchema, DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
@@ -39,7 +40,7 @@ const commands: Record<string, Command> = {
     synopsis: '[--today | --days N] [--source ID] [--by model|source] [--compare] [--json]',
     details: [
       'Default window is the last 7 × 24 hours. --today starts at local midnight.',
-      '--days caps the window at 3650 days.',
+      `Requests are retained for ${TELEMETRY_RETENTION_DAYS} days. For comparisons use --days ${Math.floor(TELEMETRY_RETENTION_DAYS / 2)} or less.`,
       `--source filters one recorded source (${DataSourceKindSchema.options.join(', ')}).`,
       '--by ranks groups by estimated cost, then by token count.',
       '--compare shows the preceding window. For --today it ends at the same',

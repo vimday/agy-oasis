@@ -37,6 +37,7 @@ struct PetSceneClock {
     private(set) var deadline: Double?
     private(set) var sleepAfter = 0.0
     private var shownAt = 0.0
+    private var settledAt = 0.0
     private var busySince: Double?
 
     private func busy(_ mood: String) -> Bool { mood == "working" || mood == "reading" }
@@ -59,7 +60,7 @@ struct PetSceneClock {
         deadline = nil
     }
 
-    mutating func update(_ request: String, at now: Double) {
+    mutating func update(_ request: String, at now: Double, greetingUntil: Double? = nil) {
         if visible.isEmpty {
             visible = request
             shownAt = now
@@ -78,13 +79,17 @@ struct PetSceneClock {
                 if busySince == nil { busySince = now }
             } else { busySince = nil }
             if urgent(request) {
-                deadline = urgent(visible) ? shownAt + 0.48 : now
+                settledAt = urgent(visible) ? shownAt + 0.48 : now
             } else {
                 let settled = request == "sleep" ? max(sleepAfter, now + 3) : (busySince ?? now) + 0.65
-                deadline = max(settled, shownAt + 1.8)
+                settledAt = max(settled, shownAt + 1.8)
             }
         }
-        if let due = deadline, now >= due {
+        // A tap can defer the portrait without resetting its dwell time.
+        // Cancelling the greeting releases a settled change immediately.
+        let due = urgent(request) ? settledAt : max(settledAt, greetingUntil ?? settledAt)
+        deadline = due
+        if now >= due {
             shownAt = now
             visible = request
             candidate = nil
@@ -198,10 +203,9 @@ struct PetPresentation {
         return wake.slice(progress: (now - wakeStart) / wake.duration, flip: false)
     }
 
-    func greetingActive(_ now: Double) -> Bool {
-        guard let greeting else { return false }
-        return now < greeting.start + greeting.clip.duration
-    }
+    var greetingEnd: Double? { greeting.map { $0.start + $0.clip.duration } }
+
+    func greetingActive(_ now: Double) -> Bool { greetingEnd.map { now < $0 } ?? false }
 
     mutating func greetingFrame(_ now: Double, pose: String, allowed: Bool) -> PetAtlasFrameSlice? {
         guard let active = greeting else { return nil }
@@ -336,7 +340,7 @@ extension OasisDesktopPetPanel {
         if reduced || !presentation.waking(now) {
             presentation.wake = nil
             presentation.wakeEnd = 0
-            presentation.clock.update(target, at: now)
+            presentation.clock.update(target, at: now, greetingUntil: reduced ? nil : presentation.greetingEnd)
             let after = presentation.clock.visible
             if before == "sleep" && after != "sleep" {
                 startAwakening(now, reduced: reduced, keepVisible: reduced)

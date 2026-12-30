@@ -145,7 +145,10 @@ struct PetPhysicsState {
         cancelLocomotion()
         isDragging = true
         gait = PetGaitClock()
-        if !reduceMotion && gait.startDrag(character, pose: pose) {
+        // Moving the seated Golden is a pickup, not a request to stand.
+        // Explicit strolls and user-authored walk sheets remain available.
+        let seated = character == "golden" && !reduceMotion && PetWalkClip.load(character)?.bundled == true
+        if !reduceMotion && !seated && gait.startDrag(character, pose: pose) {
             dragWalk = PetDragWalk(origin: origin, wakeEnd: wakeEnd)
             liftSpring.snap(to: 0)
             pendSpring.snap(to: 0)
@@ -156,7 +159,7 @@ struct PetPhysicsState {
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
         dragVx = 0; dragAx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
-        isLifted = dragWalk == nil && !reduceMotion && now >= wakeEnd
+        isLifted = dragWalk == nil && !seated && !reduceMotion && now >= wakeEnd
         guard isLifted else { return false }
         squashSpring.impulse(-1.35) // 50ms grasp anticipation compression before lift!
         let shouldQuip = (now - lastPickupQuipAt) > 8.0

@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
-import { companionTake, type VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { companionTake, isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 
 export function walkLayout(id: VectorCompanionId) {
   if (id === 'pup') return { cols: 4, rows: 3, fps: 12 };
-  if (id === 'golden' || id === 'whale') return { cols: 9, rows: 8, fps: 24 };
+  if (id === 'golden' || id === 'whale' || isAiCompanionId(id)) return { cols: 9, rows: 8, fps: 24 };
   if (id === 'joi' || id === 'rocky') return { cols: 6, rows: 6, fps: 24 };
 }
 
 export function walkSheet(id: VectorCompanionId, image: HTMLImageElement, pose?: string) {
   if (image.naturalWidth * image.naturalHeight * 4 > 36 * 1024 * 1024) return;
   const fit = companionTake(id, image.naturalWidth, image.naturalHeight, pose);
+  if (!fit && isAiCompanionId(id)) return;
   const layout = fit ? { ...fit, fps: 24 } : walkLayout(id);
   if (!layout) return;
   const { cols, rows, fps } = layout;
@@ -117,11 +118,13 @@ export function sheetPainter(canvas: HTMLCanvasElement, sheet: WalkSheet) {
   const { image, cell, cols, frames, fps } = sheet;
   canvas.width = canvas.height = cell;
   let last = -1;
-  return (time: number) => {
+  let lastImage = image;
+  return (time: number, source = image) => {
     const frame = Math.floor(time * fps + 1e-7) % frames;
-    if (last === frame) return;
+    if (last === frame && lastImage === source) return;
+    lastImage = source;
     context.clearRect(0, 0, cell, cell);
-    context.drawImage(image, (frame % cols) * cell, Math.floor(frame / cols) * cell, cell, cell, 0, 0, cell, cell);
+    context.drawImage(source, (frame % cols) * cell, Math.floor(frame / cols) * cell, cell, cell, 0, 0, cell, cell);
     canvas.dataset.frame = String(frame);
     last = frame;
   };

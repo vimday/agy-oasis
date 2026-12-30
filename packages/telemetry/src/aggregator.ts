@@ -2,12 +2,10 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
-import type { OasisDb, StoredRequestEvent, StoredScanWatermark } from '@agy-oasis/store';
+import { telemetryCutoffMs, type OasisDb, type StoredRequestEvent, type StoredScanWatermark } from '@agy-oasis/store';
 import {
-  discoverAllUsageSources,
-  extractRequestEvents,
-  type DiscoveredUsageSource,
-  type DiscoverSourcesOptions,
+  discoverAllUsageSources, extractRequestEvents,
+  type DiscoveredUsageSource, type DiscoverSourcesOptions, type InferredDates,
 } from './acp-sources.js';
 import {
   applyConversationSummaryOverlay,
@@ -23,11 +21,7 @@ import {
   type ConversationSummaryRow,
 } from './conversation-summaries.js';
 import {
-  fileStamp,
-  readConversationDatabaseFile,
-  walFileStamp,
-  type DecodedConversationDb,
-  type StageBudget,
+  fileStamp, readConversationDatabaseFile, walFileStamp, type StageBudget,
 } from './ro-sqlite.js';
 import { isValidConversationId } from './transcript.js';
 
@@ -76,6 +70,7 @@ export class TelemetryAggregator {
   private readonly db: OasisDb | null;
   private readonly options: TelemetryAggregatorOptions;
   private readonly memoryWatermarks = new Map<string, string>();
+  private readonly inferred = new Map<string, InferredDates>();
   private readonly memoryEvents = new Map<string, StoredRequestEvent[]>();
   private readonly conversationIndex = new Map<string, AggregatedConversationSummary>();
   private summaryRows = new Map<string, ConversationSummaryRow>();
@@ -89,6 +84,8 @@ export class TelemetryAggregator {
 
   private restoreSummary(wm: StoredScanWatermark): void {
     this.memoryWatermarks.set(wm.sourceKey, wm.stamp);
+    const inf = wm.extra?.inferredDates;
+    if (inf && typeof inf === 'object' && !Array.isArray(inf)) this.inferred.set(wm.sourceKey, inf as InferredDates);
     const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
     if (summary && typeof summary.conversationId === 'string' && summary.context) {
       this.conversationIndex.set(`${summary.source}:${summary.conversationId}`, summary);
@@ -113,12 +110,13 @@ export class TelemetryAggregator {
     if (!this.db) return cached ?? null;
     // Another process may have scanned a new or changed conversation first.
     const wm = this.db.getScanWatermark(key);
-    if (wm && cached !== wm.stamp) this.restoreSummary(wm);
+    if (wm && (cached !== wm.stamp || !this.inferred.has(key))) this.restoreSummary(wm);
     return wm?.stamp ?? null;
   }
 
   private setWatermark(key: string, stamp: string, nowMs: number, extra?: Record<string, unknown>): void {
     this.memoryWatermarks.set(key, stamp);
+    if (extra && this.inferred.has(key)) extra.inferredDates = this.inferred.get(key);
     if (this.db) this.db.setScanWatermark({ sourceKey: key, stamp, lastScannedAtMs: nowMs, extra });
   }
 
@@ -138,7 +136,8 @@ export class TelemetryAggregator {
       remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,
     };
     const maxPerSource = this.options.maxConversationsPerSource ?? 500;
-    const cutoffMs = this.options.retentionDays && this.options.retentionDays > 0 ? nowMs - (this.options.retentionDays + 1) * 86_400_000 : 0;
+    const days = this.options.retentionDays ?? this.db?.retentionDays;
+    const cutoffMs = days && days > 0 ? telemetryCutoffMs(nowMs, days) : 0;
 
     let databasesInspected = 0;
     let databasesReparsed = 0;
@@ -163,7 +162,7 @@ export class TelemetryAggregator {
 
       dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
       for (const item of dbFiles.slice(0, maxPerSource)) {
-        if (cutoffMs > 0 && item.mtimeMs < cutoffMs) continue;
+        if (cutoffMs > 0 && item.mtimeMs < cutoffMs - 86_400_000) continue; // Grace applies to file discovery only.
         databasesInspected++;
         const walStamp = walFileStamp(`${item.dbPath}-wal`);
         const mainStamp = walStamp === null ? '' : fileStamp(item.dbPath);
@@ -192,7 +191,7 @@ export class TelemetryAggregator {
           continue;
         }
 
-        const decoded: DecodedConversationDb | null = readConversationDatabaseFile(item.dbPath, {
+        const decoded = readConversationDatabaseFile(item.dbPath, {
           force: options.force,
           walStamp,
           stageBudget,
@@ -200,13 +199,15 @@ export class TelemetryAggregator {
         if (!decoded) continue;
 
         databasesReparsed++;
+        const inferredDates = this.inferred.get(wmKey) ?? {};
         const events = extractRequestEvents(decoded, item.cid, {
-          source: src.source,
-          sourceId: src.id,
-          sourceLabel: src.label,
+          source: src.source, sourceId: src.id, sourceLabel: src.label, inferredDates,
+          priorRows: this.inferred.has(wmKey) ? undefined :
+            () => this.db?.queryRequestEvents({ source: src.source, conversationId: item.cid }) ?? [],
           accountEmail: options.accountEmail ?? '',
           fallbackTimestampMs: Math.floor(item.mtimeMs),
         });
+        if (Object.keys(inferredDates).length) this.inferred.set(wmKey, inferredDates);
 
         const persisted = cutoffMs > 0 ? events.filter((ev) => ev.timestampMs >= cutoffMs) : events;
         if (this.db && persisted.length > 0) {

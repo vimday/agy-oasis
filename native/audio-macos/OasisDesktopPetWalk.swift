@@ -6,13 +6,17 @@ extension PetWalkClip {
     // the first weight transfer and the return to the painted idle stance.
     func dragLoop(_ character: String) -> Range<Int> {
         switch (character, frameCount) {
+        case ("claude", 72): return 20..<53
+        case ("gemini", 72): return 3..<69
+        case ("chatgpt", 72): return 22..<58
+        case ("grok", 72): return 30..<61
         case ("pup", 72): return 14..<38
         case ("pup", 48): return 17..<37
         case ("golden", 72): return 22..<44
-        case ("whale", 72): return clipKey.hasPrefix("walk_chibi/") ? 21..<46 : 19..<59
+        case ("whale", 72): return clipKey.hasPrefix("walk_chibi/") ? 5..<63 : 2..<70
         case ("rocky", 72): return 18..<54
         case ("joi", 72):
-            if clipKey.hasPrefix("walk_cyber/") { return 5..<68 }
+            if clipKey.hasPrefix("walk_cyber/") { return 29..<59 }
             if clipKey.hasPrefix("walk_billboard/") { return 4..<69 }
             return 4..<65
         case ("joi", 117): return 46..<79
@@ -112,7 +116,14 @@ struct PetGaitClock {
         }
         if character == "whale" || character == "tars" || DesktopPetState.isAiPersona(character) {
             let p = pose.isEmpty ? DesktopPetState.defaultPose(for: character) : pose
-            return PetArtCache.isBundled(character, pose: p)
+            // An AI mood walks on its idle mesh. Verify that portrait too,
+            // otherwise a bundled working pose can warp a custom replacement.
+            if p != "idle", DesktopPetState.isAiPersona(character),
+               !PetArtCache.isBundled(character, pose: "idle") { return false }
+            if PetArtCache.isBundled(character, pose: p) { return true }
+            if character != "tars", (p == "idle" || (character == "whale" && p == "chibi")),
+               let custom = PetWalkClip.forMotion(character, pose: p), !custom.bundled { return true }
+            return false
         }
         if character == "joi" { return PetWalkClip.forMotion(character, pose: pose) != nil }
         return available(character)
@@ -120,7 +131,13 @@ struct PetGaitClock {
 
     mutating func startDrag(_ character: String, pose: String) -> Bool {
         guard Self.canWalk(character, pose: pose, requireCustomManifest: true) else { return false }
-        return start(character, pose: pose)
+        guard start(character, pose: pose) else { return false }
+        // Only a fresh drag uses the continuous coat take. Preserve custom recordings,
+        // explicit outfit strolls and the selected outfit when the feet come to rest.
+        if character == "joi", pose == "billboard",
+           clip?.bundled == true, PetArtCache.isBundled("joi", pose: "coat"),
+           let coat = PetWalkClip.load("joi"), coat.bundled { clip = coat }
+        return true
     }
 
     mutating func start(_ character: String, pose: String = "") -> Bool {
@@ -224,7 +241,9 @@ struct PetGaitClock {
             let end = Double(loop.upperBound) / clip.fps
             let period = Double(loop.count) / clip.fps
             let t = first ? elapsed : clipTime + dt
-            if !moving && character == "joi" && clip.frameCount == 72 && clipTime * clip.fps < 10 {
+            let runway = character == "joi" || DesktopPetState.isAiPersona(character)
+            let toeOff = character == "joi" ? 10.0 : 4.0
+            if !moving && runway && clip.frameCount == 72 && clipTime * clip.fps < toeOff {
                 // Before toe-off, let the weight shift unwind instead of
                 // committing a tiny drag to another three steps.
                 clipTime = max(0, clipTime - dt)
@@ -242,7 +261,7 @@ struct PetGaitClock {
                 } else {
                     clipTime = start + max(0, t - end).truncatingRemainder(dividingBy: period)
                 }
-            } else if !moving && !repeatWhileGuided && character == "joi" && clipTime < start && t >= start {
+            } else if !moving && !repeatWhileGuided && runway && clipTime < start && t >= start - 1e-8 {
                 // Skip the middle only before the first matched contact.
                 // A short drag can land on the latter and settle immediately.
                 clipTime = t + period
@@ -395,7 +414,7 @@ struct PetWalkPose {
 }
 
 enum PetWalkProfile: String {
-    case whale, chibi, aiBiped
+    case whale, chibi, claude, gemini, chatgpt, grok
 
     static let columns = 72
     static let rows = 96
@@ -404,18 +423,36 @@ enum PetWalkProfile: String {
         switch (character, pose) {
         case ("whale", "idle"): self = .whale
         case ("whale", "chibi"): self = .chibi
-        case ("claude", "idle"), ("gemini", "idle"), ("chatgpt", "idle"), ("grok", "idle"): self = .aiBiped
+        case (_, "idle") where DesktopPetState.isAiPersona(character):
+            guard let profile = Self(rawValue: character) else { return nil }
+            self = profile
         default: return nil
         }
     }
 
-    // Human portraits use full recordings. Whale & anime-biped portraits need
-    // independent contours below the hem.
-    var seamColumn: Int { self == .aiBiped ? 36 : (self == .whale ? 30 : 33) }
-    var splitStart: Float { self == .aiBiped ? 405 : (self == .whale ? 393 : 493) }
+    // Measured clear channels in the 640px idle art. Keep these aligned with
+    // Studio AI_ANCHORS. Face, hem and shoes rarely lie on the same axis.
+    private var anchors: (face: Float, hip: Float, ankle: Float)? {
+        switch self {
+        case .claude: return (311, 307, 314)
+        case .gemini: return (328, 326, 344)
+        case .chatgpt: return (274, 267, 274)
+        case .grok: return (321, 316, 339)
+        default: return nil
+        }
+    }
+
+    var seamColumn: Int {
+        if let a = anchors { return Int(((a.hip + a.ankle) * 0.5 * Float(Self.columns) / 640).rounded()) }
+        return self == .whale ? 30 : 33
+    }
+    var splitStart: Float { anchors != nil ? 382 : (self == .whale ? 393 : 493) }
 
     func seam(at y: Float) -> Float {
-        if self == .aiBiped { return 320 }
+        if let a = anchors {
+            let t = min(1, max(0, (y - 380) / 178))
+            return a.hip + (a.ankle - a.hip) * t * t * (3 - 2 * t)
+        }
         return self == .whale ? 264 + max(0, min(16, (y - 440) * 0.18)) : 297
     }
 
@@ -428,17 +465,24 @@ enum PetWalkProfile: String {
         var w = PetWalkVertex()
         w.source = .init(uv.x, uv.y, Float(seamColumn), 0)
         let small = self == .chibi
-        let ai = self == .aiBiped
-        let split: Float = ai ? 320 : (small ? 297 : 264)
+        let a = anchors
+        let ai = a != nil
+        let split: Float = a?.hip ?? (small ? 297 : 264)
         let hip: Float = ai ? 355 : (small ? 435 : 344)
         let travel = smooth(hip, small ? 578 : 555, y)
         let load = smooth(hip, small ? 556 : 523, y)
         let r = smooth(split - 58, split + 58, x)
         let side = right ?? (x > seam(at: y))
         let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 62, y)
-        let lift = load * (small ? 22 : 32)
+        let lift = load * (ai ? 21 : small ? 22 : 32)
         w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
         w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
+        if self == .chatgpt {
+            // The tail overlaps the right thigh. Exclude it from the lift.
+            let leg = 1 - smooth(310, 330, x) * (1 - smooth(407, 485, y))
+            w.feetX *= leg
+            w.feetY *= leg
+        }
         w.bodyX.x = 7 * (1 - travel)
         w.bodyY = .init(0, -6 * (1 - load), 0, 0)
         if small {
@@ -453,24 +497,33 @@ enum PetWalkProfile: String {
         let knee: Float = small ? 519 : 429
         let fold = smooth(knee - 90, knee, y) * (1 - smooth(knee, small ? 561 : 523, y))
         let right = smooth(split - 48, split + 48, x)
-        let bend = (small ? -4 : -7) * fold
+        let bend = (small ? -4 : ai ? -5 : -7) * fold
         w.detailY.x = bend * (1 - right)
-        w.detailY.y = bend * right * (ai ? 1.0 : (1 - smooth(352, 407, x)))
+        w.detailY.y = bend * right * (self == .chatgpt ? 1 - smooth(310, 330, x) : (ai ? 1 : 1 - smooth(352, 407, x)))
         let hem = smooth(small ? 389 : 283, small ? 461 : 357, y) * (1 - smooth(small ? 485 : 378, small ? 534 : 436, y))
         w.detailX.z -= (small ? 4 : 5) * hem
-        w.turn(ai ? 320 : (small ? 298 : 270), ai ? 290 : (small ? 405 : 278), sway: -0.034 * hem)
+        w.turn(a?.hip ?? (small ? 298 : 270), ai ? 290 : (small ? 405 : 278), sway: -0.034 * hem)
 
-        let upper = 1 - smooth(small ? 305 : 166, small ? 442 : 297, y)
+        let magic = self == .chatgpt || self == .gemini
+        let face: Float = a?.face ?? (small ? 310 : 273)
+        let palm = (1 - smooth(face - 73, face - 31, x)) * smooth(18, 96, y) * (1 - smooth(230, 289, y))
+        let upper = (1 - smooth(small ? 305 : 166, small ? 442 : 297, y)) * (magic ? 1 - palm : 1)
         w.bodyX.x -= 4 * upper
         w.detailX.w += 5 * upper
-        w.turn(ai ? 320 : (small ? 310 : 273), ai ? 165 : (small ? 293 : 158), sway: -0.018 * upper, trail: 0.015 * upper)
-        if ai {
-            let hair = (1 - smooth(60, 140, y)) * smooth(160, 220, x) * (1 - smooth(420, 480, x))
-            w.turn(320, 110, trail: -0.032 * hair)
-            let shL = smooth(150, 210, x) * (1 - smooth(245, 290, x)) * smooth(165, 220, y) * (1 - smooth(285, 345, y))
-            let shR = smooth(350, 395, x) * (1 - smooth(430, 490, x)) * smooth(165, 220, y) * (1 - smooth(285, 345, y))
-            w.turn(265, 220, swing: -0.042 * shL)
-            w.turn(375, 220, swing: 0.042 * shR)
+        w.turn(face, ai ? 165 : (small ? 293 : 158), sway: -0.018 * upper, trail: 0.015 * upper)
+        if let a {
+            let hair = (1 - smooth(42, 111, y)) * (1 - smooth(48, 75, abs(x - a.face)))
+            w.turn(face, 82, trail: -0.032 * hair)
+            // Move the orb/star with the palm. A hand holding the glasses
+            // stays with the face; the crab and plush follow the other arm.
+            let arm = magic ? palm : palm * smooth(self == .claude ? 72 : 140, 162, y)
+            w.turn(face - 54, 209, swing: (magic ? -0.03 : -0.014) * arm)
+            if !magic {
+                let toy = smooth(split - 32, split + 17, x) * (1 - smooth(414, 458, x))
+                    * smooth(141, 195, y) * (1 - smooth(289, 354, y))
+                w.turn(face + 55, 247, swing: 0.023 * toy)
+                w.bodyY.z += 2 * toy
+            }
         } else {
             let curlX: Float = small ? 293 : 263
             let curl = (1 - smooth(small ? 61 : 32, small ? 107 : 68, y))

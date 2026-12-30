@@ -7,13 +7,14 @@ import {
   type StudioTransport,
 } from '@agy-oasis/studio-ui/chrome';
 import type { ShadowMountHandle } from '../anchor-registry.js';
+import { auxiliaryTrack } from '../host-layout.js';
 import { findHostRouter, navigateToConversation } from '../host-fiber.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
 import {
   buildFallbackSnapshot, canDismissNativePage, computeNativePageInsets, computeNativePageTopPx,
-  resolveNativeSnapshot, rightPanes,
+  resolveNativeSnapshot, rightPanes, sidebarTrack,
 } from './native-page-state.js';
 export { computeNativePageInsets, computeNativePageTopPx };
 import { loadNativeStudio, STUDIO_LOAD_CSS } from './native-studio-loader.js';
@@ -103,12 +104,16 @@ export function createNativePageModule(
     // The sash usually moves without changing its own width. Observe the panes
     // it separates, including replacements mounted while /oasis is already open.
     const sash = ctx.doc.querySelector('[data-testid="side-panel-sash"]');
-    const targets = [ctx.doc.body, ctx.anchors.findSidebar() ?? ctx.doc.querySelector('[data-testid="sidebar-split"] > :first-child, [role="navigation"]'),
-      sash, sash?.previousElementSibling ?? null, sash?.nextElementSibling ?? null, ...rightPanes(ctx.doc)];
+    const targets = [ctx.doc.body, sidebarTrack(ctx.doc), ctx.anchors.findSidebar() ?? ctx.doc.querySelector('[role="navigation"]'),
+      sash, sash?.previousElementSibling ?? null, sash?.nextElementSibling ?? null,
+      ...rightPanes(ctx.doc).flatMap(pane => [pane, auxiliaryTrack(pane)])];
     if (targets.length === observedLayout.length && targets.every((el, i) => observedLayout[i] === el)) return;
     layoutRO?.disconnect();
     observedLayout = targets;
-    layoutRO = new ResizeObserver(() => { if (open && lastCtx) syncHostInsets(lastCtx); });
+    const current = new ResizeObserver(() => {
+      if (current === layoutRO && open && lastCtx) syncHostInsets(lastCtx);
+    });
+    layoutRO = current;
     for (const el of new Set(targets)) if (el && el !== mountHandle?.host) layoutRO.observe(el);
   };
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   getOasisPaths, OASIS_PROTOCOL_VERSION, type OasisConfig, type OasisPathEnv, type RulesPack, type ServerInfo,
 } from '@agy-oasis/protocol';
-import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import { OasisDb, PackManager, RulesEngine, SettingsStore, TELEMETRY_RETENTION_DAYS } from '@agy-oasis/store';
 import type { RpcRegistry, TargetManager } from '@agy-oasis/host-bridge';
 import { createPowerServices, type CredentialVault } from '@agy-oasis/power-services';
 import { ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator } from '@agy-oasis/telemetry';
@@ -71,7 +71,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   if (opts.enforceSingleton) await evictPreviousSidecar(paths, process.pid);
   const token = (opts.token ?? env.ANTIGRAVITY_SIDECAR_UI_TOKEN ?? '').trim() || randomBytes(24).toString('hex');
   const desiredPort = opts.port !== undefined ? opts.port : Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT || 0) || 0;
-  const db = new OasisDb({ dbPath: paths.dbPath });
+  const db = new OasisDb({ dbPath: paths.dbPath, retentionDays: TELEMETRY_RETENTION_DAYS });
   const settings = new SettingsStore({ db, configPath: paths.configPath });
   const packs = new PackManager({ packsDir: paths.packsDir, db, settingsStore: settings });
   const rulesEngine = new RulesEngine();
@@ -91,7 +91,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   let hasWebdavPassword = false, hasProxyPassword = false;
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; scheduleBroadcastDiff(); }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); scheduleBroadcastDiff(); }).catch(() => {});
-  const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env, retentionDays: 30 }), safetyMonitor = new SafetyMonitor({ env });
+  const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
   const fxCache = new ExchangeRateCache({ db, fetcher: power.proxy.fetch as unknown as typeof fetch }), marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);

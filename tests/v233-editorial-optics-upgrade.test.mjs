@@ -249,7 +249,7 @@ describe('v2.33.0 Editorial Dual-Tone Optics, Surface Grain & Magazine Typograph
     const legacyB64 = Buffer.from(JSON.stringify({ v: 1, p: 'prism', m: 'dark' })).toString('base64url');
     const legacyDecoded = craftMod.decodeThemeShareCode(`oasis1:${legacyB64}`);
     assert.equal(legacyDecoded?.preset, 'prism');
-    assert.equal(legacyDecoded?.proseAccent, undefined);
+    assert.equal(legacyDecoded?.proseAccent, 'balanced', 'old code restores the source default');
 
     // resolvePresetFontStatus builds minimal Homebrew cask command when missing, clean when ready
     const missingStatus = fontStatusMod.resolvePresetFontStatus('ibm-plex-cn', {

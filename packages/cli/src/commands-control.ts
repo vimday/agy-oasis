@@ -10,7 +10,7 @@ import {
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
-import { PRESET_SEEDS, getPresetMeta, getThemePreset, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { presetColorPatch, presetThemeParams, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { cmdThemeFont, cmdThemeOptics } from './commands-theme.js';
 import { exportCliThemes, refreshCliTheme } from './theme-sync.js';
 import { notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
@@ -271,27 +271,9 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;
-    const meta = getThemePreset(presetId);
-    const seed = PRESET_SEEDS[presetId];
-    const mode = meta.adaptive ? 'auto' : seed.mode;
-    const surfaceStyle = meta.flat ? 'flat' : 'layered';
-    const inkWarmth = seed.inkWarmth ?? 0;
-    const next = ctx.settings.updateConfig({
-      theme: {
-        preset: presetId,
-        params: {
-          mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
-          surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth, contrast: seed.contrast,
-          flatBorderless: Boolean(meta.flat), surfaceStyle,
-        },
-      },
-    });
+    const next = ctx.settings.updateConfig({ theme: { preset: presetId, params: presetThemeParams(presetId) } });
     refreshCliTheme(io, ctx.paths.cliDataDir, next.theme);
-    await notifySettingsChange(io, '/api/theme', {
-      preset: presetId, mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
-      surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth, contrast: seed.contrast,
-      flatBorderless: Boolean(meta.flat), surfaceStyle,
-    });
+    await notifySettingsChange(io, '/api/theme', presetColorPatch(presetId));
     const { preset, applyToHost } = next.theme;
     if (flags.has('--json')) io.stdout(JSON.stringify({ ok: true, preset, applyToHost }) + '\n');
     else if (io.terminal?.isTTY) {

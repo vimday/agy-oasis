@@ -61,7 +61,9 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
   const label = (zh: string, en: string) => locale === 'zh-TW' ? toZhTw(zh) : locale === 'zh-CN' ? zh : en;
   const { front, forward, sheet } = walk;
   const playable = enabled && walk.canWalk;
-  const instruction = forward
+  const instruction = walk.seated
+    ? label('点地面或按空格散步，Esc 键停下', 'Click the ground or press Space to walk. Escape stops.')
+    : forward
     ? label('拖动角色、点地面或按空格走近你，Esc 键站定', 'Drag the character, click the ground or press Space to step closer. Escape stops.')
     : label('拖动角色、点地面或按左右键移动，Home 键回中，Esc 键停下', 'Drag the character, click the ground or use the arrow keys to walk. Home returns to center. Escape stops.');
   const ref = useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     };
     const show = () => {
       reportLoop();
-      if (drawSheet && walk.moving) drawSheet(walk.elapsed);
+      if (drawSheet && walk.moving) drawSheet(walk.elapsed, walk.sheet?.image);
       if (walk.id === 'pup' && !sheet?.fit) {
         const t = walk.moving ? Math.min(1, walk.elapsed) : 0;
         el.style.setProperty('--walk-scale', (1 + 0.03 * t * t * (3 - 2 * t)).toFixed(5));
@@ -248,7 +250,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     }
   };
   const onPress = (event: PointerEvent) => {
-    if (!playable || !controls.current || controls.current.reduced()) return;
+    if (walk.seated || !playable || !controls.current || controls.current.reduced()) return;
     if (event.button !== 0 || event.isPrimary === false || !(event.target as Element).closest('.oasis-pet-specimen')) return;
     onRelease();
     const { pointerId: id, clientX: x, clientY: y } = event;
@@ -299,7 +301,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       {hint}
       {playable && <span class="oasis-pet-walk-tip" title={instruction}>
         {forward ? <kbd>{label('空格', 'Space')}</kbd> : <><kbd>←</kbd><kbd>→</kbd></>}
-        {label('或拖动角色步行', 'or drag to walk')}
+        {walk.seated ? label('散步', 'walk') : label('或拖动角色步行', 'or drag to walk')}
       </span>}
     </span>
   </>;

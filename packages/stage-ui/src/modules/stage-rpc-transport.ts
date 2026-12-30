@@ -77,7 +77,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     pushWorkspaces: async () => ({ ok: true }),
 
     updateTheme: (patch) => {
-      const cfgPatch = buildThemeConfigPatch(patch);
+      const cfgPatch = buildThemeConfigPatch(patch, ctx.getState?.().config.theme.preset);
       return stage(cfgPatch as OasisConfigPatch, 'settings.patch', cfgPatch);
     },
     discoverFonts: () => rpc('theme.discoverFonts', {}),

@@ -1,6 +1,17 @@
 import type { RequestLogItem } from '../types.js';
 import type { RequestSortKey } from './view-state.js';
 
+type Identity = Pick<RequestLogItem, 'model' | 'responseModel' | 'responseModelFull' | 'requestedModel' | 'modelEnum'>;
+
+export const returnedModel = (r: Identity) => r.responseModelFull?.trim() || r.responseModel?.trim() || '';
+
+// The numeric enum is stable across snapshots with and without a symbolic name.
+// Never mix an unconfirmed request with a response that happens to share its label.
+export function backendKeyOf(r: Identity) {
+  const id = returnedModel(r);
+  return JSON.stringify([id, r.modelEnum, id ? '' : r.requestedModel?.trim() || r.model]);
+}
+
 export const requestTokens = (row: RequestLogItem) => row.inputTokens + row.cacheReadTokens + row.outputTokens;
 export const measurement = (n: number) => Number.isFinite(n) && n > 0 ? n : null;
 export const requestCost = (row: RequestLogItem) =>

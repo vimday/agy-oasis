@@ -270,8 +270,13 @@ test('a max-width composer follows equal and opposite pane changes and interrupt
   right.isConnected = false;
   frame();
   assert.equal(frames.size, 0);
+  left.getAnimations = () => [{ playState: 'running', animationName: 'looped-decoration' }];
+  event('transitionstart', left, 'translate');
+  frame();
+  assert.equal(frames.size, 0, 'unrelated animation cannot keep tracking a vanished transition');
   layout.schedule();
   layout.dispose();
+  layout.schedule();
   assert.ok(ro.stopped);
   assert.equal(listeners.size + frames.size, 0);
 });
@@ -310,4 +315,46 @@ test('hiding the composer closes the Git menu, keeps its bar and refreshes it on
   assert.equal(host.style.display, '');
   assert.match(host.textContent, /dev/);
   assert.equal(button.getAttribute('data-open'), '0');
+});
+
+test('a clipped sidebar tracks its wrapper even while the navigation itself stays 256px wide', async () => {
+  const { computeNativePageInsets } = await loadWorkspaceModule('stage-ui', 'modules/native-page-state');
+  const sidebar = { getBoundingClientRect: () => ({ width: 256, right: 256 }) };
+  const pane = { getBoundingClientRect: () => ({ width: 480, left: 800, right: 1280, height: 800 }) };
+  let width = 256, overflowX = 'hidden';
+  const track = { contains: el => el === sidebar, getBoundingClientRect: () => ({ right: width, width }) };
+  const doc = {
+    querySelector: sel => sel.includes('sidebar-split') ? track : null,
+    querySelectorAll: () => [pane],
+  };
+  const win = { innerWidth: 1280, getComputedStyle: () => ({ overflowX }) };
+  for (width of [256, 187, 40, 0, 24, 182, 55, 0, 256]) {
+    assert.deepEqual(computeNativePageInsets(doc, win, sidebar), { left: width, right: 480 });
+  }
+  width = 40;
+  overflowX = 'visible';
+  assert.equal(computeNativePageInsets(doc, win, sidebar).left, 256);
+  assert.equal(computeNativePageInsets(doc, win, null).left, 0);
+});
+
+test('simultaneously reversing both splits uses only the visible portion of a fixed-width sidepanel', async () => {
+  const { computeNativePageInsets } = await loadWorkspaceModule('stage-ui', 'modules/native-page-state');
+  let left, right, overflowX = 'clip';
+  const sidebar = { getBoundingClientRect: () => rect(0, 0, 256, 800) };
+  const navigation = { contains: el => el === sidebar, getBoundingClientRect: () => rect(0, 0, left, 800) };
+  const track = { getBoundingClientRect: () => rect(1280 - right, 0, right, 800) };
+  const pane = {
+    getBoundingClientRect: () => rect(800, 0, 480, 800),
+    parentElement: { closest: selector => selector.includes('aux-pane-split') ? track : null },
+  };
+  const doc = {
+    querySelector: sel => sel.includes('sidebar-split') ? navigation : null,
+    querySelectorAll: () => [pane],
+  };
+  const win = { innerWidth: 1280, getComputedStyle: el => ({ overflowX: el === track ? overflowX : 'hidden' }) };
+  for ([left, right] of [[256, 0], [123, 211], [0, 480], [156, 22], [241, 0], [123, 313]]) {
+    assert.deepEqual(computeNativePageInsets(doc, win, sidebar), { left, right });
+  }
+  overflowX = 'visible';
+  assert.equal(computeNativePageInsets(doc, win, sidebar).right, 480);
 });

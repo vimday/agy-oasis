@@ -82,23 +82,24 @@ export function PetRosterStrip({
           blendMode: entry.blendMode,
         };
         return (
-          <div key={entry.characterId} class="oasis-preset-card oasis-pet-choice"
-            data-active={String(selected)} role="button" tabIndex={0}
-            aria-pressed={selected}
-            onClick={() => onSelect(entry.characterId)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(entry.characterId); } }}>
+          <div key={entry.characterId} class="oasis-pet-custom">
+            <button type="button" class="oasis-preset-card oasis-pet-choice"
+              data-active={String(selected)} aria-pressed={selected}
+              onClick={() => onSelect(entry.characterId)}>
+              <span class="oasis-pet-medallion">
+                <PetSpecimenVisual id="pup" mood="idle" isDark={isDark} size={64}
+                  artUri={resolvedPreview} spriteSheet={hasDedicatedPreview && resolved?.preview !== undefined ? null : (hasDedicatedPreview && !resolved ? null : previewSheet)} rosterClean />
+              </span>
+              <span class="oasis-pet-name" title={label}>{label}</span>
+              <span class="oasis-pet-sub">{`${entry.cols}×${entry.rows} · ${formatSourceFormatLabel(entry.sourceFormat, locale)}`}</span>
+            </button>
             {onDeleteCustom && (
               <button type="button" class="oasis-pet-custom-del"
                 aria-label={isZh ? fmtZh(`移除 ${label}`) : `Remove ${label}`}
-                onClick={(e) => { e.stopPropagation(); onDeleteCustom(entry.id); }}>
+                onClick={() => onDeleteCustom(entry.id)}>
                 ×
               </button>
             )}
-            <span class="oasis-pet-custom-badge">{`${entry.cols}×${entry.rows}`}</span>
-            <PetSpecimenVisual id="pup" mood="idle" isDark={isDark} size={64}
-              artUri={resolvedPreview} spriteSheet={hasDedicatedPreview && resolved?.preview !== undefined ? null : (hasDedicatedPreview && !resolved ? null : previewSheet)} rosterClean />
-            <span class="oasis-pet-name">{label}</span>
-            <span class="oasis-pet-sub">{formatSourceFormatLabel(entry.sourceFormat, locale)}</span>
           </div>
         );
       })}

@@ -1,4 +1,4 @@
-import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
+import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
 import type { StudioMicroReaction } from './pet-micro-play.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 import type { StageWalk } from './pet-stage-walk.js';
@@ -33,10 +33,30 @@ function matchesArt(token: string | undefined, [hash, sample]: [string, string],
   return token === hash + '.w' || !!(token?.startsWith(prefix) && token.startsWith(sample, prefix.length + offset));
 }
 
+const AI_WALKS: Partial<Record<VectorCompanionId, [string, string]>> = {
+  claude: ['e44ba8204a06', '0CACppEGgzSJnTsE'], gemini: ['1b00b927b808', 'D9n18BAy5TV4zd5h'],
+  chatgpt: ['629d35e6b94b', 'o+EyD18nTGV9EwFm'], grok: ['edf16f70a2ed', 'YopJzRPeOw5axpS4'],
+};
+
+export function isCustomAiWalk(id: VectorCompanionId, walkToken?: string): boolean {
+  if (!walkToken || !(/^[0-9a-f]{12}\.[wp]$/.test(walkToken) || walkToken.startsWith('data:image/'))) return false;
+  const spec = AI_WALKS[id];
+  return !spec || !matchesArt(walkToken, spec);
+}
+
+export function isSeatedGolden(id: VectorCompanionId, token?: string) {
+  return id === 'golden' && matchesArt(token, ['c9512c0989e7', 'iip9ful5vVRt1fbi']);
+}
+
 // Borrow only the supplied recording, never an unrelated user walk.
 export function canBorrowJoiWalk(pose: string, tokens: Readonly<Record<string, string>>) {
   return hasStageRig('joi', tokens.coat, 'coat') && (pose === 'hologram' || hasStageRig('joi', tokens[pose], pose))
     && matchesArt(tokens.walk, ['247e4c0243d1', 'YZsc2rgunNZgzG5Y']);
+}
+
+export function prefersCoatForDrag(pose: string, tokens: Readonly<Record<string, string>>) {
+  return pose === 'billboard' && canBorrowJoiWalk(pose, tokens)
+    && matchesArt(tokens.walk_billboard, ['4a9b40d26d88', '+9AvmvYLABbp7ExY']);
 }
 
 export function usesOriginalJoiEyes(art?: Readonly<Record<string, string>>) {
@@ -58,7 +78,23 @@ export function hasStageRig(id: VectorCompanionId, token?: string, pose?: string
 
 // These outfits have no compatible joint map. Switch to a verified walking
 // portrait for the gesture only, never when either image is a replacement.
-const STATIONARY_LOOKS: Record<'whale' | 'tars', Record<string, [string, string]>> = {
+const STATIONARY_LOOKS: Partial<Record<VectorCompanionId, Record<string, [string, string]>>> = {
+  claude: {
+    working: ['bb8c6403566c', 'P/TIjiDAnwKcxEE4'], waiting: ['3af16a71f957', 's57Mg0qnQBp3OoU0'],
+    happy: ['f33d503bb67f', 'WMwRm4S7V7tk/L5Z'], error: ['e2f6a578f28a', 'Gvq9tjy6oY0ZAJ2y'],
+  },
+  gemini: {
+    working: ['27de17fa91df', 'sTGXzMfLTa57rFmZ'], waiting: ['2a457d1c7859', 'Oru5J9TGli/PDImN'],
+    happy: ['4e075e9fa7b6', 'oSbE/gnGcbfk6KVk'], error: ['2f7b45cead24', 'hZoUXff0UlOdyRc7'],
+  },
+  chatgpt: {
+    working: ['f48c6d84b9b9', 'KoUK2Jhad7/o0FnA'], waiting: ['ff0d148532f8', '3//3/X/f//f9f9//'],
+    happy: ['20bbac1676b9', 'acS+/EXTw8qsuDGq'], error: ['e10103c35471', 'YZsxj8e+3D3Hc0Bk'],
+  },
+  grok: {
+    working: ['16f33ca76ca4', '0jfNGCAJTsghutER'], waiting: ['a0f46067c5d7', 'D1ywBhfaSwJ/DfmQ'],
+    happy: ['faf17d1c393f', 'haS60p1S27ZtjG3b'], error: ['999629b220fd', 'uUvydxPgJtnllXAb'],
+  },
   whale: {
     hoodie: ['dedabb471c9c', 'Fbq4Tt0yNvzRhH5z'], plush: ['9b7fd3e7f4f2', 'l9S0S0EGP6wNkM60'],
     r1: ['01f149324723', 'mLO9zkzPnNfru0XE'], reading: ['e96907020d0e', '35rv95YVEROAd9r/'],
@@ -74,9 +110,9 @@ const STATIONARY_LOOKS: Record<'whale' | 'tars', Record<string, [string, string]
 };
 
 export function canUseWalkingLook(id: VectorCompanionId, pose: string, art?: Readonly<Record<string, string>>) {
-  if (isAiCompanionId(id)) return Boolean(art && pose !== 'idle' && pose !== 'sleep' && hasStageRig(id, art.idle));
-  if ((id !== 'whale' && id !== 'tars') || !art || !Object.hasOwn(STATIONARY_LOOKS[id], pose)) return false;
-  return matchesArt(art[pose], STATIONARY_LOOKS[id][pose]!) && hasStageRig(id, art.idle);
+  const looks = STATIONARY_LOOKS[id];
+  if (!looks || !art || !Object.hasOwn(looks, pose)) return false;
+  return matchesArt(art[pose], looks[pose]!) && hasStageRig(id, art.idle);
 }
 
 // Prefer an explicit replacement for either working portrait. Only apply the

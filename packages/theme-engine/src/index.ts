@@ -1,3 +1,4 @@
+export { buildThemeConfigPatch, presetColorPatch, presetThemeParams } from './theme-patch.js';
 export type {
   AccentTokens,
   AmbientWash,

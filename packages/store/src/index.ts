@@ -9,4 +9,4 @@ export * from './pet-image-codec.js';
 export * from './custom-pet-importer.js';
 export * from './pack-manager.js';
 export * from './rules-engine.js';
-export type { StoredUsageGroup } from './oasis-db-usage.js';
+export { TELEMETRY_RETENTION_DAYS, telemetryCutoffMs, tokenCount, type StoredUsageGroup } from './oasis-db-usage.js';

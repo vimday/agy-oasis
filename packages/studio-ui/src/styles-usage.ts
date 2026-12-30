@@ -140,7 +140,8 @@ export const USAGE_STYLES = `
 .oasis-request-row small { display: block; color: var(--oasis-fg3); font-size: 11px; margin-top: 2px; }
 .oasis-request-sub { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .oasis-exact-inline, .oasis-exact-chip, .oasis-enum-tag, .oasis-meta-chip {
-  font-family: var(--oasis-mono); font-size: 11px; line-height: 1.25; border-radius: 5px;
+  font-family: var(--oasis-mono); font-size: 11px; line-height: 1.35; border-radius: 5px;
+  max-width: 100%; overflow-wrap: anywhere; user-select: text;
 }
 .oasis-exact-inline {
   display: inline-flex; align-items: center; padding: 1px 6px;
@@ -149,8 +150,8 @@ export const USAGE_STYLES = `
 }
 .oasis-exact-inline.is-variant, .oasis-exact-chip.is-variant {
   color: var(--oasis-warn);
-  background: color-mix(in srgb, var(--oasis-warn) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-warn) 35%, transparent);
+  background: color-mix(in srgb, var(--oasis-warn) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-warn) 32%, transparent);
 }
 .oasis-exact-chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 0; cursor: pointer;
@@ -165,25 +166,30 @@ export const USAGE_STYLES = `
 }
 .oasis-model-matrix { gap: 10px; }
 .oasis-routing-alert {
-  display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: var(--oasis-r-sm); font-size: 12px;
-  background: color-mix(in srgb, var(--oasis-warn) 11%, transparent);
-  border-left: 2.5px solid var(--oasis-warn); color: var(--oasis-fg);
+  display: grid; gap: 3px; padding: 8px 11px; border-radius: var(--oasis-r-sm); font-size: 12px;
+  background: color-mix(in srgb, var(--oasis-warn) 10%, transparent);
+  border-inline-start: 2.5px solid var(--oasis-warn); color: var(--oasis-fg2); overflow-wrap: anywhere;
 }
 .oasis-routing-alert strong { color: var(--oasis-warn); font-size: 12px; }
+.oasis-matrix-id-line .oasis-exact-chip {
+  padding: 0; background: transparent; font-size: 12px; white-space: normal;
+}
+.oasis-matrix-id-line .oasis-exact-chip.is-variant { padding: 1px 6px; }
 .oasis-matrix-list { display: flex; flex-direction: column; gap: 3px; }
 .oasis-matrix-item { display: flex; align-items: center; gap: 6px; border-radius: var(--oasis-r-sm); transition: background-color 140ms var(--oasis-ease); }
 .oasis-matrix-item:hover { background: var(--oasis-s2); }
 .oasis-matrix-item[data-active="true"] { background: var(--oasis-accent-soft); }
 .oasis-matrix-row {
   display: grid; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 8px 6px;
-  grid-template-columns: minmax(0, 1.8fr) minmax(56px, .9fr) 48px 58px 56px 52px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(56px, .9fr) 48px 58px 64px 52px;
   border: 0; border-radius: var(--oasis-r-sm); background: transparent; color: inherit; font: inherit;
   text-align: left; cursor: pointer; font-variant-numeric: tabular-nums;
 }
 .oasis-matrix-copy { flex: none; margin-inline-end: 4px; min-height: 26px; padding: 2px 8px; font-size: 11px; }
 .oasis-matrix-row .oasis-bar { height: 5px; }
 .oasis-matrix-id-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.oasis-matrix-id-col small { color: var(--oasis-fg3); font-size: 11px; }
+.oasis-matrix-id-col small { color: var(--oasis-fg3); font-size: 11px; overflow-wrap: anywhere; }
+.oasis-matrix-id-col .oasis-enum-tag { padding: 0; margin-inline-start: 6px; background: none; }
 .oasis-matrix-id-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
 .oasis-matrix-stat { text-align: right; font-size: 12px; font-weight: 500; }
 .oasis-matrix-stat small { display: block; font-size: 10px; font-weight: 400; color: var(--oasis-fg3); }
@@ -214,8 +220,15 @@ export const USAGE_STYLES = `
 .oasis-requests .oasis-item-detail { margin: 4px 0 8px; font-size: 12px; border: 0; border-radius: 10px; padding: 10px 13px; background: color-mix(in srgb, var(--oasis-fg) 3%, transparent); }
 @container content (max-width: 660px) {
   .oasis-day { gap: 12px; }
-  .oasis-matrix-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; }
-  .oasis-matrix-row .oasis-bar, .oasis-matrix-row > span:nth-child(5), .oasis-matrix-row > span:nth-child(6) { display: none; }
+  .oasis-model-matrix { padding: 13px; }
+  .oasis-model-matrix .oasis-card-head > .oasis-muted { display: none; }
+  .oasis-matrix-item { position: relative; border-top: 1px solid var(--oasis-b1); border-radius: 0; }
+  .oasis-matrix-row { display: flex; flex-wrap: wrap; gap: 7px 11px; padding: 11px 0 9px; }
+  .oasis-matrix-id-col { flex: 0 0 100%; padding-inline-end: 40px; }
+  .oasis-matrix-request, .oasis-matrix-row .oasis-bar { display: none; }
+  .oasis-matrix-stat { display: inline-flex; gap: 4px; color: var(--oasis-fg2); font-size: 11px; align-items: baseline; }
+  .oasis-matrix-stat small { font: 400 11px var(--oasis-font); }
+  .oasis-matrix-copy.oasis-btn { position: absolute; width: 28px; inset-block-start: 5px; inset-inline-end: 0; margin: 0; padding-inline: 3px; color: var(--oasis-accent); }
   .oasis-plot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-request-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; padding: 9px 2px; }
   .oasis-request-row > span:first-child { grid-area: 1 / 1; }
@@ -234,7 +247,6 @@ export const USAGE_STYLES = `
   .oasis-export { margin-inline-start: auto; }
   .oasis-query .oasis-seg { width: 100%; }
   .oasis-query .oasis-seg button { flex: 1; }
-  .oasis-kpi-grid .oasis-kpi-bay { overflow-wrap: anywhere; }
 }
 @container content (max-width: 350px) {
   .oasis-model { grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 8px; }

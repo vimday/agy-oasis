@@ -231,9 +231,7 @@ describe('v2.35.0 security hardening, polish & exact model ID telemetry', () => 
     const fakeView = { matches: () => false, hasAttribute: () => false, querySelectorAll: () => leaves };
     const fakeDoc = { querySelectorAll: () => [] };
     thoughtCursive.syncThoughtCursiveMarkers(fakeDoc, true, fakeView);
-    for (const el of leaves) {
-      assert.equal(el.getAttribute('data-oasis-cursive'), '1', `must mark activity row cursive: ${el.textContent}`);
-    }
+    assert.deepEqual(leaves.map(el => el.getAttribute('data-oasis-cursive')), ['1', '1', '1']);
 
     const studioBundle = path.join(process.cwd(), 'dist/plugin/dist/studio-ui.js');
     if (fs.existsSync(studioBundle)) {

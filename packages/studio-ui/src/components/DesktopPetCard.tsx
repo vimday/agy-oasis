@@ -4,7 +4,7 @@ import {
   VECTOR_COMPANION_META, getStyleIdsForCompanion, getVectorCompanionEmote, resolveCompanionPoseKey, resolvePetStyleLabel,
   type DesktopPetStyleId, type VectorCompanionId, type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import type { EntityMode, StudioSnapshot } from '../types.js';
@@ -97,7 +97,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     setHopping(false); setPokeFlash(false);
     for (const r of [hopTimerRef, flashTimerRef]) if (r.current) { clearTimeout(r.current); r.current = null; }
   }, []);
-  useEffect(() => { clearPokeTimers(); setHoverStyle(null); }, [rawChar, clearPokeTimers]);
+  useLayoutEffect(() => { clearPokeTimers(); setHoverStyle(null); setTapCount(0); lastTapAtRef.current = 0; }, [rawChar, clearPokeTimers]);
   const nativeLive = Boolean(available && pet.enabled);
   const tricks = usePetSignatureTricks({
     character, rawChar, resting, customQuips: bundledQuips, isZh, locale, nativeLive, canChime, volume: snapshot.sensory?.volume ?? 0.45,
@@ -124,8 +124,9 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const selectedStyle = pet.style && styleIds.includes(pet.style) ? pet.style : 'auto';
   const pinned = (character === 'joi' && selectedStyle !== 'auto') || selectedStyle === 'chibi';
   const activeStyle: DesktopPetStyleId = wake?.clip ? 'auto' : resting ? selectedStyle : surprise.montageStyle ?? hoverStyle ?? (pinned ? selectedStyle : livingFx.cameoStyle ?? selectedStyle);
-  const activeSpriteSheet = useMemo(() => (customEntry || activeStyle === 'auto') ? resolveStudioSpriteSheet(activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick === 'dance') : null,
-    [customEntry, activeStyle, activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick]);
+  const atlasPointer = customEntry && !resting && !preview.reduced && tricks.activeTrick === 'none' ? livingFx.pointer : undefined;
+  const activeSpriteSheet = useMemo(() => (customEntry || activeStyle === 'auto') ? resolveStudioSpriteSheet(activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick === 'dance', atlasPointer) : null,
+    [customEntry, activeStyle, activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick, atlasPointer]);
   const working = displayMood === 'working' && activeStyle === 'auto' && !customEntry && !activeSpriteSheet && !livingFx.strolling && tricks.activeTrick === 'none' && charPoses?.working_b
     ? keyboardPortrait(character, tokens) : 'none';
   const typing = working === 'animated';
@@ -147,7 +148,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     stepTarsHumor: tricks.stepTarsHumor, recordPokeXp: tricks.recordPokeXp,
   });
   const canGreet = displayMood === 'idle' && !resting && !preview.reduced && !customEntry && !activeSpriteSheet && !livingFx.rubbing && !livingFx.strolling && tricks.activeTrick === 'none';
-  const greet = useGreeting(walk, canGreet ? greetingArt(character, basePose, charPoses) : undefined);
+  const greet = useGreeting(walk, preview, canGreet ? greetingArt(character, basePose, charPoses, tokens) : undefined);
   const projection = useJoiProjection({
     active: hologram && !resting, walking: walk.moving, isZh, locale, reduced: preview.reduced,
     volume: pet.clickSound && !snapshot.muted && !snapshot.sensory?.screenMirrored ? snapshot.sensory?.volume ?? 0.45 : 0,

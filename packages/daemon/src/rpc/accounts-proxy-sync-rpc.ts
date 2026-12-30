@@ -1,6 +1,7 @@
 import { estimateCost } from '@agy-oasis/telemetry';
+import { telemetryCutoffMs } from '@agy-oasis/store';
 import { CurrencyCodeSchema, LocalePreferenceSchema, ThemePresetIdSchema } from '@agy-oasis/protocol';
-import { getThemePreset, PRESET_SEEDS } from '@agy-oasis/theme-engine';
+import { presetThemeParams } from '@agy-oasis/theme-engine';
 import { toProtocolAccountSummary } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import { refreshExportedTheme } from '../cli-theme.js';
@@ -14,13 +15,15 @@ export function runUsageFolderSync(
   opts?: { source?: string; target?: string; importOnly?: boolean; exportOnly?: boolean },
 ): { exportedCount: number; peers: number; records: number } {
   const { telemetry, sync } = deps.settings.getConfig();
+  if (!telemetry.enabled) return { exportedCount: 0, peers: 0, records: 0 };
+  const now = Date.now(), startMs = telemetryCutoffMs(now, deps.db.retentionDays);
   const dest = opts?.target || sync.usageSyncTarget;
   const src = opts?.source || sync.usageSyncTarget;
   const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
   let exportedCount = 0;
-  if (!opts?.importOnly && telemetry.enabled && dest) {
+  if (!opts?.importOnly && dest) {
     const events = deps.db
-      .queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp })
+      .queryRequestEvents({ limit: 500, order: 'desc', startMs, endMs: now, includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp })
       .filter((e) => !e.id.startsWith('sync:') && !e.conversationId.startsWith('sync:'));
     exportedCount = deps.power.remoteSync.exportUsageToSharedFolder({
       syncDir: dest,
@@ -38,10 +41,10 @@ export function runUsageFolderSync(
   }
   let peers = 0, records = 0;
   if (!opts?.exportOnly && src) {
-    const imported = deps.power.remoteSync.importUsageFromSharedFolder({ syncDir: src, excludeDeviceId: identity.deviceId });
-    const freshRecords = imported.records.filter((r) => !r.id.startsWith('sync:'));
+    const imported = deps.power.remoteSync.importUsageFromSharedFolder({ syncDir: src, excludeDeviceId: identity.deviceId, now, startMs });
+    const freshRecords = imported.records.filter((r) => r.timestampMs >= startMs && !r.id.startsWith('sync:'));
     if (freshRecords.length > 0) {
-      deps.db.upsertRequestEvents(freshRecords.map((r) => ({
+      records = deps.db.upsertRequestEvents(freshRecords.map((r) => ({
         id: `sync:${r.id}`, conversationId: `sync:${r.source}`, source: r.source, model: r.model,
         timestampMs: r.timestampMs, inputTokens: r.inputTokens, cacheReadTokens: r.cacheReadTokens,
         outputTokens: r.outputTokens, thinkingTokens: 0, responseTokens: r.outputTokens,
@@ -49,7 +52,6 @@ export function runUsageFolderSync(
       })));
     }
     peers = imported.peers.length;
-    records = imported.peers.reduce((sum, p) => sum + p.recordCount, 0);
     deps.db.setSetting('sync.lastUsageImport', {
       tsMs: Date.now(), syncDir: src, peerCount: peers, recordCount: records,
       peers: imported.peers.map((p) => ({ deviceId: p.deviceId, label: p.deviceName, records: p.recordCount })),
@@ -78,12 +80,9 @@ function makeWebdavAdapter(deps: DaemonRpcDeps) {
       const pre = typeof s?.preset === 'string' ? ThemePresetIdSchema.safeParse(s.preset) : null;
       if (loc?.success || cur?.success || pre?.success) {
         const curPreset = deps.settings.getConfig().theme.preset;
-        const themePatch = pre?.success && pre.data !== curPreset && pre.data in PRESET_SEEDS
-          ? (() => {
-              const meta = getThemePreset(pre.data), sd = PRESET_SEEDS[pre.data];
-              return { preset: pre.data, params: { mode: meta.adaptive ? ('auto' as const) : sd.mode, baseL: sd.baseL, stepDeltaL: sd.stepDeltaL, accentHue: sd.accentHue, accentChroma: sd.accentChroma, surfaceHue: sd.surfaceHue, surfaceChroma: sd.surfaceChroma, warmth: sd.warmth, inkWarmth: sd.inkWarmth ?? 0, contrast: sd.contrast, flatBorderless: Boolean(meta.flat), surfaceStyle: (meta.flat ? 'flat' : 'layered') as 'flat' | 'layered' } };
-            })()
-          : pre?.success ? { preset: pre.data } : undefined;
+        const themePatch = pre?.success
+          ? { preset: pre.data, ...(pre.data !== curPreset ? { params: presetThemeParams(pre.data) } : {}) }
+          : undefined;
         const updated = deps.settings.updateConfig({ ...(loc?.success ? { locale: { locale: loc.data } } : {}), ...(cur?.success ? { telemetry: { currency: cur.data } } : {}), ...(themePatch ? { theme: themePatch } : {}) });
         if (themePatch) refreshExportedTheme(deps.paths.cliDataDir, updated.theme);
       }
@@ -312,11 +311,11 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   registerTypedRpc(registry, 'sync.usageImport', ({ source }) => {
-    const dir = source || deps.settings.getConfig().sync.usageSyncTarget;
-    if (!dir) return { ok: false };
+    const { telemetry, sync } = deps.settings.getConfig();
+    const dir = source || sync.usageSyncTarget;
+    if (!dir || !telemetry.enabled) return { ok: false };
     const { peers, records } = runUsageFolderSync(deps, { source: dir, importOnly: true });
-    const { telemetry } = deps.settings.getConfig();
-    if (records && telemetry.enabled) {
+    if (records) {
       if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
       deps.onBroadcastStage();
     }

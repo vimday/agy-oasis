@@ -5,11 +5,11 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.35.0-1B5DAF?style=flat-square" alt="版本 v2.35.0" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.36.0-1B5DAF?style=flat-square" alt="版本 v2.36.0" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2028%20原生-2B3648?style=flat-square" alt="42 套 OKLCH 主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20社区导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
-  <img src="https://img.shields.io/badge/测试-764%20全绿-10A37F?style=flat-square" alt="764 项测试全绿" />
+  <img src="https://img.shields.io/badge/测试-808%20全绿-10A37F?style=flat-square" alt="808 项测试全绿" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/协议-MIT-334155?style=flat-square" alt="MIT 协议" /></a>
 </p>
 
@@ -80,7 +80,7 @@
 
 - **42 套精调主题 + 28 套原生 Antigravity 主题**：由 **绿洲棱镜 Oasis Prism**、**天青汝窑 Celadon**、**徕卡光圈 Aperture**、**丝绒暮金 Velvet**、**浮世浪墨 Kanagawa**、**墨纸柔光 Flexoki**、**静域青石 Atelier**、**极简冷岩 Monolith** 与 **枯山石庭 Kanso** 等 14 套双极旗舰领衔，另内置 28 套零 CDP 原生主题（可在 **设置 → 外观 → 预设** 直接切换），并支持 `agy-oasis theme cli-sync` 一键同步至 `agy` CLI。
 - **出版级双色光学（`素雅 minimal` / `均衡 balanced` / `杂志 editorial`）**：让各主题光学色板克制融入日常 Markdown——通透宝石色行内 `<code>`、冷暖呼应的思考态斜体、用户气泡与引用块 `2px` 双色渐变标尺、可选 **0 FPS 哑光微颗粒** 与对比感 **标题展示体混搭**。
-- **活动行连体艺术字 & 12 套本地字体套件**：在代码块、注释以及 `Worked for` / `Message from` / `Explored` / `Rebasing` 等实时活动标签上优雅统一 *FiraCode* / *Maple Mono NF CN* 连笔斜体，正文、文件名与命令保持清晰端正；自带本机字体就绪状态与一键复制 `brew install --cask` 提示。
+- **活动行连体艺术字 & 12 套本地字体套件**：在代码注释以及 `Worked for` / `Message from` / `Explored` / `Rebasing` 等实时活动标签上优雅统一 *FiraCode* / *Maple Mono NF CN* 连笔斜体，正文、文件名与命令保持清晰端正；自带本机字体就绪状态与一键复制 `brew install --cask` 提示。
 - **像素级零边框一体化 & 空间液态毛玻璃**：三栏严丝合缝零残框（`扁平 Flat` 模式），原生 CSS `mask-image` 对话上下滚动羽化，仅在浮层启用 Tahoe 液态毛玻璃；无外层光环时默认启用多彩流光输入底线（与外环严格互斥）。
 
 ![Oasis 六大旗舰主题宿主界面实景：绿洲棱镜 Oasis Prism、天青汝窑 Celadon、徕卡光圈 Aperture、丝绒暮金 Velvet、墨纸柔光 Flexoki 与浮世浪墨 Kanagawa，含零边框一体化、出版级双色光学与统一连体活动行](./docs/assets/oasis-themes-showcase.png)
@@ -107,8 +107,8 @@
 由原生 **macOS Metal 3.0 灵动骨骼引擎**（互动 `120 Hz` ProMotion、遮挡或休眠严格 `0.0%` CPU）与 **Studio WebGL 2.5D 舞台** 驱动，内置 **6 位精修经典伴侣**、**4 位全新原创 AI 拟人伴侣**，并完整开放 **Confirmo / Codex** 社区生态导入。
 
 - **6 位经典伴侣**：**小白（`pup`）** & **小金毛（`golden`）** *（Moonlab 原画 + 72 帧步行与唤醒动画）* · **蓝鲸娘 / 蓝色大肥鱼（`whale`）** *（DeepSeek 蓝鲸拟人 + 双脚落地编程站姿与独立双层摆尾）* · **Rocky（`rocky`）** *（《挽救计划》五足三指厄里迪亚工程师 + 爵士手）* · **Joi（`joi`）** *（7 套穿搭 + Metal 3.0 体积光全息投影）* · **TARS（`tars`）** *（《星际穿越》2+2 拐杖步态 + 360° 米勒星风车翻滚）*。
-- **4 位原创 AI 拟人伴侣**：**Claude 娘（`claude`）** · **Gemini 双子星（`gemini`）** · **ChatGPT 白龙娘（`chatgpt`）** · **Grok 暗夜双马尾（`grok`）**——每位均配齐 **6 套全接地姿态**（`idle / working / waiting / happy / error / sleep`）、Metal `mode == 6` 专属 `rig.png` 呼吸发丝摆动与对称正面迈步，以及数据驱动的双语 `companion.json` 台词库。
-- **开放社区导入**：将任意 **Confirmo（`8×7`）** 或 **ChatGPT/Codex（`8×9` / `8×11`）** 的 PNG / WebP / ZIP / 文件夹直接拖入 Studio（或执行 `agy-oasis pet import <路径>`），自动完成 `#FF00FF` 品红抠图与 2px 去紫边，即刻接入 Oasis 震动反馈、屏边探头与 Hook 遥测。
+- **4 位原创 AI 拟人伴侣**：**Claude 娘（`claude`）** · **Gemini 双子星（`gemini`）** · **ChatGPT 白龙娘（`chatgpt`）** · **Grok 暗夜双马尾（`grok`）**——每位均配齐 **6 套全接地姿态**（`idle / working / waiting / happy / error / sleep`）、**72 帧 24 fps 实录 `walk.webp` 与 `greet.webp` 动画**、Metal `mode == 6` 专属 `rig.png` 呼吸发丝摆动，以及数据驱动的双语 `companion.json` 台词库。
+- **开放社区导入**：将任意 **Confirmo（`8×7`）** 或 **ChatGPT/Codex（`8×9` / `8×11` 16 扇区视线追踪）** 的 PNG / WebP / ZIP / 文件夹直接拖入 Studio（或执行 `agy-oasis pet import <路径>`），自动完成 `#FF00FF` 品红抠图与 2px 去紫边，支持自定义 `idle` + `walk` 覆盖，即刻接入 Oasis 震动反馈、屏边探头与 Hook 遥测。
 - **全感官微交互**：Force Touch 触感震动、零录屏权限 **窗口顶边停靠（Perch）**、**Smart Presence 智能避让**、**多 Agent 轨道卫星光点**（`1–4` 枚，点击直达对应会话）、SQLite 持久化 **亲密度 `Lv.1..5`** 与 TARS 幽默度、可选毛玻璃桌面行情，以及跟随宿主语言（`en`/`zh-CN`/`zh-TW`）的零 LLM 语境插值台词。
 
 ![Oasis 全部 10 位内置桌面伴侣一览：6 位经典伴侣与 4 位原创 AI 拟人伴侣（Claude 娘、Gemini 双子星、ChatGPT 白龙娘、Grok 暗夜双马尾）](./docs/assets/oasis-companions-gallery.png)
@@ -126,10 +126,10 @@
 | 经典 | `rocky` | **石头 · Rocky** | 五足三指原著解剖结构、氙石/EVA 造型、24 fps 五足横行与碰拳 |
 | 经典 | `joi` | **Joi · 光影伴侣** | 7 套造型、Metal 3.0 体积光全息投影（零拷贝 HEVC 透明视频）、手势引导 |
 | 经典 | `tars` | **TARS · 柱形机甲** | 四块拉丝钛金机身、2+2 拐杖步态、360° 风车翻滚、五档幽默度 |
-| AI 拟人 | `claude` | **Claude 娘 · 小C** | 橙发书房优等生 + 像素小蟹 Clawd · 6 套接地姿态 · 双语 `companion.json` |
-| AI 拟人 | `gemini` | **Gemini 双子星** | 紫蓝异瞳星空猫耳 · 6 套接地姿态 · 双语 `companion.json` |
-| AI 拟人 | `chatgpt` | **ChatGPT 白龙娘** | 银发白龙前辈 + 翡翠回纹光球 · 6 套接地姿态 · 双语 `companion.json` |
-| AI 拟人 | `grok` | **Grok 暗夜双马尾** | 暗夜双马尾 + 小红熊猫 · 6 套接地姿态 · 双语 `companion.json` |
+| AI 拟人 | `claude` | **Claude 娘 · 小C** | 橙发书房优等生 + 像素小蟹 Clawd · 6 套姿态 + 72 帧步行/问候 · `companion.json` |
+| AI 拟人 | `gemini` | **Gemini 双子星** | 紫蓝异瞳星空猫耳 · 6 套姿态 + 72 帧步行/问候 · `companion.json` |
+| AI 拟人 | `chatgpt` | **ChatGPT 白龙娘** | 银发白龙前辈 + 翡翠回纹光球 · 6 套姿态 + 72 帧步行/问候 · `companion.json` |
+| AI 拟人 | `grok` | **Grok 暗夜双马尾** | 暗夜双马尾 + 小红熊猫 · 6 套姿态 + 72 帧步行/问候 · `companion.json` |
 
 - **高频手势**：轻点头部/身体触发 24 fps 问候 · 轻点小狗爪子击掌 · 长按 `380 ms` 后滑动揉抱 · 直接拖动换位并平滑迈步 · 按住 `⌥ Option` 轻点或选「快速互动 → 持续步行」循环散步 · 点状态胶囊查看并行任务（待确认置顶）。
 - **全息 Joi（`--style auto` / `--style hologram`）**：等待持续 2.5 秒后出现约 24 秒，或连续待机 45 秒后出现约 12 秒（Zen / 休眠 / 错误 / 减少动态效果下自动静默）；轻点发声互动、悬停 2.5D 透视、滚轮触发相位校准，也可通过 **Studio → 选择本地视频** 或 macOS **Joi 本地视频** 挂载个人 MP4/MOV（仅保存在本机 `$AGY_OASIS_HOME/pet-local/joi.path`，绝不打包上传）。
@@ -142,11 +142,15 @@
 ## 3 · 遥测驾驶舱与 20 款无边框舞台
 
 ### 多代理指挥泳道、精确后端模型 ID、配额燃烧速率与本地专注卡
-一屏汇总 Antigravity App、`agy` CLI、ACP、Subagent 与外部 Worker 的三泳道状态（`待处理` · `执行中` · `近期完成`）；在 Usage 页透视每条请求的 **精确后端模型 ID**（如 `↳ gemini-4-neon`、`↳ gemini-4-neon-control` 等灰度变体、请求 slug 与模型枚举），配合 **后端路由切换自动告警**、**5 槽 KPI 与 TTFT P50/P90 分位数**、**三曲线联动趋势图** 及轻量 **30 天自动滚动保留** 索引缓存；实时预测 5h / 7d **配额燃烧速率 ETA**，通过 **缓存与上下文诊断** 主动提醒 `/compact` 或 `branch-session`，自由钉选 **全球指数 / 加密 / 美股 / 港股（`0700.HK`）/ A 股（`600519.SH`）** 实时行情，并一键导出 100% 本地生成的 `1600 × 840` 隐私安全 **专注打卡卡**。
+在工作区查看 Antigravity App、`agy` CLI、ACP、Subagent 与外部 Worker 的待处理、执行中和近期完成会话。配额视图按 5 小时与 7 天分别估算剩余时间。你还可以检查缓存与上下文、固定行情，或在本机导出 `1600 × 840` 专注卡。
+
+用量页按**返回的模型 ID 和数值枚举**区分请求。点击 `gemini-4-neon` 只统计该行对应的记录，趋势、明细和导出同步联动（再次点击取消筛选），手动输入仍支持模糊查询；命中 `gemini-4-neon-control` 等灰度/实验变体时以琥珀色 **灰度变体** 徽标高亮提示，缺少响应 ID 时显示“未确认”，同一展示名被路由到多个后端 ID 或枚举时自动展开 **后端灰度/路由切换** 提示并列出冲突 ID。
+
+请求明细滚动保留 30 天。CLI 的 `agy-oasis usage --days 15 --compare` 可比较相邻两个 15 天窗口。更长的环比需要超出保留期的数据，命令会说明原因并保留本期结果。
 
 ![Oasis 完整工作区中文实景：展示双环配额与燃烧速率 ETA、多代理指挥泳道、实时行情、今日专注与会话列表](./docs/assets/oasis-overview-zh-CN.png)
 
-![Oasis Usage 遥测分析中文实景：展示 5 槽 KPI 与 TTFT P50/P90 分位数、精确后端模型 ID 矩阵与灰度路由切换告警、三曲线联动图及 Token/延迟瀑布抽屉](./docs/assets/oasis-usage-zh-CN.png)
+![Oasis Usage 遥测分析中文实景：展示 5 槽 KPI 与 TTFT P50/P90 分位数、精确后端模型 ID 与返回 ID 数量、三曲线联动图及 Token/延迟瀑布抽屉](./docs/assets/oasis-usage-zh-CN.png)
 
 ### 20 款无边框交互舞台 + 10 首名曲毛毡钢琴
 自然生长于输入框边缘（**0 矩形底框、0 裁剪黑盒**），实时响应每次击键与 Token 速率脉冲，静置后平滑归零至 `0 FPS`。
@@ -194,12 +198,12 @@ Antigravity App / agy CLI
   └── Shadow-DOM 舞台层（OasisMotionClock · 懒加载 Studio SPA & WebGL · 空闲 0% CPU · 音频自动挂起）
 ```
 
-| 工程红线 | 实测基线（`v2.35.0`） |
+| 工程红线 | 实测基线（`v2.36.0`） |
 | :--- | :--- |
-| **TypeScript 严格规范** | **542** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
-| **原生 macOS 与 C11 探针** | **35** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.3 ms`） |
-| **浏览器产物纯净度** | 零 Zod · 零 `eval` / `innerHTML` · `stage-ui.js 924 / 1280 KB` · `studio-ui.js 956 / 960 KB` |
-| **全平台自动化验收** | **769 项测试全绿**（含生产产物 VM 冒烟），覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
+| **TypeScript 严格规范** | **545** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
+| **原生 macOS 与 C11 探针** | **35** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.5 ms`） |
+| **浏览器产物纯净度** | 零 Zod · 零 `eval` / `innerHTML` · `stage-ui.js 925 / 1280 KB` · `studio-ui.js 957 / 960 KB` |
+| **全平台自动化验收** | **808 项测试全绿**（含原生 Swift 探针与生产产物 VM 冒烟），覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
 | **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离在 `~/.gemini/oasis/`（`0o600`/`0o700`）· WebDAV / AI 助手 / 远程代理默认关闭 · 详见 [SECURITY.md](./SECURITY.md) |
 
 ---
@@ -259,7 +263,7 @@ npm run typecheck          # 全仓 TypeScript strict 类型检查（0 any）
 npm run build:native       # 编译通用原生 C11 Hook 与 macOS Swift 伴侣
 npm run build              # 严格模式构建 dist/plugin/ 与 dist/marketplace-themes/
 npm run check:hygiene      # 校验 <=350 TS LOC、<=1200 Swift LOC 与产物体积上限
-npm test                   # 运行全部 769 项自动化测试（含生产产物 VM 冒烟）
+npm test                   # 运行全部 808 项自动化测试（含 Swift 探针与生产产物 VM 冒烟）
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # 生成离线交互预览 dist/studio-preview.html（可加 --full-motion）
 ```

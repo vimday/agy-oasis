@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT } from './_helpers.mjs';
+import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
 
 // Reuse the native build's opt-in for tests needing an interactive Mac session.
 const gui = process.platform === 'darwin' && process.env.AGY_OASIS_PET_GUI_SMOKE === '1';
@@ -43,7 +43,16 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
     },
     encoding: 'utf8', timeout: 60_000,
   });
-  assert.match(run('motion'), /Pet motion probe passed/);
+  const motion = run('motion');
+  assert.match(motion, /Pet motion probe passed/);
+  const { companionTake } = await loadWorkspaceModule('sensory-engine', 'pet-pose-map');
+  const takes = motion.split('\n').filter(line => line.startsWith('Walk '));
+  assert.equal(takes.length, 12);
+  for (const line of takes) {
+    const [, id, pose, width, height, start, end] = line.split(' ');
+    const fit = companionTake(id, Number(width), Number(height), pose);
+    assert.deepEqual([fit?.loopStart, fit?.loopEnd], [Number(start), Number(end)], 'Studio / Swift ' + id + '/' + pose);
+  }
   if (gui && spawnSync('ffmpeg', ['-version']).status === 0) {
     await t.test('local video stays private, requires manual playback and stops with the pet', () => {
       // In-process QA only. Exercise both audio settings with a silent track.

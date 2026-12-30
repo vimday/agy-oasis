@@ -7,6 +7,7 @@ import {
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { studioRubMaxNy } from './pet-quips-micro-studio.js';
+import type { PreviewPointer } from './pet-atlas-preview.js';
 
 export type PetCuriosityKind = 'none' | 'glance' | 'hop' | 'sparkle';
 
@@ -69,7 +70,7 @@ export function usePetLivingFx(opts: {
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, warmth: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
   const moveRafRef = useRef<number | null>(null);
   const pendingMoveRef = useRef<{ x: number; y: number } | null>(null);
-  const pointer = useRef({ x: 0, y: 0, warmth: 0, over: false });
+  const pointer = useRef<PreviewPointer>({ x: 0, y: 0, warmth: 0, over: false });
   const lastBeatAtRef = useRef(0);
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
@@ -217,6 +218,7 @@ export function usePetLivingFx(opts: {
       const nx = Math.max(-1, Math.min(1, ((pt.x - r.left) / r.width) * 2 - 1));
       const ny = Math.max(-1, Math.min(1, ((pt.y - r.top) / r.height) * 2 - 1));
       Object.assign(pointer.current, { x: nx, y: ny, over: true });
+      pointer.current.onMove?.();
       el.style.setProperty('--pet-lx', `${(nx * 3.5).toFixed(2)}px`);
       el.style.setProperty('--pet-ly', `${(ny * 2.5).toFixed(2)}px`);
       el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
@@ -262,6 +264,7 @@ export function usePetLivingFx(opts: {
     if (moveRafRef.current !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(moveRafRef.current); moveRafRef.current = null; }
     pendingMoveRef.current = null;
     Object.assign(pointer.current, { x: 0, y: 0, warmth: 0, over: false });
+    pointer.current.onMove?.();
     const el = specimenRef.current;
     if (!el) return;
     el.style.setProperty('--pet-lx', '0px');

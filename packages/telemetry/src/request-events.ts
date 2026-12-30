@@ -1,8 +1,24 @@
+import { createHash } from 'node:crypto';
 import type { DataSourceKind } from '@agy-oasis/protocol';
 import type { StoredRequestEvent } from '@agy-oasis/store';
 import type { DecodedConversationDb } from './ro-sqlite.js';
 
 const AMBIGUOUS_DISPLAY_MODEL_ENUMS = new Set([1525, 1528, 1530, 1531]);
+
+// File mtime is a last-resort date, never the identity of a generation. Keep
+// only the original inferred date per gen_metadata row in the scan watermark,
+// so touching the DB cannot resurrect expired rows after request pruning.
+export type InferredDates = Record<string, { ms: number; fingerprint: string; legacy?: boolean }>;
+
+function priorGenerationRows(rows: StoredRequestEvent[]) {
+  const prior = new Map<string, StoredRequestEvent>();
+  for (const row of rows) {
+    const suffix = `:${row.timestampMs}:${row.model}`;
+    const key = row.id.endsWith(suffix) ? row.id.slice(0, -suffix.length) + ':undated:' + (row.stepIndex ?? '') + ':' + row.model : row.id;
+    if (!prior.has(key)) prior.set(key, row);
+  }
+  return prior;
+}
 
 export function isBufferedTailFlush(
   outputTokens: number,
@@ -69,7 +85,10 @@ export function resolveRequestSpeed(params: {
 export function extractRequestEvents(
   database: DecodedConversationDb,
   conversationId: string,
-  meta: { source?: DataSourceKind; sourceId?: string; sourceLabel?: string; accountEmail?: string; fallbackTimestampMs?: number } = {},
+  meta: {
+    source?: DataSourceKind; sourceId?: string; sourceLabel?: string; accountEmail?: string; fallbackTimestampMs?: number;
+    inferredDates?: InferredDates; priorRows?: () => StoredRequestEvent[];
+  } = {},
 ): StoredRequestEvent[] {
   const source = meta.source ?? 'app';
   const projectName = database.workspace?.name || (source === 'orca' ? 'Orca (agy)' : meta.sourceLabel || '');
@@ -79,10 +98,38 @@ export function extractRequestEvents(
   );
   const knownExecEnum = gens.find((g) => g.executionModelEnum)?.executionModelEnum ?? null;
 
-  const events: StoredRequestEvent[] = gens.map((g) => {
+  let prior: Map<string, StoredRequestEvent> | undefined;
+  const events: StoredRequestEvent[] = gens.map((g, ordinal) => {
     const times = g.stepIndices.map((idx) => database.times.get(idx)).filter((t): t is NonNullable<typeof t> => Boolean(t));
     const created = times.map((t) => t.createdMs).filter((n): n is number => n != null && Number.isFinite(n));
-    const timestampMs = created.length ? Math.min(...created) : (meta.fallbackTimestampMs ?? Date.now());
+    const stepIndex = g.stepIndices.length ? Math.min(...g.stepIndices) : null;
+    const index = g.index != null && Number.isSafeInteger(g.index) ? g.index : undefined;
+    const prefix = `${source}:${conversationId}:${g.executionId}:${index ?? 0}:`;
+    const fallback = meta.fallbackTimestampMs ?? Date.now();
+    const anchored = index !== undefined || (g.executionId && stepIndex !== null);
+    const stable = `${prefix}undated:${stepIndex ?? ''}:${g.modelName}` + (index === undefined ? ':' + ordinal : '');
+    let date = index === undefined ? undefined : meta.inferredDates?.[index];
+    // A replaced conversation DB can reuse numeric indices. Do not retain
+    // raw request IDs in the watermark, or transfer a date between requests.
+    const fingerprint = date || !created.length
+      ? createHash('sha256').update(g.requestId || stable).digest('hex').slice(0, 24) : '';
+    if (date && (date.fingerprint !== fingerprint || !Number.isFinite(date.ms))) {
+      date = undefined;
+      if (created.length && index !== undefined && meta.inferredDates) delete meta.inferredDates[index];
+    }
+    if (!created.length && !date && index !== undefined && meta.inferredDates) {
+      // Upgrade pre-existing synthetic IDs in place. Only trust rows matching
+      // the complete legacy spelling and the same step, never a fuzzy prefix.
+      prior ??= priorGenerationRows(meta.priorRows?.() ?? []);
+      const old = prior.get(g.requestId || stable);
+      date = { ms: old?.timestampMs ?? fallback, fingerprint, legacy: !!old && !g.requestId && old.id !== stable };
+      meta.inferredDates[index] = date;
+    }
+    const timestampMs = created.length ? Math.min(...created) : date?.ms ?? fallback;
+    // Unindexed, unidentifiable rows must not collapse into a single turn.
+    const synthetic = date?.legacy ? `${prefix}${date.ms}:${g.modelName}`
+      : created.length && !date ? `${prefix}${timestampMs}:${g.modelName}`
+      : anchored ? stable : `${prefix}${timestampMs}:${g.modelName}:${ordinal}`;
     const role = g.role || (knownExecEnum && g.modelEnum ? (g.modelEnum === knownExecEnum ? 'execution' : 'planner') : '');
     const timing = g.stepIndices.length === 1 && (g.ttftMs == null || g.streamingMs == null) ? times[0] : null;
     const posDiff = (a: number | null | undefined, b: number | null | undefined): number | null =>
@@ -98,9 +145,8 @@ export function extractRequestEvents(
       streamingMs,
       durationMs: stepDurationMs,
     });
-    const stepIndex = g.stepIndices.length ? Math.min(...g.stepIndices) : null;
     return {
-      id: g.requestId || `${source}:${conversationId}:${g.executionId}:${g.index ?? 0}:${timestampMs}:${g.modelName}`,
+      id: g.requestId || synthetic,
       conversationId, source, sourceId: meta.sourceId ?? source, sourceLabel: meta.sourceLabel ?? '',
       accountEmail: meta.accountEmail ?? '', projectName, projectPath,
       model: g.modelName, responseModel: g.responseModel, responseModelFull: g.responseModelFull,
@@ -117,12 +163,30 @@ export function extractRequestEvents(
 
   for (const cp of database.checkpointRequests) {
     const speed = resolveRequestSpeed({ outputTokens: cp.outputTokens, durationMs: cp.durationMs });
+    const cpId = cp.requestId || `checkpoint:${source}:${conversationId}:${cp.stepIndex}:${cp.timestampMs ?? 0}`;
+    const cpKey = `cp:${cp.stepIndex}`;
+    const fallback = meta.fallbackTimestampMs ?? Date.now();
+    let cpTs = cp.timestampMs;
+    if (cpTs != null && Number.isFinite(cpTs)) {
+      if (meta.inferredDates && cpKey in meta.inferredDates) delete meta.inferredDates[cpKey];
+    } else if (meta.inferredDates) {
+      const fp = createHash('sha256').update(cpId).digest('hex').slice(0, 24);
+      let pinned: InferredDates[string] | undefined = meta.inferredDates[cpKey];
+      if (pinned && (pinned.fingerprint !== fp || !Number.isFinite(pinned.ms))) pinned = undefined;
+      if (!pinned) {
+        prior ??= priorGenerationRows(meta.priorRows?.() ?? []);
+        const old = prior.get(cpId);
+        pinned = { ms: old?.timestampMs ?? fallback, fingerprint: fp };
+        meta.inferredDates[cpKey] = pinned;
+      }
+      cpTs = pinned.ms;
+    }
     events.push({
-      id: cp.requestId || `checkpoint:${source}:${conversationId}:${cp.stepIndex}:${cp.timestampMs ?? 0}`,
+      id: cpId,
       conversationId, source, sourceId: meta.sourceId ?? source, sourceLabel: meta.sourceLabel ?? '',
       accountEmail: meta.accountEmail ?? '', projectName, projectPath, model: cp.modelName,
       role: cp.isCompaction ? 'compaction' : 'checkpoint', kind: cp.isCompaction ? 'compaction' : 'checkpoint',
-      stepIndex: cp.stepIndex, timestampMs: cp.timestampMs ?? meta.fallbackTimestampMs ?? Date.now(),
+      stepIndex: cp.stepIndex, timestampMs: cpTs ?? fallback,
       inputTokens: cp.inputTokens, cacheReadTokens: cp.cacheReadTokens, outputTokens: cp.outputTokens,
       thinkingTokens: cp.thinkingTokens, responseTokens: cp.responseTokens, ttftMs: null, streamingMs: null,
       durationMs: speed.durationMs, tpsDurationMs: speed.tpsDurationMs, tps: speed.tps, wholeTps: speed.wholeTps,

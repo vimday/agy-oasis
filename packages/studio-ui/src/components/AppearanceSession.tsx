@@ -2,6 +2,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
 import { useStudioApi } from '../studio-context.js';
+import type { Palette } from './theme-palette.js';
 import type { ThemeParams } from '../types.js';
 
 interface CssDraft { css: string; newId: string }
@@ -12,19 +13,6 @@ interface Editor {
   drafts: ReadonlyMap<string, CssDraft>;
 }
 
-// Palette edits must never restore host opt-in or CSS selections with the colors.
-export function paletteOf(theme: ThemeParams) {
-  const {
-    preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, inkWarmth, stepDeltaL,
-    radiusScale, circadianWarmth, compactLayout, userBubbleTint, flatBorderless, surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle, proseAccent, surfaceGrain,
-  } = theme;
-  return {
-    preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, inkWarmth, stepDeltaL,
-    radiusScale, circadianWarmth, compactLayout, userBubbleTint, flatBorderless: Boolean(flatBorderless),
-    surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle, proseAccent, surfaceGrain: Boolean(surfaceGrain),
-  };
-}
-export type Palette = ReturnType<typeof paletteOf>;
 interface Comparison {
   baseline: Palette;
   tokens: GeneratedThemeTokens;
@@ -66,4 +54,23 @@ export function useAppearanceSession() {
   const session = useContext(Session);
   if (!session) throw new Error('AppearanceSession is missing');
   return session;
+}
+
+// Preact compat maps range onChange to input. Listen for the native commit so
+// dragging never sends a stream of writes or replaces the undo baseline.
+export function useRangeCommit(commit: () => void, enabled = true) {
+  const fields = useRef<(HTMLInputElement | null)[]>([]);
+  const latest = useRef(commit);
+  latest.current = commit;
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const controls = fields.current.slice();
+    const flush = () => latest.current();
+    controls.forEach(el => el?.addEventListener('change', flush));
+    return () => { controls.forEach(el => el?.removeEventListener('change', flush)); flush(); };
+  }, [enabled]);
+  return (index: number) => ({
+    ref: (el: HTMLInputElement | null) => { fields.current[index] = el; },
+    onBlur: commit,
+  });
 }

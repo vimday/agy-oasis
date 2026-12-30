@@ -72,12 +72,12 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, bodyFontFamily, workedLabel, perimeterRing, controls, compact, flat }: {
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, bodyFontFamily, zh, perimeterRing, controls, compact, flat }: {
   name: string; title: string; command: string; tokens: GeneratedThemeTokens;
   syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
   surfaceStyle?: SurfaceStyle; composerFocusStyle?: ComposerFocusStyle; ambientWash?: AmbientWash;
   userBubbleTint?: boolean; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean;
-  bodyFontFamily?: string; workedLabel?: string; perimeterRing?: boolean;
+  bodyFontFamily?: string; zh?: boolean; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
@@ -115,19 +115,49 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
       ))}
     </span>
   );
+  const heading = {
+    color: proseTok?.headingTint,
+    fontFamily: !editorialHeadings ? undefined : bodyFontFamily && /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(bodyFontFamily)
+      ? "'Inter Display', 'Inter', 'IBM Plex Sans SC', 'SF Pro Display', -apple-system, 'PingFang SC', sans-serif"
+      : "'Newsreader', ui-serif, 'Charter', 'Songti SC', Georgia, serif",
+  };
+  const italic = italicComments === false ? {} : { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' };
+  const surface = {
+    backgroundColor: s.s1, backgroundImage: bgImg, color: inks.foreground, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
+    ...(surfaceGrain ? { backgroundRepeat: washImg ? 'repeat, no-repeat, no-repeat' : 'repeat', backgroundSize: washImg ? '160px 160px, auto, auto' : '160px 160px' } : {}),
+  };
+  // Keep the specimen constant so an A/B comparison only changes the palette.
+  const specimen = (
+    <div class="oasis-specimen">
+      <span style={{ ...italic, color: proseTok?.thoughtInk ?? inks.mutedForeground }}>{zh ? '审阅中…' : 'Reviewing…'}</span>
+      <div>{zh ? <>对照两种配色，<br />检查代码层次。</> : <>Compare colors.<br />Check contrast.</>}</div>
+      <code style={{ background: isFlat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1 }}>
+        <span style={{ color: syn.keyword }}>git </span><span style={{ color: syn.fn }}>diff </span>
+        <span style={{ color: syn.string }}>src/ui.ts</span><br />
+        <span style={{ color: inks.mutedForeground }}>18  </span>
+        <span style={{ color: syn.comment, ...italic }}>// colors</span>
+        <span class="oasis-preview-diff" aria-hidden="true">
+          <span style={{ color: status.success }}>+14</span><span style={{ color: status.error }}>−3</span>
+          {!compact && <span class="oasis-preview-glass" style={{
+            marginLeft: 'auto', background: glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
+            backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
+            borderColor: borders.b2, color: inks.secondaryForeground,
+          }}>⌘K</span>}
+        </span>
+      </code>
+    </div>
+  );
   if (compact) return (
     <figure class="oasis-compare-card" aria-label={title + ' · ' + name} style={{
-      background: s.s1, color: inks.foreground, '--preview-muted': inks.secondaryForeground,
+      ...surface,
       borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined, boxShadow: isFlat ? `inset 0 -2px 0 ${accent.primary}` : undefined,
     }}>
       <figcaption>
         <span>{title}</span>
-        <strong class="oasis-truncate" title={name}>{name}</strong>
+        <strong style={heading} class="oasis-truncate" title={name}>{name}</strong>
       </figcaption>
-      <div class="oasis-compare-text">
-        <span aria-hidden="true">Aa</span>
-        <span class="oasis-mono" title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>{grade} · Lc {lc}</span>
-      </div>
+      {specimen}
+      <span class="oasis-mono" style={{ fontSize: '11px' }} title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>{grade} · Lc {lc}</span>
       {elevations}
       <span class="oasis-compare-accent oasis-mono" style={{ background: accent.primary, color: accent.primaryForeground }}>
         {accent.primary}
@@ -136,11 +166,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   );
   return (
     <figure class="oasis-workbench" aria-label={title + ' · ' + name} style={{
-      '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
-      backgroundColor: s.s1,
-      backgroundImage: bgImg,
-      ...(surfaceGrain ? { backgroundRepeat: washImg ? 'repeat, no-repeat, no-repeat' : 'repeat', backgroundSize: washImg ? '160px 160px, auto, auto' : '160px 160px' } : {}),
-      color: inks.foreground, borderColor: isFlat ? 'transparent' : isHairline ? borders.b1 : borders.b2,
+      ...surface, '--oasis-accent': accent.primary, borderColor: isFlat ? 'transparent' : isHairline ? borders.b1 : borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: isFlat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined }}>
         <div class="oasis-preview-chrome" aria-hidden="true"><i /><i /><i /></div>
@@ -186,48 +212,9 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
               backgroundImage: `linear-gradient(180deg, ${accent.primary}, ${proseTok.railEnd})`,
               backgroundSize: '2px 100%', backgroundPosition: 'left top', backgroundRepeat: 'no-repeat', boxShadow: 'none',
             } : { boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined }),
-          }}>{name}</span>
-          {(proseTok || editorialHeadings) && (
-            <div class="oasis-preview-optics">
-              <strong style={{
-                ...(editorialHeadings ? {
-                  fontFamily: Boolean(bodyFontFamily && /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(bodyFontFamily))
-                    ? "'Inter Display', 'Inter', 'IBM Plex Sans SC', 'SF Pro Display', -apple-system, 'PingFang SC', sans-serif"
-                    : "'Newsreader', ui-serif, 'Charter', 'Songti SC', Georgia, serif",
-                } : {}),
-                ...(proseTok ? { color: proseTok.headingTint } : {}),
-              }}>{name}</strong>
-              <span style={{
-                ...(italicComments !== false ? { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' } : {}),
-                color: proseTok ? proseTok.thoughtInk : inks.mutedForeground,
-              }}>{workedLabel || 'Worked for 18s ›'}</span>
-              <i class="oasis-mono" style={{
-                background: isFlat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2,
-                color: proseTok ? proseTok.codeInk : inks.foreground,
-              }}>tokens.css</i>
-            </div>
-          )}
-          <div>
-            <OasisMark size={20} />
-            <code style={{ background: isFlat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
-              <span style={{ color: syn.keyword }}>const </span>
-              <span style={{ color: syn.fn }}>theme</span>
-              <span style={{ color: syn.punct }}> = </span>
-              <span style={{ color: syn.string }}>{`'agy-oasis theme ${command}'`}</span>
-              <span style={{ color: syn.comment, ...(italicComments !== false ? { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' } : {}) }}>{' // => ok'}</span>
-              <div class="oasis-preview-diff" aria-hidden="true">
-                <span style={{ color: status.success, background: `color-mix(in srgb, ${status.success} 14%, transparent)` }}>+14</span>
-                <span style={{ color: status.error, background: `color-mix(in srgb, ${status.error} 14%, transparent)` }}>-3</span>
-                <span class="oasis-preview-glass" style={{
-                  marginLeft: 'auto',
-                  background: glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
-                  backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
-                  borderColor: glassOp === 100 ? borders.b2 : `color-mix(in srgb, ${inks.foreground} 14%, transparent)`,
-                  color: inks.secondaryForeground,
-                }}>⌘K</span>
-              </div>
-            </code>
-          </div>
+          }}><strong style={heading}>{name}</strong></span>
+          {specimen}
+          <div class="oasis-mono" style={{ color: proseTok?.codeInk ?? inks.foreground }}>agy-oasis theme {command}</div>
           {description && <p class="oasis-preview-desc" title={description}>{description}</p>}
         </div>
         <div class="oasis-preview-composer" style={{

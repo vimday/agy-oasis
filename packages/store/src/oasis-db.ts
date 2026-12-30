@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ensureSecureDir, SECURE_DIR_MODE, SECURE_FILE_MODE } from './atomic-fs.js';
-import { countRequestEvents, pendingFocusRequests, queryRequestEvents, queryUsageGroups, upsertRequestEvents, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
+import { countRequestEvents, pendingFocusRequests, queryRequestEvents, queryUsageGroups, TELEMETRY_RETENTION_DAYS, telemetryCutoffMs, upsertRequestEvents, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import {
   mapAccountMetaRow,
@@ -48,6 +48,8 @@ export interface OasisDbOptions {
   dbPath?: string;
   env?: NodeJS.ProcessEnv;
   memory?: boolean;
+  /** Apply the live collection window to writes and pending focus. Historical stores can omit it. */
+  retentionDays?: number;
 }
 
 const MAX_BUSY_RETRIES = 3;
@@ -71,6 +73,7 @@ function sleepSyncMs(ms: number): void {
 
 export class OasisDb {
   readonly dbPath: string;
+  readonly retentionDays?: number;
   private readonly db: SqliteDatabase;
   private readonly stmts = new Map<string, SqliteStatement>();
   private closed = false;
@@ -84,6 +87,7 @@ export class OasisDb {
             ? { dbPath: options.trim() }
             : {}
         : options;
+    this.retentionDays = typeof opts.retentionDays === 'number' && Number.isFinite(opts.retentionDays) && opts.retentionDays > 0 ? opts.retentionDays : undefined;
     this.dbPath = opts.memory ? ':memory:' : opts.dbPath ? resolve(opts.dbPath) : resolveOasisDbPath(opts.env);
     if (this.dbPath !== ':memory:') ensureSecureDir(dirname(this.dbPath), SECURE_DIR_MODE);
     this.db = openSqliteDatabase(this.dbPath);
@@ -167,7 +171,7 @@ export class OasisDb {
   deleteSetting(key: string): void { this.stmt('DELETE FROM settings WHERE key = ?').run(key); }
 
   upsertRequestEvents(events: readonly StoredRequestEvent[]): number {
-    return upsertRequestEvents(this.db, (fn) => this.transaction(fn), events);
+    return upsertRequestEvents(this.db, (fn) => this.transaction(fn), events, this.retentionDays);
   }
 
   queryRequestEvents(filter: RequestFilter = {}): StoredRequestEvent[] {
@@ -214,7 +218,7 @@ export class OasisDb {
   }
 
   pendingFocusRequests(nowMs: number, sources?: Pick<RequestFilter, 'includeCli' | 'includeAcp'>, limit?: number): FocusRequest[] {
-    return pendingFocusRequests(this.db, nowMs, sources, limit);
+    return pendingFocusRequests(this.db, nowMs, sources, limit, this.retentionDays ? telemetryCutoffMs(nowMs, this.retentionDays) : 1);
   }
 
   markFocusSeeded(ids: readonly string[]): void {
@@ -286,7 +290,8 @@ export class OasisDb {
 
   insertHookEvent(ev: StoredHookEvent): number {
     const rawStr = JSON.stringify(ev.raw ?? {});
-    const boundedRaw = rawStr.length <= 4096 ? rawStr : JSON.stringify({ _truncated: true, bytes: rawStr.length });
+    const bytes = Buffer.byteLength(rawStr, 'utf8');
+    const boundedRaw = bytes <= 4096 ? rawStr : JSON.stringify({ _truncated: true, bytes });
     const res = this.stmt(`INSERT INTO hook_events (event_name,conversation_id,transcript_path,model_name,cwd,tool_name,tool_call_id,step_idx,invocation_num,error_text,termination_reason,fully_idle,continuation_active,ts_ms,raw_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(ev.eventName, ev.conversationId ?? '', ev.transcriptPath ?? '', ev.modelName ?? '', ev.cwd ?? '', ev.toolName ?? '', ev.toolCallId ?? '', ev.stepIdx ?? null, ev.invocationNum ?? null, ev.errorText ?? '', ev.terminationReason ?? '', ev.fullyIdle == null ? null : ev.fullyIdle ? 1 : 0, ev.continuationActive == null ? null : ev.continuationActive ? 1 : 0, Math.floor(ev.tsMs), boundedRaw);
     return Number(res.lastInsertRowid);
@@ -299,17 +304,17 @@ export class OasisDb {
     return rows.map(mapHookEventRow);
   }
 
-  pruneRetention(maxHooks = 2_000, maxTranslations = 4_000, maxAgeDays = 30, nowMs = Date.now()): void {
-    try {
+  pruneRetention(maxHooks = 2_000, maxTranslations = 4_000, maxAgeDays = this.retentionDays ?? TELEMETRY_RETENTION_DAYS, nowMs = Date.now()): void {
+    this.transaction(() => {
       this.stmt('DELETE FROM hook_events WHERE id NOT IN (SELECT id FROM hook_events ORDER BY id DESC LIMIT ?)').run(maxHooks);
       this.stmt('DELETE FROM translation_cache WHERE cache_key NOT IN (SELECT cache_key FROM translation_cache ORDER BY last_used_at_ms DESC LIMIT ?)').run(maxTranslations);
       if (maxAgeDays > 0) {
-        const cutoffMs = Math.floor(nowMs - maxAgeDays * 86_400_000);
+        const cutoffMs = telemetryCutoffMs(nowMs, maxAgeDays);
         this.stmt('DELETE FROM request_events WHERE timestamp_ms < ?').run(cutoffMs);
         this.stmt('DELETE FROM hook_events WHERE ts_ms < ?').run(cutoffMs);
         this.stmt('DELETE FROM quota_samples WHERE last_at_ms < ?').run(cutoffMs);
       }
-    } catch {}
+    });
   }
 
   upsertExternalWorker(w: StoredExternalWorker): void {

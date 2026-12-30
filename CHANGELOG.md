@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.36.0 (2026-12-31)
+
+## English
+
+### Living AI Companion Walks & Greetings, Clipped Split-Track Studio Layout & Precision Telemetry Hardening
+- **72-Frame Authored Walks & Greetings for All 4 AI Personas + Joi Cyber Polish (`plugin/assets/pet/{claude,gemini,chatgpt,grok}/{walk,greet}.webp`, `plugin/assets/pet/joi/walk_cyber.webp`, `OasisDesktopPet*.swift`, `pet-stage-*.ts`, `pet-greeting.ts`):**
+  - Added calibrated 72-frame `walk.webp` (`3168 × 2816`, `9 × 8` grid, 24 fps) and `greet.webp` animation sheets for **Claude-chan**, **Gemini Twin-Star**, **ChatGPT Dragon**, and **Grok Midnight**, refreshed `joi/walk_cyber.webp`, and aligned Studio & macOS Metal stride pacing (`352 px` cells, short-drag direct settle, and continuous patrol/drag looping).
+  - Upgraded **Codex `8 × 11`** imported atlases with 16-sector gaze tracking and turn transitions across macOS Metal (`OasisDesktopPetAtlas.swift`) and Studio (`pet-atlas-preview.ts`), plus seated-drag polish for Golden Retriever.
+  - Upgraded macOS `PetWalkClip.Store` to a **72 MiB LRU cache** so alternating AI `walk` (`34 MiB`) and `greet` (`18 MiB`) clips remain resident without re-decode thrash, unblocked custom `idle` + custom `walk.{webp,png}` overrides for AI personas & Whale on both macOS and Studio, and expanded native smoke tests in `native/audio-macos/build.sh` across all 10 companions.
+- **Clipped Split-Track Studio Layout, Unified Theme Patching & Unified Activity Cursive (`native-page.tsx`, `host-layout.ts`, `sidecar-launcher.ts`, `theme-patch.ts`, `theme-palette.ts`, `thought-cursive.ts`, `typography.ts`):**
+  - Replaced overlay reflow flicker with deterministic clipped left-sidebar / right-aux split-track insets, added `AbortController` teardown to `sidecar-launcher.ts`, and unified theme preview/apply mutations via `theme-patch.ts` & `theme-palette.ts` (preserving `applyTypographyToHost` during comparison mode, localized `'Reviewing…'`, live glass blur preview, and IME `keyCode !== 229` Enter protection).
+  - Preserved unified cursive ligatures across expanded activity rows (`Ran` / `Analyzed` / `Edited` / `Reading`) and MCP calls (`server · tool`, `@scope/server · tool`, `server:tool`) while strictly protecting `[data-language]`, `.font-mono`, `[data-testid*="diff"]` (direct self + descendants), Unicode minus diff badges (`−2`), elapsed clocks, and Markdown prose.
+- **Exact-Row Usage Filter Lockstep, Canary Highlighting & Cross-Process Retention Safety (`UsageInsightsDeck.tsx`, `DashboardTab.tsx`, `formatters.ts`, `request-events.ts`, `aggregator.ts`, `oasis-db*.ts`, `usage.ts`):**
+  - Unified `backendKeyOf()` across KPI totals, 3-curve sparklines, request explorer, and exports (with 1-click toggle filtering, visible conflicting backend/enum IDs in the routing-shift banner, restored amber `Variant` / `灰度变体` highlight, localized zh-CN `首字` waterfall label, and RTL-safe copy button positioning).
+  - Fixed IEEE 754 compact currency under-rounding (`$1.14K`, `$2.3K`, `$4.6K`, `$1.14M`), guarded cross-process retention pruning with atomic rollback and `inferredDates` pinning for undated `generations` & `checkpointRequests` so old DB touches cannot resurrect expired turns or double-count `focus_daily`, and aligned CLI `--compare` window reporting with the 30-day rolling store.
+
+## 简体中文
+
+### 四位 AI 伴侣 72 帧实录步行与问候、零抖动裁剪双栏布局与遥测精度加固
+- **4 位 AI 拟人伴侣 72 帧步行与问候图集 + Joi 赛博步态升级（`plugin/assets/pet/{claude,gemini,chatgpt,grok}/{walk,greet}.webp`、`plugin/assets/pet/joi/walk_cyber.webp`、`OasisDesktopPet*.swift`、`pet-stage-*.ts`、`pet-greeting.ts`）：**
+  - 为 **Claude 娘**、**Gemini 双子星**、**ChatGPT 白龙娘** 与 **Grok 暗夜双马尾** 补齐 72 帧高精度 `walk.webp`（`3168 × 2816`、`9 × 8` 网格、24 fps）与 `greet.webp` 问候动画，同步精修 `joi/walk_cyber.webp`，打通 macOS Metal 与 Studio 舞台的步幅同步、短距拖动直接收步与长距连续巡步。
+  - 为 **Codex `8 × 11`** 社区导入图集新增 16 扇区视线追踪与转身过渡（覆盖 macOS Metal 与 Studio 预览），同步打磨小金毛坐姿拖动表现。
+  - 将 macOS `PetWalkClip.Store` 升级为 **72 MiB LRU 缓存**，避免 AI 伴侣在 `walk`（`34 MiB`）与 `greet`（`18 MiB`）切换时重复解码；在 macOS 与 Studio 双端解除 AI 伴侣及蓝鲸自定义 `idle` + 自定义 `walk.{webp,png}` 的限制，并将 `native/audio-macos/build.sh` 原生冒烟扩展至全部 10 位伴侣。
+- **裁剪双轨 Studio 布局、统一主题补丁与活动行连体艺术字加固（`native-page.tsx`、`host-layout.ts`、`sidecar-launcher.ts`、`theme-patch.ts`、`theme-palette.ts`、`thought-cursive.ts`、`typography.ts`）：**
+  - 用确定性裁剪双轨（左侧栏 + 右侧辅助栏）替代叠加重排闪烁，为 `sidecar-launcher.ts` 接入 `AbortController` 生命周期中止，并通过 `theme-patch.ts` / `theme-palette.ts` 统一主题对比与应用（修复对比模式丢失 `applyTypographyToHost`、中文本地化 `审阅中…`、浮层毛玻璃实时预览与输入法 `keyCode !== 229` 回车保护）。
+  - 完整保留 `Ran` / `Analyzed` / `Edited` / `Reading` 展开活动行与 MCP 调用行（`server · tool`、`@scope/server · tool`、`server:tool`）的统一连体艺术字，同时精确隔离 `[data-language]`、`.font-mono`、`[data-testid*="diff"]`（含节点自身与后代）、Unicode 减号 diff 计数（`−2`）、耗时与 Markdown 正文。
+- **用量页精确行联动筛选、灰度变体高亮与跨进程 30 天留存防线（`UsageInsightsDeck.tsx`、`DashboardTab.tsx`、`formatters.ts`、`request-events.ts`、`aggregator.ts`、`oasis-db*.ts`、`usage.ts`）：**
+  - 以 `backendKeyOf()` 严格联动 KPI 总额、三曲线趋势图、请求浏览器与导出结果（点击行精准筛选/再次点击取消、在路由切换横幅直接列出冲突后端 ID/枚举、恢复琥珀色 `灰度变体 / Variant` 徽标与高亮、中文化瀑布流 `首字` 标签并修复 RTL 复制按钮定位）。
+  - 修复 `formatCurrency` 紧凑金额 IEEE 754 浮点向下错截（`$1.14K` / `$2.3K` / `$4.6K` / `$1.14M`）；加固跨进程原子清理回滚，为无时间戳 `generations` 与 `checkpointRequests` 锁定 `inferredDates` 防旧库触碰复活与 `focus_daily` 双计，并使 CLI `--compare` 清晰呈现 30 天滚动窗口边界。
+
 ## 2.35.0 (2026-12-30)
 
 ## English

@@ -4,6 +4,16 @@ import { upperBody, type Pivot } from './pet-stage-arms.js';
 
 type Joints = ReturnType<typeof stageJoints>;
 
+// Screen-left/right hip, shoe centres, face centre and the two ends of the
+// clear channel between the legs in each 640px idle portrait. Keep in sync
+// with PetWalkProfile. The screen centre misses both ChatGPT shoes.
+export const AI_ANCHORS = {
+  claude: [281, 333, 295, 333, 311, 307, 314],
+  gemini: [298, 354, 304, 384, 328, 326, 344],
+  chatgpt: [240, 293, 254, 294, 274, 267, 274],
+  grok: [281, 347, 288, 390, 321, 316, 339],
+} as const;
+
 export function footLift(phase: number) {
   return Math.max(0, Math.sin(phase)) ** 2;
 }
@@ -23,10 +33,10 @@ export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, ro
       const lift = side ? liftR : liftL;
       const contact = side ? m.contactR : m.contactL;
       const bend = side ? -lift : lift;
-      const hipX = aiBiped ? (side ? 344 : 296) : (side ? 290 : 244);
-      const footX = aiBiped ? (side ? 352 : 288) : (side ? 316 : 251);
-      rotate(6 + side, hipX, aiBiped ? 355 : 334, -1.45 * bend, 0, -5.5 * lift + contact * 0.33);
-      rotate(8 + side, footX, 582, -0.85 * bend, 3.6 * bend, contact - 18 * lift);
+      const hipX = aiBiped ? AI_ANCHORS[id][side ? 1 : 0] : (side ? 290 : 244);
+      const footX = aiBiped ? AI_ANCHORS[id][side ? 3 : 2] : (side ? 316 : 251);
+      rotate(6 + side, hipX, aiBiped ? 369 : 334, -1.45 * bend, 0, -5.5 * lift + contact * 0.33);
+      rotate(8 + side, footX, 582, -0.85 * bend, (aiBiped ? 2 : 3.6) * bend, contact - 18 * lift);
     }
     return;
   }

@@ -23,6 +23,8 @@ struct PetWalkClip {
             }
             // Exact frame sizes distinguish the longer takes from imported strips.
             switch (character, width, height) {
+            case (_, 3168, 2816) where DesktopPetState.isAiPersona(character):
+                columns = 9; rows = 8; fps = 24; return
             case ("pup", 2880, 2560), ("golden", 2880, 2560), ("whale", 2880, 2560),
                  ("rocky", 2880, 2560), ("joi", 2880, 2560): columns = 9; rows = 8; fps = 24; return
             case ("joi", 3168, 2816): columns = 9; rows = 8; fps = 24; return
@@ -41,7 +43,7 @@ struct PetWalkClip {
     }
 
     private let action: String
-    private let bundled: Bool
+    let bundled: Bool
     private let layout: Layout
     private let image: CGImage
     private let key: String
@@ -73,13 +75,15 @@ struct PetWalkClip {
     static func load(_ character: String, pose: String = "") -> PetWalkClip? {
         let now = ProcessInfo.processInfo.systemUptime
         if character == "whale" && !pose.isEmpty && pose != "idle" {
-            if pose == "chibi", PetArtCache.isBundled("whale", pose: "chibi"),
-               let chibi = store.load("whale", now: now, action: "walk_chibi") { return chibi }
+            if pose == "chibi",
+               let chibi = store.load("whale", now: now, action: "walk_chibi"),
+               !chibi.bundled || PetArtCache.isBundled("whale", pose: "chibi") { return chibi }
             return store.load("whale", now: now)
         }
         if character == "joi" && !pose.isEmpty && pose != "coat" {
-            if joiVariants.contains(pose), PetArtCache.isBundled("joi", pose: pose),
-               let variant = store.load("joi", now: now, action: "walk_\(pose)") {
+            if joiVariants.contains(pose),
+               let variant = store.load("joi", now: now, action: "walk_\(pose)"),
+               !variant.bundled || PetArtCache.isBundled("joi", pose: pose) {
                 return variant
             }
             return nil
@@ -131,13 +135,14 @@ struct PetWalkClip {
             let sources: [Source]
             let clip: PetWalkClip?
             var checkAfter: TimeInterval
+            var lastUsed: TimeInterval
         }
 
         private let userRoot: URL
         private let bundledRoots: [URL]
         private var entries: [String: Entry] = [:]
         private static let maxFileBytes = 16 * 1024 * 1024
-        private static let maxDecodedBytes = 36 * 1024 * 1024
+        private static let maxDecodedBytes = 72 * 1024 * 1024
 
         init(userRoot: URL, bundledRoots: [URL]) {
             self.userRoot = userRoot
@@ -157,20 +162,25 @@ struct PetWalkClip {
 
         mutating func load(_ character: String, now: TimeInterval, action: String = "walk") -> PetWalkClip? {
             switch action {
-            case "walk" where ["pup", "golden", "whale", "joi", "rocky"].contains(character),
+            case "walk" where ["pup", "golden", "whale", "joi", "rocky"].contains(character) || DesktopPetState.isAiPersona(character),
                  "walk_chibi" where character == "whale",
                  "wake" where ["pup", "golden"].contains(character),
-                 "greet" where ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(character),
+                 "greet" where ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(character) || DesktopPetState.isAiPersona(character),
                  "greet_chibi" where character == "whale": break
             case _ where character == "joi" && action.hasPrefix("walk_") && PetWalkClip.joiVariants.contains(String(action.dropFirst(5))): break
             case _ where character == "joi" && action.hasPrefix("greet_") && PetWalkClip.joiVariants.contains(String(action.dropFirst(6))): break
             default: return nil
             }
             let cacheKey = action + "/" + character
-            if let hit = entries[cacheKey], now < hit.checkAfter { return hit.clip }
+            if var hit = entries[cacheKey], now < hit.checkAfter {
+                hit.lastUsed = now
+                entries[cacheKey] = hit
+                return hit.clip
+            }
             let files = sources(for: character, action: action)
             if var hit = entries[cacheKey], hit.sources == files {
                 hit.checkAfter = now + 2
+                hit.lastUsed = now
                 entries[cacheKey] = hit
                 return hit.clip
             }
@@ -185,14 +195,16 @@ struct PetWalkClip {
                 }
             }
             if let clip {
-                // Bound all retained sheets together, even after switching
-                // between two full-size 36-frame takes.
-                let used = entries.values.reduce(0) { $0 + ($1.clip?.decodedBytes ?? 0) }
-                if used + clip.decodedBytes > Self.maxDecodedBytes {
-                    entries = entries.filter { $0.value.clip == nil }
+                // Keep walk + greet sheets resident together (up to 72 MiB) and
+                // evict oldest decoded sheets via LRU instead of flushing all.
+                var used = entries.values.reduce(0) { $0 + ($1.clip?.decodedBytes ?? 0) }
+                while used + clip.decodedBytes > Self.maxDecodedBytes,
+                      let victim = entries.filter({ $0.value.clip != nil }).min(by: { $0.value.lastUsed < $1.value.lastUsed })?.key {
+                    used -= entries[victim]?.clip?.decodedBytes ?? 0
+                    entries.removeValue(forKey: victim)
                 }
             }
-            entries[cacheKey] = Entry(sources: files, clip: clip, checkAfter: now + 2)
+            entries[cacheKey] = Entry(sources: files, clip: clip, checkAfter: now + 2, lastUsed: now)
             return clip
         }
 
@@ -200,17 +212,25 @@ struct PetWalkClip {
             let fm = FileManager.default
             func paths(_ stem: URL) -> [URL] { ["webp", "png"].map { stem.appendingPathExtension($0) } }
             let user = userRoot.appendingPathComponent(character)
-            let walks = paths(user.appendingPathComponent("walk"))
-            var candidates = walks
-            if action != "walk" {
-                candidates = bundledRoots.map { $0.appendingPathComponent(character + "/" + action + ".webp") }
-            } else if !walks.contains(where: { fm.fileExists(atPath: $0.path) }) {
-                // Both the legacy flat file and the per-character default
-                // painting take precedence over the supplied walking actor.
-                let pose = DesktopPetState.defaultPose(for: character)
-                let overrides = paths(user) + paths(user.appendingPathComponent(pose))
-                guard !overrides.contains(where: { fm.fileExists(atPath: $0.path) }) else { return [] }
-                candidates = bundledRoots.flatMap { paths($0.appendingPathComponent(character + "/walk")) }
+            let candidates: [URL]
+            func replaced(_ pose: String) -> Bool {
+                paths(user.appendingPathComponent(pose)).contains { fm.fileExists(atPath: $0.path) }
+            }
+            let base = DesktopPetState.defaultPose(for: character)
+            // Match the daemon: a user walk belongs only to its exact outfit.
+            // Never put a bundled recording over a replacement portrait.
+            let walking = action.hasPrefix("walk")
+            if walking && replaced(action) {
+                candidates = paths(user.appendingPathComponent(action))
+            } else {
+                guard !fm.fileExists(atPath: user.appendingPathComponent("oasis-pet.json").path),
+                      !paths(user).contains(where: { fm.fileExists(atPath: $0.path) }), !replaced(base) else { return [] }
+                if let split = action.firstIndex(of: "_"), replaced(String(action[action.index(after: split)...])) { return [] }
+                if action == "wake" && replaced("sleep") { return [] }
+                candidates = bundledRoots.flatMap { root in
+                    let stem = root.appendingPathComponent(character + "/" + action)
+                    return walking ? paths(stem) : [stem.appendingPathExtension("webp")]
+                }
             }
             return candidates.compactMap { url in
                 guard let attrs = try? fm.attributesOfItem(atPath: url.path),
