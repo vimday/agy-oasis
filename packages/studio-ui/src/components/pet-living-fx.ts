@@ -28,6 +28,10 @@ const CHAR_GLYPHS: Readonly<Record<VectorCompanionId, readonly string[]>> = {
   rocky: ['♪', '♬', '◆', '♫'],
   joi: ['✦', '◇', '✧', '·'],
   tars: ['▪', '◈', '⚙', '✦'],
+  claude: ['✳', '☕', '✦', '·'],
+  gemini: ['✦', '✧', '◇', '⋆'],
+  chatgpt: ['❖', '✦', '✧', '·'],
+  grok: ['⚡', '✦', '✕', '★'],
 };
 
 const TONES: readonly PetFxParticle['tone'][] = ['accent', 'alt', 'gold', 'prism'];

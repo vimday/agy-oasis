@@ -10,6 +10,7 @@ import {
 } from './desktop-pet-helpers.js';
 import type { HookIngestEvent, HookReceiver, LiveSessionTrack } from './hook-receiver.js';
 import { loadCustomPetQuips } from './pet-assets.js';
+import { loadBundledCompanionQuips } from './pet-catalog.js';
 import { formatPetActionSummary } from './pet-action-summary.js';
 import { PetBondLedger, type PetBondEventKind, type PetBondStorage, type PetBondSummary } from './pet-bond.js';
 import { GitBranchCache, PetMind, type PetMindEventOut, type PetQuipContext } from './pet-mind.js';
@@ -67,7 +68,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   const customQuipsFor = (ch: DesktopPetCharacter): OasisPetQuips | undefined => {
     const slug = parseCustomPetSlug(ch);
-    return slug ? loadCustomPetQuips(slug, deps.paths) : undefined;
+    return slug ? loadCustomPetQuips(slug, deps.paths) : loadBundledCompanionQuips(ch);
   };
   const buildQuipContext = (cfg: OasisConfig, locale: string, tps: number | null): PetQuipContext => {
     const q5 = deps.getQuotaRemaining5h?.() ?? null;

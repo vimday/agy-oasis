@@ -643,7 +643,7 @@ final class PetCanvasView: NSView {
         let pokeHop: CGFloat = {
             let p = snap.pokeProgress
             guard p > 0.001 && p < 0.999 else { return 0 }
-            let charAmp: Double = ch == "tars" ? 0.0 : (ch == "joi" ? 0.52 : (ch == "rocky" ? 0.62 : 1.0))
+            let charAmp: Double = ch == "tars" ? 0.0 : (ch == "joi" ? 0.52 : (ch == "rocky" ? 0.62 : (DesktopPetState.isAiPersona(ch) ? 0.78 : 1.0)))
             guard charAmp > 0.01 else { return 0 }
             let curve: Double = p < 0.28
                 ? sin((p / 0.28) * .pi * 0.5)
@@ -657,11 +657,15 @@ final class PetCanvasView: NSView {
 
         let tintRGB: SIMD3<Float> = {
             switch ch {
-            case "joi":   return SIMD3<Float>(0.98, 0.82, 0.64)
-            case "whale": return SIMD3<Float>(0.30, 0.48, 1.00)
-            case "rocky": return SIMD3<Float>(0.98, 0.72, 0.20)
-            case "tars":  return SIMD3<Float>(0.38, 0.80, 0.98)
-            default:      return SIMD3<Float>(1.00, 0.86, 0.68)
+            case "joi":     return SIMD3<Float>(0.98, 0.82, 0.64)
+            case "whale":   return SIMD3<Float>(0.30, 0.48, 1.00)
+            case "rocky":   return SIMD3<Float>(0.98, 0.72, 0.20)
+            case "tars":    return SIMD3<Float>(0.38, 0.80, 0.98)
+            case "claude":  return SIMD3<Float>(0.85, 0.47, 0.34)
+            case "gemini":  return SIMD3<Float>(0.42, 0.49, 1.00)
+            case "chatgpt": return SIMD3<Float>(0.06, 0.64, 0.50)
+            case "grok":    return SIMD3<Float>(0.88, 0.91, 0.95)
+            default:        return SIMD3<Float>(1.00, 0.86, 0.68)
             }
         }()
         // Environment-harmonized presence: gently recede opacity during sustained busy work

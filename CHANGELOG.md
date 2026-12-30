@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.34.0 (2026-12-30)
+
+## English
+
+### Full 6-Companion Pose/Rig Audit & 4 Original AI Persona Companions (`Claude`, `Gemini`, `ChatGPT`, `Grok`)
+- **Stage A — Comprehensive Self-Audit & Upgrade of All 6 Classic Companions (`pup`, `golden`, `whale`, `rocky`, `joi`, `tars`):**
+  - **Blue Whale Girl (`whale`):** Replaced floating crooked-leg `working.webp` with a cleanly grounded full-body standing coding pose (`bot=93.6%`, both loafers planted flat on baseline) plus calibrated `rig_working.png` and updated `OasisDesktopPetSkeleton.swift` grounded foot contacts & lower-right tail articulation; defringed `error.webp`, `reading.webp`, and `r1.webp`; synced `STATIONARY_LOOKS` hashes in Studio; guarded CoreGraphics `drawVectorZ` against double-`Z` overlap on `whale/sleep.webp`.
+  - **Golden Retriever (`golden`):** Replaced cropped head-only `happy.webp` with a full-body Moonlab ink-outlined grounded celebration pose and calibrated `OasisDesktopPetSkeleton.swift` `dogScene("happy")` face center (`0.676 → 0.415`); regenerated grounded `royal.webp` matching `pup/royal.webp`.
+  - **Rocky (`rocky`):** Regenerated `error.webp`, `working.webp`, and `reading.webp` with strict canon Eridian tridactyl anatomy (5 limbs total, strictly 3 stony claws on every limb) and clean alpha mattes.
+  - **TARS (`tars`):** Regenerated grounded 4-slab brushed-steel `waiting.webp`, `working.webp`, `reading.webp`, and `sleep.webp`; defringed `endurance.webp`; synced `STATIONARY_LOOKS` hashes.
+  - **Maltese (`pup`) & Joi (`joi`):** Regenerated grounded `pup/holiday.webp` & symmetrical `pup/royal.webp`, defringed `pup/walk.webp` & `pup/greet.webp`, and removed the stray bottom-margin pink sliver from `joi/hologram.webp`.
+- **Stage B — 4 Original Community-Inspired AI Persona Companions (`claude`, `gemini`, `chatgpt`, `grok`):**
+  - Added **Claude-chan (`claude` · Claude 娘)**, **Gemini Twin-Star (`gemini` · Gemini 双子星)**, **ChatGPT White Dragon (`chatgpt` · ChatGPT 白龙娘)**, and **Grok Midnight (`grok` · Grok 暗夜双马尾)** — 100% original SFW anime full-body standing artwork with **6 grounded poses each** (`idle`, `working`, `waiting`, `happy`, `error`, `sleep`), calibrated linear `256×256` `rig.png` maps, and data-driven bilingual `companion.json` manifests (EN / zh-CN / zh-TW quips & metadata).
+  - **Zero-Bloat Data-Driven Architecture (`pet-catalog.ts`, `OasisDesktopPetAtlas.swift`, `OasisDesktopPetMetal.swift`):** Kept `studio-ui.js` safely under its `960 KB` ceiling (`~951 KB`) and `OasisDesktopPetInteractions.swift` under `1200 LOC` by loading AI persona quips dynamically from `companion.json` across both Daemon/Studio and macOS Swift, introducing Metal Shader `mode == 6` anime-biped skinning (chest breath + `rig.g` hair sway + `rig.a` foot pin with zero whale-tail warp), Studio WebGL 2.5D breathing + gaze-tracking + front-approach walking, and full `agy-oasis pet claude|gemini|chatgpt|grok` CLI + macOS packager support.
+  - **Grouped Studio Roster (`PetRosterStrip.tsx`, `DesktopPetCard.tsx`):** Organized Studio's Desktop Companion roster cleanly into **Classic · 6** (`3×2`) + **AI Personas · 4** (`4×1` / `2×2` narrow) + **Custom** packs, hiding redundant single-outfit style strips automatically.
+
+## 简体中文
+
+### 全量六大经典伴侣姿态/骨骼自查升级 + 四位全新原创 AI 拟人伴侣（`Claude` / `Gemini` / `ChatGPT` / `Grok`）
+- **Stage A — 六大经典伴侣全面像素级自查与精修（`pup`、`golden`、`whale`、`rocky`、`joi`、`tars`）：**
+  - **蓝鲸娘 / 蓝色大肥鱼（`whale`）：** 重绘 `working.webp` 彻底解决原版双腿悬空弯折问题，改为双脚平稳落地的全息编程站姿（`bot=93.6%`）并配齐校准版 `rig_working.png` 与 `OasisDesktopPetSkeleton.swift` 脚底锚定及尾骨校准；同步去边精修 `error / reading / r1.webp`、更新 Studio `STATIONARY_LOOKS` 哈希并消除 CoreGraphics `whale/sleep` 重复 `Z Z` 叠绘。
+  - **小金毛（`golden`）：** 重绘全身落地版 Moonlab 线稿 `happy.webp` 并修正 `OasisDesktopPetSkeleton.swift` 人脸中心坐标（`0.676 → 0.415`），同步重绘接地版皇冠披风 `royal.webp`。
+  - **Rocky（`rocky`）：** 重绘 `error / working / reading.webp`，严格对齐《挽救计划》五足三指（每条肢体严格三指）解剖结构与纯净透明边缘。
+  - **TARS（`tars`）：** 重绘四板平稳落地的拉丝钛金 `waiting / working / reading / sleep.webp`，去边精修 `endurance.webp` 并同步 Studio 哈希表。
+  - **小白（`pup`）与 Joi（`joi`）：** 重绘平地站姿 `pup/holiday.webp` 与双耳对称 `pup/royal.webp`，去边精修 `pup/walk & greet.webp`，精准清除 `joi/hologram.webp` 底部边缘残留粉红杂点。
+- **Stage B — 新增 4 位社区致敬原创 AI 拟人桌面伴侣（`claude`、`gemini`、`chatgpt`、`grok`）：**
+  - 推出 **Claude 娘（`claude`）**、**Gemini 双子星（`gemini`）**、**ChatGPT 白龙娘（`chatgpt`）** 与 **Grok 暗夜双马尾（`grok`）**，100% 原创合规全身日漫站姿，每位均配齐 **6 套全接地姿态**（`idle / working / waiting / happy / error / sleep`）、校准版 `256×256` `rig.png` 深度骨骼图以及数据驱动的中英双语 `companion.json` 台词库。
+  - **零膨胀数据驱动架构（`pet-catalog.ts`、`OasisDesktopPetAtlas.swift`、`OasisDesktopPetMetal.swift`）：** 通过 `companion.json` 统一驱动守护进程、Studio 与 macOS 原生 Swift 台词，让 `studio-ui.js` 稳守 `960 KB` 红线以内；新增 Metal 着色器 `mode == 6` 日漫双足呼吸/发丝摆动/脚底锁定通道、Studio WebGL 2.5D 视线跟随与正面步行，以及全套 `agy-oasis pet claude|gemini|chatgpt|grok` CLI 与安装包校验支持。
+  - **Studio 分组伴侣阵容（`PetRosterStrip.tsx`、`DesktopPetCard.tsx`）：** 阵容卡升级为 **经典伴侣 · 6**（`3×2`）+ **AI 拟人 · 4**（宽屏 `4×1` / 窄栏 `2×2`）+ **自定义** 分组布局，单套造型自动隐藏多余换装栏。
+
 ## 2.33.0 (2026-12-30)
 
 ## English

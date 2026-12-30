@@ -35,6 +35,10 @@ enum PetTrickQuips {
         case "rocky":  return zh ? "碰个拳挑战！Fist My Bump 👊" : "Fist My Bump! Challenge 👊"
         case "whale":  return zh ? "泡泡喷泉 & 热腾腾白米饭 🫧🍚" : "Bubble Fountain & Rice 🫧🍚"
         case "joi":    return zh ? "雨夜同行 · 电影氛围光 ✦" : "Ambient Rain & Coat Walk ✦"
+        case "claude":  return zh ? "精准审阅 Diff · 琥珀书房 ✳" : "Surgical Diff Audit ✳"
+        case "gemini":  return zh ? "双子星棱镜 · 多模态星光 ✦" : "Twin-Star Prism Beam ✦"
+        case "chatgpt": return zh ? "翡翠白龙 · 三步路线图 ❖" : "Three-Step Dragon Roadmap ❖"
+        case "grok":    return zh ? "极速模式 · 零滤镜吐槽 ⚡" : "Zero-Filter Roast Mode ⚡"
         case "golden": return zh ? "接网球 & 双狗贴贴 🎾" : "Tennis Catch & Besties Duo 🎾"
         default:       return zh ? "接骨头冲刺巡游 🦴" : "Biscuit Fetch Zoomie 🦴"
         }
@@ -234,6 +238,21 @@ struct PetTrickState {
                 triggerTreat: false,
                 cameoPose: "duo",
                 cameoDuration: 1.85,
+                runJoiRunway: false,
+                humorPct: nil
+            )
+        case "claude", "gemini", "chatgpt", "grok":
+            activeKind = .none
+            startedAt = now
+            duration = 0
+            let fallback = zh ? "高能模式已启动！✦" : "Signature focus boost engaged! ✦"
+            let q = PetAtlasCache.customQuip(character: character, category: "happy", isChinese: zh, counter: 0) ?? fallback
+            return PetTrickLaunch(
+                quip: q,
+                triggerSpin: true,
+                triggerTreat: true,
+                cameoPose: nil,
+                cameoDuration: 0,
                 runJoiRunway: false,
                 humorPct: nil
             )

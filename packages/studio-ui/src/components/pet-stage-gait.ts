@@ -1,4 +1,4 @@
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import type { StageMotion, stageJoints, StageVariant } from './pet-stage-motion.js';
 import { upperBody, type Pivot } from './pet-stage-arms.js';
 
@@ -10,20 +10,23 @@ export function footLift(phase: number) {
 
 export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, rotate: Pivot, variant: StageVariant) {
   if (id === 'joi') upperBody(m, j, rotate, variant);
-  if (!m.pace || (id !== 'whale' && id !== 'tars')) return;
+  const aiBiped = isAiCompanionId(id);
+  if (!m.pace || (id !== 'whale' && id !== 'tars' && !aiBiped)) return;
   const liftL = footLift(m.step) * m.pace, liftR = footLift(m.step + Math.PI) * m.pace;
   if (variant === 'chibi') {
     rotate(6, 259, 578, -1.8 * liftL, 2 * liftL, m.contactL - 15 * liftL);
     rotate(7, 335, 578, 1.8 * liftR, -2 * liftR, m.contactR - 15 * liftR);
     return;
   }
-  if (id === 'whale') {
+  if (id === 'whale' || aiBiped) {
     for (const side of [0, 1]) {
       const lift = side ? liftR : liftL;
       const contact = side ? m.contactR : m.contactL;
       const bend = side ? -lift : lift;
-      rotate(6 + side, side ? 290 : 244, 334, -1.55 * bend, 0, -6 * lift + contact * 0.33);
-      rotate(8 + side, side ? 316 : 251, 582, -0.9 * bend, 4 * bend, contact - 20 * lift);
+      const hipX = aiBiped ? (side ? 344 : 296) : (side ? 290 : 244);
+      const footX = aiBiped ? (side ? 352 : 288) : (side ? 316 : 251);
+      rotate(6 + side, hipX, aiBiped ? 355 : 334, -1.45 * bend, 0, -5.5 * lift + contact * 0.33);
+      rotate(8 + side, footX, 582, -0.85 * bend, 3.6 * bend, contact - 18 * lift);
     }
     return;
   }

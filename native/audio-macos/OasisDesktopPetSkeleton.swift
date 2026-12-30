@@ -168,8 +168,10 @@ enum PetSkeletonAnatomy {
             return (.init(0.342, 0.890), .init(0.655, 0.890), .init(0.150, 0.134))
         case ("whale", "chibi"):
             return (.init(0.405, 0.893), .init(0.522, 0.893), .init(0.071, 0.128))
-        case ("whale", "idle"), ("whale", "r1"), ("whale", "reading"):
+        case ("whale", "idle"), ("whale", "working"), ("whale", "r1"), ("whale", "reading"):
             return (.init(0.395, 0.872), .init(0.496, 0.855), .init(0.070, 0.190))
+        case ("claude", _), ("gemini", _), ("chatgpt", _), ("grok", _):
+            return (.init(0.445, 0.892), .init(0.555, 0.892), .init(0.068, 0.175))
         case ("whale", "hoodie"):
             return (.init(0.431, 0.875), .init(0.530, 0.875), .init(0.068, 0.185))
         case ("joi", "coat"), ("joi", "cyber"), ("joi", "error"):
@@ -222,7 +224,7 @@ enum PetSkeletonAnatomy {
             radius = .init(0.112, 0.096)
         case "reading": face = .init(0.495, 0.527)
         case "waiting": face = golden ? .init(0.495, 0.443) : .init(0.401, 0.422)
-        case "happy": face = .init(0.495, golden ? 0.676 : 0.406)
+        case "happy": face = .init(0.495, golden ? 0.415 : 0.406)
         case "error": face = .init(0.498, golden ? 0.363 : 0.345)
         case "knight": face = .init(0.533, 0.527)
         case "holiday": face = .init(0.490, golden ? 0.405 : 0.267)
@@ -358,7 +360,7 @@ enum PetSkeletonAnatomy {
             case "working": face = .init(0.439, 0.200)
             default: face = .init(0.426, 0.177)
             }
-            let tailCenter: SIMD2<Float> = desk ? .init(0.767, 0.261) : .init(0.675, 0.575)
+            let tailCenter: SIMD2<Float> = .init(0.675, 0.575)
             return [
                 PetBoneRest(parent: -1, pivot: .init(0.425, 0.600), center: .init(0.425, 0.510), radius: .init(0.16, 0.15), strength: 0.50, pinRelax: 0),
                 PetBoneRest(parent: 0,  pivot: .init(0.425, 0.420), center: .init(0.425, 0.345), radius: .init(0.15, 0.13), strength: 0.72, pinRelax: 0),
@@ -371,9 +373,9 @@ enum PetSkeletonAnatomy {
                             radius: desk ? .init(0.080, 0.050) : .init(0.106, 0.112),
                             strength: desk || isHero ? 1.22 : 0.45, pinRelax: 0),
                 // Non-hero working/happy/waiting gets smooth lower-right whale tail articulation; drag dangles legs!
-                PetBoneRest(parent: 0,  pivot: isDragging ? .init(0.425, 0.580) : (desk ? .init(0.71, 0.42) : .init(0.540, 0.585)),
+                PetBoneRest(parent: 0,  pivot: isDragging ? .init(0.425, 0.580) : .init(0.540, 0.585),
                             center: isDragging ? .init(0.425, 0.760) : tailCenter,
-                            radius: isDragging ? .init(0.16, 0.18) : (desk ? .init(0.137, 0.197) : .init(0.14, 0.13)),
+                            radius: isDragging ? .init(0.16, 0.18) : .init(0.14, 0.13),
                             strength: isDragging ? 0.92 : (isHero ? 0.38 : 0.95), pinRelax: isDragging ? 1.0 : 0.72),
             ]
 
@@ -445,6 +447,19 @@ enum PetSkeletonAnatomy {
                             center: isDragging ? .init(torsoX - 0.02, 0.785) : .init(torsoX, hemY),
                             radius: isDragging ? .init(0.15, 0.17) : .init(0.13, 0.092),
                             strength: isDragging ? 0.82 : 0.80, pinRelax: isDragging ? 1.0 : 0.0),
+            ]
+
+        case "claude", "gemini", "chatgpt", "grok":
+            let face = SIMD2<Float>(0.50, 0.215)
+            return [
+                PetBoneRest(parent: -1, pivot: .init(0.50, 0.620), center: .init(0.50, 0.525), radius: .init(0.16, 0.15), strength: 0.48, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.50, 0.435), center: .init(0.50, 0.355), radius: .init(0.15, 0.13), strength: 0.70, pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: face + .init(0, 0.075), center: face, radius: .init(0.125, 0.110), strength: 2.50, pinRelax: 0),
+                PetBoneRest(parent: 2,  pivot: .init(0.425, 0.220), center: .init(0.395, 0.310), radius: .init(0.065, 0.110), strength: isDefaultPose ? 0.75 : 0.45, pinRelax: 0),
+                PetBoneRest(parent: 2,  pivot: .init(0.575, 0.220), center: .init(0.605, 0.310), radius: .init(0.065, 0.110), strength: isDefaultPose ? 0.75 : 0.45, pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: .init(0.395, 0.370), center: .init(0.370, 0.455), radius: .init(0.072, 0.105), strength: isDefaultPose ? 0.90 : 0.40, pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: .init(0.605, 0.370), center: .init(0.630, 0.455), radius: .init(0.072, 0.105), strength: isDefaultPose ? 0.90 : 0.40, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.50, 0.620), center: .init(0.50, 0.780), radius: .init(0.15, 0.16), strength: isDragging ? 0.85 : 0.0, pinRelax: isDragging ? 1.0 : 0.0),
             ]
 
         default: // TARS non-front fallback skins ("case", "sleep") & custom non-atlas
@@ -554,6 +569,8 @@ final class PetSkeletonRigState {
             return [(9.0, 0.82), (10.0, 0.78), (10.8, 0.74), (10.5, 0.60), (10.2, 0.62), (11.5, 0.66), (11.5, 0.66), (11.8, 0.54)]
         case "whale":  // Buoyant body + crisp 2-3 cycle springy ahoge + fluid tail
             return [(9.2, 0.80), (10.4, 0.76), (11.5, 0.72), (16.5, 0.42), (9.8, 0.56), (12.0, 0.64), (12.0, 0.62), (10.2, 0.52)]
+        case "claude", "gemini", "chatgpt", "grok":
+            return [(9.8, 0.82), (10.8, 0.78), (11.8, 0.74), (11.2, 0.58), (11.2, 0.58), (12.2, 0.68), (12.2, 0.68), (10.5, 0.64)]
         case "rocky":  // Heavy volcanic basalt carapace + snappy hydraulic claws
             return [(8.5, 0.88), (9.2, 0.86), (11.0, 0.78), (13.0, 0.72), (15.5, 0.68), (15.0, 0.70), (15.5, 0.68), (12.0, 0.74)]
         case "joi":    // Graceful cinematic poise harmonized with fluid sleeves & coat/dress hem

@@ -281,6 +281,9 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-action-btn:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .oasis-pet-action-btn:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
 .oasis-pet-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.oasis-pet-group-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font: 600 11px/1.2 var(--oasis-font); color: var(--oasis-fg3); letter-spacing: .01em; padding-top: 2px; }
+.oasis-pet-group-label::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--oasis-b1) 80%, transparent); }
+.oasis-pet-roster-ai { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .oasis-pet-choice {
   position: relative; align-items: center; justify-content: center; gap: 5px;
   padding: 12px 6px 10px; text-align: center; border-radius: 12px; min-width: 0;
@@ -333,7 +336,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-field .oasis-seg { width: fit-content; max-width: 100%; }
 .oasis-pet-field .oasis-seg button { flex: 0 1 auto; min-width: 0; padding-inline: 11px; font-size: 11.5px; }
 @container oasis-stage (max-width: 520px) {
-  .oasis-pet-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oasis-pet-roster, .oasis-pet-roster-ai { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-pet-choice > img, .oasis-pet-choice > .oasis-pet-composite, .oasis-pet-medallion > :is(img, .oasis-pet-composite) { width: 56px; height: 56px; }
   .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { width: calc(var(--pet-hero, 124px) * 0.84); height: calc(var(--pet-hero, 124px) * 0.84); }
   .oasis-pet-controls-grid { display: grid; grid-template-columns: 1fr; }

@@ -150,6 +150,10 @@ export function usePetSignatureTricks(opts: {
       setTimedTrick('golden-catch', 2100); triggerTreat(); showCameo('duo', 1800);
       setQuipText(isZh ? fmtZh('稳稳接住网球！双狗贴贴！🎾★') : 'Tennis catch! Besties huddle! 🎾★');
       burst = 6;
+    } else if (character === 'claude' || character === 'gemini' || character === 'chatgpt' || character === 'grok') {
+      setTimedTrick('dance', 1850); triggerTreat();
+      setQuipText(pickStudioQuip(character, 'complete', isZh, { locale, customQuips }));
+      burst = 6;
     } else {
       pupCountRef.current += 1;
       const duo = pupCountRef.current % 3 === 0;

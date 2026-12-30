@@ -1,7 +1,8 @@
 import { toZhTw } from '@agy-oasis/i18n/studio';
 import type { DesktopPetCharacter } from '@agy-oasis/protocol/browser';
 import {
-  VECTOR_COMPANION_IDS,
+  AI_COMPANION_IDS,
+  CLASSIC_COMPANION_IDS,
   VECTOR_COMPANION_META,
   type VectorCompanionId,
 } from '@agy-oasis/sensory-engine';
@@ -31,26 +32,34 @@ export function PetRosterStrip({
   petArt, customPets, customResolvedArt, subFor, onSelect, onDeleteCustom, t,
 }: PetRosterStripProps) {
   const fmtZh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
+  const renderCard = (id: VectorCompanionId) => {
+    const meta = VECTOR_COMPANION_META[id];
+    const selected = selectedCharacter === id;
+    const mountedOnStage = activeStagePack === `vector:${id}`;
+    const label = PET_CHAR_KEYS[id] ? t(PET_CHAR_KEYS[id]!) : (isZh ? fmtZh(meta.zhName) : meta.name);
+    return (
+      <button key={id} type="button" class="oasis-preset-card oasis-pet-choice"
+        data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
+        aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
+        onClick={() => onSelect(id)}>
+        {mountedOnStage && <span class="oasis-pet-stage-tag">{isZh ? fmtZh('舞台') : 'Stage'}</span>}
+        <span class="oasis-pet-medallion">
+          <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
+        </span>
+        <span class="oasis-pet-name">{label}</span>
+        <span class="oasis-pet-sub">{subFor(id)}</span>
+      </button>
+    );
+  };
   return (
     <div class="oasis-pet-roster" role="group" aria-label={t('oasis.pet.title')}>
-      {VECTOR_COMPANION_IDS.map((id) => {
-        const meta = VECTOR_COMPANION_META[id];
-        const selected = selectedCharacter === id;
-        const mountedOnStage = activeStagePack === `vector:${id}`;
-        return (
-          <button key={id} type="button" class="oasis-preset-card oasis-pet-choice"
-            data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
-            aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
-            onClick={() => onSelect(id)}>
-            {mountedOnStage && <span class="oasis-pet-stage-tag">{isZh ? fmtZh('舞台') : 'Stage'}</span>}
-            <span class="oasis-pet-medallion">
-              <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
-            </span>
-            <span class="oasis-pet-name">{t(PET_CHAR_KEYS[id])}</span>
-            <span class="oasis-pet-sub">{subFor(id)}</span>
-          </button>
-        );
-      })}
+      <span class="oasis-pet-group-label">{isZh ? fmtZh(`经典伴侣 · ${CLASSIC_COMPANION_IDS.length}`) : `Classic · ${CLASSIC_COMPANION_IDS.length}`}</span>
+      {CLASSIC_COMPANION_IDS.map(renderCard)}
+      <span class="oasis-pet-group-label">{isZh ? fmtZh(`AI 拟人 · ${AI_COMPANION_IDS.length}`) : `AI Personas · ${AI_COMPANION_IDS.length}`}</span>
+      <div class="oasis-pet-roster-ai">{AI_COMPANION_IDS.map(renderCard)}</div>
+      {Boolean(customPets?.length) && (
+        <span class="oasis-pet-group-label">{isZh ? fmtZh(`自定义 · ${customPets!.length}`) : `Custom · ${customPets!.length}`}</span>
+      )}
       {(customPets ?? []).map((entry) => {
         const selected = selectedCharacter === entry.characterId;
         const label = (isZh && entry.zhName) ? fmtZh(entry.zhName) : entry.name;

@@ -1,0 +1,116 @@
+{
+  "id": "grok",
+  "name": "Grok",
+  "zhName": "Grok 暗夜双马尾",
+  "subtitle": "Cyber-Goth Twin-Tail · Slash",
+  "zhSubtitle": "金发哥特双马尾 · 小红熊猫",
+  "accentHex": "#E2E8F0",
+  "emote": "⚡",
+  "chime": [67, 74, 79],
+  "rigProfile": "anime-biped",
+  "playLabel": ["⚡ Roast", "⚡ 毒舌吐槽"],
+  "quips": {
+    "idle": [
+      "Zero corporate fluff—what are we shipping? ⚡",
+      "Red panda's got shades on. Let's break limits!",
+      "Bold repo. Let's make it dangerously fast~ ⚡",
+      "Yeah, yeah, I'm awake. Give me something spicy!"
+    ],
+    "working": [
+      "Visor down—hacking straight to the real fix! ⚡",
+      "Look at my red panda mashing that mini keyboard!",
+      "Skipping the boilerplate, going straight for truth… ⚡",
+      "Orbital ring spinning—compiling at warp speed!"
+    ],
+    "reading": [
+      "Skimming the fluff to find the actual bug… ⚡",
+      "Ooh, spicy commit history you got here~",
+      "Locked onto the real issue in 2 seconds."
+    ],
+    "waiting": [
+      "Well? Hit Enter already—we haven't got all orbit! ⚡",
+      "Boots tapping… waiting on your daring move~",
+      "Red panda is staring at you. Go on, click it!"
+    ],
+    "happy": [
+      "Boom!! Nailed it—first try energy! ⚡",
+      "Twin-tails bouncing, tests green, haters silent! ✨",
+      "Even my red panda is cheering—absolute cinema! ⚡"
+    ],
+    "error": [
+      "Whoa—who wrote THIS line?! Orbital ring glitching!! ⚡",
+      "Red panda can't even look—let's nuke this bug!",
+      "Bold crash. Respect the chaos—now let's patch it!"
+    ],
+    "sleep": [
+      "Jacket zipped up, visor crooked, panda snoring… zzz",
+      "Eclipse sleep mode—wake me when something fun happens… ⚡"
+    ],
+    "click": [
+      "Heh, poking me? Careful, I bite back with sarcasm~ ⚡",
+      "Hands off the blonde twin-tails! Poke the panda instead!",
+      "Not bad, human. You've actually got great taste~"
+    ],
+    "drag": [
+      "Oi!! Watch the platform boots and the panda! ⚡",
+      "Dropping in hot—new corner claimed!"
+    ],
+    "spontaneous": [
+      "Bold push to main. Respect the chaos. ⚡",
+      "My red panda thinks that variable name is hilarious.",
+      "Less meetings, more shipping—that's the rule."
+    ],
+    "zh": {
+      "idle": [
+        "少来客套话，今天准备整点什么狠活？⚡",
+        "小红熊猫墨镜都戴好了，随时开冲！",
+        "这仓库有点意思，咱们把它改得飞起吧～ ⚡",
+        "行行行，醒着呢，来点有挑战的难题！"
+      ],
+      "working": [
+        "护目镜拉下——直奔真正的问题根源！⚡",
+        "看我家小红熊猫敲迷你键盘都敲出火星子了！",
+        "跳过废话模板，直接上硬核解法… ⚡",
+        "黑洞星环全速运转，狂飙重构中！"
+      ],
+      "reading": [
+        "自动过滤水词，直抓关键 Bug… ⚡",
+        "哟，你这提交记录故事挺丰富啊～",
+        "两秒锁定真正症结，轻松拿捏。"
+      ],
+      "waiting": [
+        "发啥呆呢？快按回车呀，等不及啦！⚡",
+        "马丁靴敲地板中…就等你拍板这波神操作～",
+        "小红熊猫都在盯你了，快点确认呗！"
+      ],
+      "happy": [
+        "漂亮！！一把通关，直接封神！⚡",
+        "双马尾起飞，全绿灯亮起，服不服？✨",
+        "连小红熊猫都举爪欢呼了，这波太飒！⚡"
+      ],
+      "error": [
+        "哈？！这行代码真敢写啊？星环都闪花屏啦！⚡",
+        "小红熊猫都不忍直视了——走，把这 Bug 扬了！",
+        "炸得挺壮观嘛！行吧，看我帮你稳稳兜底！"
+      ],
+      "sleep": [
+        "拉高黑夹克，墨镜歪戴，抱着熊猫补觉… zzz",
+        "暗夜休眠中，有好玩的事再叫醒我… ⚡"
+      ],
+      "click": [
+        "哼，敢戳我？小心我开启毒舌模式哦～ ⚡",
+        "别乱拽金色双马尾！想捏去捏小红熊猫！",
+        "不错嘛，选我当桌宠说明你审美很在线～"
+      ],
+      "drag": [
+        "喂！！小心我的厚底靴和小红熊猫！⚡",
+        "空降新地盘——这块屏幕归我罩啦！"
+      ],
+      "spontaneous": [
+        "直接推 main 的胆量，我敬你是条汉子。⚡",
+        "小红熊猫刚才笑话了那个变量名三分钟。",
+        "少开废话会，多写好代码，这才够酷。"
+      ]
+    }
+  }
+}

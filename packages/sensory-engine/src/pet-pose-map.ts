@@ -88,6 +88,11 @@ export function resolveCompanionPoseKey(
     if (m === 'working' || m === 'reading' || m === 'waiting' || m === 'happy') return m;
     return 'idle';
   }
+  if (id === 'claude' || id === 'gemini' || id === 'chatgpt' || id === 'grok') {
+    if (m === 'reading') return 'working';
+    if (m === 'working' || m === 'waiting' || m === 'happy' || m === 'sleep' || m === 'error') return m;
+    return 'idle';
+  }
   if (m === 'sleep') return 'sleep';
   if (m === 'error') return 'error';
   if (style && style !== 'auto' && MOONLAB_STYLE_IDS.includes(style)) return style;

@@ -63,8 +63,8 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨：默认 4 人，多窗口并发自动扩编至最多 10 人并随实时 Token 速率变频）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
-### 桌面机器人与六大灵动伴侣（Metal 3.0 灵动伴侣引擎 v3.0 + 开放 Confirmo / Codex 社区生态）
-六款内置伴侣保留原画，互动时由 Metal 驱动局部关节。动作幅度随角色和造型调整。macOS 会根据显示器和电源状态调节刷新频率，开启「减少动态效果」后使用静态姿势。
+### 桌面机器人与十大灵动伴侣（6 大经典 + 4 位原创 AI 拟人 + 开放 Confirmo / Codex 生态）
+Oasis 内置 **10 位桌面伴侣**——**6 位经典伴侣**（小白、小金毛、蓝鲸娘、Rocky、Joi、TARS）与 **4 位原创 AI 拟人**（Claude 娘、Gemini 双子星、ChatGPT 白龙娘、Grok 暗夜双马尾），保留原画质感并由 Metal 3.0 与 Studio WebGL 驱动局部关节。macOS 会根据显示器和电源状态调节刷新频率，开启「减少动态效果」后使用静态姿势。
 
 **试试这些手势（macOS 桌面伴侣 & Studio 预览）**
 
@@ -85,6 +85,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 - **Rocky（`rocky` · 《挽救计划》）**：严格对齐原著的厄里迪亚工程师——五边形火山岩背甲与五孔散热缝（零眼睛/零 LED）、五条辐射状三指关节足、素色无袖庆祝礼服、半透明测地线氙石水晶球与加压 EVA 舱，配备 24 fps 爵士手问候、24 fps 五足持续横行步态（`9×8`，320 px，循环 `18..54`）与中英双语原著彩蛋（*碰个拳！*、*绝妙！*、*爵士手！*、六进制 `ℓ I V λ + ∀`）。
 - **Joi（`joi`）** 待机、休眠和手部互动保留所选造型。黑风衣、霓虹风衣和霓虹夜幕各有一套 72 帧全身步行。透明雨衣、翡翠旗袍、同步纱裙和关切神态在行走时暂用黑风衣，收步后恢复所选造型。固定全息投影时，直接拖动只改变位置，选择「持续步行」才会临时切到全身。详见[步行动作与自定义素材](./docs/pet-walk.md)。
 - **TARS（`tars` · 《星际穿越》）**：四块拉丝钛金机身实现原片 **2+2 拐杖支撑步态**（外侧双板支撑、内侧 OLED 核心共面无撕裂前跃）与 **360° 八角米勒星风车翻滚** 欢庆舞，可选三款机身、五档幽默度与全套原片中英彩蛋。
+- **原创 AI 拟人四重奏（`claude`、`gemini`、`chatgpt`、`grok`）**：全新收录 **Claude 娘（琥珀书房）**、**Gemini 双子星（双星棱镜）**、**ChatGPT 白龙娘（翡翠白龙）** 与 **Grok 暗夜双马尾（暗夜毒舌）**，每位均配齐 **6 套全接地姿态**（`idle / working / waiting / happy / error / sleep`）、Metal `mode == 6` 专属 `rig.png` 骨骼呼吸与正面迈步、Studio WebGL 2.5D 视线跟随，以及数据驱动的中英双语 `companion.json` 台词库；在 Studio **经典伴侣 · 6 / AI 拟人 · 4** 分组卡一键切换，或通过 `agy-oasis pet on claude|gemini|chatgpt|grok` 召唤。
 - **开放社区伴侣生态（原生兼容 Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`）**：在 **模式 → 桌面机器人与伴侣** 直接拖拽导入 PNG / WebP / ZIP / 文件夹（或执行 `agy-oasis pet import <路径>`），自动完成 Confirmo `#FF00FF` 品红抠图与 2px 去紫边、自动解析 Codex `pet.json`，内置运动所有权互斥、`160ms` 跨态平滑混合、阻尼水平转身与自定义双语 `quips.zh`，落盘至 `~/.gemini/oasis/pet-art/<slug>/` 即刻享有全套 Oasis 能力。
 
 搭载 **`0.38 s` 跨伴侣 GPU 丝滑变形与 `0.30 s` 全息退出溶出过渡**、**零录屏权限窗口顶边停靠（Perch）**、可选 **自由漫步（`autonomousRoam`，默认关闭防打扰）**、**Smart Presence 智能避让**、**多 Agent / Subagent 轨道卫星光点（`1–4` 枚，点击气泡直达会话）**、**亲密度 `Lv.1..Lv.5` 与 TARS 幽默度 SQLite 持久化**、**跟随 Antigravity 宿主语言（`en`/`zh-CN`/`zh-TW`）的零 LLM 语境插值台词**、**Edge Peek 2.0**、**0ms 按压 + Force Touch 震动**、**64pt 无感视线**、**壁纸边缘光**、**心流共鸣**、**材质微音效**、**好友串门彩蛋**、可选毛玻璃行情与 **全息人像隐藏时自动暂停**。

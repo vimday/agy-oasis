@@ -7,6 +7,7 @@ import {
   type PetExtraQuipCategory,
 } from './pet-quip-spontaneous.js';
 import { getMicroZoneQuipPool, isMicroQuipCategory, type PetMicroQuipCategory } from './pet-quip-micro.js';
+import { loadBundledCompanionQuips } from './pet-catalog.js';
 import { getTarsHumorQuipPool, resolveTarsHumorTier } from './pet-quip-tars.js';
 
 export type PetQuipCategory =
@@ -20,7 +21,7 @@ type CoreCategory = Exclude<PetQuipCategory, PetExtraQuipCategory | PetMicroQuip
 type LocalePair = readonly [en: string, zh: string];
 type CategoryMap = Readonly<Record<CoreCategory, LocalePair>>;
 
-const BANK: Readonly<Record<BuiltinDesktopPetCharacter, CategoryMap>> = {
+const BANK: Readonly<Partial<Record<BuiltinDesktopPetCharacter, CategoryMap>>> = {
   pup: {
     tool_shell: ['Console go brrr!|Tap tap terminal!|Running magic!|Whoa, fast shell!', '终端飞起啦！|敲敲敲指令！|魔法运行中！|咻一下跑完！'],
     tool_edit: ['Paw-typing code!|Fresh lines! ♥|Snippet snack!|New shiny diff!', '小爪爪改代码！|新鲜代码出炉！|修补小能手！|闪亮新改动！'],
@@ -282,19 +283,25 @@ export function getPetQuipPool(
   const hit = SPLIT_CACHE.get(key);
   if (hit) return hit;
   const charBank = BANK[charKey];
+  if (!charBank) {
+    const bundledHit = pickCustomQuips(loadBundledCompanionQuips(charKey), category, isZh);
+    if (bundledHit) return bundledHit;
+    const pair = CUSTOM_NEUTRAL_QUIPS[customCategoryKey(category)];
+    return (isZh ? pair[1] : pair[0]).split('|').map((s) => s.trim()).filter(Boolean);
+  }
   const marketBank = MARKET_CHARACTER_QUIPS[charKey];
   const lifeBank = LIFECYCLE_CHARACTER_QUIPS[charKey];
   let raw: string;
   if (category === 'marketUp' || category === 'marketDown' || category === 'marketCalm') {
-    const pair = marketBank[category];
+    const pair = marketBank?.[category] ?? charBank.spontaneous;
     raw = isZh ? pair[1] : pair[0];
   } else if (category === 'hydration' || category === 'cameo' || category === 'bumpOffer') {
-    const pair = lifeBank[category];
+    const pair = lifeBank?.[category] ?? charBank.spontaneous;
     raw = isZh ? pair[1] : pair[0];
   } else if (category === 'spontaneous') {
     const base = charBank.spontaneous;
     const extra = SPONTANEOUS_EXTRA_QUIPS[charKey];
-    raw = `${isZh ? base[1] : base[0]}|${isZh ? extra[1] : extra[0]}`;
+    raw = extra ? `${isZh ? base[1] : base[0]}|${isZh ? extra[1] : extra[0]}` : (isZh ? base[1] : base[0]);
   } else {
     const pair = charBank[category] ?? charBank.spontaneous;
     raw = isZh ? pair[1] : pair[0];
@@ -305,6 +312,6 @@ export function getPetQuipPool(
 }
 
 export const ALL_PET_QUIP_CATEGORIES: readonly PetQuipCategory[] = [
-  ...(Object.keys(BANK.pup) as CoreCategory[]),
+  ...(Object.keys(BANK.pup!) as CoreCategory[]),
   'marketUp', 'marketDown', 'marketCalm', 'hydration', 'cameo', 'bumpOffer',
 ];

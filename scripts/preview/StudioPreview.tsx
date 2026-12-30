@@ -15,8 +15,10 @@ function sample(state: string): StudioSnapshot {
   s.desktopPetAvailable = true;
   const art = (globalThis as { __OASIS_PREVIEW_PET_ART__?: Readonly<Record<string, string>> }).__OASIS_PREVIEW_PET_ART__;
   const poses = (globalThis as { __OASIS_PREVIEW_PET_POSES__?: Readonly<Record<string, Readonly<Record<string, string>>>> }).__OASIS_PREVIEW_PET_POSES__;
+  const quips = (globalThis as { __OASIS_PREVIEW_PET_QUIPS__?: StudioSnapshot['desktopPetQuips'] }).__OASIS_PREVIEW_PET_QUIPS__;
   if (art && Object.keys(art).length) s.desktopPetArt = art;
   if (poses && Object.keys(poses).length) s.desktopPetPoses = poses;
+  if (quips && Object.keys(quips).length) s.desktopPetQuips = quips;
   s.theme = { ...s.theme, mode: 'light' };
   if (state === 'empty') return s;
   if (state === 'paused') return { ...s, telemetryEnabled: false, focusEnabled: false };

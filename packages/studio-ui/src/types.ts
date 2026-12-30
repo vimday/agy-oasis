@@ -1,4 +1,4 @@
-import type { DesktopPetConfig, MarketSnapshot, UsageSummary } from '@agy-oasis/protocol/browser';
+import type { DesktopPetConfig, MarketSnapshot, OasisPetQuips, UsageSummary } from '@agy-oasis/protocol/browser';
 import type {
   DesktopPetBondEntry, DesktopPetBondState, StudioCustomPetEntry, StudioCustomPetImportPayload,
   StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet,
@@ -277,6 +277,7 @@ export interface StudioSnapshot {
   desktopPetArt?: Readonly<Record<string, string>>;
   desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   desktopPetAtlases?: Readonly<Record<string, StudioPetAtlasInfo>>;
+  desktopPetQuips?: Readonly<Record<string, OasisPetQuips>>;
   desktopPetCustom?: readonly StudioCustomPetEntry[];
   desktopPetBond?: DesktopPetBondState;
   prismpetDefaultDir?: string | null;

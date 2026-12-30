@@ -98,7 +98,7 @@ struct PetGaitClock {
 
     static func available(_ character: String) -> Bool {
         switch character {
-        case "whale", "tars": return true
+        case "whale", "tars", "claude", "gemini", "chatgpt", "grok": return true
         case "pup", "golden", "joi", "rocky": return PetWalkClip.load(character) != nil
         default: return PetAtlasCache.isCustomCharacter(character)
         }
@@ -110,7 +110,7 @@ struct PetGaitClock {
             guard let states = PetAtlasCache.bundle(for: character)?.manifest.states else { return false }
             return states["walk"] != nil || (states["walkleft"] != nil && states["walkright"] != nil)
         }
-        if character == "whale" || character == "tars" {
+        if character == "whale" || character == "tars" || DesktopPetState.isAiPersona(character) {
             let p = pose.isEmpty ? DesktopPetState.defaultPose(for: character) : pose
             return PetArtCache.isBundled(character, pose: p)
         }
@@ -157,7 +157,7 @@ struct PetGaitClock {
 
     static func facesViewer(_ character: String) -> Bool {
         switch character {
-        case "joi", "whale", "pup", "golden", "tars": return true
+        case "joi", "whale", "pup", "golden", "tars", "claude", "gemini", "chatgpt", "grok": return true
         default: return false
         }
     }
@@ -166,6 +166,7 @@ struct PetGaitClock {
         switch character {
         case "whale": return pose == "chibi" ? 0.42 : 0.48
         case "joi": return 0.48
+        case "claude", "gemini", "chatgpt", "grok": return 0.46
         default: return 0.54
         }
     }
@@ -278,7 +279,7 @@ struct PetGaitClock {
 
     static func stride(_ character: String) -> Double {
         switch character {
-        case "whale", "joi": return 0.16
+        case "whale", "joi", "claude", "gemini", "chatgpt", "grok": return 0.16
         case "rocky": return 0.54
         case "tars": return 0.32
         default: return 0.20
@@ -394,7 +395,7 @@ struct PetWalkPose {
 }
 
 enum PetWalkProfile: String {
-    case whale, chibi
+    case whale, chibi, aiBiped
 
     static let columns = 72
     static let rows = 96
@@ -403,17 +404,19 @@ enum PetWalkProfile: String {
         switch (character, pose) {
         case ("whale", "idle"): self = .whale
         case ("whale", "chibi"): self = .chibi
+        case ("claude", "idle"), ("gemini", "idle"), ("chatgpt", "idle"), ("grok", "idle"): self = .aiBiped
         default: return nil
         }
     }
 
-    // Human portraits use full recordings. Only the two whale rigs need
+    // Human portraits use full recordings. Whale & anime-biped portraits need
     // independent contours below the hem.
-    var seamColumn: Int { self == .whale ? 30 : 33 }
-    var splitStart: Float { self == .whale ? 393 : 493 }
+    var seamColumn: Int { self == .aiBiped ? 36 : (self == .whale ? 30 : 33) }
+    var splitStart: Float { self == .aiBiped ? 405 : (self == .whale ? 393 : 493) }
 
     func seam(at y: Float) -> Float {
-        self == .whale ? 264 + max(0, min(16, (y - 440) * 0.18)) : 297
+        if self == .aiBiped { return 320 }
+        return self == .whale ? 264 + max(0, min(16, (y - 440) * 0.18)) : 297
     }
 
     func weights(at uv: SIMD2<Float>, right: Bool? = nil) -> PetWalkVertex {
@@ -425,8 +428,9 @@ enum PetWalkProfile: String {
         var w = PetWalkVertex()
         w.source = .init(uv.x, uv.y, Float(seamColumn), 0)
         let small = self == .chibi
-        let split: Float = small ? 297 : 264
-        let hip: Float = small ? 435 : 344
+        let ai = self == .aiBiped
+        let split: Float = ai ? 320 : (small ? 297 : 264)
+        let hip: Float = ai ? 355 : (small ? 435 : 344)
         let travel = smooth(hip, small ? 578 : 555, y)
         let load = smooth(hip, small ? 556 : 523, y)
         let r = smooth(split - 58, split + 58, x)

@@ -1,4 +1,4 @@
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { stageJoints, type StageMotion, type StageVariant } from './pet-stage-motion.js';
 import { animateGait } from './pet-stage-gait.js';
 import { armWeights, bearing } from './pet-stage-arms.js';
@@ -98,6 +98,17 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
       hem * cap(headX, 253, 165),
       0, 0, 0, 0, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
     ], x, y, variant);
+  }
+  if (isAiCompanionId(id)) {
+    const thigh = below(330, 445) * right(110, 235) * left(405, 530);
+    const knee = below(415, 500);
+    const r = thigh * split(302, 338), l = thigh - r;
+    return [
+      top(165, 255) * cap(320, 155, 165), top(40, 125) * cap(320, 82, 85), 0,
+      below(180, 245) * top(330, 395) * left(225, 290) * cap(245, 250, 110),
+      below(180, 245) * top(330, 395) * right(350, 415) * cap(395, 250, 110), 0,
+      l * (1 - knee), r * (1 - knee), l * knee, r * knee, below(155, 215) * top(345, 435),
+    ];
   }
   // Four independent rigid titanium monolith slabs (exact seams 232 / 320 / 408).
   // Zero vertical rubber stretch: each slab rotates & vaults as a true solid body.
@@ -224,6 +235,12 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     const roll = (j.tilt - 6 * j.stride) * 0.55 + j.breath - 1.35 * balance;
     rotation(0, headX, 104, limit(roll, 4.6), motion.x * 3.4 - 2.4 * balance, nod * 0.1 - 3.6 * motion.look - 1.8 * balance * balance + settle);
     rotation(1, headX, 175, 1.45 * balance, -2.6 * balance, -3.4 * balance * balance + settle);
+  } else if (isAiCompanionId(id)) {
+    rotation(0, 320, 155, limit(j.tilt * 0.28, 2.3), motion.x * 2 + 1.1 * balance, nod * 0.14 - 2 * motion.look);
+    rotation(10, 320, 265, 0, 2.8 * balance, 1.8 * motion.landing);
+    rotation(1, 320, 82, limit(j.earL * 0.35 + nod * 0.18, 5.5));
+    rotation(3, 245, 250, limit(j.pawL * 0.055, 6));
+    rotation(4, 395, 250, limit(j.pawR * 0.055, 6));
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
     const hingeScale = 1 - motion.dance;

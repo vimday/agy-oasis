@@ -61,13 +61,16 @@ struct DesktopPetState: Equatable {
         return l.hasPrefix("zh-tw") || l.hasPrefix("zh-hk") || l.hasPrefix("zh-hant")
     }
 
+    static let aiPersonaSet: Set<String> = ["claude", "gemini", "chatgpt", "grok"]
+    static func isAiPersona(_ character: String) -> Bool { aiPersonaSet.contains(character) }
+
     static func parse(_ obj: [String: Any], fallback: DesktopPetState = DesktopPetState()) -> DesktopPetState {
         var s = fallback
         if let v = obj["visible"] as? Bool { s.visible = v }
         if let m = obj["mirrored"] as? Bool { s.mirrored = m }
         if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
         if let ch = (obj["character"] as? String)?.lowercased(),
-           (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) || PetAtlasCache.isCustomCharacter(ch)) {
+           (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) || aiPersonaSet.contains(ch) || PetAtlasCache.isCustomCharacter(ch)) {
             s.character = ch
         }
         if let raw = (obj["style"] as? String)?.lowercased() {
@@ -258,6 +261,16 @@ struct DesktopPetState: Equatable {
             if ["case", "endurance"].contains(style) { return style }
             // Keep canonical orthographic 4-slab monolith for live Metal 3D articulation across idle/working/reading/waiting/happy/error
             return "idle"
+        }
+        if isAiPersona(character) {
+            if mood == "sleep" { return "sleep" }
+            if mood == "error" { return "error" }
+            switch mood {
+            case "working", "reading": return "working"
+            case "waiting": return "waiting"
+            case "happy":   return "happy"
+            default:        return "idle"
+            }
         }
         if mood == "sleep" { return "sleep" }
         if mood == "error" { return "error" }

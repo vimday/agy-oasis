@@ -74,9 +74,9 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(cfg.desktopPet.y, null);
   });
 
-  it('renders all 6 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
+  it('renders all 10 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
     const moods = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
-    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']);
+    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars', 'claude', 'gemini', 'chatgpt', 'grok']);
     for (const id of sensory.VECTOR_COMPANION_IDS) {
       assert.equal(sensory.isVectorCompanionId(id), true);
       assert.ok(sensory.VECTOR_COMPANION_META[id]?.name);

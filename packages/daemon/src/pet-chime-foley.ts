@@ -21,6 +21,10 @@ export const POKE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly n
   rocky: [76, 83, 90],   // E5-B5-F#6 crystalline Eridian fifth+ninth
   joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
   tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
+  claude: [71, 74, 78],  // B4-D5-F#5 warm literary scholar triad
+  gemini: [76, 81, 88],  // E5-A5-E6 shimmering starlight quartal
+  chatgpt: [69, 73, 76], // A4-C#5-E5 composed emerald major triad
+  grok: [67, 74, 79],    // G4-D5-G5 punchy cyber power fifth
 };
 
 export const TRICK_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
@@ -30,6 +34,10 @@ export const TRICK_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly 
   rocky: [76, 83, 88, 95],
   joi: [81, 85, 88, 93, 95],
   tars: [69, 74, 76, 81],
+  claude: [71, 74, 78, 83],
+  gemini: [76, 80, 83, 88],
+  chatgpt: [69, 73, 76, 81],
+  grok: [67, 74, 77, 79],
 };
 
 export const DANCE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
@@ -39,6 +47,10 @@ export const DANCE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly 
   rocky: [76, 83, 90, 88, 95, 90],
   joi: [76, 81, 88, 92, 95, 100],
   tars: [69, 74, 79, 81, 86, 81],
+  claude: [71, 74, 78, 83, 78, 83],
+  gemini: [76, 81, 83, 88, 93, 88],
+  chatgpt: [69, 73, 76, 81, 76, 81],
+  grok: [67, 74, 79, 82, 79, 86],
 };
 
 const builtinAudioKey = (character: DesktopPetCharacter): BuiltinDesktopPetCharacter =>

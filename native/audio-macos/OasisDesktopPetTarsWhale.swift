@@ -73,8 +73,10 @@ extension PetVectorRenderer {
         let aqua = isDark ? rgba(155, 231, 255) : rgba(14, 165, 233)
         if mood == "sleep" && !isPoke {
             drawGlassBubble(in: ctx, cx: 49.0, cy: 20.0, r: 2.6, stroke: aqua)
-            drawVectorZ(in: ctx, x: 44.0, y: 24.5, size: 4.8, color: isDark ? rgba(186, 230, 253, 0.90) : rgba(30, 58, 138, 0.85), width: 1.5)
-            drawVectorZ(in: ctx, x: 50.2, y: 17.0, size: 3.8, color: isDark ? rgba(186, 230, 253, 0.56) : rgba(30, 58, 138, 0.54), width: 1.3)
+            if renderPose != "sleep" {
+                drawVectorZ(in: ctx, x: 44.0, y: 24.5, size: 4.8, color: isDark ? rgba(186, 230, 253, 0.90) : rgba(30, 58, 138, 0.85), width: 1.5)
+                drawVectorZ(in: ctx, x: 50.2, y: 17.0, size: 3.8, color: isDark ? rgba(186, 230, 253, 0.56) : rgba(30, 58, 138, 0.54), width: 1.3)
+            }
         } else if mood == "working" {
             let bob = snap.isAnimating ? CGFloat(sin(t * 5.2) * 1.6) : 0
             drawGlassBubble(in: ctx, cx: 10.5, cy: 19.0 + bob, r: 2.7, stroke: aqua)

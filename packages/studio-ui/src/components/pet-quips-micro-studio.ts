@@ -13,6 +13,12 @@ const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = 
   'hint:rocky': ['Tap my claw or rub my shell', '点爪碰拳，来回摸摸背甲'],
   'hint:joi': ['Tap my hands or brush the hem', '轻碰双手，或拨动衣摆'],
   'hint:tars': ['Tap either side or scroll to tune humor', '点两侧的钛板，用滚轮调整幽默度'],
+  'hint:default': ['Tap or stroke my head', '轻点互动、来回摸摸头'],
+  'sq:default': ['Cozy pause together—recharging~ ✦', '安静贴贴充个电～ ✦'],
+  'dz:default': ['Whoa—room is spinning! Slow down~', '哇——转晕啦！慢一点～'],
+  'dr:default': ['All steady again! Ready to code~', '稳住啦！继续写代码吧～'],
+  'wu:default': ['Perked right up! Ready for the next step ✦', '精神一振！随时准备下一步 ✦'],
+  'wd:default': ['Easy stretch—staying sharp beside you ✦', '轻轻伸展，在你身旁保持专注 ✦'],
   'sq:pup': ['Squished into a cozy marshmallow loaf~ ♥', '长按揉成糯米团子啦～呼噜呼噜 ♥'],
   'sq:golden': ['Cozy golden cuddle—eyes happily closed~ ★', '靠在你手心里眯眼打呼噜～★'],
   'sq:whale': ['Big cozy whale hug—happy bubbles! 🫧', '抱紧小鲸鱼蹭蹭～冒一串开心泡泡 🫧'],
@@ -61,7 +67,7 @@ const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = 
 };
 
 export function stageHint(character: VectorCompanionId, isZh: boolean, locale: string) {
-  const text = MICRO_GESTURE_TEXT[`hint:${character}`]![isZh ? 1 : 0];
+  const text = (MICRO_GESTURE_TEXT[`hint:${character}`] ?? MICRO_GESTURE_TEXT['hint:default']!)[isZh ? 1 : 0];
   return locale === 'zh-TW' ? toZhTw(text) : text;
 }
 
@@ -149,17 +155,18 @@ export function pickStudioMicroZoneQuip(
 }
 
 export function pickStudioLongSqueezeQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  return pick([MICRO_GESTURE_TEXT[`sq:${character}`]![isZh ? 1 : 0]], locale);
+  return pick([(MICRO_GESTURE_TEXT[`sq:${character}`] ?? MICRO_GESTURE_TEXT['sq:default']!)[isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioDizzyQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  return pick([MICRO_GESTURE_TEXT[`dz:${character}`]![isZh ? 1 : 0]], locale);
+  return pick([(MICRO_GESTURE_TEXT[`dz:${character}`] ?? MICRO_GESTURE_TEXT['dz:default']!)[isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioDizzyRecoverQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  return pick([MICRO_GESTURE_TEXT[`dr:${character}`]![isZh ? 1 : 0]], locale);
+  return pick([(MICRO_GESTURE_TEXT[`dr:${character}`] ?? MICRO_GESTURE_TEXT['dr:default']!)[isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioWheelQuip(character: VectorCompanionId, up: boolean, isZh: boolean, locale?: string): string {
-  return pick([MICRO_GESTURE_TEXT[`${up ? 'wu' : 'wd'}:${character}`]![isZh ? 1 : 0]], locale);
+  const k = up ? 'wu' : 'wd';
+  return pick([(MICRO_GESTURE_TEXT[`${k}:${character}`] ?? MICRO_GESTURE_TEXT[`${k}:default`]!)[isZh ? 1 : 0]], locale);
 }

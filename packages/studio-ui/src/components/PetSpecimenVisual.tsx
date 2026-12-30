@@ -12,7 +12,10 @@ import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 import { stageVariant, type StageMotionInput } from './pet-stage-motion.js';
 import { PetStageRig } from './PetStageRig.js';
 
-const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
+const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = {
+  pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈',
+  claude: '☕', gemini: '✦', chatgpt: '❖', grok: '⚡',
+};
 const TARS_GAUGE_STEPS = [0, 60, 75, 90, 100] as const;
 
 function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteSheet; frozen: boolean; onBroken: (url: string) => void }) {

@@ -1,4 +1,4 @@
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import type { StudioMicroReaction } from './pet-micro-play.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 import type { StageWalk } from './pet-stage-walk.js';
@@ -11,6 +11,8 @@ const PORTRAITS: Record<VectorCompanionId, [string, string]> = {
   pup: ['ca542bf08e98', 'Ucxcdury9RuNzW1d'], golden: ['f1dcfee97d3e', 'WnFqsfoKWmXU9qqq'],
   whale: ['dd0390c64aa2', 'drZt27bt0/0sKjIj'], rocky: ['50b046f60f50', '1yt2NxJCgjxISJEg'],
   joi: ['fe969ca0927c', 'd0XqaImhUf75++99'], tars: ['28d47813c024', '8q931ydTkwkF/7k6'],
+  claude: ['a4d7a5ad2a78', 'Mqf5+szVyVRxTn9R'], gemini: ['78f804e40df1', 'tpEs/f/XXTDxzNwj'],
+  chatgpt: ['82c8585883d3', 'nyDp5VCip6TB8T2J'], grok: ['84905143fde0', 'zAvymKx9kknLd+RJ'],
 };
 
 const WARDROBE = {
@@ -59,19 +61,20 @@ export function hasStageRig(id: VectorCompanionId, token?: string, pose?: string
 const STATIONARY_LOOKS: Record<'whale' | 'tars', Record<string, [string, string]>> = {
   whale: {
     hoodie: ['dedabb471c9c', 'Fbq4Tt0yNvzRhH5z'], plush: ['9b7fd3e7f4f2', 'l9S0S0EGP6wNkM60'],
-    r1: ['45772198cd62', 'qGT7FPhijAOOnR8z'], reading: ['fc01b3ba2b1a', 'TBAcNH83Gcmtbzzx'],
-    working: ['5d66e9db33b9', '1pg544E2yk1cYsac'], waiting: ['f6d668d2d1f3', 'k+SjCs2AXJI8PKkZ'],
-    error: ['2827ac4749c1', 'Mrn6FGhORgIm3txN'], happy: ['bc01052dd2a6', 'bdvxRnq+tKndVGPb'],
+    r1: ['01f149324723', 'mLO9zkzPnNfru0XE'], reading: ['e96907020d0e', '35rv95YVEROAd9r/'],
+    working: ['e09197537e34', 'JEly/ln3gS7v7D8i'], waiting: ['f6d668d2d1f3', 'k+SjCs2AXJI8PKkZ'],
+    error: ['5d105821ca76', 'kIbg7jJaQWO4u0yD'], happy: ['bc01052dd2a6', 'bdvxRnq+tKndVGPb'],
   },
   tars: {
-    case: ['fb9e9eb540d0', 'FLuJFqtpATgbwEii'], endurance: ['532691ff9426', 'o9YQ7HC+ZZBSaUyk'],
-    reading: ['746f0fb06895', '65//3IgJSNqxta2t'], working: ['661fb38f5ae7', 'CZgAf9j+n438/9/t'],
-    waiting: ['58db5a84287e', '27a1tnfHXtsa237t'], error: ['a8ed3254d44a', 'lMOqXUlpZVQm8bKD'],
+    case: ['fb9e9eb540d0', 'FLuJFqtpATgbwEii'], endurance: ['9234e324cbcd', 'sMP9lk7IoolxPPYP'],
+    reading: ['4ceb73e10f93', '08k2jrZt27Zt27Y9'], working: ['b601bce6a21b', '7XMA6frTdcvzn5Ob'],
+    waiting: ['8686a927728f', '6IiYgBj4z3/+X+T4'], error: ['a8ed3254d44a', 'lMOqXUlpZVQm8bKD'],
     happy: ['8dd958a1fd94', 'X4fCYRQL2vZVK4WV'],
   },
 };
 
 export function canUseWalkingLook(id: VectorCompanionId, pose: string, art?: Readonly<Record<string, string>>) {
+  if (isAiCompanionId(id)) return Boolean(art && pose !== 'idle' && pose !== 'sleep' && hasStageRig(id, art.idle));
   if ((id !== 'whale' && id !== 'tars') || !art || !Object.hasOwn(STATIONARY_LOOKS[id], pose)) return false;
   return matchesArt(art[pose], STATIONARY_LOOKS[id][pose]!) && hasStageRig(id, art.idle);
 }

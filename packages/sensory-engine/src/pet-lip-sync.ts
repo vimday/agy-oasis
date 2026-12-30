@@ -33,6 +33,7 @@ export const IDLE_SPEECH_FRAME: PetSpeechFrame = {
 
 const TEMPO: Readonly<Record<VectorCompanionId, number>> = {
   pup: 0.9, rocky: 0.94, whale: 0.96, golden: 0.98, tars: 1.06, joi: 1.12,
+  claude: 1.02, gemini: 0.97, chatgpt: 0.99, grok: 0.91,
 };
 
 const CJK_RE = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;

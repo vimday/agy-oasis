@@ -55,10 +55,10 @@ export function pickStudioQuip(
   isZh: boolean,
   opts?: { locale?: string; custom?: boolean; customQuips?: OasisPetQuips },
 ): string {
-  const pool = opts?.custom
+  const pool = (opts?.custom || opts?.customQuips)
     ? customStudioPool(category, isZh, opts.customQuips)
     : (() => {
-        const extraEntry = (EXTRA[character] as Record<string, readonly [string, string] | undefined>)?.[category];
+        const extraEntry = (EXTRA[character] as Record<string, readonly [string, string] | undefined> | undefined)?.[category];
         return extraEntry
           ? extraEntry[isZh ? 1 : 0].split('|')
           : getVectorCompanionQuipPool(character, category === 'poke1' ? 'poke' : (category as VectorCompanionMood), isZh ? 'zh-CN' : 'en');
@@ -92,9 +92,14 @@ export const PET_PLAY_LABELS: Readonly<Record<VectorCompanionId, readonly [strin
   rocky: ['👊 Bump!', '👊 碰个拳'],
   joi: ['✦ Rain', '✦ 雨夜同行'],
   tars: ['◈ Humor', '◈ 幽默度'],
+  claude: ['✳ Audit', '✳ 审 Diff'],
+  gemini: ['✦ Prism', '✦ 星棱镜'],
+  chatgpt: ['❖ Plan', '❖ 三步梳理'],
+  grok: ['⚡ Roast', '⚡ 毒舌吐槽'],
 };
 export const PET_ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
   pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', whale: 'DeepSeek · 藍色大肥魚', rocky: '挽救計畫·寫實石頭', joi: '銀翼殺手 2049', tars: '星際效應 · 鈦金矩陣',
+  claude: 'Anthropic · 琥珀書房', gemini: 'Google · 雙子星稜鏡', chatgpt: 'OpenAI · 翡翠白龍娘', grok: 'xAI · 暗夜雙馬尾',
 };
 const READING_LABELS: Readonly<Record<string, string>> = {
   'zh-CN': '阅读', 'zh-TW': '閱讀', ja: '読取', ko: '읽기', fr: 'Lecture', de: 'Lesen',

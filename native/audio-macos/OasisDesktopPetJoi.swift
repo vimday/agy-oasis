@@ -52,7 +52,7 @@ enum PetQuipBook {
 
     static func defaultEventQuip(character: String, kind: String, label: String?, isChinese: Bool, counter: Int) -> String? {
         let pick: ([String]) -> String = { list in list[abs(counter) % max(1, list.count)] }
-        if PetAtlasCache.isCustomCharacter(character) {
+        if PetAtlasCache.isCustomCharacter(character) || DesktopPetState.isAiPersona(character) {
             if let customLine = PetAtlasCache.customQuip(character: character, category: kind, isChinese: isChinese, counter: counter) {
                 return customLine
             }

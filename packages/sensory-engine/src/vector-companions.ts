@@ -1,3 +1,4 @@
+import { buildAiPersonaPhotoLayers, buildAiPersonaScene, type AiPersonaCompanionId } from './companion-ai-personas.js';
 import { buildJoiPhotoLayers, buildJoiScene } from './companion-joi.js';
 import { buildPupPhotoLayers, buildPupScene } from './companion-pup.js';
 import { buildRockyPhotoLayers, buildRockyScene } from './companion-rocky.js';
@@ -27,7 +28,12 @@ export interface VectorCompanionMeta {
   readonly emote: string;
 }
 
-export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']);
+export const CLASSIC_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']);
+export const AI_COMPANION_IDS: readonly AiPersonaCompanionId[] = Object.freeze(['claude', 'gemini', 'chatgpt', 'grok']);
+export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze([...CLASSIC_COMPANION_IDS, ...AI_COMPANION_IDS]);
+
+export const isAiCompanionId = (id: string): id is AiPersonaCompanionId =>
+  id === 'claude' || id === 'gemini' || id === 'chatgpt' || id === 'grok';
 
 export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCompanionMeta>> = Object.freeze({
   pup: { id: 'pup', name: 'Maltese', zhName: '线条小狗 · 小白', subtitle: 'White Maltese', zhSubtitle: '小白 · 官方画风', accentHex: '#E07A5F', emote: '♥' },
@@ -36,10 +42,14 @@ export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCom
   rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·写实石头', accentHex: '#7D9B76', emote: '♪' },
   joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 光影伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
   tars: { id: 'tars', name: 'TARS', zhName: 'TARS · 柱形机甲', subtitle: 'Endurance Monolith', zhSubtitle: '星际穿越 · 钛金矩阵', accentHex: '#38BDF8', emote: '◈' },
+  claude: { id: 'claude', name: 'Claude', zhName: 'Claude 娘 · 小C', subtitle: 'Terracotta Scholar · Clawd', zhSubtitle: '橙发优等生 · 像素小蟹', accentHex: '#D97757', emote: '✳' },
+  gemini: { id: 'gemini', name: 'Gemini', zhName: 'Gemini 双子星', subtitle: 'Twin-Star Aurora', zhSubtitle: '紫蓝异瞳猫耳 · 哈基米', accentHex: '#6B7CFF', emote: '✦' },
+  chatgpt: { id: 'chatgpt', name: 'ChatGPT', zhName: 'ChatGPT 白龙娘', subtitle: 'Emerald Senpai', zhSubtitle: '银发白龙前辈 · 翡翠回纹', accentHex: '#10A37F', emote: '❖' },
+  grok: { id: 'grok', name: 'Grok', zhName: 'Grok 暗夜双马尾', subtitle: 'Cyber-Goth · Slash', zhSubtitle: '金发双马尾 · 小红熊猫', accentHex: '#E2E8F0', emote: '⚡' },
 });
 
 export const isVectorCompanionId = (id: string): id is VectorCompanionId =>
-  id === 'pup' || id === 'golden' || id === 'whale' || id === 'rocky' || id === 'joi' || id === 'tars';
+  id === 'pup' || id === 'golden' || id === 'whale' || id === 'rocky' || id === 'joi' || id === 'tars' || isAiCompanionId(id);
 
 const MOODS = 'idle working reading waiting complete error sleep poke'.split(' ');
 const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
@@ -67,6 +77,22 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     'Humor: 75%. Ready.|Monolith online.|Honesty: 90%.|Cue light armed.;No time for caution!|Pinwheel engaged.|Telemetry streaming…|Docking in progress.;Scanning vectors…|Analyzing logs.|Trajectory locked.|Telemetry clear.;Cue light is on.|Your move, Cooper.|Awaiting command.|Standing by.;Absolute honesty: clean!|Docking complete! ◈|All green, Cooper.|100% nominal.;Self-destruct in 10… kidding.|Alert! Check orbit.|Not ideal, Cooper.|Recalibrating!;Docking mode. 0% CPU.|Slabs locked.|Low-power orbit…|Standby LED on.;Humor setting: 75%. ◈|I have a cue light for jokes.|See you on the other side.|Honesty: 90%. Clean code.|Pinwheel ready!',
     '幽默度 75%，随时待命。|柱形机甲已上线。|诚实度 90%。|提示灯已就绪。;没时间谨慎了！|风车推进全开！|遥测数据流运转中…|高速对接执行中。;扫描轨道向量中…|解析日志矩阵。|轨迹已锁定。|遥测清晰。;提示灯亮着呢。|轮到你决策了，库珀。|等待下一道指令。|静候确认。;绝对诚实：代码很漂亮！|完美对接完成！◈|全绿通关，库珀。|一切指标 100% 正常。;10 秒后自毁…开玩笑的。|警告！检查轨道异常。|不太妙，库珀。|正在重新校准！;泊船休眠中 · 0% CPU。|四柱锁闭待机。|低功耗巡航…|仅保留微光提示灯。;幽默度设定：75%。◈|我有个提示灯能提示我在开玩笑。|彼岸见，库珀。|诚实度 90%：这波很优雅。|随时可开启风车旋转！',
   ],
+  claude: [
+    'Let’s reason cleanly… ✳;Clawd pinched a bug! ✳;Reading every line… ✳;Ready for your review! ✳;Spotless diff! ✳;Notebooks flying! Let’s trace it.;Glasses folded… zzz;Don’t knock my glasses! ✳',
+    '规矩虽多，代码必须优雅～ ✳;小螃蟹 Clawd 夹住 Bug 啦！✳;认真研读上下文… ✳;方案整理好等你确认～ ✳;测试全绿 Diff 如艺术品！✳;笔记飞起来啦，快看堆栈！;摘下眼镜打个盹… zzz;别碰歪我的圆框眼镜呀～ ✳',
+  ],
+  gemini: [
+    '1M prism wide open! ✦;Weaving multimodal threads… ✦;Scanning pixels & code! ✦;Star prism bobbing—your turn! ✦;Aurora flare! All green! ✦;Constellation rings tangled!!;Hoodie up, star nightlight… zzz;Nya! Careful with my cat ears! ✦',
+    '紫蓝双瞳多模态全开！✦;编织多模态星光推理链… ✦;异瞳逐像素扫描中！✦;小星星晃呀晃等你拍板！✦;极光大爆发全绿通关！✦;星轨光环缠成毛线团啦！;戴上星空帽兜充能… zzz;喵！别揉星空猫耳啦～ ✦',
+  ],
+  chatgpt: [
+    'Certainly! Senior AI on watch. ❖;Step 1: analyze, Step 2: ship… ❖;Organizing crisp notes… ❖;Emerald orb pulsing for you! ❖;Spotless senpai-tier delivery! ❖;Apologies—let’s retry cleanly!;Blazer cozy, orb dimmed… zzz;Respect your senpai’s horns~ ❖',
+    '初代前辈就位，随时开工！❖;第一步分析，第二步落地… ❖;正在梳理清晰分点摘要… ❖;翡翠光球脉动等你拍板～ ❖;完美交付，前辈很满意！❖;抱歉出小状况，立刻修正！;披好外套优雅休眠… zzz;小心别乱碰琉璃小龙角哦～ ❖',
+  ],
+  grok: [
+    'Zero fluff—what’re we shipping? ⚡;Visor down—hacking the real fix! ⚡;Skimming straight to the bug… ⚡;Well? Hit Enter already! ⚡;Boom!! First-try cinema! ⚡;Whoa—who wrote THIS line?! ⚡;Jacket up, panda snoring… zzz;Hands off the twin-tails! ⚡',
+    '少来客套，今天整什么狠活？⚡;护目镜拉下直奔根因！⚡;两秒锁定真正症结… ⚡;发啥呆呢？快按回车呀！⚡;漂亮！！一把通关封神！⚡;哈？！这行代码真敢写啊？⚡;拉高夹克抱着熊猫补觉… zzz;别拽金色双马尾！⚡',
+  ],
 };
 
 const COMBO_QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
@@ -76,6 +102,10 @@ const COMBO_QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>
   rocky: ['Fist my bump! Amaze! ♬', '超绝碰拳！太棒了！♬'],
   joi: ['You look like a good coder. ✦', '今天的你写代码真迷人。✦'],
   tars: ['Humor: 100%! *cue light* ◈', '幽默度拉满 100%！*提示灯闪烁* ◈'],
+  claude: ['Clawd salutes your clean diff! ✳', '小螃蟹 Clawd 为你点赞！✳'],
+  gemini: ['1M context sparkle combo! ✦', '紫蓝极光三连暴击！✦'],
+  chatgpt: ['Senpai approves—flawless! ❖', '白龙前辈盖章满分！❖'],
+  grok: ['Red panda approves the chaos! ⚡', '小红熊猫都看乐了！⚡'],
 };
 
 const CHIME_MIDIS: Readonly<Record<VectorCompanionId, readonly number[]>> = {
@@ -85,6 +115,10 @@ const CHIME_MIDIS: Readonly<Record<VectorCompanionId, readonly number[]>> = {
   rocky: [76, 83, 90],   // E5-B5-F#6
   joi: [81, 88, 95],     // A5-E6-B6
   tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
+  claude: [71, 74, 78],  // B4-D5-F#5 warm literary minor triad
+  gemini: [76, 81, 88],  // E5-A5-E6 shimmering starlight quartal
+  chatgpt: [69, 73, 76], // A4-C#5-E5 composed emerald major triad
+  grok: [67, 74, 79],    // G4-D5-G5 punchy cyber power fifth
 };
 
 const isZhLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh\b/i.test(locale.trim());
@@ -178,6 +212,7 @@ const scene = (
   artUri?: string,
 ): VectorScene => {
   const ctx = makeCtx(mood, dk, pfx, pose, gazeX, bl, ph);
+  if (isAiCompanionId(id)) return buildAiPersonaScene(id, ctx, artUri);
   if (id === 'whale') return buildWhaleScene(ctx, artUri);
   if (id === 'rocky') return buildRockyScene(ctx, artUri);
   if (id === 'joi') return buildJoiScene(ctx, artUri);
@@ -203,7 +238,8 @@ export const renderVectorCompanionPhotoLayers = (
   phase = 0,
 ): { readonly backUri: string; readonly frontUri: string } => {
   const ctx = makeCtx(mood, isDark, 'p_', undefined, 0, false, phase);
-  const layers = id === 'whale' ? buildWhalePhotoLayers(ctx)
+  const layers = isAiCompanionId(id) ? buildAiPersonaPhotoLayers(id, ctx)
+    : id === 'whale' ? buildWhalePhotoLayers(ctx)
     : id === 'rocky' ? buildRockyPhotoLayers(ctx)
     : id === 'joi' ? buildJoiPhotoLayers(ctx)
     : id === 'tars' ? buildTarsPhotoLayers(ctx)

@@ -267,6 +267,16 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                 p.x += (flipX ? -1.0 : 1.0) * earFlop * earMask;
                 p.y -= (earPerk + (mode == 1 ? -0.004 * sin(phase * 1.10) * u.blinkAux.w : 0.0)) * earMask;
             }
+        } else if (mode == 6) {
+            // AI PERSONA ANIME BIPED (6): calm chest breath + rig.g hair sway, rock-solid rig.a foot pin, zero whale-tail hip warp.
+            p.x += (uv.x - 0.50) * bAmp * 0.013 * breathW * breath * pinKeep;
+            p.y -= bAmp * 0.0052 * pinKeep * breath;
+            float bendX = u.softBody.z * 0.52 * pinKeep + u.softBody.w * 0.44 * wTop * pinKeep;
+            p.x += bendX;
+            if (hasRig && rig.g > 0.005) {
+                float flow = sin(phase * 0.90 + charUV.y * 3.0) * 0.0075 * u.blinkAux.w;
+                p.x += (u.softBody.w * 0.55 + flow) * rig.g;
+            }
         } else if (mode == 2) {
             // WHALE (2): calm buoyant chest breath + ahoge/hair curtain on hero, plus fluid lower-right tail sway on working/outfits!
             p.x += (uv.x - 0.50) * bAmp * 0.014 * breathW * breath * pinKeep;
@@ -815,6 +825,8 @@ final class PetMetalRenderer {
         case "joi":    return (3.0, 0.52, 0.055, 0.72, 0.165)
         case "rocky":  return (4.0, 0.65, 0.036, 0.75, 0.500)
         case "tars":   return (5.0, 0.60, 0.042, 0.00, 0.500)
+        case "claude", "gemini", "chatgpt", "grok":
+            return (6.0, 0.78, 0.048, 0.82, 0.280)
         default:       return (0.0, 0.88, 0.046, 0.90, 0.405)
         }
     }

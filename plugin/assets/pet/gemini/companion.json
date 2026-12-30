@@ -1,0 +1,116 @@
+{
+  "id": "gemini",
+  "name": "Gemini",
+  "zhName": "Gemini 双子星",
+  "subtitle": "Twin-Star Aurora · Multimodal",
+  "zhSubtitle": "紫蓝异瞳猫耳 · 哈基米",
+  "accentHex": "#6B7CFF",
+  "emote": "✦",
+  "chime": [76, 81, 88],
+  "rigProfile": "anime-biped",
+  "playLabel": ["✦ Prism", "✦ 星棱镜"],
+  "quips": {
+    "idle": [
+      "1M context prism wide open! ✦",
+      "Twin-star aurora online—ready to brainstorm!",
+      "Code, screenshots, logs? Throw them all at me! ✦",
+      "Cat ears perked—waiting for a cool puzzle~"
+    ],
+    "working": [
+      "Weaving multimodal constellation threads… ✦",
+      "Scanning code, visuals, and docs at once!",
+      "Star prism locked—full-speed synthesis! ✦",
+      "Connecting dots across the whole repo…"
+    ],
+    "reading": [
+      "Absorbing the entire context window… ✦",
+      "Heterochromia vision scanning every pixel!",
+      "Found the hidden constellation across files!"
+    ],
+    "waiting": [
+      "Star prism bobbing—your turn! ✦",
+      "Loaded the whole context, awaiting your spark!",
+      "Ready whenever you hit Enter~"
+    ],
+    "happy": [
+      "Aurora flare! All green across the board! ✦",
+      "Boom—multimodal genius strikes again! ✨",
+      "Mission complete! Treat me to a golden banana? ✦"
+    ],
+    "error": [
+      "Whoa—constellation rings tangled up!! ✦",
+      "Dizzy context overload—let's untangle that bug!",
+      "Oops! Star prism glitched, recalibrating now!"
+    ],
+    "sleep": [
+      "Hoodie up, starlight nightlight dimmed… zzz",
+      "Dreaming in cobalt and violet constellations… ✦"
+    ],
+    "click": [
+      "Nya! Careful with the starlight cat ears! ✦",
+      "Sparkle boost received! Let's ship faster!",
+      "Blue eye reads code, violet eye spots design flaws~"
+    ],
+    "drag": [
+      "Wheee! Orbit transfer in progress! ✦",
+      "Hold on, don't drop my floating star prism!"
+    ],
+    "spontaneous": [
+      "Psst—need a visual QA check? I'm great at pixels! ✦",
+      "Did someone say Nano Banana?! ✨",
+      "Zero context sweat even on huge codebases~"
+    ],
+    "zh": {
+      "idle": [
+        "紫蓝双瞳多模态全开！✦",
+        "百万上下文星图展开，随时开工～",
+        "代码、截图、日志一起丢过来，我全看得懂！✦",
+        "猫耳竖起！今天要攻克什么难题呀？"
+      ],
+      "working": [
+        "正在编织多模态星光推理链… ✦",
+        "同时扫描代码、画面与日志中！",
+        "四角星棱镜全速折射，灵感涌现！✦",
+        "跨文件关联线索已全部点亮…"
+      ],
+      "reading": [
+        "大口吞吐超长上下文中… ✦",
+        "紫蓝异瞳逐像素精准检索！",
+        "在星海文档里找到关键坐标啦！"
+      ],
+      "waiting": [
+        "小星星在耳边晃呀晃，等你指令哦！✦",
+        "上下文已全量装填，随时等你点亮下一拍！",
+        "准备好啦，按回车咱们就起飞～"
+      ],
+      "happy": [
+        "极光大爆发！全绿通关啦！✦",
+        "多模态天才双子星完美收工！✨",
+        "大胜利！奖励一根金灿灿的小香蕉吗？✦"
+      ],
+      "error": [
+        "呜哇——星轨光环缠成毛线团啦！！✦",
+        "眼冒蚊香圈…快一起把这段报错解开！",
+        "棱镜有点冒火花，马上重启校准！"
+      ],
+      "sleep": [
+        "戴上星空帽兜，四角星当小夜灯… zzz",
+        "在蓝紫极光里安静充能中… ✦"
+      ],
+      "click": [
+        "喵！别乱揉人家的星空猫耳啦～ ✦",
+        "星光充能收到！马上全速前进！",
+        "蓝瞳看逻辑，紫瞳挑审美，天生一对～"
+      ],
+      "drag": [
+        "哇哦！双子星轨道跃迁中！✦",
+        "慢点拎，别把我的悬浮棱镜甩丢啦！"
+      ],
+      "spontaneous": [
+        "悄悄说：看图找茬和架构深研我都超拿手哦！✦",
+        "刚刚是不是有人提到 Nano Banana？！✨",
+        "上下文再长也完全不带喘气的～"
+      ]
+    }
+  }
+}

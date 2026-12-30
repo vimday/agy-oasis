@@ -11,7 +11,8 @@ const json = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
 const check = (ok, reason) => { if (!ok) throw new Error(reason); };
 const native = ['bin/agy-oasis-hook', 'bin/OasisAudioCompanion'];
 const installers = ['scripts/install.sh', 'scripts/uninstall.sh', 'scripts/plugin-transaction.mjs'];
-const PET_ASSET_RE = /^assets\/pet\/(?:(?:pup|golden|whale|rocky|joi|tars)\.(?:png|webp)|(?:pup|golden|whale|rocky|joi|tars)\/(?:[a-z][a-z0-9_]{1,19}\.(?:png|webp)|(?:atlas|oasis-pet)\.json)|joi\/joi-(?:idle|talk)\.mov)$/;
+const PET_CHARS = 'pup|golden|whale|rocky|joi|tars|claude|gemini|chatgpt|grok';
+const PET_ASSET_RE = new RegExp(`^assets/pet/(?:(?:${PET_CHARS})\\.(?:png|webp)|(?:${PET_CHARS})/(?:[a-z][a-z0-9_]{1,19}\\.(?:png|webp)|(?:atlas|oasis-pet|companion)\\.json)|joi/joi-(?:idle|talk)\\.mov)$`);
 const NATIVE_THEME_RE = /^themes\/oasis-[a-z0-9-]+\.json$/;
 const basePayload = [
   ...native, ...installers, 'scripts/install.ps1', 'scripts/uninstall.ps1', 'README.md', 'plugin.json',
@@ -50,7 +51,7 @@ function verifyBuild() {
     check(files.includes(name) && fs.statSync(join(plugin, name)).size > 0, 'Missing or empty plugin file: ' + name);
   }
   check(themeFiles.length >= 28 && themeFiles.length <= 32, `Expected 28..32 native themes, found ${themeFiles.length}`);
-  for (const ch of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+  for (const ch of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars', 'claude', 'gemini', 'chatgpt', 'grok']) {
     check(
       petFiles.some((f) => f.startsWith(`assets/pet/${ch}/`) || f === `assets/pet/${ch}.png` || f === `assets/pet/${ch}.webp`),
       `Missing bundled pet asset for character: ${ch}`,

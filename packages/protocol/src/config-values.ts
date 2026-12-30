@@ -237,7 +237,8 @@ export type ProxyMode = (typeof PROXY_MODES)[number];
 export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
-export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'] as const;
+export const AI_PERSONA_PET_CHARACTERS = ['claude', 'gemini', 'chatgpt', 'grok'] as const;
+export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars', ...AI_PERSONA_PET_CHARACTERS] as const;
 export type BuiltinDesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
 export type CustomDesktopPetCharacter = `custom:${string}`;
 export type DesktopPetCharacter = BuiltinDesktopPetCharacter | CustomDesktopPetCharacter;
@@ -290,6 +291,10 @@ export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<BuiltinDesktopPetC
   rocky: ['auto', 'basalt', 'xenonite', 'eva'],
   joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch', 'hologram'],
   tars: ['auto', 'tars', 'case', 'endurance'],
+  claude: ['auto'],
+  gemini: ['auto'],
+  chatgpt: ['auto'],
+  grok: ['auto'],
 };
 
 export function isDesktopPetStyleValidForCharacter(

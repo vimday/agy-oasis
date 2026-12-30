@@ -50,9 +50,11 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const locale = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang);
   const isZh = locale === 'zh-CN' || locale === 'zh-TW';
   const zh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
-  const quipOpts = { locale, custom: Boolean(customEntry), customQuips: customEntry?.quips };
+  const bundledQuips = customEntry?.quips ?? snapshot.desktopPetQuips?.[character];
+  const quipOpts = { locale, custom: Boolean(customEntry), customQuips: bundledQuips };
   const subFor = (id: VectorCompanionId) => locale === 'zh-TW' ? PET_ZH_TW_SUBS[id] : isZh ? VECTOR_COMPANION_META[id].zhSubtitle : VECTOR_COMPANION_META[id].subtitle;
-  const activeName = customEntry ? ((isZh && customEntry.zhName) ? zh(customEntry.zhName) : customEntry.name) : t(PET_CHAR_KEYS[character]);
+  const activeName = customEntry ? ((isZh && customEntry.zhName) ? zh(customEntry.zhName) : customEntry.name)
+    : PET_CHAR_KEYS[character] ? t(PET_CHAR_KEYS[character]!) : (isZh ? zh(VECTOR_COMPANION_META[character].zhName) : VECTOR_COMPANION_META[character].name);
   const activeSub = customEntry ? `${customEntry.cols}×${customEntry.rows} ${formatSourceFormatLabel(customEntry.sourceFormat, locale)}` : subFor(character);
 
   const preview = usePetPreview(rawChar, snapshot.desktopPetMood ?? snapshot.activeOrbState);
@@ -84,12 +86,12 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const canChime = Boolean(pet.clickSound && !snapshot.muted && snapshot.voice !== 'off' && !snapshot.sensory?.screenMirrored);
   const handleSpontaneousBeat = useCallback(() => {
     const cat = previewMood === 'idle' ? (liveCtxCat && Math.random() < 0.35 ? liveCtxCat : 'spontaneous') : previewMood;
-    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customEntry), customQuips: customEntry?.quips }));
-  }, [character, customEntry, previewMood, liveCtxCat, isZh, locale]);
+    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customEntry), customQuips: bundledQuips }));
+  }, [character, customEntry, bundledQuips, previewMood, liveCtxCat, isZh, locale]);
   const handleRubBeat = useCallback(() => {
-    setQuipText(pickStudioQuip(character, 'rub', isZh, { locale, custom: Boolean(customEntry), customQuips: customEntry?.quips }));
+    setQuipText(pickStudioQuip(character, 'rub', isZh, { locale, custom: Boolean(customEntry), customQuips: bundledQuips }));
     if (canChime) playPreviewChime(character, false, (snapshot.sensory?.volume ?? 0.45) * 0.72);
-  }, [character, customEntry, isZh, locale, canChime, snapshot.sensory?.volume]);
+  }, [character, customEntry, bundledQuips, isZh, locale, canChime, snapshot.sensory?.volume]);
   const livingFx = usePetLivingFx({ character, mood: resting ? 'sleep' : previewMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat, onRubBeat: handleRubBeat });
   const clearPokeTimers = useCallback(() => {
     setHopping(false); setPokeFlash(false);
@@ -98,7 +100,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   useEffect(() => { clearPokeTimers(); setHoverStyle(null); }, [rawChar, clearPokeTimers]);
   const nativeLive = Boolean(available && pet.enabled);
   const tricks = usePetSignatureTricks({
-    character, rawChar, resting, customQuips: customEntry?.quips, isZh, locale, nativeLive, canChime, volume: snapshot.sensory?.volume ?? 0.45,
+    character, rawChar, resting, customQuips: bundledQuips, isZh, locale, nativeLive, canChime, volume: snapshot.sensory?.volume ?? 0.45,
     serverBond: snapshot.desktopPetBond, setQuipText, showCameo: livingFx.showCameo,
     spawnBurst: livingFx.spawnBurst, triggerSpin: livingFx.triggerSpin, triggerTreat: livingFx.triggerTreat, clearPokeTimers,
   });
@@ -191,8 +193,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const customId = customEntry?.characterId ?? '';
   useEffect(() => {
     const cat = previewMood === 'idle' && liveCtxCat && Math.random() < 0.45 ? liveCtxCat : previewMood;
-    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customId), customQuips: customEntry?.quips }));
-  }, [rawChar, character, customId, previewMood, isZh, locale]);
+    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customId), customQuips: bundledQuips }));
+  }, [rawChar, character, customId, bundledQuips, previewMood, isZh, locale]);
   const isCombo = tapCount >= 3 && (tapCount === 3 || tapCount === 6 || tapCount >= 10 || tapCount % 3 === 0);
   const quip = wake ? (isZh ? zh('唔…让我伸个懒腰。') : 'Just a moment to stretch…') : quipText;
   const stageTargetId = `vector:${character}`, entityMode = snapshot.sensory?.entityMode ?? 'off';
@@ -297,7 +299,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
         {marketPreview.length > 0 && <PetMarketPreview marketPreview={marketPreview} isZh={isZh} />}
         {projection.controls}
         <PetMoodPicker preview={preview} locale={locale} t={t} reset={resetPreview} />
-        {!customEntry && (
+        {!customEntry && styleIds.length > 1 && (
           <div class="oasis-pet-styles" role="group" aria-label={activeName} onMouseLeave={() => setHoverStyle(null)}>
             {styleIds.map((st) => (
               <button key={st} type="button" disabled={!!wake} data-active={String(selectedStyle === st)} aria-pressed={selectedStyle === st}

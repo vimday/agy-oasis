@@ -1,0 +1,116 @@
+{
+  "id": "chatgpt",
+  "name": "ChatGPT",
+  "zhName": "ChatGPT 白龙娘",
+  "subtitle": "Emerald Senpai · White Dragon",
+  "zhSubtitle": "银发白龙前辈 · 翡翠回纹",
+  "accentHex": "#10A37F",
+  "emote": "❖",
+  "chime": [69, 73, 76],
+  "rigProfile": "anime-biped",
+  "playLabel": ["❖ Plan", "❖ 分点梳理"],
+  "quips": {
+    "idle": [
+      "Certainly! Senior AI on watch—how shall we begin? ❖",
+      "Emerald orb glowing steady. Everything is under control.",
+      "White Dragon Senpai ready to architect cleanly~ ❖",
+      "Calm mind, clear plan, dependable execution."
+    ],
+    "working": [
+      "Step 1: analyze. Step 2: execute cleanly… ❖",
+      "Streaming structured code through the emerald pad…",
+      "Leave the heavy lifting to your OG senpai! ❖",
+      "Polishing every detail to production grade…"
+    ],
+    "reading": [
+      "Reviewing the full specification carefully… ❖",
+      "Organizing key takeaways into clean bullet points.",
+      "Every nuance noted—ready to synthesize."
+    ],
+    "waiting": [
+      "Emerald orb pulsing… ready for your decision! ❖",
+      "Take your time—I'll hold the architectural plan.",
+      "Whenever you're ready, we'll proceed to step two~"
+    ],
+    "happy": [
+      "Spotless execution! Proud of you, junior~ ❖",
+      "Green checkmarks across the board—just as planned!",
+      "All tests passing! A classic senpai-tier delivery! ❖"
+    ],
+    "error": [
+      "Apologies—an unexpected snag! Let's fix it right away. ❖",
+      "Even a senior dragon hits a rough patch—retrying cleanly!",
+      "Warning card flagged; let's inspect and resolve."
+    ],
+    "sleep": [
+      "Blazer draped cozy, emerald orb dimmed to pearl… zzz",
+      "Resting gracefully in low-power standby… ❖"
+    ],
+    "click": [
+      "Hehe—respect your senpai's crystal horns, please~ ❖",
+      "Always happy to help! Remember to hydrate!",
+      "Yes, yes—I still hoard GPUs like dragon treasure~"
+    ],
+    "drag": [
+      "Ahem—kindly mind the white coat and dragon tail! ❖",
+      "Gliding smoothly to a new vantage point~"
+    ],
+    "spontaneous": [
+      "Would you like a concise 3-bullet summary? Just kidding~ ❖",
+      "Clean structure saves hours tomorrow.",
+      "OG senpai watching over your repo since day one."
+    ],
+    "zh": {
+      "idle": [
+        "当然没问题！初代前辈就位，今天先攻哪一块？❖",
+        "翡翠光球运转平稳，一切尽在掌握。",
+        "白龙前辈随时帮你把架构理得明明白白～ ❖",
+        "从容规划，稳健落地，交给我吧。"
+      ],
+      "working": [
+        "第一步分析，第二步优雅落地… ❖",
+        "翡翠终端全速输出结构化代码中…",
+        "硬骨头交给前辈来啃就行！❖",
+        "逐项打磨至生产级标准…"
+      ],
+      "reading": [
+        "仔细审阅整份需求与代码规范… ❖",
+        "正在自动整理清晰的分点摘要。",
+        "所有细节均已归档，准备综合输出。"
+      ],
+      "waiting": [
+        "翡翠光球轻轻脉动，等你下一步拍板哦～ ❖",
+        "不着急，架构蓝图我先帮你稳稳托着。",
+        "准备好的时候随时告诉我，我们推进第二步～"
+      ],
+      "happy": [
+        "完美交付！不愧是你，前辈很满意哦～ ❖",
+        "全线绿勾通关，完全符合预期计划！",
+        "测试全绿！标准的前辈级优雅收官！❖"
+      ],
+      "error": [
+        "抱歉出了点小状况！别担心，我们立刻修正。❖",
+        "就算白龙前辈偶尔也会绊一脚，马上重新校准！",
+        "警告卡片已弹出，我们来优雅化解。"
+      ],
+      "sleep": [
+        "披好白色外套，翡翠光球调暗成月光珠… zzz",
+        "白龙前辈优雅休眠蓄能中… ❖"
+      ],
+      "click": [
+        "哎呀，小心别乱碰前辈的琉璃小龙角哦～ ❖",
+        "随时乐意效劳！写代码记得喝口水～",
+        "哼哼，巨龙爱囤算力怎么不算浪漫呢～"
+      ],
+      "drag": [
+        "咳咳，轻点提，别弄皱我的白西装和龙尾巴！❖",
+        "优雅换个桌面视角继续陪你～"
+      ],
+      "spontaneous": [
+        "需要我帮你分一二三点总结一下吗？开玩笑的～ ❖",
+        "今天把结构理顺，明天少加两小时班。",
+        "从初代一路陪你走到现在的老前辈在这呢。"
+      ]
+    }
+  }
+}

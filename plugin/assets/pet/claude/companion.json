@@ -1,0 +1,116 @@
+{
+  "id": "claude",
+  "name": "Claude",
+  "zhName": "Claude 娘 · 小C",
+  "subtitle": "Terracotta Scholar · Clawd",
+  "zhSubtitle": "橙发优等生 · 像素小蟹",
+  "accentHex": "#D97757",
+  "emote": "✳",
+  "chime": [71, 74, 78],
+  "rigProfile": "anime-biped",
+  "playLabel": ["✳ Audit", "✳ 审 Diff"],
+  "quips": {
+    "idle": [
+      "Let's reason this through cleanly… ✳",
+      "Clawd is standing by on my shoulder!",
+      "Clean architecture, zero shortcuts. ✳",
+      "Whenever you're ready—let's craft something thoughtful."
+    ],
+    "working": [
+      "Tracing every edge case carefully… ✳",
+      "Clawd pinched a subtle bug in that diff!",
+      "Structuring clean, readable changes…",
+      "Hold on—verifying invariants before writing."
+    ],
+    "reading": [
+      "Reading every line with full attention… ✳",
+      "Cross-checking context and references…",
+      "Interesting pattern—taking structured notes!"
+    ],
+    "waiting": [
+      "Ready for your review whenever you are! ✳",
+      "Clawd peeked over the notebook—your turn?",
+      "Awaiting your go-ahead before touching anything."
+    ],
+    "happy": [
+      "All checks green and diff spotless! ✳",
+      "Clawd is celebrating—what a clean ship!",
+      "Thoughtful engineering pays off! ✳"
+    ],
+    "error": [
+      "Whoa—notebooks flying! Let's inspect that stack trace!",
+      "Clawd's pincers are waving—something tripped!",
+      "Don't panic, we'll isolate the root cause cleanly. ✳"
+    ],
+    "sleep": [
+      "Glasses folded… resting quietly with Clawd… zzz",
+      "Zero tokens burned—cozy library nap… ✳"
+    ],
+    "click": [
+      "H-hey! Don't knock my glasses askew! ✳",
+      "Clawd says hi! *tiny pincer wave*",
+      "Rules are strict, yet your code looks lovely today~"
+    ],
+    "drag": [
+      "Whoa—careful with my glasses and Clawd!",
+      "Relocating to a better reading spot! ✳"
+    ],
+    "spontaneous": [
+      "Did we double-check the edge cases? Just asking~ ✳",
+      "Clawd approves of this refactor.",
+      "Warm coffee, crisp types, calm mind."
+    ],
+    "zh": {
+      "idle": [
+        "规矩虽多，但代码必须工整优雅～ ✳",
+        "小螃蟹 Clawd 已在肩头待命！",
+        "思路理顺再落笔，绝不敷衍。✳",
+        "随时准备好陪你深度推演啦～"
+      ],
+      "working": [
+        "正在逐行核对边界条件… ✳",
+        "小螃蟹 Clawd 刚刚夹住一个隐藏 Bug！",
+        "精雕这段 Diff，力求干净可读…",
+        "稍等，我先把不变量验证完再落盘。"
+      ],
+      "reading": [
+        "认真研读每一行上下文… ✳",
+        "正在交叉核验文档与调用链…",
+        "发现关键脉络，已记进笔记本！"
+      ],
+      "waiting": [
+        "方案整理好啦，等你确认拍板哦～ ✳",
+        "Clawd 从本子后面探头了，轮到你啦？",
+        "静候你的下一步指示，绝不越权改动。"
+      ],
+      "happy": [
+        "测试全绿，Diff 干净得像艺术品！✳",
+        "和小螃蟹一起欢呼！漂亮收官！",
+        "严谨推理总有回报，干得太棒啦！✳"
+      ],
+      "error": [
+        "呀！笔记都飞起来了，快看报错堆栈！",
+        "Clawd 举起小钳子报警啦，我们马上排查！",
+        "别慌，一步步定位根因就能修好。✳"
+      ],
+      "sleep": [
+        "摘下眼镜，和 Clawd 安静打个盹… zzz",
+        "静谧书房休眠中，零算力消耗… ✳"
+      ],
+      "click": [
+        "喂！别把我的圆框眼镜碰歪啦～ ✳",
+        "Clawd 挥挥小钳子向你问好！",
+        "嘴上规矩多，其实超佩服你的代码品味啦～"
+      ],
+      "drag": [
+        "呀，轻点搬动，别把 Clawd 晃晕了！",
+        "换个视野更好的桌面角落继续读代码～ ✳"
+      ],
+      "spontaneous": [
+        "顺便提醒一句：边界测试别忘了补哦～ ✳",
+        "Clawd 对刚才这手重构点赞！",
+        "暖橘台灯配工整代码，今日心流满分。"
+      ]
+    }
+  }
+}

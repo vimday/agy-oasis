@@ -1,4 +1,4 @@
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { approach, backToRest, createApproach, landApproach, stepApproach } from './pet-stage-approach.js';
 import { canUseWalkingLook, hasStageRig } from './pet-stage-motion.js';
@@ -9,13 +9,14 @@ import type { WalkSheet } from './pet-stage-sheet.js';
 const PROFILE: Record<VectorCompanionId, [size: number, radius: number, floorInset: number]> = {
   pup: [158, 58, 4], golden: [158, 70, 0], whale: [198, 58, 10],
   rocky: [158, 78, 0], joi: [216, 46, 1], tars: [174, 51, 8],
+  claude: [198, 56, 10], gemini: [198, 56, 10], chatgpt: [198, 56, 10], grok: [198, 56, 10],
 };
 const BRAKE_RATE = 5.8;
 
 export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
   const [size, bodyRadius, floorInset] = PROFILE[id];
   const sheet = art?.id === id && id !== 'tars' ? art : undefined;
-  const front = !sheet && (id === 'whale' || id === 'tars') ? createApproach(id) : undefined;
+  const front = !sheet && (id === 'whale' || id === 'tars' || isAiCompanionId(id)) ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {

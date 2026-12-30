@@ -32,10 +32,10 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 
 ## Desktop Robot & Pet Companions
 
-Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (`rocky`), Joi (`joi`) and TARS (`tars`). They react to session activity on the Composer Stage and the optional macOS floating panel. Import Confirmo (`8×7`), ChatGPT/Codex (`8×9` or `8×11` with `pet.json`) or `oasis-pet.json` packs under `$AGY_OASIS_HOME/pet-art/<slug>/` (default home `~/.gemini/oasis`).
+Oasis includes 6 Classic companions — Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (`rocky`), Joi (`joi`), TARS (`tars`) — plus 4 original AI Personas — Claude-chan (`claude`), Gemini Twin-Star (`gemini`), ChatGPT White Dragon (`chatgpt`), Grok Midnight (`grok`). They react to session activity on the Composer Stage and the optional macOS floating panel. Import Confirmo (`8×7`), ChatGPT/Codex (`8×9` or `8×11` with `pet.json`) or `oasis-pet.json` packs under `$AGY_OASIS_HOME/pet-art/<slug>/` (default home `~/.gemini/oasis`).
 
 - Run `agy-oasis pet status` to inspect current companion settings, bond level, and custom roster.
-- Run `agy-oasis pet on [pup|golden|whale|rocky|joi|tars|custom:<slug>]` or `agy-oasis pet off` to toggle the floating desktop companion.
+- Run `agy-oasis pet on [pup|golden|whale|rocky|joi|tars|claude|gemini|chatgpt|grok|custom:<slug>]` or `agy-oasis pet off` to toggle the floating desktop companion.
 - Run `agy-oasis pet whale --style chibi` to select the Chibi Whale sailor with her blue plush toy. Use `agy-oasis pet whale --style auto` to restore mood-based outfits.
 - Drag the body on macOS to reposition. Steps continue during movement and settle on pause or release. Maltese, Whale, Joi and TARS face forward (`stroll`), Rocky moves sideways (`chase`), and Golden stays seated. Community packs need `walk` or both `walkleft` and `walkright` to walk during a drag.
 - Tap a sleeping dog to wake it or a paw to high-five while idle. Tap the head or body for a greeting on supported built-in looks, including Chibi Whale. Replacement portraits keep ordinary touch responses. Pair a custom Maltese, Joi or Rocky portrait with its own `pet-art/<id>/walk.png` or `walk.webp`.

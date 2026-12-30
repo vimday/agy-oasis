@@ -155,6 +155,18 @@ struct PetFXState {
                 let roll = nextUnit()
                 kind = roll < 0.48 ? .note : (roll < 0.82 ? .shard : .sparkle)
                 col = kind == .note ? (52, 211, 153) : (245, 158, 11)
+            case "claude":
+                kind = nextUnit() < 0.55 ? .sparkle : .bokeh
+                col = nextUnit() < 0.55 ? (217, 119, 87) : (245, 198, 138)
+            case "gemini":
+                kind = nextUnit() < 0.55 ? .prism : .sparkle
+                col = nextUnit() < 0.55 ? (108, 124, 255) : (56, 189, 248)
+            case "chatgpt":
+                kind = nextUnit() < 0.55 ? .sparkle : .prism
+                col = nextUnit() < 0.55 ? (16, 163, 127) : (167, 243, 208)
+            case "grok":
+                kind = nextUnit() < 0.55 ? .shard : .sparkle
+                col = nextUnit() < 0.55 ? (226, 232, 240) : (239, 68, 68)
             case "golden":
                 let roll = nextUnit()
                 kind = roll < 0.45 ? .sparkle : (roll < 0.80 ? .heart : .paw)
@@ -213,7 +225,11 @@ struct PetFXState {
             case "rocky":  col = (250, 191, 36); kind = .shard
             case "tars":   col = (143, 214, 250); kind = .prism
             case "joi":    col = (252, 214, 166); kind = .bokeh
-            default:       col = (252, 222, 143); kind = .sparkle
+            case "claude":  col = (217, 119, 87); kind = .sparkle
+            case "gemini":  col = (108, 124, 255); kind = .prism
+            case "chatgpt": col = (16, 163, 127); kind = .sparkle
+            case "grok":    col = (226, 232, 240); kind = .shard
+            default:        col = (252, 222, 143); kind = .sparkle
             }
             if particles.count >= 24 { particles.removeFirst() }
             particles.append(PetParticle(

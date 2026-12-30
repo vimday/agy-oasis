@@ -192,6 +192,7 @@ enum PetVectorRenderer {
             case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
             case "tars":   drawTars(in: ctx, snap: snap, isDark: isDark)
             case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
+            case "claude", "gemini", "chatgpt", "grok": drawAiPersona(in: ctx, snap: snap, isDark: isDark)
             default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
             }
         }
@@ -199,6 +200,29 @@ enum PetVectorRenderer {
         PetLifeRenderer.drawFrontOverlay(in: ctx, snap: snap, isDark: isDark)
         PetSpeechFX.drawFront(in: ctx, snap: snap, isDark: isDark)
         PetFXRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
+        ctx.restoreGState()
+    }
+
+    private static func drawAiPersona(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
+        let ch = snap.state.character
+        let phys = snap.physicsPose
+        let shadowA = (isDark ? 0.34 : 0.14) * phys.shadowAlphaScale
+        drawGroundShadow(in: ctx, cx: 32 + phys.dx * 0.4, cy: 58.2, rx: 17.0 * phys.shadowScale, ry: 2.2, alpha: shadowA)
+        let fx = PetFXRenderer.motionOffset(snap: snap), lp = snap.lifePose
+        let spm = PetSpeechFX.motionOffset(character: ch, speech: snap.speech)
+        let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
+        let artScale = PetVectorRenderer.artScale(morphPop, phys, lp, spm)
+        let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
+        ctx.saveGState()
+        ctx.translateBy(x: 32.0 + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + fx.dy + phys.dy + lp.dy + spm.dy)
+        ctx.rotate(by: fx.angle + phys.angle + lp.angle + spm.angle)
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
+        ctx.translateBy(x: -32.0, y: -pivotY)
+        let drawRect = CGRect(x: 2.0, y: 1.5, width: 60.0, height: 60.0)
+        let baseAlpha: CGFloat = (snap.effectiveMood == "sleep" && snap.pokeProgress <= 0.001) ? 0.92 : 1.0
+        if let sprite = PetArtCache.image(for: ch, pose: snap.poseKey) {
+            drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha)
+        }
         ctx.restoreGState()
     }
 

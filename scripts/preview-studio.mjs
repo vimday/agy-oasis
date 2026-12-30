@@ -39,16 +39,24 @@ const { outputFiles } = await build({
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const previewPetArt = {};
 const previewPetPoses = {};
+const previewPetQuips = {};
 // The portable preview uses the ordinary tap response. Keep optional
 // greeting sheets in the local full preview, outside the 8 MiB transport.
 const fullMotion = process.argv.includes('--full-motion');
-for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+const AI_PREVIEW_IDS = new Set(['claude', 'gemini', 'chatgpt', 'grok']);
+for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars', 'claude', 'gemini', 'chatgpt', 'grok']) {
   const poses = {};
   const dir = path.join('plugin/assets/pet', id);
   try {
     for (const file of (await readdir(dir)).sort()) {
+      if (file === 'companion.json') {
+        const raw = JSON.parse(await readFile(path.join(dir, file), 'utf8'));
+        if (raw?.quips) previewPetQuips[id] = raw.quips;
+        continue;
+      }
       const m = /^([a-z][a-z0-9_]*)\.(webp|png)$/.exec(file);
       if (!m || m[1] === 'atlas' || m[1] === 'rig' || m[1].startsWith('rig_') || m[1] === 'body_main' || m[1] === 'tail_back') continue;
+      if (AI_PREVIEW_IDS.has(id) && !fullMotion && m[1] !== 'idle') continue;
       if (m[1] === 'hologram' && !fullMotion) continue;
       const extraWalk = m[1] === 'walk' && (id === 'golden' || id === 'whale');
       if (extraWalk || m[1] === 'greet' || m[1].startsWith('greet_') || m[1].startsWith('walk_')) {
@@ -61,7 +69,6 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
   } catch {}
   if (Object.keys(poses).length) {
     previewPetPoses[id] = poses;
-    previewPetArt[id] = poses.idle ?? poses.coat ?? poses.billboard;
   } else {
     try {
       const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
@@ -69,7 +76,7 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
     } catch {}
   }
 }
-const petArtBoot = `window.__OASIS_PREVIEW_PET_ART__=${JSON.stringify(previewPetArt)};window.__OASIS_PREVIEW_PET_POSES__=${JSON.stringify(previewPetPoses)};`;
+const petArtBoot = `window.__OASIS_PREVIEW_PET_POSES__=${JSON.stringify(previewPetPoses)};window.__OASIS_PREVIEW_PET_ART__=Object.assign(Object.fromEntries(Object.entries(window.__OASIS_PREVIEW_PET_POSES__).map(([k,v])=>[k,v.idle||v.coat||v.billboard])),${JSON.stringify(previewPetArt)});window.__OASIS_PREVIEW_PET_QUIPS__=${JSON.stringify(previewPetQuips)};`;
 const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">

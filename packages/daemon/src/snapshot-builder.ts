@@ -1,4 +1,4 @@
-import type { MarketSnapshot, OasisConfig, OasisPaths, QuotaSnapshot } from '@agy-oasis/protocol';
+import { AI_PERSONA_PET_CHARACTERS, type MarketSnapshot, type OasisConfig, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import {
   buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange,
@@ -15,6 +15,7 @@ import { formatLocalDateKey } from './mcp-focus-recap.js';
 import {
   loadBuiltinPetAtlases, loadCustomDesktopPetSummaries, loadDesktopPetArtUrls, loadDesktopPetPoseManifest,
 } from './pet-assets.js';
+import { loadAllBundledCompanionQuips, registerBundledPetAssetRoot } from './pet-catalog.js';
 import { listStudioRules } from './rpc/rules-helper.js';
 import {
   buildDaemonHealth, buildSnapshotPacks, buildSnapshotProxy, buildSnapshotQuota,
@@ -193,6 +194,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     desktopPetArt: loadDesktopPetArtUrls(deps.baseDir, deps.paths),
     desktopPetPoses: loadDesktopPetPoseManifest(deps.baseDir, deps.paths),
     desktopPetAtlases: loadBuiltinPetAtlases(deps.baseDir, deps.paths),
+    desktopPetQuips: (registerBundledPetAssetRoot(deps.baseDir), loadAllBundledCompanionQuips(AI_PERSONA_PET_CHARACTERS, deps.baseDir)),
     desktopPetCustom: loadCustomDesktopPetSummaries(deps.paths),
     ...(petBond ? { desktopPetBond: petBond } : {}),
     prismpetDefaultDir: null,

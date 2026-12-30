@@ -5,7 +5,7 @@ export type StudioExtraQuipKey =
   | 'rub' | 'spin' | 'treat' | 'stroll' | 'chase'
   | 'highCtx' | 'fastSpeed' | 'lateNight' | 'morning' | 'quotaLow' | 'multiAgent';
 
-export const STUDIO_PET_QUIPS_EXTRA: Readonly<Record<VectorCompanionId, Readonly<Record<StudioExtraQuipKey, readonly [string, string]>>>> = {
+export const STUDIO_PET_QUIPS_EXTRA: Readonly<Partial<Record<VectorCompanionId, Readonly<Record<StudioExtraQuipKey, readonly [string, string]>>>>> = {
   pup: {
     poke3: ['Belly rub unlocked! ♥|Triple boop combo!', '小白肚皮任撸模式！♥|三连摸摸暴击！'],
     poke6: ['6x pets?! You spoil me! ♥', '六连贴贴？！太宠小白啦 ♥'],

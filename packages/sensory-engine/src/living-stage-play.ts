@@ -26,6 +26,10 @@ const ZONE_Q: Record<VectorCompanionId, readonly [string, string, string, string
   rocky: ['Tap carapace! ♪', '轻敲背甲！♪', 'Five-leg tickle! ♬', '挠五条腿啦！♬'],
   joi: ['Warm hand on my hair ✦', '轻抚发梢好温柔 ✦', 'Careful—tickles! ✦', '小心——有点痒呢 ✦'],
   tars: ['Chassis nominal ◈', '钛壳轻拍正常 ◈', 'Slightly ticklish ◈', '液压有点怕痒 ◈'],
+  claude: ['Easy on the glasses~ ✳', '轻点碰眼镜呀～ ✳', 'Careful—warm tea! ✳', '小心别碰洒红茶啦！✳'],
+  gemini: ['Twin ribbons twinkling! ✦', '双星发带闪闪发亮！✦', 'Prism resonance~ ✦', '星棱镜共振啦～ ✦'],
+  chatgpt: ['Don’t poke my horns~ ❖', '别乱戳龙角呀～ ❖', 'Careful—emerald orb! ❖', '小心翡翠能量球！❖'],
+  grok: ['Hands off the ribbons! ⚡', '别扯我的双马尾！⚡', 'Hey—watch the blazer! ⚡', '喂——别碰制服啦！⚡'],
 };
 const TRICK_Q: Record<Exclude<VectorCompanionId, 'tars'>, readonly [string, string, string, string]> = {
   rocky: ['oasis-anim-dance', '👊', 'Fist my bump! Amaze! ♬', '超绝碰拳！太棒了！♬'],
@@ -33,6 +37,10 @@ const TRICK_Q: Record<Exclude<VectorCompanionId, 'tars'>, readonly [string, stri
   joi: ['oasis-anim-levitate', '✦', 'Evening rain walk ✦', '雨夜同行 ✦'],
   pup: ['oasis-anim-dance', '🦴', 'Biscuit fetch! ♥', '叼骨头冲刺！♥'],
   golden: ['oasis-anim-dance', '🎾', 'Tennis catch! ★', '稳稳接网球！★'],
+  claude: ['oasis-anim-levitate', '✳', 'Surgical diff audit! ✳', '精准审阅 Diff 完成！✳'],
+  gemini: ['oasis-anim-levitate', '✦', 'Twin-star prism beam! ✦', '双子星棱镜流光！✦'],
+  chatgpt: ['oasis-anim-dance', '❖', '3-step dragon roadmap! ❖', '白龙三步方案就绪！❖'],
+  grok: ['oasis-anim-dance', '⚡', 'Zero-filter speedrun! ⚡', '毒舌极速吐槽开启！⚡'],
 };
 
 export type StageClickZone = 'head' | 'belly' | 'body';
@@ -137,9 +145,9 @@ export class StagePlayTracker {
   }
 
   idleMicroBeat(id: VectorCompanionId): { anim: string; emote: string } {
-    return id === 'joi' ? { anim: 'oasis-anim-levitate', emote: '✦' }
+    return id === 'joi' || id === 'gemini' || id === 'claude' ? { anim: 'oasis-anim-levitate', emote: getVectorCompanionEmote(id) }
       : id === 'tars' || id === 'rocky' ? { anim: 'oasis-anim-shimmy', emote: id === 'rocky' ? '♪' : '◈' }
-      : { anim: 'oasis-anim-hop', emote: id === 'whale' ? '🫧' : id === 'golden' ? '★' : '♥' };
+      : { anim: 'oasis-anim-hop', emote: getVectorCompanionEmote(id) };
   }
 
   clickReaction(id: VectorCompanionId, pokeCount: number, zone: StageClickZone, locale?: string) {
