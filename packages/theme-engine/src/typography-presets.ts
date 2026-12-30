@@ -2,13 +2,16 @@ export interface TypographyPreset {
   readonly id:
     | 'native'
     | 'fira-maple'
+    | 'ibm-plex-cn'
+    | 'wenkai-studio'
+    | 'hiragino-editorial'
+    | 'swiss-workbench'
+    | 'editorial-book'
+    | 'apple-studio'
     | 'maple-cn'
     | 'jetbrains-mono'
     | 'monaspace'
-    | 'iosevka'
-    | 'swiss-workbench'
-    | 'editorial-book'
-    | 'apple-studio';
+    | 'iosevka';
   readonly name: string;
   readonly zhName: string;
   readonly description: string;
@@ -24,6 +27,9 @@ export interface TypographyPreset {
 
 export const EDITORIAL_CJK_SANS_FAMILY = 'OasisEditorialCJK';
 export const EDITORIAL_CJK_SERIF_FAMILY = 'OasisEditorialCJKSerif';
+export const EDITORIAL_CJK_PLEX_FAMILY = 'OasisPlexCJK';
+export const EDITORIAL_CJK_WENKAI_FAMILY = 'OasisWenKaiCJK';
+export const EDITORIAL_CJK_HIRAGINO_FAMILY = 'OasisHiraginoCJK';
 
 export const DEFAULT_MONO_FALLBACKS: readonly string[] = Object.freeze([
   'FiraCode Nerd Font Mono', 'Fira Code', 'Maple Mono NF CN', 'Maple Mono', 'JetBrainsMono Nerd Font', 'JetBrains Mono',
@@ -56,6 +62,33 @@ export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = Object.freeze([
     italicFontFamily: 'Maple Mono NF CN',
     fontFeatures: 'calt, liga',
     ligatures: true, italicComments: true, italicKeywords: true, fontThicken: true,
+  },
+  {
+    id: 'ibm-plex-cn', name: 'IBM Plex SC + FiraCode', zhName: '棱镜精密黑',
+    description: 'Architectural Inter + IBM Plex Sans SC optical CJK paired with FiraCode ligatures and Maple cursive status.',
+    uiFontFamily: `Inter, ${EDITORIAL_CJK_PLEX_FAMILY}, IBM Plex Sans SC, ${EDITORIAL_CJK_SANS_FAMILY}, -apple-system, PingFang SC, sans-serif`,
+    monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+    italicFontFamily: 'Maple Mono NF CN',
+    fontFeatures: 'calt, liga',
+    ligatures: true, italicComments: true, italicKeywords: true, fontThicken: false,
+  },
+  {
+    id: 'wenkai-studio', name: 'LXGW WenKai Studio', zhName: '霞鹜书房楷',
+    description: 'Warm calligraphic LXGW WenKai CJK + Inter prose paired with Maple Mono cursive code (graceful Hiragino fallback).',
+    uiFontFamily: `Inter, ${EDITORIAL_CJK_WENKAI_FAMILY}, LXGW WenKai, Hiragino Sans GB, ${EDITORIAL_CJK_SANS_FAMILY}, PingFang SC, sans-serif`,
+    monoFontFamily: 'Maple Mono NF CN, Maple Mono',
+    italicFontFamily: 'Maple Mono NF CN',
+    fontFeatures: 'calt, liga',
+    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false,
+  },
+  {
+    id: 'hiragino-editorial', name: 'Hiragino Editorial', zhName: '冬青人文黑',
+    description: 'Zero-install macOS humanist Hiragino Sans GB + SF Pro prose paired with FiraCode & Maple cursive italics.',
+    uiFontFamily: `SF Pro Text, ${EDITORIAL_CJK_HIRAGINO_FAMILY}, Hiragino Sans GB, ${EDITORIAL_CJK_SANS_FAMILY}, -apple-system, PingFang SC, sans-serif`,
+    monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+    italicFontFamily: 'Maple Mono NF CN',
+    fontFeatures: 'calt, liga',
+    ligatures: true, italicComments: true, italicKeywords: true, fontThicken: false,
   },
   {
     id: 'swiss-workbench', name: 'Swiss Workbench', zhName: '瑞士工程工作台',
@@ -126,11 +159,21 @@ const CJK_RANGE = 'U+3000-303F,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF';
  */
 export function buildEditorialCjkFontFace(): string {
   const sansMetrics = `unicode-range:${CJK_RANGE};size-adjust:95%;ascent-override:88%;descent-override:12%;line-gap-override:0%`;
+  const plexMetrics = `unicode-range:${CJK_RANGE};size-adjust:96%;ascent-override:88%;descent-override:12%;line-gap-override:0%`;
+  const wenkaiMetrics = `unicode-range:${CJK_RANGE};size-adjust:98%;ascent-override:88%;descent-override:12%;line-gap-override:0%`;
   const serifMetrics = `unicode-range:${CJK_RANGE};size-adjust:97%;ascent-override:88%;descent-override:12%;line-gap-override:0%`;
   return [
-    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:400;${sansMetrics};src:local('PingFang SC Regular'),local('PingFangSC-Regular'),local('PingFang SC'),local('HarmonyOS Sans SC'),local('Noto Sans CJK SC Regular'),local('Source Han Sans SC'),local('Microsoft YaHei UI'),local('Microsoft YaHei')}`,
-    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:500;${sansMetrics};src:local('PingFang SC Medium'),local('PingFangSC-Medium'),local('PingFang SC'),local('HarmonyOS Sans SC Medium'),local('Noto Sans CJK SC Medium'),local('Microsoft YaHei UI'),local('Microsoft YaHei')}`,
-    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:600 700;${sansMetrics};src:local('PingFang SC Semibold'),local('PingFangSC-Semibold'),local('HarmonyOS Sans SC Bold'),local('Noto Sans CJK SC Bold'),local('Microsoft YaHei UI Bold'),local('Microsoft YaHei Bold')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:400;${sansMetrics};src:local('IBMPlexSansSC'),local('IBM Plex Sans SC'),local('PingFang SC Regular'),local('PingFangSC-Regular'),local('PingFang SC'),local('HarmonyOS Sans SC'),local('Noto Sans CJK SC Regular'),local('Source Han Sans SC'),local('Microsoft YaHei UI'),local('Microsoft YaHei')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:500;${sansMetrics};src:local('IBMPlexSansSC-Medm'),local('IBM Plex Sans SC Medm'),local('IBM Plex Sans SC Medium'),local('PingFang SC Medium'),local('PingFangSC-Medium'),local('PingFang SC'),local('HarmonyOS Sans SC Medium'),local('Noto Sans CJK SC Medium'),local('Microsoft YaHei UI'),local('Microsoft YaHei')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:normal;font-weight:600 700;${sansMetrics};src:local('IBMPlexSansSC-SmBld'),local('IBM Plex Sans SC SmBld'),local('IBM Plex Sans SC SemiBold'),local('PingFang SC Semibold'),local('PingFangSC-Semibold'),local('HarmonyOS Sans SC Bold'),local('Noto Sans CJK SC Bold'),local('Microsoft YaHei UI Bold'),local('Microsoft YaHei Bold')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_PLEX_FAMILY}';font-style:normal;font-weight:400;${plexMetrics};src:local('IBMPlexSansSC'),local('IBM Plex Sans SC'),local('IBMPlexSansSC-Regular')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_PLEX_FAMILY}';font-style:normal;font-weight:500;${plexMetrics};src:local('IBMPlexSansSC-Medm'),local('IBM Plex Sans SC Medm'),local('IBM Plex Sans SC Medium')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_PLEX_FAMILY}';font-style:normal;font-weight:600 700;${plexMetrics};src:local('IBMPlexSansSC-SmBld'),local('IBM Plex Sans SC SmBld'),local('IBMPlexSansSC-Bold'),local('IBM Plex Sans SC SemiBold')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_WENKAI_FAMILY}';font-style:normal;font-weight:300;${wenkaiMetrics};src:local('LXGWWenKai-Light'),local('LXGW WenKai Light')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_WENKAI_FAMILY}';font-style:normal;font-weight:400;${wenkaiMetrics};src:local('LXGWWenKai-Regular'),local('LXGW WenKai'),local('LXGW WenKai Screen')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_WENKAI_FAMILY}';font-style:normal;font-weight:500 700;${wenkaiMetrics};src:local('LXGWWenKai-Medium'),local('LXGW WenKai Medium'),local('LXGWWenKai-Bold')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_HIRAGINO_FAMILY}';font-style:normal;font-weight:300 400;${sansMetrics};src:local('HiraginoSansGB-W3'),local('Hiragino Sans GB W3'),local('Hiragino Sans GB')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_HIRAGINO_FAMILY}';font-style:normal;font-weight:500 700;${sansMetrics};src:local('HiraginoSansGB-W6'),local('Hiragino Sans GB W6'),local('PingFangSC-Medium')}`,
     `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:normal;font-weight:400;${serifMetrics};src:local('STSongti-SC-Regular'),local('Songti SC Regular'),local('Songti SC'),local('STSong'),local('HiraMinProN-W3'),local('Noto Serif CJK SC'),local('Source Han Serif SC'),local('SimSun')}`,
     `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:normal;font-weight:600 700;${serifMetrics};src:local('STSongti-SC-Bold'),local('Songti SC Bold'),local('HiraMinProN-W6'),local('Noto Serif CJK SC Bold'),local('Source Han Serif SC Bold'),local('SimSun')}`,
   ].join('\n');

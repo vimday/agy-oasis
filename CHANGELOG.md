@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.32.1 (2026-12-30)
+
+## English
+
+### Chinese Editorial Typography Polish, 3 CJK Flagship Suites & Live Prose Specimen
+- **Dark-Mode CJK Weight Ladder & Tight CJK-Parenthesis Inline Code (`host-css-layers.ts`, `preset-syntax.ts`):**
+  - Calibrated Dark-mode `strong, b` to `font-weight: 500; letter-spacing: .008em` so static CJK faces (`PingFang SC Medium`, `IBM Plex Sans SC Medium`, `LXGW WenKai Medium`, `Hiragino Sans GB W6`) render balanced editorial emphasis matching adjacent Latin `Medium` weight without chunky bold jumps.
+  - Tightened inline `<code>` horizontal spacing (`margin-inline: .08em`, `padding: .08em .32em`), eliminating double-hollow gaps inside full-width CJK parentheses (`（3c6ae1e）`) and keeping wrapped multi-word code aligned cleanly.
+- **3 Curated Chinese Flagship Typography Suites & Local Metric `@font-face` Calibration (`typography-presets.ts`, `typography.ts`, `index.ts`):**
+  - Added **IBM Plex SC + FiraCode (`ibm-plex-cn` / 棱镜精密黑)**, **LXGW WenKai Studio (`wenkai-studio` / 霞鹜书房楷)**, and zero-install macOS **Hiragino Editorial (`hiragino-editorial` / 冬青人文黑)** alongside calibrated local `@font-face` wrappers (`OasisPlexCJK`, `OasisWenKaiCJK`, `OasisHiraginoCJK`) that map exact PostScript weights (`IBMPlexSansSC-Medm`, `LXGWWenKai-Medium`, `HiraginoSansGB-W3`/`W6`) with zero faux-bold distortion and zero network I/O.
+- **Live Bilingual Prose Specimen in Studio Appearance (`AtelierTypographyCard.tsx`, `styles-appearance.ts`):**
+  - Added a live Chinese + English prose & inline-code preview strip directly above the code specimen in Studio's Typography card so switching between all 12 typography suites previews UI prose and code fonts together in real time.
+
+## 简体中文
+
+### 中文出版级排版精修、3 套中文旗舰字体方案与实时中英混排预览
+- **暗色中文 `500 Medium` 字重阶梯与紧致行内代码留白（`host-css-layers.ts`、`preset-syntax.ts`）：**
+  - 将暗色正文 `strong, b` 精准映射至 `font-weight: 500; letter-spacing: .008em`，让 `PingFang SC Medium`、`IBM Plex Sans SC Medm`、`LXGW WenKai Medium` 与 `Hiragino Sans GB W6` 呈现匀称克制的重点层次，彻底告别暗色中文“正文偏细、粗体突兀发黑”的断层。
+  - 将行内 `<code>` 左右外边距收精至 `.08em`、内边距收至 `.08em .32em`，彻底消除全角中文括号内（如 `（3c6ae1e）`）的双重空洞与跨行缩进偏移。
+- **新增 3 套中文高定旗舰字体套件与本地精确字重映射（`typography-presets.ts`、`typography.ts`、`index.ts`）：**
+  - 在外观字体区与 `agy-oasis theme font` 新增 **棱镜精密黑（`ibm-plex-cn` · `Inter + IBM Plex Sans SC + FiraCode`）**、**霞鹜书房楷（`wenkai-studio` · `Inter + LXGW WenKai + Maple Mono`）** 与 macOS 零安装 **冬青人文黑（`hiragino-editorial` · `SF Pro + Hiragino Sans GB + FiraCode`）**，通过本地 `@font-face`（`OasisPlexCJK` / `OasisWenKaiCJK` / `OasisHiraginoCJK`）精确绑定真实字重、零伪粗体模糊、零外网依赖。
+- **Studio 外观页新增实时中英混排预览条（`AtelierTypographyCard.tsx`、`styles-appearance.ts`）：**
+  - 在字体卡片代码预览上方新增「中英混排预览」条，切换全部 12 套字体预设时可即时对比正文字体、暗色 500 字重加粗、中文全角标点与行内代码衔接效果。
+
 ## 2.32.0 (2026-12-30)
 
 ## English

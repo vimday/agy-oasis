@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.32.0 排版光学精雕、Retina 暗色零字晕、中英完整字体套件与零漂移 Oasis Prism</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.32.1 中文出版级排版精雕、12 套本地字体套件、Retina 暗色零字晕与零漂移 Oasis Prism</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·

@@ -90,19 +90,22 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     assert.ok(css.includes('size-adjust:95%;ascent-override:88%;descent-override:12%;line-gap-override:0%'), 'emits CJK optical metric overrides');
     assert.ok(!css.includes('http://') && !css.includes('https://'), 'zero external font CDN URLs');
 
-    // Editorial CJK punctuation squeeze, Dark prose anti-halation & calm strong weight
+    // Editorial CJK punctuation squeeze, Dark prose anti-halation & calm 500 Medium strong weight
     assert.ok(css.includes('text-spacing-trim:normal'), 'enables CSS text-spacing-trim for CJK punctuation');
     assert.ok(css.includes('font-kerning:normal'), 'enables OpenType kerning');
     assert.ok(css.includes('color:color-mix(in srgb,var(--foreground) 92%,var(--oasis-s1));letter-spacing:.008em;-webkit-font-smoothing:antialiased'), 'Dark prose anti-halation ink & micro-tracking');
-    assert.ok(css.includes(':is(strong,b){color:var(--foreground);font-weight:580;letter-spacing:.006em}'), 'Dark strong uses 580 weight without pure-white glare boost');
+    assert.ok(css.includes(':is(strong,b){color:var(--foreground);font-weight:500;letter-spacing:.008em}'), 'Dark strong maps directly to 500 Medium for balanced CJK emphasis');
     assert.ok(!css.includes('#fff 4%)'), 'removes harsh #fff 4% Dark bold glare');
 
-    // Inline <code> breathing margin, clone wrapping & harmonized low-contrast flat-dark pill
-    assert.ok(css.includes('margin-inline:.16em!important'), 'inline code horizontal breathing room against CJK');
-    assert.ok(css.includes('padding:.09em .38em!important'), 'tight refined inline code padding');
+    // Inline <code> tight margin (zero double gap inside full-width CJK parens), clone wrapping & harmonized low-contrast flat-dark pill
+    assert.ok(css.includes('margin-inline:.08em!important'), 'tight inline code horizontal margin inside CJK parens');
+    assert.ok(css.includes('padding:.08em .32em!important'), 'tight refined inline code padding');
     assert.ok(css.includes('box-decoration-break:clone'), 'clean multi-line inline code wrapping');
     assert.ok(css.includes('color:color-mix(in srgb,var(--foreground) 88%,var(--primary) 12%)!important'), 'harmonized inline code ink');
     assert.ok(css.includes('color-mix(in srgb,var(--foreground) 4.4%,var(--oasis-s1))'), 'calmer flat-dark inline code fill');
+    assert.ok(css.includes("font-family:'OasisPlexCJK'"), 'emits calibrated IBM Plex Sans SC CJK face');
+    assert.ok(css.includes("font-family:'OasisWenKaiCJK'"), 'emits calibrated LXGW WenKai CJK face');
+    assert.ok(css.includes("font-family:'OasisHiraginoCJK'"), 'emits calibrated Hiragino Sans GB W3/W6 CJK face');
 
     // Calmer active sidebar tint + thought-cursive gentle recession
     assert.ok(css.includes('color-mix(in srgb,var(--primary) 6.8%,var(--oasis-s1))'), 'quieter 6.8% flat active sidebar wash');
@@ -115,11 +118,20 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.30;opacity:.62;'), 'working ring refined to 1.30px fiber-optic');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.42;opacity:.72;'), 'tier 3 ring capped at 1.42px');
 
-    // Curated complete typography suites
+    // Curated complete typography suites (incl. 3 Chinese editorial flagships)
     const ids = themeEngine.TYPOGRAPHY_PRESETS.map((p) => p.id);
-    for (const expected of ['native', 'fira-maple', 'swiss-workbench', 'editorial-book', 'apple-studio', 'maple-cn', 'jetbrains-mono', 'monaspace', 'iosevka']) {
+    for (const expected of [
+      'native', 'fira-maple', 'ibm-plex-cn', 'wenkai-studio', 'hiragino-editorial',
+      'swiss-workbench', 'editorial-book', 'apple-studio', 'maple-cn', 'jetbrains-mono', 'monaspace', 'iosevka',
+    ]) {
       assert.ok(ids.includes(expected), `missing typography preset ${expected}`);
     }
+    const plex = themeEngine.TYPOGRAPHY_PRESETS.find((p) => p.id === 'ibm-plex-cn');
+    assert.ok(plex?.uiFontFamily?.includes('IBM Plex Sans SC'));
+    const wenkai = themeEngine.TYPOGRAPHY_PRESETS.find((p) => p.id === 'wenkai-studio');
+    assert.ok(wenkai?.uiFontFamily?.includes('LXGW WenKai'));
+    const hiragino = themeEngine.TYPOGRAPHY_PRESETS.find((p) => p.id === 'hiragino-editorial');
+    assert.ok(hiragino?.uiFontFamily?.includes('Hiragino Sans GB'));
     const swiss = themeEngine.TYPOGRAPHY_PRESETS.find((p) => p.id === 'swiss-workbench');
     assert.ok(swiss?.uiFontFamily?.includes('OasisEditorialCJK'));
     const editorial = themeEngine.TYPOGRAPHY_PRESETS.find((p) => p.id === 'editorial-book');

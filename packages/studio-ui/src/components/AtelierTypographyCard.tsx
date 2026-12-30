@@ -55,6 +55,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
   const features = theme.fontFeatures ?? 'calt, liga';
   const parsedFeatures = useMemo(() => parseOpenTypeFeatures(features, ligatures), [features, ligatures]);
   const previewVars = useMemo(() => resolveTypographyVars({
+    fontFamily: uiFontDraft,
     monoFontFamily: monoDraft,
     italicFontFamily: italicDraft,
     codeFontSizePx: theme.codeFontSizePx,
@@ -64,7 +65,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
     italicKeywords,
     fontThicken,
     applyMonoToUi,
-  }), [monoDraft, italicDraft, theme.codeFontSizePx, ligatures, features, italicComments, italicKeywords, fontThicken, applyMonoToUi]);
+  }), [uiFontDraft, monoDraft, italicDraft, theme.codeFontSizePx, ligatures, features, italicComments, italicKeywords, fontThicken, applyMonoToUi]);
 
   const hostApplied = Boolean(theme.applyToHost || theme.applyTypographyToHost);
   const rec = discovery?.recommended ?? null;
@@ -226,6 +227,18 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         <button type="button" class="oasis-btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => applyPreset(TYPOGRAPHY_PRESETS[0]!)}>
           {t('oasis.theme.resetPreset')}
         </button>
+      </div>
+
+      <div class="oasis-typo-prose-specimen" style={{
+        ...(previewVars['--oasis-font'] ? { fontFamily: previewVars['--oasis-font'] } : {}),
+        ...(specimenBg ? { background: specimenBg } : {}),
+        ...(specimenFg ? { color: specimenFg } : {}),
+        WebkitFontSmoothing: 'antialiased',
+      }}>
+        <strong style={{ fontWeight: isDark ? 500 : 600 }}>{isZh ? '中英混排预览：' : 'Editorial Prose:'}</strong>
+        {isZh ? '静谧黑曜石与 ' : 'Quiet obsidian craft paired with '}
+        <code style={{ fontFamily: previewVars['--oasis-mono'] }}>v2.32.1</code>
+        {isZh ? '（中文标点与等宽数字 1280px 平衡对齐）。' : ' (中文标点 & 1280px optical alignment).'}
       </div>
 
       <pre class="oasis-typo-specimen" style={{

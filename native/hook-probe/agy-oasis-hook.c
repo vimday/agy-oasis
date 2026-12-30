@@ -25,7 +25,7 @@
 
 #include "hook-common.h"
 
-#define OASIS_HOOK_VERSION "2.32.0"
+#define OASIS_HOOK_VERSION "2.32.1"
 
 static char g_input[MAX_STDIN_BYTES + 1];
 static char g_payload[MAX_PAYLOAD_BYTES + 2];

@@ -252,6 +252,16 @@ export const APPEARANCE_STYLES = `
 .oasis-typo-chips .oasis-pill[data-active="true"] {
   border-color: var(--oasis-accent); background: var(--oasis-accent-soft); color: var(--oasis-accent);
 }
+.oasis-typo-prose-specimen {
+  padding: 9px 12px; border-radius: var(--oasis-r-md);
+  border: 1px solid var(--oasis-b1); background: var(--oasis-s0);
+  color: var(--oasis-fg); font-size: 13px; line-height: 1.68;
+  text-autospace: normal; text-spacing-trim: normal;
+}
+.oasis-typo-prose-specimen code {
+  padding: .08em .32em; margin-inline: .08em; border-radius: 4.5px; font-size: .85em;
+  background: color-mix(in srgb, var(--oasis-fg) 6%, transparent);
+}
 .oasis-typo-specimen {
   margin: 0; padding: 10px 12px; border-radius: var(--oasis-r-md);
   border: 1px solid var(--oasis-b1); background: var(--oasis-s0);
