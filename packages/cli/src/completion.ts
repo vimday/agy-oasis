@@ -1,4 +1,8 @@
-import { DataSourceKindSchema, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES, DesktopPetTemperamentSchema } from '@agy-oasis/protocol';
+import {
+  AmbientSoundscapeSchema, DataSourceKindSchema, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES,
+  DesktopPetTemperamentSchema, PROSE_ACCENTS,
+} from '@agy-oasis/protocol';
+import { TYPOGRAPHY_PRESETS } from '@agy-oasis/theme-engine';
 import type { Command } from './usage.js';
 
 export type CompletionShell = 'zsh' | 'bash' | 'fish';
@@ -6,7 +10,18 @@ export type CompletionShell = 'zsh' | 'bash' | 'fish';
 const values: Record<string, readonly string[]> = {
   '--source': DataSourceKindSchema.options, '--by': ['model', 'source'], '--days': ['1', '7', '30'], '--channel': ['stable', 'beta'],
   '--scope': ['all', 'transcript', 'artifact', 'code', 'command'], '--limit': ['10', '20', '50'],
-  '--style': DESKTOP_PET_STYLES, '--size': DESKTOP_PET_SIZES, '--temperament': DesktopPetTemperamentSchema.options, '--anchor': ['bottomRight', 'bottomLeft', 'topRight'],
+  '--style': DESKTOP_PET_STYLES, '--size': DESKTOP_PET_SIZES, '--temperament': DesktopPetTemperamentSchema.options,
+  '--anchor': ['bottomRight', 'bottomLeft', 'topRight'],
+  '--physics': ['gentle', 'playful', 'lively', 'still'],
+  '--blend': ['crossfade', 'snap'],
+};
+const subArgs: Record<string, readonly string[]> = {
+  'piano:ambient': AmbientSoundscapeSchema.options,
+  'theme:font': ['status', 'import-ghostty', 'host-on', 'host-off', 'ui-on', 'ui-off', 'reset', ...TYPOGRAPHY_PRESETS.map((p) => p.id)],
+  'theme:fonts': ['status', 'import-ghostty', 'host-on', 'host-off', 'ui-on', 'ui-off', 'reset', ...TYPOGRAPHY_PRESETS.map((p) => p.id)],
+  'theme:prose': ['status', ...PROSE_ACCENTS],
+  'theme:grain': ['status', 'on', 'off'],
+  'theme:headings': ['status', 'on', 'off'],
 };
 const choices = (c: Command) => [...new Set([...c.flags, '--no-color', '--help'])];
 const escape = (s: string) => s.replace(/'/g, "'\\''");
@@ -22,6 +37,12 @@ function fish(entries: [string, Command][]) {
     if (c.choices?.length) {
       const options = c.choices.join(' ');
       lines.push(`complete -c agy-oasis -n '${seen}; and not __fish_seen_subcommand_from ${options}' -a '${options}'`);
+    }
+    for (const [key, opts] of Object.entries(subArgs)) {
+      const [subCmd, subArg] = key.split(':');
+      if (subCmd === name) {
+        lines.push(`complete -c agy-oasis -n '${seen}; and __fish_seen_subcommand_from ${subArg}' -a '${opts.join(' ')}'`);
+      }
     }
     if (name === 'validate' || name === 'packs') {
       const gate = name === 'packs' ? '; and __fish_seen_subcommand_from import-prismpet' : '';
@@ -94,6 +115,10 @@ export function generateCompletion(shell: CompletionShell, commands: Record<stri
     '  if [[ -z $arg ]]; then',
     '    case "$cmd" in',
     ...entries.filter(([, c]) => c.choices?.length).map(([name, c]) => `      ${name}) ${suggest(c.choices!.join(' '))} ;;`),
+    '    esac',
+    '  else',
+    '    case "$cmd:$arg" in',
+    ...Object.entries(subArgs).map(([k, opts]) => `      ${k}) ${suggest(opts.join(' '))} ;;`),
     '    esac',
     '  fi',
     '  if [[ $cur != -* && ( $cmd == validate || ( $cmd == packs && $arg == import-prismpet ) ) ]]; then',

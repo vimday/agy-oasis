@@ -113,6 +113,8 @@ export function RequestTrends({ rows, inspect, t }: {
     return total ? 100 * r.cacheReadTokens / total : null;
   });
   const speed = series.map((r) => measurement(r.tps));
+  const ttftSec = series.map((r) => { const ms = measurement(r.ttftMs); return ms === null ? null : ms / 1000; });
+  const backendTag = row.responseModelFull || row.responseModel || row.requestedModel || '';
   const empty = t('oasis.dashboard.awaiting');
   const time = new Date(row.ts).toLocaleTimeString();
   const order = (event: PointerEvent | MouseEvent) => {
@@ -124,18 +126,22 @@ export function RequestTrends({ rows, inspect, t }: {
   return (
     <section class="oasis-card oasis-trends">
       <div class="oasis-between">
-        <span class="oasis-muted" title={row.model + ' · ' + row.id}>
+        <span class="oasis-muted oasis-trend-meta" title={row.model + (backendTag ? ' · ' + backendTag : '') + ' · ' + row.id}>
           {found < 0 ? t('oasis.usage.chartWindow', undefined, { n: series.length }) : (index + 1) + ' / ' + series.length}
           {' · '}{time} · {row.source.toUpperCase()}
+          {backendTag && <code class="oasis-exact-inline">↳ {backendTag}</code>}
         </span>
         <button class="oasis-btn ghost sm" type="button" onClick={() => inspect(row.id)}>{t('oasis.studio.inspect')} ↘</button>
       </div>
       <div class="oasis-plot-grid">
-        {(['cache', 'speed'] as const).map((key) => {
+        {(['cache', 'speed', 'ttft'] as const).map((key) => {
           const isCache = key === 'cache';
-          const title = t(isCache ? 'oasis.dashboard.cacheCurve' : 'oasis.dashboard.speedCurve');
-          const values = isCache ? cache : speed;
-          const unit = isCache ? '%' : ' ' + t('oasis.time.speedUnit');
+          const isTtft = key === 'ttft';
+          const title = isTtft ? `${t('oasis.dashboard.ttftPrefix', 'TTFT')} (s)` : t(isCache ? 'oasis.dashboard.cacheCurve' : 'oasis.dashboard.speedCurve');
+          const values = isCache ? cache : isTtft ? ttftSec : speed;
+          const unit = isCache ? '%' : isTtft ? 's' : ' ' + t('oasis.time.speedUnit');
+          const ceiling = isCache ? 100 : isTtft ? Math.max(1, ...ttftSec.map((n) => n ?? 0)) : Math.max(1, ...speed.map((n) => n ?? 0));
+          const color = isCache ? 'var(--oasis-accent)' : isTtft ? 'var(--oasis-warn)' : 'var(--oasis-week)';
           return <div key={key} role="slider" tabIndex={0} aria-label={title}
             aria-valuemin={1} aria-valuemax={series.length} aria-valuenow={index + 1}
             aria-valuetext={row.model + ' · ' + time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
@@ -161,9 +167,7 @@ export function RequestTrends({ rows, inspect, t }: {
               }
             }}>
             <AreaSparkline values={values} index={index} title={title} unit={unit} empty={empty}
-              showCrosshair={scrubbing || found >= 0}
-              ceiling={isCache ? 100 : Math.max(1, ...speed.map((n) => n ?? 0))}
-              color={isCache ? 'var(--oasis-accent)' : 'var(--oasis-week)'} />
+              showCrosshair={scrubbing || found >= 0} ceiling={ceiling} color={color} />
           </div>;
         })}
       </div>

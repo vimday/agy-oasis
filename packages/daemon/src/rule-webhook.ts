@@ -32,7 +32,7 @@ export function isPrivateIpAddress(rawIp: string): boolean {
   if (family === 4) return isPrivateIpv4(ip);
   if (family === 6) {
     if (ip === '::' || ip === '::1') return true;
-    const mappedV4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+    const mappedV4 = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
     if (mappedV4) return isPrivateIpv4(mappedV4[1]!);
     const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
     if (mappedHex) {
@@ -40,7 +40,7 @@ export function isPrivateIpAddress(rawIp: string): boolean {
       const lo = Number.parseInt(mappedHex[2]!, 16);
       return isPrivateIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
     }
-    if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb') || ip.startsWith('ff')) {
+    if (/^(?:fc|fd|fe[89ab]|ff|64:ff9b(?::1)?:|2002:|2001:(?:0{0,4}:|db8:)|100::)/i.test(ip)) {
       return true;
     }
     return false;
@@ -59,7 +59,7 @@ export function isSafeWebhookUrl(raw: string): { ok: true; url: URL } | { ok: fa
   try { url = new URL(trimmed); } catch { return { ok: false, error: 'Invalid webhook URL' }; }
   if (url.protocol !== 'https:') return { ok: false, error: 'Webhook URL must use https://' };
   if (url.username || url.password) return { ok: false, error: 'Webhook URL must not contain embedded credentials' };
-  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   if (!host) return { ok: false, error: 'Webhook URL missing hostname' };
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return { ok: false, error: `Blocked private webhook host: ${host}` };
@@ -77,14 +77,15 @@ export function buildWebhookPayload(url: URL, ev: WebhookEventPayload): Record<s
   const title = ev.label?.trim() || `Oasis · ${ev.ruleName}`;
   const detail = [ev.eventName, ev.toolName, ev.error].filter(Boolean).join(' · ');
   const summary = detail ? `${title}: ${detail} (${ev.model})` : `${title} (${ev.model})`;
-  const host = url.hostname.toLowerCase();
-  if (host.endsWith('discord.com') || host.endsWith('discordapp.com')) {
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+  const matchDomain = (d: string) => host === d || host.endsWith(`.${d}`);
+  if (matchDomain('discord.com') || matchDomain('discordapp.com')) {
     return { content: summary };
   }
-  if (host.endsWith('feishu.cn') || host.endsWith('larksuite.com')) {
+  if (matchDomain('feishu.cn') || matchDomain('larksuite.com')) {
     return { msg_type: 'text', content: { text: summary } };
   }
-  if (host.endsWith('slack.com')) {
+  if (matchDomain('slack.com')) {
     return { text: summary };
   }
   return {
@@ -109,20 +110,22 @@ function postPinnedHttps(
   return new Promise((resolve, reject) => {
     const bodyBuf = Buffer.from(bodyStr, 'utf8');
     const port = url.port ? Number(url.port) : 443;
+    const rawHost = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
     const req = https.request(
       {
         host: pinnedIp,
         port,
         path: `${url.pathname}${url.search}`,
         method: 'POST',
-        servername: url.hostname.replace(/^\[|\]$/g, ''),
+        ...(net.isIP(rawHost) === 0 ? { servername: url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '') } : {}),
         rejectUnauthorized: true,
         timeout: timeoutMs,
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
           Host: url.host,
           'Content-Type': 'application/json',
           'Content-Length': String(bodyBuf.byteLength),
-          'User-Agent': 'agy-oasis-webhook/2.31',
+          'User-Agent': 'agy-oasis-webhook/2.35',
         },
       },
       (res) => {

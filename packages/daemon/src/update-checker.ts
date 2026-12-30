@@ -29,6 +29,7 @@ export type UpdateFetchFn = (
   init?: UpdateFetchInit,
 ) => Promise<{
   ok: boolean; status: number; url?: string; headers: Headers;
+  body?: ReadableStream<Uint8Array> | null;
   text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>;
 }>;
 

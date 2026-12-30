@@ -246,6 +246,7 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"] :is(.oasis-btn:not(.primary):not([data-active="true"]):not(.danger):not(.ok), .oasis-compare-start, .oasis-pill:not(.ok):not(.warn):not(.err):not(.accent)) { border-color: transparent; box-shadow: none; }
 .oasis-shell[data-flat="1"] .oasis-color-choices .oasis-preset-card:not([aria-pressed="true"]):not([data-active="true"]),
 .oasis-shell[data-flat="1"] .oasis-color-choices .oasis-palette-chip { border-color: transparent; }
+.oasis-shell[data-flat="1"][data-oasis-scheme="dark"] .oasis-color-choices .oasis-palette-chip { border-color: color-mix(in srgb, var(--oasis-fg) 11%, transparent); }
 .oasis-shell[data-flat="1"] .oasis-preset-group-label::after { opacity: 0; }
 .oasis-shell[data-flat="1"] .oasis-workbench { border-color: transparent; box-shadow: none; }
 @media (min-height: 640px) {

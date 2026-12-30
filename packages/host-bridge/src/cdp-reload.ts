@@ -10,6 +10,7 @@ export interface CdpEvalResult {
 export interface CoalescedReloaderOptions {
   debounceMs?: number;
   onReload: () => Promise<void>;
+  onError?: (err: unknown) => void;
 }
 
 export interface CoalescedReloader {
@@ -46,6 +47,8 @@ export function createCoalescedReloader(opts: CoalescedReloaderOptions): Coalesc
     pending = false;
     try {
       await opts.onReload();
+    } catch (err) {
+      opts.onError?.(err);
     } finally {
       running = false;
       if (!disposed && pending) {
@@ -137,17 +140,27 @@ export async function injectTargetSource(
 ): Promise<{ scriptId: string | null; exception?: string }> {
   if (!source) return { scriptId: null };
   let scriptId: string | null = null;
-  const evalRes = (
-    kind === 'swarm'
-      ? (await Promise.all([
-          session.send('Page.addScriptToEvaluateOnNewDocument', { source }).then((r) => {
-            const id = (r as { identifier?: string } | undefined)?.identifier;
-            scriptId = typeof id === 'string' ? id : null;
-          }),
-          session.send('Runtime.evaluate', { expression: source }),
-        ]))[1]
-      : await session.send('Runtime.evaluate', { expression: source, returnByValue: true })
-  ) as CdpEvalResult | undefined;
+  let evalRes: CdpEvalResult | undefined;
+  if (kind === 'swarm') {
+    const [addOutcome, evalOutcome] = await Promise.allSettled([
+      session.send('Page.addScriptToEvaluateOnNewDocument', { source }),
+      session.send('Runtime.evaluate', { expression: source }),
+    ]);
+    if (addOutcome.status === 'fulfilled') {
+      const id = (addOutcome.value as { identifier?: string } | undefined)?.identifier;
+      scriptId = typeof id === 'string' ? id : null;
+    }
+    if (evalOutcome.status === 'rejected') {
+      if (scriptId) {
+        await session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: scriptId }, 1200).catch(() => {});
+      }
+      throw evalOutcome.reason;
+    }
+    if (addOutcome.status === 'rejected') throw addOutcome.reason;
+    evalRes = evalOutcome.value as CdpEvalResult | undefined;
+  } else {
+    evalRes = (await session.send('Runtime.evaluate', { expression: source, returnByValue: true })) as CdpEvalResult | undefined;
+  }
   const returnedErr = typeof evalRes?.result?.value === 'string' && evalRes.result.value.trim() ? evalRes.result.value : undefined;
   const exception = evalRes?.exceptionDetails
     ? evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Injection exception'

@@ -162,6 +162,58 @@ export function isMarketplaceManagedInstall(pluginDir: string): boolean {
   }
 }
 
+async function fetchAllowedGitHub(
+  fetchFn: UpdateFetchFn,
+  initialUrl: string,
+  repo: { owner: string; repo: string },
+  init: UpdateFetchInit,
+  errLabel: string,
+): Promise<Awaited<ReturnType<UpdateFetchFn>>> {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    const res = await fetchFn(currentUrl, { ...init, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers?.get?.('location')?.trim();
+      await res.body?.cancel?.().catch(() => {});
+      if (!loc) throw new Error(`Redirect missing Location header for ${errLabel}`);
+      if (hop >= 5) throw new Error(`Too many redirects for ${errLabel}`);
+      const nextUrl = new URL(loc, currentUrl).toString();
+      if (!isAllowedGitHubDownloadUrl(nextUrl, repo, { allowRedirectHosts: true })) {
+        throw new Error(`Blocked untrusted redirected ${errLabel}`);
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+    if (res.url && !isAllowedGitHubDownloadUrl(res.url, repo, { allowRedirectHosts: true })) {
+      throw new Error(`Blocked untrusted redirected ${errLabel}`);
+    }
+    return res;
+  }
+  throw new Error(`Too many redirects for ${errLabel}`);
+}
+
+async function readBoundedBytes(res: Awaited<ReturnType<UpdateFetchFn>>, maxBytes: number): Promise<Buffer> {
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('Release archive size out of bounds');
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > maxBytes) throw new Error('Release archive size out of bounds');
+  return buf;
+}
+
 export async function applyPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
   channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
@@ -208,31 +260,25 @@ export async function applyPluginUpdate(opts: {
         throw new Error('Blocked untrusted checksum URL');
       }
       const shaInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, signal: AbortSignal.timeout(20_000) };
-      const shaRes = await fetchFn(sha256Url, shaInit);
-      if (shaRes.url && !isAllowedGitHubDownloadUrl(shaRes.url, opts.updateService.repo, { allowRedirectHosts: true })) {
-        throw new Error('Blocked untrusted redirected checksum URL');
-      }
+      const shaRes = await fetchAllowedGitHub(fetchFn, sha256Url, opts.updateService.repo, shaInit, 'checksum URL');
       if (!shaRes.ok) throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
       expectedSha = parseSha256Checksum(await shaRes.text(), path.basename(new URL(bundleUrl).pathname)) ?? undefined;
       if (!expectedSha) throw new Error('Invalid SHA-256 checksum file');
     }
 
-    const binInit: RequestInit & { timeoutMs?: number; maxResponseBytes?: number } = {
+    const binInit: UpdateFetchInit = {
       method: 'GET',
       timeoutMs: 90_000,
       maxResponseBytes: MAX_UPDATER_RESPONSE_BYTES,
       signal: AbortSignal.timeout(90_000),
     };
-    const binRes = await fetchFn(bundleUrl, binInit);
-    if (binRes.url && !isAllowedGitHubDownloadUrl(binRes.url, opts.updateService.repo, { allowRedirectHosts: true })) {
-      throw new Error('Blocked untrusted redirected download URL');
-    }
+    const binRes = await fetchAllowedGitHub(fetchFn, bundleUrl, opts.updateService.repo, binInit, 'download URL');
     if (!binRes.ok) throw new Error(`Failed to download update bundle (HTTP ${binRes.status})`);
     const rawLen = binRes.headers?.get?.('content-length')?.trim();
     if (rawLen && Number.isFinite(Number(rawLen)) && Number(rawLen) > MAX_BUNDLE_DOWNLOAD_BYTES) {
       throw new Error('Release archive size out of bounds');
     }
-    const gzBytes = Buffer.from(await binRes.arrayBuffer());
+    const gzBytes = await readBoundedBytes(binRes, MAX_BUNDLE_DOWNLOAD_BYTES);
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
     if (opts.publicKeyPem) {

@@ -150,6 +150,7 @@ export function upsertRequestEvents(
       role=COALESCE(NULLIF(excluded.role,''), request_events.role),
       kind=COALESCE(NULLIF(excluded.kind,''), request_events.kind),
       response_model=excluded.response_model, response_model_full=excluded.response_model_full,
+      model_enum=COALESCE(excluded.model_enum, request_events.model_enum),
       input_tokens=excluded.input_tokens, cache_read_tokens=excluded.cache_read_tokens,
       output_tokens=excluded.output_tokens, thinking_tokens=excluded.thinking_tokens, response_tokens=excluded.response_tokens,
       ttft_ms=excluded.ttft_ms, streaming_ms=excluded.streaming_ms, duration_ms=excluded.duration_ms,
@@ -160,6 +161,9 @@ export function upsertRequestEvents(
   let count = 0;
   transaction(() => {
     for (const e of events) {
+      const extra = (e.requestedModel || e.modelEnumName)
+        ? { ...(e.extra ?? {}), ...(e.requestedModel ? { requestedModel: e.requestedModel } : {}), ...(e.modelEnumName ? { modelEnumName: e.modelEnumName } : {}) }
+        : (e.extra ?? {});
       stmt.run(
         e.id, e.conversationId, e.source || 'app', e.sourceId ?? '', e.sourceLabel ?? '', e.accountEmail ?? '',
         e.projectName ?? '', e.projectPath ?? '', e.model ?? '', e.responseModel ?? '', e.responseModelFull ?? '',
@@ -167,7 +171,7 @@ export function upsertRequestEvents(
         tokenCount(e.inputTokens), tokenCount(e.cacheReadTokens), tokenCount(e.outputTokens),
         tokenCount(e.thinkingTokens), tokenCount(e.responseTokens),
         e.ttftMs ?? null, e.streamingMs ?? null, e.durationMs ?? null, e.tpsDurationMs ?? null, e.tps ?? null, e.wholeTps ?? null, e.tpsMode ?? null,
-        e.costUsd ?? null, e.status || 'recorded', e.error ?? '', e.retries ?? 0, JSON.stringify(e.retryErrors ?? []), JSON.stringify(e.extra ?? {}),
+        e.costUsd ?? null, e.status || 'recorded', e.error ?? '', e.retries ?? 0, JSON.stringify(e.retryErrors ?? []), JSON.stringify(extra),
       );
       count++;
     }

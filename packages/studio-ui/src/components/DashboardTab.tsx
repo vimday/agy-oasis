@@ -12,6 +12,13 @@ import type { RequestLogItem, StudioSnapshot } from '../types.js';
 import { RequestTrends } from './AreaSparkline.js';
 import { CacheAdvisorCard } from './CacheAdvisorCard.js';
 import { TodayUsage } from './TodayUsage.js';
+import {
+  ModelIdentityMatrix,
+  RequestDetailTelemetry,
+  UsageKpiDeck,
+  computeUsageTelemetry,
+  resolveExactModelId,
+} from './UsageInsightsDeck.js';
 import { IconDownload } from './Icons.js';
 import { downloadRequests, measurement, rankRequests, requestCost, requestTokens } from './usage-data.js';
 import { defaultRequests, type RequestSortKey, type RequestView } from './view-state.js';
@@ -86,34 +93,15 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
       if (source !== 'all' && r.source !== source) return false;
       if (anomalies && !r.anomalies.length) return false;
       if (exact) return (r.modelId ?? r.model) === model;
-      return !q || [r.model, r.modelId ?? '', r.source, r.id, r.conversationId ?? '', ...r.anomalies].some((text) => text.toLowerCase().includes(q));
+      return !q || [
+        r.model, r.modelId ?? '', r.responseModel ?? '', r.responseModelFull ?? '', r.requestedModel ?? '',
+        r.modelEnumName ?? '', r.modelEnum != null ? `#${r.modelEnum}` : '', r.projectName ?? '', r.role ?? '',
+        r.source, r.id, r.conversationId ?? '', ...r.anomalies,
+      ].some((text) => text.toLowerCase().includes(q));
     }).sort((a, b) => b.ts - a.ts);
   }, [snapshot.requests, session, source, model, exact, anomalies]);
   const filteredRequests = useMemo(() => rankRequests(recent, sortBy), [recent, sortBy]);
-
-  const totals = useMemo(() => {
-    let tokens = 0;
-    let cache = 0;
-    let input = 0;
-    let cost = 0, missing = 0;
-    let tpsSum = 0;
-    let tpsCount = 0;
-    for (const r of recent) {
-      tokens += requestTokens(r);
-      cache += r.cacheReadTokens;
-      input += r.inputTokens + r.cacheReadTokens;
-      const price = requestCost(r);
-      if (price === null) missing++;
-      else cost += price;
-      if (measurement(r.tps) !== null) { tpsSum += r.tps; tpsCount++; }
-    }
-    return {
-      tokens,
-      cost, missing,
-      cachePct: input > 0 ? (cache / input) * 100 : null,
-      avgTps: tpsCount > 0 ? tpsSum / tpsCount : null,
-    };
-  }, [recent]);
+  const totals = useMemo(() => computeUsageTelemetry(recent), [recent]);
 
   const count = filteredRequests.length;
   const hasFilters = !!(session || source !== 'all' || model || anomalies);
@@ -182,29 +170,9 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
       </section>
 
       {count > 0 && <>
-        <div class="oasis-kpi-grid" data-deck="true">
-          <div class="oasis-kpi-bay" data-tone="tokens">
-            <span class="oasis-kv-label">{t('oasis.dashboard.totalTokens', 'Total Tokens')}</span>
-            <span class="oasis-kv-val">{formatCompactTokens(totals.tokens)}</span>
-            <span class="oasis-kpi-sub">{filteredRequests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}</span>
-          </div>
-          <div class="oasis-kpi-bay" data-tone="cache" data-health={totals.cachePct !== null && totals.cachePct < 25 ? 'low' : 'ok'}>
-            <span class="oasis-kv-label">{t('oasis.telemetry.cacheHit', 'Cache Hit')}</span>
-            <span class="oasis-kv-val">{totals.cachePct === null ? '—' : `${totals.cachePct.toFixed(1)}%`}</span>
-            <span class="oasis-kpi-sub">{t('oasis.dashboard.prefixReuse', 'Prefix reuse')}</span>
-          </div>
-          <div class="oasis-kpi-bay" data-tone="speed">
-            <span class="oasis-kv-label">{t('oasis.telemetry.speed', 'Decode TPS')}</span>
-            <span class="oasis-kv-val">{totals.avgTps?.toFixed(1) ?? '—'}</span>
-            <span class="oasis-kpi-sub">{t('oasis.dashboard.tokensPerSec', 'tokens / sec')}</span>
-          </div>
-          <div class="oasis-kpi-bay" data-tone="cost">
-            <span class="oasis-kv-label">{t('oasis.telemetry.cost', 'Est. Cost')}</span>
-            <span class="oasis-kv-val">{formatUsageCost(formatCurrency(totals.cost, snapshot.currency, snapshot.fxRates), count, totals.missing)}</span>
-            <span class="oasis-kpi-sub">{totals.missing ? t('oasis.studio.unpriced', undefined, { n: totals.missing }) : t('oasis.dashboard.apiRef')}</span>
-          </div>
-        </div>
-
+        <UsageKpiDeck totals={totals} snapshot={snapshot} t={t} />
+        <ModelIdentityMatrix rows={recent} snapshot={snapshot} activeQuery={exact ? '' : model}
+          onSelectBackend={(id) => filter({ model: id, exact: false })} onStatus={onStatus} t={t} />
         <RequestTrends rows={recent} t={t} inspect={inspect} />
       </>}
       <section class="oasis-card oasis-requests">
@@ -247,13 +215,24 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
             const latency = formatLatencyMs(measurement(r.ttftMs));
             const speed = (measurement(r.tps)?.toFixed(1) ?? '—') + ' ' + t('oasis.time.speedUnit');
             const hit = totalIn ? (100 * r.cacheReadTokens / totalIn).toFixed(1) + '%' : '—';
+            const exactId = resolveExactModelId(r);
+            const exactTitle = [exactId.backendId, exactId.requestedId && `req: ${exactId.requestedId}`, exactId.enumFull].filter(Boolean).join(' · ');
             return (
               <div class="oasis-request" key={r.id}>
                 <button type="button" class="oasis-request-row" aria-expanded={expanded} ref={expanded ? selected : undefined}
                   onClick={() => setView({ page: visiblePage, expandedId: expanded ? null : r.id })}>
                   <span class="oasis-pill">{r.source.toUpperCase()}</span>
-                  <span><strong class="oasis-truncate" title={r.model}>{r.model}</strong>
-                    <small>{new Date(r.ts).toLocaleTimeString()} · {formatCompactTokens(requestTokens(r))} {t('oasis.usage.tokensUnit', 'tokens')}</small></span>
+                  <span>
+                    <strong class="oasis-truncate" title={r.model}>{r.model}</strong>
+                    <small class="oasis-request-sub">
+                      {exactId.showChip && (
+                        <span class={`oasis-exact-inline${exactId.isVariant ? ' is-variant' : ''}`} title={exactTitle}>
+                          ↳ {exactId.backendId}
+                        </span>
+                      )}
+                      <span>{new Date(r.ts).toLocaleTimeString()} · {formatCompactTokens(requestTokens(r))} {t('oasis.usage.tokensUnit', 'tokens')}</span>
+                    </small>
+                  </span>
                   <span class="oasis-request-tags">{r.anomalies.map((tag) =>
                     <span key={tag} class={`oasis-pill ${tag === '429-retry' ? 'err' : 'warn'}`} title={anomalyHint(tag, t)}>
                       {anomalyPillLabel(tag, t)}
@@ -265,20 +244,11 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
                     <path d="m6 4 4 4-4 4" />
                   </svg>
                 </button>
-                {expanded && <div class="oasis-item-detail oasis-col">
-                  <div class="oasis-between oasis-mono oasis-muted">
-                    <span>{t('oasis.dashboard.idPrefix')} · {r.id}</span>
-                    <span>{new Date(r.ts).toLocaleString()}</span>
-                  </div>
-                  <div class="oasis-between oasis-mono">
-                    <span>{t('oasis.dashboard.tokenIn')} {r.inputTokens.toLocaleString()} · {t('oasis.dashboard.tokenCache')} {r.cacheReadTokens.toLocaleString()} · {t('oasis.dashboard.tokenOut')} {r.outputTokens.toLocaleString()}</span>
-                    <span>{sortBy === 'ttft' ? speed : t('oasis.dashboard.ttftPrefix') + ' ' + latency}</span>
-                  </div>
-                  {r.anomalies.map((tag) => <span key={tag} class="oasis-muted">
+                {expanded && <RequestDetailTelemetry r={r} snapshot={snapshot} sortBy={sortBy} latency={latency} speed={speed} onStatus={onStatus} t={t}
+                  anomalyNodes={r.anomalies.map((tag) => <span key={tag} class="oasis-muted">
                     {tag === 'cache-drop' && <><strong>{t('oasis.dashboard.cacheDrop', 'cache-drop')}</strong> · </>}
                     {anomalyHint(tag, t)}
-                  </span>)}
-                </div>}
+                  </span>)} />}
               </div>
             );
           })}

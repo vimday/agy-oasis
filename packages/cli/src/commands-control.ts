@@ -11,7 +11,7 @@ import {
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { PRESET_SEEDS, getPresetMeta, getThemePreset, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { cmdThemeFont } from './commands-theme.js';
+import { cmdThemeFont, cmdThemeOptics } from './commands-theme.js';
 import { exportCliThemes, refreshCliTheme } from './theme-sync.js';
 import { notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 import { sceneGuide, sceneHelp } from './scene-guide.js';
@@ -205,16 +205,16 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
   try {
     if (!target) {
       const th = ctx.settings.getConfig().theme;
-      const out = { preset: th.preset, applyToHost: th.applyToHost, enabled: th.enabled, mode: th.params.mode };
+      const out = { preset: th.preset, applyToHost: th.applyToHost, enabled: th.enabled, mode: th.params.mode, proseAccent: th.params.proseAccent ?? 'balanced', surfaceGrain: Boolean(th.params.surfaceGrain), editorialHeadings: Boolean(th.params.editorialHeadings) };
       if (io.terminal?.isTTY && !flags.has('--json')) {
         const host = th.applyToHost ? 'Oasis' : 'Native';
-        io.stdout(fitHelp(`Preset    ${th.preset} · ${th.params.mode}\nHost      ${host}`, io.terminal.columns) + '\n');
+        io.stdout(fitHelp(`Preset    ${th.preset} · ${th.params.mode}\nHost      ${host}\nOptics    prose=${out.proseAccent} · grain=${out.surfaceGrain ? 'on' : 'off'} · headings=${out.editorialHeadings ? 'on' : 'off'}`, io.terminal.columns) + '\n');
         return 0;
       }
       io.stdout(
         flags.has('--json')
           ? JSON.stringify(out, null, 2) + '\n'
-          : `preset=${out.preset} applyToHost=${out.applyToHost} mode=${out.mode}\n`,
+          : `preset=${out.preset} applyToHost=${out.applyToHost} mode=${out.mode} proseAccent=${out.proseAccent} surfaceGrain=${out.surfaceGrain} editorialHeadings=${out.editorialHeadings}\n`,
       );
       return 0;
     }
@@ -247,6 +247,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     if (target === 'font' || target === 'fonts') {
       return cmdThemeFont(args.slice(1), flags, io);
     }
+    if (target === 'prose' || target === 'grain' || target === 'headings') return cmdThemeOptics(target, args.slice(1), flags, io);
     if (target === 'cli-sync' || target === 'cli-stop') {
       return exportCliThemes(io, ctx.paths.cliDataDir, ctx.settings.getConfig().theme, target, flags.has('--json'));
     }
@@ -266,7 +267,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     }
     const presetParsed = ThemePresetIdSchema.safeParse(target);
     if (!presetParsed.success) {
-      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | font | ${ThemePresetIdSchema.options.join(' | ')}\n`);
+      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | font | fonts | prose | grain | headings | ${ThemePresetIdSchema.options.join(' | ')}\n`);
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;

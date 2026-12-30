@@ -41,6 +41,7 @@ PET_ATLAS_SRC="${SCRIPT_DIR}/OasisDesktopPetAtlas.swift"
 PET_ROAM_SRC="${SCRIPT_DIR}/OasisDesktopPetRoam.swift"
 PET_SAT_SRC="${SCRIPT_DIR}/OasisDesktopPetSatellites.swift"
 PET_HITMASK_SRC="${SCRIPT_DIR}/OasisDesktopPetHitMask.swift"
+PET_ZHTW_SRC="${SCRIPT_DIR}/OasisDesktopPetZhTw.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/OasisAudioCompanion"
 
@@ -99,6 +100,7 @@ build_one() {
     "${PET_ROAM_SRC}" \
     "${PET_SAT_SRC}" \
     "${PET_HITMASK_SRC}" \
+    "${PET_ZHTW_SRC}" \
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
@@ -153,7 +155,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.34.3"
+assert probe["version"] == "2.35.0"
 assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
@@ -187,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.34.3"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.35.0"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"

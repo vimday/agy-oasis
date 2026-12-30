@@ -327,6 +327,7 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.rocky': 'ロッキー',
   'oasis.pet.joi': 'ジョイ',
   'oasis.pet.tars': 'TARS',
+  'oasis.pet.claude': 'クロード', 'oasis.pet.gemini': 'ジェミニ', 'oasis.pet.chatgpt': 'ChatGPT', 'oasis.pet.grok': 'Grok',
   'oasis.pet.size': 'サイズ',
   'oasis.pet.sizeSm': '小',
   'oasis.pet.sizeMd': '中',

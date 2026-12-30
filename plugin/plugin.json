@@ -1,7 +1,7 @@
 {
   "name": "agy-oasis",
   "displayName": "Oasis",
-  "version": "2.34.3",
+  "version": "2.35.0",
   "description": "See which Antigravity and agy sessions need a reply, track 5h and 7d quotas, apply 28 native & 42 OKLCH themes, and save daily focus cards.",
   "author": "agy-oasis Contributors",
   "homepage": "https://github.com/vimday/agy-oasis#readme",
@@ -12,7 +12,7 @@
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Show my Oasis daily focus recap, active sessions, and 5h/7d quota headroom",
-    "Switch Oasis to Stage mode with the Spacewalk theme and Debussy Clair de Lune melody",
+    "Switch Oasis to Studio mode with the Oasis Prism theme, editorial prose optics, and FiraCode + Maple cursive ligatures",
     "Branch the current session from a previous turn"
   ]
 }

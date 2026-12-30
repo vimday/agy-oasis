@@ -433,6 +433,54 @@ async function buildPackedLabelModules(locales) {
       }
     }
   }
+  const assertNoDelim = (label, values, ...delims) => {
+    for (const v of values) {
+      if (typeof v !== 'string') continue;
+      for (const d of delims) {
+        if (v.includes(d)) throw new Error(`browser-catalogs ${label} delimiter collision (${JSON.stringify(d)})`);
+      }
+    }
+  };
+  const assertPackedRefs = (label, block, tail, names) => {
+    const declared = [...block.matchAll(/\bconst\s+([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]);
+    const missing = declared.filter((id) => !names.includes(id) && new RegExp(`\\b${id}\\b`).test(tail));
+    if (missing.length) {
+      throw new Error(`browser-catalogs ${label} pack omitted referenced const(s): ${missing.join(', ')}`);
+    }
+  };
+  const assertExportParity = (label, srcSlice, expectedExports) => {
+    const found = [...srcSlice.matchAll(/^export\s+const\s+([A-Z][A-Z0-9_]*)\b/gm)].map((m) => m[1]);
+    const missing = found.filter((id) => !expectedExports.includes(id));
+    if (missing.length) {
+      throw new Error(`browser-catalogs ${label} omitted exported const(s): ${missing.join(', ')}`);
+    }
+  };
+  const splitStaticTemplate = (body) => {
+    if (body.includes('\\')) return null;
+    const parts = [];
+    let i = 0;
+    let litStart = 0;
+    while (i < body.length) {
+      if (body[i] === '$' && body[i + 1] === '{') {
+        if (i > litStart) parts.push({ interp: false, text: body.slice(litStart, i) });
+        let depth = 1;
+        let j = i + 2;
+        while (j < body.length && depth > 0) {
+          if (body[j] === '{') depth += 1;
+          else if (body[j] === '}') depth -= 1;
+          j += 1;
+        }
+        if (depth !== 0) return null;
+        parts.push({ interp: true, text: body.slice(i + 2, j - 1) });
+        i = j;
+        litStart = j;
+      } else {
+        i += 1;
+      }
+    }
+    if (litStart < body.length) parts.push({ interp: false, text: body.slice(litStart) });
+    return parts;
+  };
   const metaPath = path.join(ROOT_DIR, 'packages/theme-engine/src/presets-meta.ts');
   if (fs.existsSync(metaPath)) {
     const res = await build({
@@ -441,6 +489,17 @@ async function buildPackedLabelModules(locales) {
     });
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
     if (Array.isArray(mod.THEME_PRESETS) && mod.THEME_PRESETS.length > 0) {
+      const allowedPresetKeys = new Set(['id', 'name', 'zhName', 'description', 'mode', 'school', 'beamPaletteId', 'seed', 'adaptive', 'seeds', 'flat']);
+      const allowedSeedKeys = new Set(['mode', 'surfaceHue', 'surfaceChroma', 'baseL', 'stepDeltaL', 'accentHue', 'accentChroma', 'warmth', 'contrast', 'radiusScale', 'fontWeightScale', 'accentL', 'inkWarmth']);
+      for (const p of mod.THEME_PRESETS) {
+        const extraP = Object.keys(p).filter((k) => !allowedPresetKeys.has(k));
+        if (extraP.length) throw new Error(`browser-catalogs presets-meta.ts unexpected preset key(s) on ${p.id}: ${extraP.join(', ')}`);
+        for (const s of [p.seed, p.seeds?.light, p.seeds?.dark].filter(Boolean)) {
+          const extraS = Object.keys(s).filter((k) => !allowedSeedKeys.has(k));
+          if (extraS.length) throw new Error(`browser-catalogs presets-meta.ts unexpected seed key(s) on ${p.id}: ${extraS.join(', ')}`);
+        }
+        assertNoDelim(`presets-meta.ts (${p.id})`, [p.id, p.name, p.zhName, p.description, p.school, p.beamPaletteId], SEP, '\x1e');
+      }
       const encSeed = (s) => [s.surfaceHue, s.surfaceChroma, s.baseL, s.stepDeltaL, s.accentHue, s.accentChroma, s.warmth, s.contrast, s.accentL ?? '', s.inkWarmth ?? ''].join(',');
       const rows = mod.THEME_PRESETS.map((p) => [
         p.id, p.name, p.zhName, p.description, p.mode === 'dark' ? '1' : '0', p.school, p.beamPaletteId,
@@ -507,18 +566,16 @@ async function buildPackedLabelModules(locales) {
       const re = new RegExp(`((?:export\\s+)?const\\s+${name}\\s*=\\s*)\`([\\s\\S]*?)\`;`);
       const m = re.exec(src);
       if (!m) continue;
-      const body = m[2];
-      // Preserve ${...} interpolations untouched; optionally CSS-minify balanced chunks & pack >= 450 chars
-      const parts = body.split(/(\$\{[^}]+\})/g);
+      const parts = splitStaticTemplate(m[2]);
+      if (!parts) continue;
       const exprs = [];
       let localChanged = false;
-      for (const rawPart of parts) {
-        if (!rawPart) continue;
-        if (rawPart.startsWith('${') && rawPart.endsWith('}')) {
-          exprs.push(`(${rawPart.slice(2, -1)})`);
+      for (const item of parts) {
+        if (item.interp) {
+          exprs.push(`(${item.text})`);
           continue;
         }
-        let part = rawPart;
+        let part = item.text;
         if (minifyCss && part.trim().length > 0) {
           const opens = (part.match(/\{/g) || []).length;
           const closes = (part.match(/\}/g) || []).length;
@@ -567,17 +624,18 @@ async function buildPackedLabelModules(locales) {
     const abs = path.join(ROOT_DIR, rel);
     if (!fs.existsSync(abs)) continue;
     let src = fs.readFileSync(abs, 'utf8');
-    let used = false;
+    let fileUsed = false;
     for (const name of names) {
       const re = new RegExp(`((?:export\\s+)?const\\s+${name}\\s*=\\s*)\`([\\s\\S]*?)\`;`);
       const m = re.exec(src);
       if (!m) continue;
-      const parts = m[2].split(/(\$\{[^}]+\})/g);
+      const parts = splitStaticTemplate(m[2]);
+      if (!parts) continue;
       const exprs = [];
-      for (const rawPart of parts) {
-        if (!rawPart) continue;
-        if (rawPart.startsWith('${') && rawPart.endsWith('}')) { exprs.push(`(${rawPart.slice(2, -1)})`); continue; }
-        let part = rawPart;
+      let localUsed = false;
+      for (const item of parts) {
+        if (item.interp) { exprs.push(`(${item.text})`); continue; }
+        let part = item.text;
         const opens = (part.match(/\{/g) || []).length, closes = (part.match(/\}/g) || []).length;
         if (opens === closes && opens > 0) {
           try { const min = (await transform(part, { loader: 'css', minify: true, target: ['chrome126'] })).code.trim(); if (min.length < part.length) part = min; } catch {}
@@ -586,14 +644,17 @@ async function buildPackedLabelModules(locales) {
           const idx = stageChunks.length;
           stageChunks.push(part);
           exprs.push(`__SC[${idx}]!`);
-          used = true;
+          localUsed = true;
         } else {
           exprs.push(JSON.stringify(part));
         }
       }
-      if (used) src = src.slice(0, m.index) + `${m[1]}/* @__PURE__ */ (${exprs.join(' + ')});` + src.slice(m.index + m[0].length);
+      if (localUsed) {
+        src = src.slice(0, m.index) + `${m[1]}/* @__PURE__ */ (${exprs.join(' + ')});` + src.slice(m.index + m[0].length);
+        fileUsed = true;
+      }
     }
-    if (used) stageEdits.push([abs, `import { __SC } from 'oasis:stage-css';\n${src}`]);
+    if (fileUsed) stageEdits.push([abs, `import { __SC } from 'oasis:stage-css';\n${src}`]);
   }
   if (stageChunks.length > 0) {
     const sp = packLosslessString(stageChunks.join(SEP), { maxEntries: 420, maxLen: 30 });
@@ -616,15 +677,15 @@ async function buildPackedLabelModules(locales) {
     let okAll = true;
     for (const name of names) {
       const m = new RegExp(`const\\s+${name}\\s*=\\s*\`([\\s\\S]*?)\`;`).exec(src);
-      if (!m || m[1].includes('${') || m[1].includes(SEP)) { okAll = false; break; }
+      if (!m || m[1].includes('${') || m[1].includes('\\') || m[1].includes(SEP)) { okAll = false; break; }
       parts.push({ name, body: m[1], full: m[0] });
     }
     if (okAll) {
       const packed = packLosslessString(parts.map((p) => p.body).join(SEP), { maxEntries: 360, maxLen: 30 });
       if (packed.dict) {
-        src = src.replace(parts[0].full, () => `const __TCSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');\nconst THEME_BASE_CSS = __TCSS[0]!;`);
-        src = src.replace(parts[1].full, () => 'const THEME_CARDS_CSS = __TCSS[1]!;');
-        src = src.replace(parts[2].full, () => 'const THEME_SYNTAX_CSS = __TCSS[2]!;');
+        src = src.replace(parts[0].full, () => `const __TCSS = /* @__PURE__ */ (() => __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'))();\nconst THEME_BASE_CSS = /* @__PURE__ */ (() => __TCSS[0]!)();`);
+        src = src.replace(parts[1].full, () => 'const THEME_CARDS_CSS = /* @__PURE__ */ (() => __TCSS[1]!)();');
+        src = src.replace(parts[2].full, () => 'const THEME_SYNTAX_CSS = /* @__PURE__ */ (() => __TCSS[2]!)();');
         out.set(cssCompPath, `import { __u } from 'oasis:unpack';\n${src}`);
       }
     }
@@ -634,25 +695,27 @@ async function buildPackedLabelModules(locales) {
     const src = fs.readFileSync(vecCompPath, 'utf8');
     const qm = /const QUIPS:[\s\S]*?= \{[\s\S]*?\n\};/.exec(src);
     if (qm) {
+      const moodsMatch = /const MOODS\s*=\s*'([^']+)'\.split\(' '\)/.exec(src);
+      if (!moodsMatch) throw new Error('browser-catalogs vector-companions.ts missing MOODS declaration');
+      assertPackedRefs('vector-companions.ts', qm[0], src.slice(0, qm.index) + src.slice(qm.index + qm[0].length), ['QUIPS']);
       const res = await build({
         entryPoints: [vecCompPath], bundle: true, write: false,
         format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
       });
       const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
       const ids = mod.VECTOR_COMPANION_IDS;
-      const moods = 'idle working reading waiting complete error sleep poke'.split(' ');
+      const moods = moodsMatch[1].split(' ');
       if (Array.isArray(ids) && typeof mod.getVectorCompanionQuipPool === 'function') {
         const rows = [];
         for (const id of ids) {
           rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'en').join('|')).join(';'));
           rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'zh-CN').join('|')).join(';'));
         }
-        if (!rows.some((r) => r.includes(SEP))) {
-          const packed = packLosslessString(rows.join(SEP), { maxEntries: 220, maxLen: 26 });
-          if (packed.dict) {
-            const replacement = `const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = /* @__PURE__ */ (() => {\n  const I = ${JSON.stringify(ids)}, R = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};\n  for (let i = 0; i < I.length; i++) o[I[i]!] = [R[i * 2]!, R[i * 2 + 1]!];\n  return o as Readonly<Record<VectorCompanionId, readonly [string, string]>>;\n})();`;
-            out.set(vecCompPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, qm.index)}${replacement}${src.slice(qm.index + qm[0].length)}`);
-          }
+        assertNoDelim('vector-companions.ts', rows, SEP);
+        const packed = packLosslessString(rows.join(SEP), { maxEntries: 220, maxLen: 26 });
+        if (packed.dict) {
+          const replacement = `const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = /* @__PURE__ */ (() => {\n  const I = ${JSON.stringify(ids)}, R = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};\n  for (let i = 0; i < I.length; i++) o[I[i]!] = [R[i * 2]!, R[i * 2 + 1]!];\n  return o as Readonly<Record<VectorCompanionId, readonly [string, string]>>;\n})();`;
+          out.set(vecCompPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, qm.index)}${replacement}${src.slice(qm.index + qm[0].length)}`);
         }
       }
     }
@@ -670,49 +733,43 @@ async function buildPackedLabelModules(locales) {
       const idx = src.indexOf('/**\n * Editorial Markdown');
       const dStart = src.indexOf('const CURATED_DARK:');
       const dEnd = src.indexOf('\nconst MATERIAL_SYN_IDS');
-      let prefix = idx > 0 ? src.slice(0, idx) : src;
-      const blobs = cssKeys.map((k) => mod[k]);
-      let curatedPatch = false;
+      if (idx <= 0) throw new Error('browser-catalogs preset-syntax.ts missing Editorial Markdown slice marker');
+      assertExportParity('preset-syntax.ts', src.slice(idx), cssKeys);
+      let prefix = src.slice(0, idx);
       if (dStart > 0 && dEnd > dStart && dEnd < idx) {
+        const synBlock = src.slice(dStart, dEnd);
+        assertPackedRefs('preset-syntax.ts (curated)', synBlock, src.slice(0, dStart) + src.slice(dEnd), ['CURATED_DARK', 'CURATED_LIGHT']);
         const synFn = "const syn=(s)=>{const p=s.split(',');return p.join(',');};";
-        const rawBlock = src.slice(dStart, dEnd).replace(/:\s*Readonly<Record<string,\s*SyntaxTokens>>/g, '');
+        const rawBlock = synBlock.replace(/:\s*Readonly<Record<string,\s*SyntaxTokens>>/g, '');
         const cMod = await import('data:text/javascript;base64,' + Buffer.from(`${synFn}\n${rawBlock}\nexport { CURATED_DARK, CURATED_LIGHT };`).toString('base64'));
         const encodeMap = (m) => Object.entries(m).map(([k, v]) => `${k}:${v}`).join(';');
-        blobs.push(encodeMap(cMod.CURATED_DARK), encodeMap(cMod.CURATED_LIGHT));
-        curatedPatch = true;
+        const synBlobs = [encodeMap(cMod.CURATED_DARK), encodeMap(cMod.CURATED_LIGHT)];
+        assertNoDelim('preset-syntax.ts (curated)', synBlobs, SEP);
+        const synPacked = packLosslessString(synBlobs.join(SEP), { maxEntries: 200, maxLen: 26 });
+        const synArrExpr = synPacked.dict
+          ? `/* @__PURE__ */ (() => __u(${JSON.stringify(synPacked.data)},${JSON.stringify(synPacked.dict)}).split('\\x1f'))()`
+          : `/* @__PURE__ */ (() => ${JSON.stringify(synBlobs.join(SEP))}.split('\\x1f'))()`;
+        const unpackCurated = [
+          `const __SYN = ${synArrExpr};`,
+          "const __synMap = (raw: string): Readonly<Record<string, SyntaxTokens>> => Object.fromEntries(raw.split(';').map((e) => { const i = e.indexOf(':'); return [e.slice(0, i), syn(e.slice(i + 1))]; }));",
+          'const CURATED_DARK: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ (() => __synMap(__SYN[0]!))();',
+          'const CURATED_LIGHT: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ (() => __synMap(__SYN[1]!))();',
+        ].join('\n');
+        prefix = prefix.slice(0, dStart) + unpackCurated + prefix.slice(dEnd);
       }
-      const joined = blobs.join(SEP);
-      const packed = packLosslessString(joined, { maxEntries: 380, maxLen: 30 });
-      if (packed.dict && idx > 0) {
-        if (curatedPatch) {
-          const unpackCurated = [
-            "const __synMap = (raw: string): Readonly<Record<string, SyntaxTokens>> => Object.fromEntries(raw.split(';').map((e) => { const i = e.indexOf(':'); return [e.slice(0, i), syn(e.slice(i + 1))]; }));",
-            'const CURATED_DARK: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ __synMap(__CSS[6]!);',
-            'const CURATED_LIGHT: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ __synMap(__CSS[7]!);',
-          ].join('\n');
-          prefix = prefix.slice(0, dStart) + unpackCurated + prefix.slice(dEnd);
-        }
+      const cssBlobs = cssKeys.map((k) => mod[k]);
+      assertNoDelim('preset-syntax.ts (host css)', cssBlobs, SEP);
+      const cssPacked = packLosslessString(cssBlobs.join(SEP), { maxEntries: 380, maxLen: 30 });
+      if (cssPacked.dict) {
         out.set(presetSynPath, [
           "import { __u } from 'oasis:unpack';",
-          `const __CSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
           prefix,
-          'export const THEME_EDITORIAL_CSS = __CSS[0]!;',
-          'export const THEME_FLAT_CSS = __CSS[1]!;',
-          'export const THEME_HAIRLINE_CSS = __CSS[2]!;',
-          'export const THEME_FRAMED_CSS = __CSS[3]!;',
-          'export const THEME_SPATIAL_GLASS_CSS = __CSS[4]!;',
-          'export const THEME_SPATIAL_FLAT_CSS = __CSS[5]!;',
+          `const __CSS = /* @__PURE__ */ (() => __u(${JSON.stringify(cssPacked.data)},${JSON.stringify(cssPacked.dict)}).split('\\x1f'))();`,
+          ...cssKeys.map((k, i) => `export const ${k} = /* @__PURE__ */ (() => __CSS[${i}]!)();`),
         ].join('\n'));
       }
     }
   }
-  const assertPackedRefs = (label, block, tail, names) => {
-    const declared = [...block.matchAll(/\bconst\s+([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]);
-    const missing = declared.filter((id) => !names.includes(id) && new RegExp(`\\b${id}\\b`).test(tail));
-    if (missing.length) {
-      throw new Error(`browser-catalogs ${label} pack omitted referenced const(s): ${missing.join(', ')}`);
-    }
-  };
   const typoPath = path.join(ROOT_DIR, 'packages/theme-engine/src/typography.ts');
   if (fs.existsSync(typoPath)) {
     let src = fs.readFileSync(typoPath, 'utf8');
@@ -772,26 +829,118 @@ async function buildPackedLabelModules(locales) {
     const sIdx = src.indexOf('const MICRO_GESTURE_TEXT:');
     const eIdx = src.indexOf('\nexport function stageHint(');
     if (sIdx > 0 && eIdx > sIdx) {
-      const rawBlock = src.slice(sIdx, eIdx).replace(/:\s*Readonly<Record<string,\s*readonly\s*\[string,\s*string\]>>/, '');
+      const slice = src.slice(sIdx, eIdx);
+      assertPackedRefs('pet-quips-micro-studio.ts', slice, src.slice(0, sIdx) + src.slice(eIdx), ['MICRO_GESTURE_TEXT']);
+      const rawBlock = slice.replace(/:\s*Readonly<Record<string,\s*readonly\s*\[string,\s*string\]>>/, '');
       const mod = await import('data:text/javascript;base64,' + Buffer.from(`${rawBlock}\nexport { MICRO_GESTURE_TEXT };`).toString('base64'));
       const rec = mod.MICRO_GESTURE_TEXT;
       if (rec && typeof rec === 'object') {
         const ks = Object.keys(rec);
         const vals = [];
         for (const k of ks) vals.push(k, rec[k][0], rec[k][1]);
-        if (!vals.some((v) => v.includes(SEP))) {
-          const packed = packLosslessString(vals.join(SEP), { maxEntries: 180, maxLen: 26 });
-          if (packed.dict) {
-            const repl = [
-              'const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = /* @__PURE__ */ (() => {',
-              `  const V = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};`,
-              '  for (let i = 0; i < V.length; i += 3) o[V[i]!] = [V[i + 1]!, V[i + 2]!];',
-              '  return o;',
-              '})();',
-            ].join('\n');
-            out.set(microPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${repl}${src.slice(eIdx)}`);
-          }
+        assertNoDelim('pet-quips-micro-studio.ts', vals, SEP);
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 180, maxLen: 26 });
+        if (packed.dict) {
+          const repl = [
+            'const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = /* @__PURE__ */ (() => {',
+            `  const V = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};`,
+            '  for (let i = 0; i < V.length; i += 3) o[V[i]!] = [V[i + 1]!, V[i + 2]!];',
+            '  return o;',
+            '})();',
+          ].join('\n');
+          out.set(microPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${repl}${src.slice(eIdx)}`);
         }
+      }
+    }
+  }
+  const themeDescPath = path.join(ROOT_DIR, 'packages/studio-ui/src/components/theme-descriptions.ts');
+  if (fs.existsSync(themeDescPath)) {
+    const src = fs.readFileSync(themeDescPath, 'utf8');
+    const sIdx = src.indexOf('const ZH_CN_THEME_DESCS:');
+    const eIdx = src.indexOf('\nexport function resolveLocalizedThemeDescription(');
+    if (sIdx > 0 && eIdx > sIdx) {
+      const slice = src.slice(sIdx, eIdx);
+      assertPackedRefs('theme-descriptions.ts', slice, src.slice(0, sIdx) + src.slice(eIdx), ['ZH_CN_THEME_DESCS']);
+      const rawBlock = slice.replace(/:\s*Readonly<Record<ThemePresetId,\s*string>>/, '');
+      const mod = await import('data:text/javascript;base64,' + Buffer.from(`${rawBlock}\nexport { ZH_CN_THEME_DESCS };`).toString('base64'));
+      const rec = mod.ZH_CN_THEME_DESCS;
+      if (rec && typeof rec === 'object') {
+        const ks = Object.keys(rec);
+        const vals = ks.map((k) => rec[k]);
+        assertNoDelim('theme-descriptions.ts', [...ks, ...vals], SEP);
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 160, maxLen: 26 });
+        if (packed.dict) {
+          const repl = [
+            'const ZH_CN_THEME_DESCS: Readonly<Record<ThemePresetId, string>> = /* @__PURE__ */ Object.freeze((() => {',
+            `  const K = ${JSON.stringify(ks)}, V = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, string> = {};`,
+            '  for (let i = 0; i < K.length; i++) o[K[i]!] = V[i]!;',
+            '  return o as Record<ThemePresetId, string>;',
+            '})());',
+          ].join('\n');
+          out.set(themeDescPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${repl}${src.slice(eIdx)}`);
+        }
+      }
+    }
+  }
+  const typoPresetPath = path.join(ROOT_DIR, 'packages/theme-engine/src/typography-presets.ts');
+  if (fs.existsSync(typoPresetPath)) {
+    const src = fs.readFileSync(typoPresetPath, 'utf8');
+    const res = await build({
+      entryPoints: [typoPresetPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const pStart = src.indexOf('export const TYPOGRAPHY_PRESETS:');
+    const pEnd = src.indexOf('\nconst CJK_RANGE =');
+    const fnStart = src.indexOf('\nexport function buildEditorialCjkFontFace(');
+    if (pStart > 0 && pEnd > pStart && fnStart > pEnd && Array.isArray(mod.TYPOGRAPHY_PRESETS) && typeof mod.buildEditorialCjkFontFace === 'function') {
+      const allowedTpKeys = new Set(['id', 'name', 'zhName', 'description', 'uiFontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures', 'ligatures', 'italicComments', 'italicKeywords', 'fontThicken', 'editorialHeadings']);
+      for (const p of mod.TYPOGRAPHY_PRESETS) {
+        const extra = Object.keys(p).filter((k) => !allowedTpKeys.has(k));
+        if (extra.length) throw new Error(`browser-catalogs typography-presets.ts unexpected key(s) on ${p.id}: ${extra.join(', ')}`);
+      }
+      const rows = mod.TYPOGRAPHY_PRESETS.map((p) => {
+        const bits = (p.ligatures ? 1 : 0) | (p.italicComments ? 2 : 0) | (p.italicKeywords ? 4 : 0) | (p.fontThicken ? 8 : 0) | (p.editorialHeadings ? 16 : 0);
+        const cols = [p.id, p.name, p.zhName, p.description, p.uiFontFamily ?? '', p.monoFontFamily, p.italicFontFamily, p.fontFeatures, String(bits)];
+        assertNoDelim(`typography-presets.ts (${p.id})`, cols, SEP, '\x1e');
+        return cols.join('\x1e');
+      });
+      const tpPacked = packLosslessString(rows.join(SEP), { maxEntries: 200, maxLen: 26 });
+      const ffRaw = mod.buildEditorialCjkFontFace();
+      const ffPacked = packLosslessString(ffRaw, { maxEntries: 200, maxLen: 30 });
+      if (tpPacked.dict && ffPacked.dict) {
+        const tpRepl = [
+          'export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = /* @__PURE__ */ Object.freeze((() => {',
+          `  return __u(${JSON.stringify(tpPacked.data)},${JSON.stringify(tpPacked.dict)}).split('\\x1f').map((r) => {`,
+          "    const [id, name, zhName, description, ui, mono, ital, ff, bStr] = r.split('\\x1e');",
+          '    const b = Number(bStr);',
+          '    const o: Record<string, unknown> = { id, name, zhName, description, monoFontFamily: mono, italicFontFamily: ital, fontFeatures: ff, ligatures: Boolean(b & 1), italicComments: Boolean(b & 2), italicKeywords: Boolean(b & 4), fontThicken: Boolean(b & 8) };',
+          '    if (ui) o.uiFontFamily = ui;',
+          '    if (b & 16) o.editorialHeadings = true;',
+          '    return Object.freeze(o) as unknown as TypographyPreset;',
+          '  });',
+          '})());',
+        ].join('\n');
+        const ffRepl = [
+          `const __CJK_FF = /* @__PURE__ */ (() => __u(${JSON.stringify(ffPacked.data)},${JSON.stringify(ffPacked.dict)}))();`,
+          'export function buildEditorialCjkFontFace(): string { return __CJK_FF; }',
+        ].join('\n');
+        out.set(typoPresetPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, pStart)}${tpRepl}\n${ffRepl}\n`);
+      }
+    }
+  }
+  const zhTwUtilPath = path.join(ROOT_DIR, 'packages/i18n/src/zh-tw.ts');
+  if (fs.existsSync(zhTwUtilPath)) {
+    const src = fs.readFileSync(zhTwUtilPath, 'utf8');
+    const pm = /const ZH_TW_PHRASE_DATA = '([^']+)';/.exec(src);
+    const cm = /const ZH_TW_CHAR_PAIRS = '([^']+)';/.exec(src);
+    if (pm && cm) {
+      assertNoDelim('zh-tw.ts', [pm[1], cm[1]], SEP);
+      const packed = packLosslessString(`${pm[1]}${SEP}${cm[1]}`, { maxEntries: 180, maxLen: 26 });
+      if (packed.dict) {
+        let next = src.replace(pm[0], () => `const __ZHTW = /* @__PURE__ */ (() => __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'))();\nconst ZH_TW_PHRASE_DATA = __ZHTW[0]!;`);
+        next = next.replace(cm[0], () => 'const ZH_TW_CHAR_PAIRS = __ZHTW[1]!;');
+        out.set(zhTwUtilPath, `import { __u } from 'oasis:unpack';\n${next}`);
       }
     }
   }
@@ -888,7 +1037,12 @@ export async function browserCatalogs() {
         const packDelta = (src, dst) => {
           const pairs = [];
           for (const [k, v] of Object.entries(dst)) {
-            if (twToZhTw(src[k]) !== v) pairs.push(`${k}\x1e${v}`);
+            if (twToZhTw(src[k]) !== v) {
+              if (k.includes(SEP) || k.includes('\x1e') || v.includes(SEP) || v.includes('\x1e')) {
+                throw new Error(`browser-catalogs zh-TW.ts delimiter collision on key ${k}`);
+              }
+              pairs.push(`${k}\x1e${v}`);
+            }
           }
           const raw = pairs.join(SEP);
           const p = packLosslessString(raw, { maxEntries: 120, maxLen: 24 });
@@ -941,32 +1095,26 @@ export async function browserCatalogs() {
           for (let i = 0; i < __A.length; i++) __I[__A.charCodeAt(i)] = i;
           export function __u(raw, dict) {
             if (!dict) return raw;
-            if (dict === ${JSON.stringify(LZ_ESC)}) {
-              let o = '';
-              for (let i = 0; i < raw.length; ) {
-                if (raw[i] !== ${JSON.stringify(LZ_ESC)}) { o += raw[i++]; continue; }
-                const n1 = raw[i + 1];
-                if (n1 === ${JSON.stringify(LZ_ESC)}) { o += ${JSON.stringify(LZ_ESC)}; i += 2; continue; }
-                let d, l;
-                if (n1 === ' ') {
-                  d = (__I[raw.charCodeAt(i + 2)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 3)]) * ${LZ_BASE} + __I[raw.charCodeAt(i + 4)] + 1;
-                  l = __I[raw.charCodeAt(i + 5)] + ${LZ_MIN_LEN};
-                  i += 6;
-                } else {
-                  d = __I[raw.charCodeAt(i + 1)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 2)] + 1;
-                  l = __I[raw.charCodeAt(i + 3)] + ${LZ_MIN_LEN};
-                  i += 4;
-                }
-                const p = o.length - d;
-                if (l <= d) o += o.slice(p, p + l);
-                else for (let k = 0; k < l; k++) o += o[p + k];
+            let o = '';
+            for (let i = 0; i < raw.length; ) {
+              if (raw[i] !== ${JSON.stringify(LZ_ESC)}) { o += raw[i++]; continue; }
+              const n1 = raw[i + 1];
+              if (n1 === ${JSON.stringify(LZ_ESC)}) { o += ${JSON.stringify(LZ_ESC)}; i += 2; continue; }
+              let d, l;
+              if (n1 === ' ') {
+                d = (__I[raw.charCodeAt(i + 2)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 3)]) * ${LZ_BASE} + __I[raw.charCodeAt(i + 4)] + 1;
+                l = __I[raw.charCodeAt(i + 5)] + ${LZ_MIN_LEN};
+                i += 6;
+              } else {
+                d = __I[raw.charCodeAt(i + 1)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 2)] + 1;
+                l = __I[raw.charCodeAt(i + 3)] + ${LZ_MIN_LEN};
+                i += 4;
               }
-              return o;
+              const p = o.length - d;
+              if (l <= d) o += o.slice(p, p + l);
+              else for (let k = 0; k < l; k++) o += o[p + k];
             }
-            const d = dict.split('\\x1f');
-            let s = raw;
-            for (let i = d.length - 1; i >= 0; i--) s = s.split(d[i][0]).join(d[i].slice(1));
-            return s;
+            return o;
           }
         `,
       }));
@@ -1005,11 +1153,11 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[abc]|pet-quips-data|pet-quips-micro-studio|presets-meta|preset-syntax|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|command-palette-view|overview-panel-views|styles-scenes|styles)\.tsx?$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[abc]|pet-quips-data|pet-quips-micro-studio|presets-meta|preset-syntax|theme-descriptions|typography-presets|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|command-palette-view|overview-panel-views|styles-scenes|styles)\.tsx?$|[\\/]i18n[\\/]src[\\/]zh-tw\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) {
           const loader = file.endsWith('.tsx')
             ? 'tsx'
-            : /(?:pet-quips-micro-studio|preset-syntax|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|styles-scenes)\.ts$/.test(file)
+            : /(?:pet-quips-micro-studio|preset-syntax|theme-descriptions|typography-presets|zh-tw|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|styles-scenes)\.ts$/.test(file)
               ? 'ts' : 'js';
           return { contents: extraModules.get(file), resolveDir: path.dirname(file), loader };
         }

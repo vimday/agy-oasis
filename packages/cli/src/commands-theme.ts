@@ -1,7 +1,52 @@
+import { PROSE_ACCENTS, type ProseAccent } from '@agy-oasis/protocol';
 import { discoverLocalTypography } from '@agy-oasis/theme-engine/node.js';
 import { TYPOGRAPHY_PRESETS } from '@agy-oasis/theme-engine';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
 import { fitHelp } from './usage.js';
+
+export async function cmdThemeOptics(
+  kind: 'prose' | 'grain' | 'headings',
+  args: string[],
+  flags: Set<string>,
+  io: CliIo,
+): Promise<number> {
+  const env = io.env ?? process.env;
+  const val = (args[0] ?? '').toLowerCase();
+  const ctx = openSettingsContext(env);
+  try {
+    const p = ctx.settings.getConfig().theme.params;
+    if (!val || val === 'status') {
+      const out = { proseAccent: p.proseAccent ?? 'balanced', surfaceGrain: Boolean(p.surfaceGrain), editorialHeadings: Boolean(p.editorialHeadings) };
+      io.stdout(flags.has('--json') ? JSON.stringify(out, null, 2) + '\n'
+        : `proseAccent=${out.proseAccent} surfaceGrain=${out.surfaceGrain} editorialHeadings=${out.editorialHeadings}\n`);
+      return 0;
+    }
+    if (kind === 'prose') {
+      if (!(PROSE_ACCENTS as readonly string[]).includes(val)) {
+        io.stderr(`Invalid prose accent "${val}". Use: ${PROSE_ACCENTS.join(' | ')}\n`);
+        return 1;
+      }
+      const proseAccent = val as ProseAccent;
+      ctx.settings.updateConfig({ theme: { params: { proseAccent } } });
+      await notifySettingsChange(io, '/api/theme', { proseAccent });
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, proseAccent }) + '\n' : `Oasis prose accent set to ${proseAccent}\n`);
+      return 0;
+    }
+    if (val !== 'on' && val !== 'off') {
+      io.stderr(`Invalid ${kind} value "${val}". Use: on | off\n`);
+      return 1;
+    }
+    const enabled = val === 'on';
+    const patch = kind === 'grain' ? { surfaceGrain: enabled } : { editorialHeadings: enabled };
+    ctx.settings.updateConfig({ theme: { params: patch } });
+    await notifySettingsChange(io, '/api/theme', patch);
+    io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, ...patch }) + '\n'
+      : `Oasis ${kind === 'grain' ? 'matte micro-grain' : 'editorial display headings'} ${enabled ? 'enabled' : 'disabled'}\n`);
+    return 0;
+  } finally {
+    ctx.db.close();
+  }
+}
 
 export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
@@ -23,6 +68,9 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
         italicKeywords: p.italicKeywords,
         fontThicken: p.fontThicken,
         applyMonoToUi: Boolean(p.applyMonoToUi),
+        editorialHeadings: Boolean(p.editorialHeadings),
+        proseAccent: p.proseAccent ?? 'balanced',
+        surfaceGrain: Boolean(p.surfaceGrain),
         detected: disc.recommended,
       };
       if (flags.has('--json')) {

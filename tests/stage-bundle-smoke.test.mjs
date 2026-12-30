@@ -237,6 +237,8 @@ describe('Production Built-Bundle VM Smoke (dist/plugin/dist/stage-ui.js & studi
       { filename: 'dist/plugin/dist/studio-ui.js' },
     );
     assert.equal(ok, true, 'studio-ui.js exposes OasisStudio.renderEmbeddedStudio');
+    assert.equal(studioCode.includes('data-oasis-flat-shell'), false, 'studio-ui.js tree-shakes host-only flat shell CSS');
+    assert.equal(studioCode.includes('oasis-matrix-row'), true, 'studio-ui.js includes Exact Backend Model ID matrix');
     await new Promise((r) => setImmediate(r));
   });
 });

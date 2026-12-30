@@ -323,6 +323,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.pet.rocky': 'Rocky',
   'oasis.pet.joi': 'Joi',
   'oasis.pet.tars': 'TARS',
+  'oasis.pet.claude': 'Claude', 'oasis.pet.gemini': 'Gemini', 'oasis.pet.chatgpt': 'ChatGPT', 'oasis.pet.grok': 'Grok',
   'oasis.pet.size': 'Size',
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',

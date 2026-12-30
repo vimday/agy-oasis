@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { resolveEffectiveOasisHome, zeroBuffer } from '../shared/security.js';
+import { createCodedError, resolveEffectiveOasisHome, zeroBuffer } from '../shared/security.js';
 import { MemoryCredentialVault, SshRemoteEnvelopeVault } from './ssh-envelope-vault.js';
 import type { CredentialMeta, CredentialVault, VaultAdapterKind, VaultCapability, VaultWriteResult } from './types.js';
 import {
@@ -75,7 +75,7 @@ export class DarwinKeychainVault implements CredentialVault {
     const secretText = buf.toString('utf8');
     const cmdPrefix = `add-generic-password -U -s ${JSON.stringify(service)} -a ${JSON.stringify(account)} -X `;
     const hexCmdBytes = Buffer.byteLength(cmdPrefix, 'utf8') + buf.length * 2 + 1;
-    const singleQuoteSafe = /^[\x20-\x7e]+$/.test(secretText) && !secretText.includes("'");
+    const singleQuoteSafe = /^[\x20-\x7e]+$/.test(secretText) && !secretText.includes("'") && !secretText.includes('\\');
     const rawCmd = singleQuoteSafe
       ? `add-generic-password -U -s ${JSON.stringify(service)} -a ${JSON.stringify(account)} -w '${secretText}'\n`
       : '';
@@ -134,23 +134,40 @@ export class Win32CredmanVault implements CredentialVault {
     return { adapter: this.kind, supported, available: supported };
   }
 
+  private encodePs(action: 'read' | 'write' | 'delete'): string {
+    return Buffer.from(buildWindowsCredmanScript(action), 'utf16le').toString('base64');
+  }
+
+  private assertSafeTarget(target: string): string {
+    if (!target || /[\r\n\x00]/.test(target)) {
+      throw createCodedError('INVALID_TARGET', 'Vault target cannot be empty or contain control characters');
+    }
+    return target;
+  }
+
   async read(target: string): Promise<Buffer | null> {
-    const script = buildWindowsCredmanScript('read');
-    const env = { ...process.env, OASIS_VAULT_TARGET: target };
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
+    const safeTarget = this.assertSafeTarget(target);
+    const res = await this.run(
+      this.psExe,
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', this.encodePs('read')],
+      { input: `${safeTarget}\n`, timeout: 8000 },
+    );
     if (res.status !== 0) return null;
     const b64 = res.stdout.toString('utf8').trim();
     return b64 ? Buffer.from(b64, 'base64') : null;
   }
 
   async write(target: string, secret: Buffer | string): Promise<VaultWriteResult> {
+    const safeTarget = this.assertSafeTarget(target);
     const buf = Buffer.isBuffer(secret) ? Buffer.from(secret) : Buffer.from(secret, 'utf8');
     const hash = hashBuf(buf);
     const b64 = buf.toString('base64');
     zeroBuffer(buf);
-    const script = buildWindowsCredmanScript('write');
-    const env = { ...process.env, OASIS_VAULT_TARGET: target, OASIS_VAULT_SECRET_B64: b64 };
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
+    const res = await this.run(
+      this.psExe,
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', this.encodePs('write')],
+      { input: `${safeTarget}\n${b64}\n`, timeout: 8000 },
+    );
     if (res.status !== 0) {
       return { ok: false, unavailable: Boolean(res.error), error: 'Failed to store DPAPI credential' };
     }
@@ -158,9 +175,12 @@ export class Win32CredmanVault implements CredentialVault {
   }
 
   async remove(target: string): Promise<boolean> {
-    const script = buildWindowsCredmanScript('delete');
-    const env = { ...process.env, OASIS_VAULT_TARGET: target };
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
+    const safeTarget = this.assertSafeTarget(target);
+    const res = await this.run(
+      this.psExe,
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', this.encodePs('delete')],
+      { input: `${safeTarget}\n`, timeout: 8000 },
+    );
     return res.status === 0;
   }
 

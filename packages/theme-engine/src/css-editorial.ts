@@ -106,6 +106,7 @@ export function solveProseAccentTokens(
 }
 
 const PROSE_SCOPE = ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"])';
+const HEADING_SCOPE = ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],.markdown-body,.prose)';
 const INLINE_CODE_SCOPE = ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code)';
 const THOUGHT_SCOPE = '[data-testid="conversation-view"] [data-oasis-cursive="1"]:not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
 
@@ -119,6 +120,7 @@ export function buildProseAccentCss(
   isDark: boolean,
   proseAccent: ProseAccent = 'balanced',
   surfaceStyle: SurfaceStyle = 'layered',
+  userBubbleTint = true,
 ): string {
   if (proseAccent === 'minimal') return '';
   const R = `${rootSel}[data-oasis-theme]`;
@@ -134,12 +136,14 @@ export function buildProseAccentCss(
   const ruleGrad = `linear-gradient(90deg,color-mix(in srgb,var(--primary) ${ruleA1},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${ruleA2},transparent) 65%,transparent 100%)`;
 
   const rules: string[] = [
-    `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-left:0!important;border-radius:${bubbleRadius}!important;${isFlat ? 'box-shadow:none!important;' : ''}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`,
+    ...(userBubbleTint ? [
+      `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-left:0!important;border-radius:${bubbleRadius}!important;${isFlat ? 'box-shadow:none!important;' : ''}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`,
+    ] : []),
     `${R} ${PROSE_SCOPE} blockquote{border-left:0!important;padding:7px 13px 7px 15px!important;border-radius:0 7px 7px 0!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important}`,
     `${R} ${PROSE_SCOPE} :is(h1,h2){color:var(--oasis-heading-tint);border-bottom:0!important;padding-bottom:.30em;background-image:${ruleGrad}!important;background-size:100% 1px!important;background-position:left bottom!important;background-repeat:no-repeat!important}`,
     `${R} ${PROSE_SCOPE} li::marker{color:var(--oasis-marker-ink)}`,
     `${R} :is(.agy-md-table,.md-table-host) th{color:color-mix(in srgb,var(--secondary-foreground) 78%,var(--oasis-marker-ink) 22%)}`,
-    `${R} ${INLINE_CODE_SCOPE}{color:var(--oasis-code-ink)!important}`,
+    `${R}[data-oasis-scheme] ${INLINE_CODE_SCOPE}{color:var(--oasis-code-ink)!important}`,
     `${R} ${THOUGHT_SCOPE}{color:var(--oasis-thought-ink)!important;opacity:1!important}`,
   ];
 
@@ -171,5 +175,5 @@ export function buildEditorialHeadingsCss(
   const bodyIsSerif = Boolean(bodyFontFamily && /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(bodyFontFamily));
   const stack = bodyIsSerif ? DISPLAY_SANS_STACK : DISPLAY_SERIF_STACK;
   const tracking = bodyIsSerif ? '-0.028em' : '-0.022em';
-  return `${rootSel} ${PROSE_SCOPE} :is(h1,h2,h3){font-family:${stack}!important;letter-spacing:${tracking};font-weight:600}`;
+  return `${rootSel} ${HEADING_SCOPE} :is(h1,h2,h3){font-family:${stack}!important;letter-spacing:${tracking};font-weight:600}`;
 }

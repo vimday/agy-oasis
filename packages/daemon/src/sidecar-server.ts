@@ -91,7 +91,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   let hasWebdavPassword = false, hasProxyPassword = false;
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; scheduleBroadcastDiff(); }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); scheduleBroadcastDiff(); }).catch(() => {});
-  const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
+  const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env, retentionDays: 30 }), safetyMonitor = new SafetyMonitor({ env });
   const fxCache = new ExchangeRateCache({ db, fetcher: power.proxy.fetch as unknown as typeof fetch }), marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);

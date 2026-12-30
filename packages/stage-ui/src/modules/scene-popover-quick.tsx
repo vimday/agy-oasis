@@ -6,10 +6,28 @@ import { MELODY_TRACK_IDS, MELODY_TRACKS } from '@agy-oasis/sensory-engine';
 import { PIANO_MODES } from '@agy-oasis/studio-ui/chrome';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
-function isZhLocale(state: StageState, ctx: StageRuntimeContext): { zh: boolean; tw: boolean } {
-  const raw = (ctx.getLocale?.() || state.config.locale.locale || '').toLowerCase();
-  const zh = raw.startsWith('zh');
-  return { zh, tw: zh && (raw.includes('tw') || raw.includes('hk') || raw.includes('hant')) };
+const QUICK_CHIP_COPY: Readonly<Record<string, readonly [string, string, string, string, string, string]>> = {
+  en: ['Pet', 'Quiet', 'Calm', 'Playful', 'Proxy', 'Direct'],
+  'zh-cn': ['伴侣', '安静', '温和', '灵动', '代理', '直连'],
+  'zh-tw': ['伴侶', '安靜', '溫和', '靈動', '代理', '直連'],
+  ja: ['相棒', '静か', '穏やか', '活発', 'プロキシ', '直接'],
+  ko: ['동반자', '조용함', '차분함', '활발함', '프록시', '직접'],
+  de: ['Begleiter', 'Ruhig', 'Sanft', 'Lebhaft', 'Proxy', 'Direkt'],
+  es: ['Compañero', 'Tranquilo', 'Sereno', 'Juguetón', 'Proxy', 'Directo'],
+  fr: ['Compagnon', 'Calme', 'Doux', 'Vif', 'Proxy', 'Direct'],
+  'pt-br': ['Companheiro', 'Quieto', 'Calmo', 'Animado', 'Proxy', 'Direto'],
+  ru: ['Спутник', 'Тихий', 'Спокойный', 'Игривый', 'Прокси', 'Напрямую'],
+  th: ['คู่หู', 'เงียบ', 'สงบ', 'ร่าเริง', 'พร็อกซี', 'ตรง'],
+  tr: ['Eşlikçi', 'Sessiz', 'Sakin', 'Neşeli', 'Proxy', 'Doğrudan'],
+  vi: ['Bạn đồng hành', 'Yên tĩnh', 'Dịu dàng', 'Năng động', 'Proxy', 'Trực tiếp'],
+};
+
+function resolveChipCopy(state: StageState, ctx: StageRuntimeContext): readonly [string, string, string, string, string, string] {
+  const raw = (ctx.getLocale?.() || state.config.locale.locale || 'en').toLowerCase();
+  if (QUICK_CHIP_COPY[raw]) return QUICK_CHIP_COPY[raw]!;
+  if (raw.startsWith('zh')) return raw.includes('tw') || raw.includes('hk') || raw.includes('hant') ? QUICK_CHIP_COPY['zh-tw']! : QUICK_CHIP_COPY['zh-cn']!;
+  const base = raw.split('-')[0]!;
+  return QUICK_CHIP_COPY[base] ?? QUICK_CHIP_COPY.en!;
 }
 
 function nextTemperament(cur: DesktopPetTemperament): DesktopPetTemperament {
@@ -17,22 +35,18 @@ function nextTemperament(cur: DesktopPetTemperament): DesktopPetTemperament {
   return DESKTOP_PET_TEMPERAMENTS[(idx + 1) % DESKTOP_PET_TEMPERAMENTS.length] ?? 'calm';
 }
 
-function temperamentChipLabel(cur: DesktopPetTemperament, zh: boolean, tw: boolean): string {
-  if (!zh) return cur === 'quiet' ? 'Pet: Quiet' : cur === 'playful' ? 'Pet: Playful' : 'Pet: Calm';
-  if (tw) return cur === 'quiet' ? '伴侶: 安靜' : cur === 'playful' ? '伴侶: 靈動' : '伴侶: 溫和';
-  return cur === 'quiet' ? '伴侣: 安静' : cur === 'playful' ? '伴侣: 灵动' : '伴侣: 温和';
+function temperamentChipLabel(cur: DesktopPetTemperament, copy: readonly [string, string, string, string, string, string]): string {
+  return `${copy[0]}: ${cur === 'quiet' ? copy[1] : cur === 'playful' ? copy[3] : copy[2]}`;
 }
 
-function proxyChipLabel(mode: string, zh: boolean, tw: boolean): string {
+function proxyChipLabel(mode: string, copy: readonly [string, string, string, string, string, string], autoLabel: string): string {
   const manual = mode !== 'direct' && mode !== 'system';
-  if (!zh) return manual ? `Proxy: ${mode.toUpperCase()}` : mode === 'direct' ? 'Proxy: Direct' : 'Proxy: Auto';
-  if (tw) return manual ? `代理: ${mode.toUpperCase()}` : mode === 'direct' ? '代理: 直連' : '代理: 系統';
-  return manual ? `代理: ${mode.toUpperCase()}` : mode === 'direct' ? '代理: 直连' : '代理: 系统';
+  return `${copy[4]}: ${manual ? mode.toUpperCase() : mode === 'direct' ? copy[5] : autoLabel}`;
 }
 
 function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: StageRuntimeContext; onOpenPage?: (page: 'proxy') => void }) {
   const { theme, proxy, desktopPet } = state.config;
-  const { zh, tw } = isZhLocale(state, ctx);
+  const copy = resolveChipCopy(state, ctx);
   const t = ctx.t;
   const themeOn = Boolean(theme.enabled && theme.applyToHost);
   const proxyManual = proxy.mode !== 'direct' && proxy.mode !== 'system' && Boolean(proxy.host && proxy.port);
@@ -85,13 +99,13 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
             ctx.patchConfig({ desktopPet: { temperament: nextTemperament(liveTemp) } });
           }}>
           <i aria-hidden="true" />
-          <span>{temperamentChipLabel(curTemp, zh, tw)}</span>
+          <span>{temperamentChipLabel(curTemp, copy)}</span>
         </button>
       )}
       <button type="button" class="oasis-qchip" data-utility="proxy" aria-pressed={proxyManual}
         onClick={() => onOpenPage ? onOpenPage('proxy') : ctx.openNativePage('proxy')}>
         <i aria-hidden="true" />
-        <span>{proxyChipLabel(proxy.mode, zh, tw)}</span>
+        <span>{proxyChipLabel(proxy.mode, copy, t('oasis.power.auto'))}</span>
       </button>
     </div>
   );

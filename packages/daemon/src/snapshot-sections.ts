@@ -125,6 +125,8 @@ export function buildSnapshotRequests(
 ): StudioSnapshot['requests'] {
   return rawReqs.map((r) => {
     const cost = r.costUsd ?? estimateCost(r);
+    const requestedModel = r.requestedModel || (typeof r.extra?.requestedModel === 'string' ? r.extra.requestedModel : '');
+    const modelEnumName = r.modelEnumName || (typeof r.extra?.modelEnumName === 'string' ? r.extra.modelEnumName : '');
     return {
       id: r.id,
       conversationId: r.conversationId,
@@ -132,13 +134,27 @@ export function buildSnapshotRequests(
       source: r.source === 'cli' ? 'cli' : r.source === 'app' ? 'app' : 'acp',
       model: r.model || 'unknown',
       modelId: modelIdentity(r.model).id || 'unknown',
+      ...(r.responseModel ? { responseModel: r.responseModel } : {}),
+      ...(r.responseModelFull ? { responseModelFull: r.responseModelFull } : {}),
+      ...(requestedModel ? { requestedModel } : {}),
+      ...(r.modelEnum != null ? { modelEnum: r.modelEnum } : {}),
+      ...(modelEnumName ? { modelEnumName } : {}),
+      ...(r.serviceTier ? { serviceTier: r.serviceTier } : {}),
+      ...(r.role ? { role: r.role } : {}),
+      ...(r.projectName ? { projectName: r.projectName } : {}),
       inputTokens: r.inputTokens,
       cacheReadTokens: r.cacheReadTokens,
       outputTokens: r.outputTokens,
+      ...(r.thinkingTokens > 0 ? { thinkingTokens: r.thinkingTokens } : {}),
+      ...(r.responseTokens > 0 ? { responseTokens: r.responseTokens } : {}),
       tps: r.tps ?? 0,
+      ...(r.wholeTps && r.wholeTps > 0 ? { wholeTps: r.wholeTps } : {}),
       ttftMs: r.ttftMs ?? 0,
+      ...(r.streamingMs && r.streamingMs > 0 ? { streamingMs: r.streamingMs } : {}),
+      ...(r.durationMs && r.durationMs > 0 ? { durationMs: r.durationMs } : {}),
       costUsd: cost ?? 0,
       costKnown: cost !== null,
+      ...(r.retries && r.retries > 0 ? { retries: r.retries } : {}),
       anomalies: [...new Set((anomalyMap.get(r.id) ?? [])
         .map(mapAnomalyTag)
         .filter((t): t is 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' => t !== null))],

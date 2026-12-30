@@ -1,0 +1,332 @@
+import type { ComponentChildren } from 'preact';
+import { useMemo } from 'preact/hooks';
+import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
+import { formatCompactTokens, formatCurrency, formatLatencyMs, formatUsageCost } from '@agy-oasis/protocol/browser';
+import type { TranslatorFn } from '../App.js';
+import type { RequestLogItem, StudioSnapshot } from '../types.js';
+import { measurement, requestCost, requestTokens } from './usage-data.js';
+
+const VARIANT_ID_RE = /(?:^|[-_])(control|treatment|canary|shadow|exp|experiment|beta|alpha|v\d+|neon2|2)(?:$|[-_])/i;
+
+export interface ExactModelIdentity {
+  backendId: string; requestedId: string; enumTag: string; enumFull: string; isVariant: boolean; showChip: boolean;
+}
+
+export function resolveExactModelId(r: Pick<RequestLogItem, 'model' | 'responseModel' | 'responseModelFull' | 'requestedModel' | 'modelEnum' | 'modelEnumName'>): ExactModelIdentity {
+  const backendId = (r.responseModelFull || r.responseModel || r.requestedModel || '').trim();
+  const requestedId = (r.requestedModel || '').trim();
+  const enumShort = r.modelEnumName ? r.modelEnumName.replace(/^MODEL_PLACEHOLDER_/i, '') : '';
+  const enumTag = enumShort || (r.modelEnum != null ? `#${r.modelEnum}` : '');
+  const enumFull = r.modelEnumName ? `${r.modelEnumName}${r.modelEnum != null ? ` (#${r.modelEnum})` : ''}` : (r.modelEnum != null ? `#${r.modelEnum}` : '');
+  const isVariant = Boolean(backendId && (VARIANT_ID_RE.test(backendId) || (r.responseModelFull && r.responseModel && r.responseModelFull !== r.responseModel)));
+  const showChip = Boolean(backendId && backendId.toLowerCase() !== (r.model || '').trim().toLowerCase());
+  return { backendId, requestedId, enumTag, enumFull, isVariant, showChip };
+}
+
+function percentile(sorted: readonly number[], p: number): number | null {
+  if (!sorted.length) return null;
+  const pos = (sorted.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return Math.round(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
+}
+
+export interface UsageTelemetryTotals {
+  count: number; tokens: number; cacheRead: number; freshIn: number; output: number; thinking: number; reply: number;
+  cachePct: number | null; thinkingPct: number | null; avgTps: number | null; peakTps: number | null;
+  p50TtftMs: number | null; p90TtftMs: number | null; cost: number; missing: number;
+}
+
+export function computeUsageTelemetry(rows: readonly RequestLogItem[]): UsageTelemetryTotals {
+  let tokens = 0, cacheRead = 0, freshIn = 0, output = 0, thinking = 0, reply = 0, cost = 0, missing = 0;
+  let tpsSum = 0, tpsCount = 0, peakTps: number | null = null;
+  const ttfts: number[] = [];
+  for (const r of rows) {
+    tokens += requestTokens(r); cacheRead += r.cacheReadTokens; freshIn += r.inputTokens; output += r.outputTokens;
+    const th = r.thinkingTokens && r.thinkingTokens > 0 ? r.thinkingTokens : 0;
+    thinking += th;
+    reply += r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - th);
+    const price = requestCost(r);
+    if (price === null) missing++; else cost += price;
+    const spd = measurement(r.tps);
+    if (spd !== null) { tpsSum += spd; tpsCount++; if (peakTps === null || spd > peakTps) peakTps = spd; }
+    const ttft = measurement(r.ttftMs);
+    if (ttft !== null) ttfts.push(ttft);
+  }
+  ttfts.sort((a, b) => a - b);
+  const totalIn = freshIn + cacheRead;
+  return {
+    count: rows.length, tokens, cacheRead, freshIn, output, thinking, reply,
+    cachePct: totalIn > 0 ? (cacheRead / totalIn) * 100 : null,
+    thinkingPct: output > 0 && thinking > 0 ? (thinking / output) * 100 : null,
+    avgTps: tpsCount > 0 ? tpsSum / tpsCount : null, peakTps,
+    p50TtftMs: percentile(ttfts, 0.5), p90TtftMs: percentile(ttfts, 0.9), cost, missing,
+  };
+}
+
+export interface ExactModelRow {
+  key: string; backendId: string; displayName: string; requestedId: string; enumTag: string; enumFull: string; isVariant: boolean; hasExactMeta: boolean;
+  requests: number; totalTokens: number; sharePct: number;
+  avgTps: number | null; p50TtftMs: number | null; cachePct: number | null; thinkingPct: number | null;
+}
+
+export interface RoutingSwapNotice { displayName: string; backends: string[]; enums: string[]; }
+
+export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries: ExactModelRow[]; swaps: RoutingSwapNotice[] } {
+  const byKey = new Map<string, {
+    backendId: string; displayCounts: Map<string, number>; requested: Set<string>;
+    enumTag: string; enumFull: string; isVariant: boolean; hasExactMeta: boolean;
+    requests: number; totalTokens: number; cache: number; totalIn: number; out: number; think: number;
+    tpsSum: number; tpsCount: number; ttfts: number[];
+  }>();
+  const byDisplay = new Map<string, { backends: Set<string>; enums: Set<string> }>();
+  let grandTotal = 0;
+
+  for (const r of rows) {
+    const id = resolveExactModelId(r), label = id.backendId || r.model || 'unknown', key = `${label}@${r.modelEnum ?? ''}`;
+    const exactMeta = Boolean(r.responseModel || r.responseModelFull || r.requestedModel || r.modelEnum != null || r.modelEnumName);
+    let cur = byKey.get(key);
+    if (!cur) {
+      cur = {
+        backendId: label, displayCounts: new Map(), requested: new Set(), enumTag: id.enumTag, enumFull: id.enumFull, isVariant: id.isVariant, hasExactMeta: exactMeta,
+        requests: 0, totalTokens: 0, cache: 0, totalIn: 0, out: 0, think: 0, tpsSum: 0, tpsCount: 0, ttfts: [],
+      };
+      byKey.set(key, cur);
+    }
+    const tok = requestTokens(r);
+    grandTotal += tok; cur.requests += 1; cur.totalTokens += tok; cur.cache += r.cacheReadTokens;
+    cur.totalIn += r.inputTokens + r.cacheReadTokens; cur.out += r.outputTokens;
+    if (r.thinkingTokens && r.thinkingTokens > 0) cur.think += r.thinkingTokens;
+    if (id.requestedId) cur.requested.add(id.requestedId);
+    if (id.isVariant) cur.isVariant = true;
+    if (exactMeta) cur.hasExactMeta = true;
+    cur.displayCounts.set(r.model, (cur.displayCounts.get(r.model) ?? 0) + 1);
+    const spd = measurement(r.tps); if (spd !== null) { cur.tpsSum += spd; cur.tpsCount += 1; }
+    const ttft = measurement(r.ttftMs); if (ttft !== null) cur.ttfts.push(ttft);
+    if (r.model && (id.backendId || r.modelEnum != null)) {
+      let disp = byDisplay.get(r.model);
+      if (!disp) { disp = { backends: new Set(), enums: new Set() }; byDisplay.set(r.model, disp); }
+      if (id.backendId) disp.backends.add(id.backendId);
+      if (id.enumTag) disp.enums.add(id.enumTag);
+    }
+  }
+
+  const entries: ExactModelRow[] = [...byKey.entries()].map(([key, g]) => {
+    g.ttfts.sort((a, b) => a - b);
+    const displayName = [...g.displayCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? g.backendId;
+    const requestedId = [...g.requested].find((x) => x !== g.backendId) ?? '';
+    return {
+      key, backendId: g.backendId, displayName, requestedId, enumTag: g.enumTag, enumFull: g.enumFull, isVariant: g.isVariant, hasExactMeta: g.hasExactMeta,
+      requests: g.requests, totalTokens: g.totalTokens, sharePct: grandTotal > 0 ? (g.totalTokens / grandTotal) * 100 : 0,
+      avgTps: g.tpsCount > 0 ? g.tpsSum / g.tpsCount : null, p50TtftMs: percentile(g.ttfts, 0.5),
+      cachePct: g.totalIn > 0 ? (g.cache / g.totalIn) * 100 : null, thinkingPct: g.out > 0 && g.think > 0 ? (g.think / g.out) * 100 : null,
+    };
+  }).sort((a, b) => b.requests - a.requests || b.totalTokens - a.totalTokens);
+
+  const swaps: RoutingSwapNotice[] = [];
+  for (const [displayName, info] of byDisplay) {
+    if (info.backends.size >= 2 || info.enums.size >= 2) swaps.push({ displayName, backends: [...info.backends], enums: [...info.enums] });
+  }
+  return { entries, swaps };
+}
+
+function copyLocale(snapshot: StudioSnapshot) {
+  const loc = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang);
+  const zh = loc === 'zh-CN' || loc === 'zh-TW';
+  const tw = loc === 'zh-TW';
+  return (en: string, cn: string) => (zh ? (tw ? toZhTw(cn) : cn) : en);
+}
+
+function copyText(text: string, onStatus?: (msg: string) => void, label?: string) {
+  try {
+    void navigator.clipboard?.writeText(text);
+    onStatus?.(label || `Copied ${text}`);
+  } catch { /* clipboard unavailable */ }
+}
+
+export function UsageKpiDeck({ totals, snapshot, t }: { totals: UsageTelemetryTotals; snapshot: StudioSnapshot; t: TranslatorFn }) {
+  const tr = copyLocale(snapshot);
+  return (
+    <div class="oasis-kpi-grid" data-deck="true" data-bays="5">
+      <div class="oasis-kpi-bay" data-tone="tokens">
+        <span class="oasis-kv-label">{t('oasis.dashboard.totalTokens', 'Total Tokens')}</span>
+        <span class="oasis-kv-val">{formatCompactTokens(totals.tokens)}</span>
+        <span class="oasis-kpi-sub">
+          {totals.count} {t('oasis.dashboard.reqsUnit', 'reqs')}
+          {totals.thinkingPct !== null ? ` · ${totals.thinkingPct.toFixed(0)}% ${tr('think', '思考')}` : ''}
+        </span>
+      </div>
+      <div class="oasis-kpi-bay" data-tone="cache" data-health={totals.cachePct !== null && totals.cachePct < 25 ? 'low' : 'ok'}>
+        <span class="oasis-kv-label">{t('oasis.telemetry.cacheHit', 'Cache Hit')}</span>
+        <span class="oasis-kv-val">{totals.cachePct === null ? '—' : `${totals.cachePct.toFixed(1)}%`}</span>
+        <span class="oasis-kpi-sub">
+          {totals.cacheRead > 0 ? `${formatCompactTokens(totals.cacheRead)} ${tr('cached', '命中')}` : t('oasis.dashboard.prefixReuse', 'Prefix reuse')}
+        </span>
+      </div>
+      <div class="oasis-kpi-bay" data-tone="speed">
+        <span class="oasis-kv-label">{t('oasis.telemetry.speed', 'Decode TPS')}</span>
+        <span class="oasis-kv-val">{totals.avgTps?.toFixed(1) ?? '—'}</span>
+        <span class="oasis-kpi-sub">
+          {totals.peakTps !== null ? `${tr('Peak', '峰值')} ${totals.peakTps.toFixed(0)} ${t('oasis.time.speedUnit')}` : t('oasis.dashboard.tokensPerSec', 'tokens / sec')}
+        </span>
+      </div>
+      <div class="oasis-kpi-bay" data-tone="ttft" data-health={totals.p50TtftMs !== null && totals.p50TtftMs > 4000 ? 'low' : 'ok'}>
+        <span class="oasis-kv-label">{tr('TTFT P50', '首字延迟 P50')}</span>
+        <span class="oasis-kv-val">{formatLatencyMs(totals.p50TtftMs)}</span>
+        <span class="oasis-kpi-sub">P90 {formatLatencyMs(totals.p90TtftMs)}</span>
+      </div>
+      <div class="oasis-kpi-bay" data-tone="cost">
+        <span class="oasis-kv-label">{t('oasis.telemetry.cost', 'Est. Cost')}</span>
+        <span class="oasis-kv-val">{formatUsageCost(formatCurrency(totals.cost, snapshot.currency, snapshot.fxRates), totals.count, totals.missing)}</span>
+        <span class="oasis-kpi-sub">{totals.missing ? t('oasis.studio.unpriced', undefined, { n: totals.missing }) : t('oasis.dashboard.apiRef')}</span>
+      </div>
+    </div>
+  );
+}
+
+export function ModelIdentityMatrix({ rows, snapshot, activeQuery, onSelectBackend, onStatus, t }: {
+  rows: readonly RequestLogItem[]; snapshot: StudioSnapshot; activeQuery: string;
+  onSelectBackend: (id: string) => void; onStatus?: (msg: string) => void; t: TranslatorFn;
+}) {
+  const tr = copyLocale(snapshot);
+  const { entries, swaps } = useMemo(() => summarizeExactModels(rows), [rows]);
+  if (!entries.length || !entries.some((e) => e.hasExactMeta)) return null;
+  const activeLower = activeQuery.trim().toLowerCase();
+  return (
+    <section class="oasis-card oasis-model-matrix">
+      <div class="oasis-card-head">
+        <div class="oasis-row" style={{ gap: '8px' }}>
+          <h3>{tr('Exact Backend Models', '精确后端模型 ID')}</h3>
+          <span class="oasis-pill">{entries.length} {tr('IDs', '个模型')}</span>
+        </div>
+        <span class="oasis-muted">{tr('Click row to filter · Click ID to copy', '点击行筛选 · 点击 ID 复制')}</span>
+      </div>
+      {swaps.length > 0 && (
+        <div class="oasis-routing-alert" role="status">
+          <strong>{tr('Backend routing shift detected', '检测到后端灰度 / 模型路由切换')}</strong>
+          {swaps.map((s) => (
+            <span key={s.displayName} class="oasis-mono">
+              {s.displayName} → {s.backends.join(' / ')}{s.enums.length > 1 ? ` (${s.enums.join(', ')})` : ''}
+            </span>
+          ))}
+        </div>
+      )}
+      <div class="oasis-matrix-list">
+        {entries.slice(0, 8).map((entry, idx) => {
+          const selected = activeLower !== '' && activeLower === entry.backendId.toLowerCase();
+          const barColor = entry.isVariant ? 'var(--oasis-warn)' : ['var(--oasis-accent)', 'var(--oasis-week)', 'var(--oasis-ok)'][Math.min(idx, 2)];
+          return (
+            <div key={entry.key} class="oasis-matrix-item" data-active={String(selected)} data-variant={String(entry.isVariant)}>
+              <button type="button" class="oasis-matrix-row" aria-pressed={selected}
+                onClick={() => onSelectBackend(selected ? '' : entry.backendId)}>
+                <span class="oasis-matrix-id-col">
+                  <span class="oasis-matrix-id-line">
+                    <span class={`oasis-exact-chip${entry.isVariant ? ' is-variant' : ''}`}>↳ {entry.backendId}</span>
+                    {entry.enumTag && <span class="oasis-enum-tag" title={entry.enumFull}>{entry.enumTag}</span>}
+                    {entry.isVariant && <span class="oasis-pill warn">{tr('Variant', '灰度变体')}</span>}
+                  </span>
+                  <small class="oasis-truncate" title={`${entry.displayName}${entry.requestedId ? ` · req: ${entry.requestedId}` : ''}`}>
+                    {entry.displayName}{entry.requestedId ? ` · req: ${entry.requestedId}` : ''}
+                  </small>
+                </span>
+                <span class="oasis-bar"><span style={{ width: `${Math.max(2, entry.sharePct)}%`, background: barColor }} /></span>
+                <span class="oasis-mono oasis-matrix-stat">{entry.requests}<small>{t('oasis.dashboard.reqsUnit', 'reqs')}</small></span>
+                <span class="oasis-mono oasis-matrix-stat">{entry.avgTps?.toFixed(0) ?? '—'}<small>{t('oasis.time.speedUnit')}</small></span>
+                <span class="oasis-mono oasis-matrix-stat">{formatLatencyMs(entry.p50TtftMs)}<small>P50</small></span>
+                <span class="oasis-mono oasis-matrix-stat">{entry.cachePct === null ? '—' : `${entry.cachePct.toFixed(0)}%`}<small>{tr('Cache', '缓存')}</small></span>
+              </button>
+              <button type="button" class="oasis-btn ghost sm oasis-matrix-copy"
+                aria-label={`${tr('Copy', '复制')} ${entry.backendId}`}
+                title={`${tr('Copy', '复制')} ${entry.backendId}`}
+                onClick={() => copyText(entry.backendId, onStatus, `${tr('Copied', '已复制')}: ${entry.backendId}`)}>
+                {tr('Copy', '复制')}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function RequestDetailTelemetry({ r, snapshot, sortBy, latency, speed, anomalyNodes, onStatus, t }: {
+  r: RequestLogItem; snapshot: StudioSnapshot; sortBy: string; latency: string; speed: string;
+  anomalyNodes: ComponentChildren; onStatus?: (msg: string) => void; t: TranslatorFn;
+}) {
+  const tr = copyLocale(snapshot);
+  const id = resolveExactModelId(r);
+  const totalTok = Math.max(1, requestTokens(r));
+  const thinkTok = r.thinkingTokens && r.thinkingTokens > 0 ? r.thinkingTokens : 0;
+  const replyTok = r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - thinkTok);
+  const pCache = (r.cacheReadTokens / totalTok) * 100;
+  const pFresh = (r.inputTokens / totalTok) * 100;
+  const pThink = (thinkTok / totalTok) * 100;
+  const pReply = (replyTok / totalTok) * 100;
+  const ttft = measurement(r.ttftMs) ?? 0;
+  const stream = measurement(r.streamingMs ?? 0) ?? 0;
+  const totalDur = measurement(r.durationMs ?? 0) ?? (ttft + stream);
+  const showWaterfall = totalDur > 0 && (ttft > 0 || stream > 0);
+  const ttftPct = showWaterfall ? Math.min(100, (ttft / totalDur) * 100) : 0;
+  const streamPct = showWaterfall ? Math.max(0, Math.min(100 - ttftPct, (stream / totalDur) * 100)) : 0;
+
+  return (
+    <div class="oasis-item-detail oasis-col">
+      <div class="oasis-id-strip">
+        {id.backendId && (
+          <button type="button" class={`oasis-exact-chip${id.isVariant ? ' is-variant' : ''}`}
+            title={tr('Click to copy backend model ID', '点击复制后端模型 ID')}
+            onClick={() => copyText(id.backendId, onStatus, `${tr('Copied', '已复制')}: ${id.backendId}`)}>
+            {tr('Backend', '后端')}: {id.backendId}
+          </button>
+        )}
+        {id.requestedId && id.requestedId !== id.backendId && (
+          <span class="oasis-meta-chip">{tr('Requested', '请求')}: {id.requestedId}</span>
+        )}
+        {id.enumFull && <span class="oasis-meta-chip">{tr('Enum', '枚举')}: {id.enumFull}</span>}
+        {r.serviceTier && <span class="oasis-meta-chip">{tr('Tier', '档位')}: {r.serviceTier}</span>}
+        {r.role && <span class="oasis-meta-chip">{r.role}</span>}
+        {r.projectName && <span class="oasis-meta-chip">{r.projectName}</span>}
+        {r.retries ? <span class="oasis-pill warn">{r.retries} {tr('retries', '次重试')}</span> : null}
+      </div>
+
+      <div class="oasis-meter-block">
+        <div class="oasis-seg-bar" aria-hidden="true">
+          {pCache > 0 && <span class="is-cache" style={{ width: `${pCache}%` }} />}
+          {pFresh > 0 && <span class="is-in" style={{ width: `${pFresh}%` }} />}
+          {pThink > 0 && <span class="is-think" style={{ width: `${pThink}%` }} />}
+          {pReply > 0 && <span class="is-reply" style={{ width: `${pReply}%` }} />}
+        </div>
+        <div class="oasis-between oasis-mono oasis-meter-legend">
+          <span>
+            <i class="is-in" />{t('oasis.dashboard.tokenIn')} {r.inputTokens.toLocaleString()}
+            {' · '}<i class="is-cache" />{t('oasis.dashboard.tokenCache')} {r.cacheReadTokens.toLocaleString()}
+            {' · '}<i class="is-reply" />{t('oasis.dashboard.tokenOut')} {r.outputTokens.toLocaleString()}
+            {thinkTok > 0 && <>{' · '}<i class="is-think" />{tr('think', '思考')} {thinkTok.toLocaleString()}</>}
+          </span>
+          <span>{sortBy === 'ttft' ? speed : `${t('oasis.dashboard.ttftPrefix')} ${latency}`}</span>
+        </div>
+      </div>
+
+      {showWaterfall && (
+        <div class="oasis-meter-block">
+          <div class="oasis-seg-bar is-waterfall" aria-hidden="true">
+            {ttftPct > 0 && <span class="is-ttft" style={{ width: `${ttftPct}%` }} />}
+            {streamPct > 0 && <span class="is-stream" style={{ width: `${streamPct}%` }} />}
+          </div>
+          <div class="oasis-between oasis-mono oasis-muted">
+            <span>
+              TTFT {formatLatencyMs(ttft || null)}
+              {stream > 0 ? ` · ${tr('Stream', '输出')} ${formatLatencyMs(stream)}` : ''}
+              {` · ${tr('Total', '总耗时')} ${formatLatencyMs(totalDur)}`}
+            </span>
+            {r.wholeTps && r.wholeTps > 0 ? <span>{tr('Whole', '全程')} {r.wholeTps.toFixed(1)} {t('oasis.time.speedUnit')}</span> : null}
+          </div>
+        </div>
+      )}
+
+      <div class="oasis-between oasis-mono oasis-muted">
+        <span>{t('oasis.dashboard.idPrefix')} · {r.id}</span>
+        <span>{new Date(r.ts).toLocaleString()}</span>
+      </div>
+      {anomalyNodes}
+    </div>
+  );
+}

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.35.0 (2026-12-30)
+
+## English
+
+### Exact Backend Model IDs, High-Craft Usage Telemetry & Full-Stack Engineering Hardening
+- **Exact Backend Model ID Pipeline & Canary Routing-Shift Detection (`protobuf.ts`, `request-events.ts`, `oasis-db-*.ts`, `snapshot-sections.ts`, `UsageInsightsDeck.tsx`, `DashboardTab.tsx`):**
+  - Decodes `gen[3][28]` (`requestedModel`, e.g. `gemini-4-neon-xhigh`), `chat[19]` (`responseModel`, e.g. `gemini-4-neon` or A/B canary arms like `gemini-4-neon-control`), `chat[22]` (`responseModelFull`), `chat[20]['model_enum']` (`MODEL_PLACEHOLDER_M535`), and enum `1562` (`Gemini Helium (XHigh)`) with zero SQLite schema migrations.
+  - Displays crisp inline monospace backend IDs (`↳ gemini-4-neon`, highlighted when a canary/experiment variant such as `gemini-4-neon-control` or versioned checkpoint is returned) on every Request Explorer row, plus a dedicated **Exact Backend Models** matrix with 1-click filter, accessible sibling Copy action, and automatic **Backend Routing Shift** alert whenever one display model routes across multiple backend IDs or enums.
+  - Upgrades the Usage page into a **5-Bay Architectural Telemetry Deck** (Total Tokens + Thinking %, Cache Hit + cached volume, Decode TPS + Peak TPS, **TTFT P50 / P90 percentiles**, Est. Cost), **3-Curve Interactive Sparklines** (Cache Hit %, Decode TPS, TTFT Latency in seconds), and **Expanded Request Telemetry Drawers** featuring a 4-segment Token Composition bar (Cache / Fresh Input / Thinking / Reply) and TTFT vs Streaming Latency Waterfall, with full exact-ID fields exported to CSV & JSON.
+- **Lightweight 30-Day Telemetry Retention (`oasis-db.ts`, `aggregator.ts`, `sidecar-server.ts`, `daemon-loops.ts`):**
+  - Slims `~/.gemini/oasis/oasis.db` automatically by pruning `request_events`, `hook_events`, and `quota_samples` older than 30 days (with a 15-second boot prune + 10-minute maintenance cycle), tightening default `hook_events` retention from `10,000` to `2,000`, bounding oversized `raw_json` hook blobs to `4 KB`, and skipping conversation DBs older than 31 days during incremental scans.
+- **Security & Reliability Hardening (`proxy-redirect.ts`, `rule-webhook.ts`, `vault-platform.ts`, `account-repository.ts`, `webdav-sync.ts`, `sidecar-http.ts`, `sidecar-sdk-routes.ts`, `update-checker.ts`, `update-installer.ts`, `cdp-reload.ts`, `hook-transport.c`):**
+  - Hardened redirect & webhook SSRF protection across direct and proxied fetches (trailing-dot normalization, NAT64/6to4/Teredo/discard IPv6 blocks, exact domain-boundary matching, RFC 6066 IP-literal SNI guard, `AbortSignal.timeout`).
+  - Upgraded Windows CredMan vault operations to `-EncodedCommand` + stdin payload + atomic `$file.tmp.$PID` swap (WSL-safe, zero process-env secret exposure), guarded macOS `security -i` against backslashes, eliminated TOCTOU on deferred account switches, required HTTPS for non-loopback WebDAV endpoints, enforced Sidecar `Host` allowlist unconditionally, validated `projectId` CLI tokens, added manual hop-by-hop redirect + streaming byte-cap validation to the self-updater, isolated `cdp-reload` failures with `scriptId` cleanup, and upgraded Windows C11 hook transport to wide-char APIs + named-pipe impersonation protection (`SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`).
+- **Bundler Purity, UI Polish, Native macOS `zh-TW` & CLI Completeness:**
+  - Split host-only CSS from syntax catalogs in `scripts/browser-catalogs.mjs` (`/* @__PURE__ */` tree-shaking + LZ77 catalog packing + `assertExportParity`/`assertNoDelim` guards), freeing studio bundle headroom.
+  - Fixed Light+Flat inline code specificity, `userBubbleTint: false`, `oasis1:` share-code roundtrip (`circadianWarmth`/`userBubbleTint`/`compactLayout`), borderless Joi roster cutout, WCAG switch/slider/modal attributes, 13-locale Quick Controls chips & AI persona labels, Chinese + scoped/colon MCP cursive activity rows with rAF-coalesced `MutationObserver`, native macOS Traditional Chinese (`OasisDesktopPetZhTw.swift`) + 4 bespoke AI persona signature trick VFX, and CLI `piano ambient`, `theme fonts|prose|grain|headings`, `version`, and shell completions.
+  - Updated `README.md`, `README.zh-CN.md`, `SECURITY.md`, `CONTRIBUTING.md`, `SKILL.md`, `AGENTS.md`, `bump-version.mjs`, and GitHub Actions CI/Release workflows (`actions/*@v7`/`@v8`, least-privilege permissions, strict `bump-version --check` & package-release smoke).
+
+## 简体中文
+
+### 精确后端模型 ID 透视、旗舰级 Usage 遥测升级与全栈安全/工程加固
+- **精确后端模型 ID 全链路与灰度路由切换告警（`protobuf.ts`、`request-events.ts`、`oasis-db-*.ts`、`snapshot-sections.ts`、`UsageInsightsDeck.tsx`、`DashboardTab.tsx`）：**
+  - 零数据库迁移解码 `gen[3][28]`（请求模型 slug，如 `gemini-4-neon-xhigh`）、`chat[19]`（服务端返回模型，如 `gemini-4-neon` 或灰度变体 `gemini-4-neon-control`）、`chat[22]`（完整版本模型 ID）、`chat[20]['model_enum']`（`MODEL_PLACEHOLDER_M535`）及枚举 `1562`（`Gemini Helium (XHigh)`）。
+  - 在请求浏览器每一行直接展示等宽后端精确模型 ID（如 `↳ gemini-4-neon`；命中 `gemini-4-neon-control` 等灰度/实验变体时自动高亮提示），并新增 **精确后端模型 ID 矩阵卡**（支持一键点击筛选、无障碍复制按钮，以及当同一显示名被路由到多个后端 ID/枚举时的 **后端灰度/路由切换自动告警**）。
+  - 全面升级 Usage 页面为 **5 槽建筑级 KPI 指标带**（总 Token + 思考占比、缓存命中 + 命中量、解码速度 + 峰值 TPS、**TTFT 首字延迟 P50 / P90 分位数**、估算费用）、**三曲线同步联动趋势图**（缓存命中率、解码速率、TTFT 秒级延迟）与 **可展开请求遥测抽屉**（4 段式 Token 组成条：缓存/新增输入/思考/回复 + TTFT/流式输出耗时瀑布条），同步将精确模型与耗时字段纳入 CSV / JSON 导出。
+- **轻量 30 天自动滚动保留与 `oasis.db` 瘦身（`oasis-db.ts`、`aggregator.ts`、`sidecar-server.ts`、`daemon-loops.ts`）：**
+  - 自动仅保留最近 **30 天** 的 `request_events`、`hook_events` 与 `quota_samples`（启动后 15 秒执行首轮清理 + 每 10 分钟定期维护），将默认 `hook_events` 上限由 `10,000` 收紧至 `2,000`、限制单条 `raw_json` 不超过 `4 KB`，并在增量扫描时跳过 31 天未活跃的旧会话库，大幅降低磁盘与内存占用。
+- **全栈安全与可靠性加固（代理 / Webhook / 凭据库 / WebDAV / Sidecar / 热更新 / C11 Hook）：**
+  - 封堵直连与代理重定向、Webhook 尾部点号、NAT64/6to4/Teredo IPv6 SSRF 与精确域名边界漏洞，补齐 RFC 6066 IP 字面量 SNI 守卫与超时中止信号。
+  - Windows 凭据库升级为 `-EncodedCommand` + 标准输入管道 + `$file.tmp.$PID` 原子替换（兼容 WSL 且零环境变量泄密）；加固 macOS `security -i` 反斜杠转义与延迟切号 TOCTOU 校验；强制非回环 WebDAV 使用 HTTPS；无条件校验 Sidecar `Host` 白名单与 `projectId` 令牌；自更新器增加逐跳转发域名校验与流式字节上限；隔离 `cdp-reload` 异常并清理 `scriptId`；Windows 原生 C11 Hook 升级宽字符 API 与命名管道防冒充标志。
+- **打包纯度、审美打磨、原生 macOS 繁中适配与 CLI 完整度：**
+  - 在 `scripts/browser-catalogs.mjs` 拆离纯宿主 CSS 与语法色板以实现 `studio-ui.js` 死代码自动剔除，并补齐导出一致性与分隔符静态守卫。
+  - 修复浅色扁平模式下行内代码优先级、`userBubbleTint: false`、`oasis1:` 分享码参数同步、Joi 无框剪影、WCAG 开关/滑块/弹层无障碍属性、13 语种快捷芯片与 AI 伴侣名、中文及带命名空间 MCP 活动行连体艺术字（带 rAF 合帧 `MutationObserver`）、原生 macOS 繁体中文支持（`OasisDesktopPetZhTw.swift`）与 4 位 AI 伴侣专属特效，补全 CLI `piano ambient`、`theme fonts|prose|grain|headings`、`version` 与补全脚本。
+  - 全面更新 `README.md`、`README.zh-CN.md`、新增 `SECURITY.md` 与 `CONTRIBUTING.md`，同步 `SKILL.md`、`AGENTS.md`、`bump-version.mjs` 与 GitHub Actions 工作流（`actions/*@v7`/`@v8`、最小权限与发版门禁校验）。
+
 ## 2.34.3 (2026-12-30)
 
 ## English

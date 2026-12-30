@@ -65,7 +65,7 @@ function isPrivateIpv4Host(ip: string): boolean {
 }
 
 export function isLocalOrPrivateHost(rawHost: string): boolean {
-  const host = rawHost.trim().replace(/^\[|\]$/g, '').split('%')[0]!.toLowerCase();
+  const host = rawHost.trim().replace(/^\[|\]$/g, '').split('%')[0]!.replace(/\.+$/, '').toLowerCase();
   if (!host) return true;
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
   if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
@@ -73,14 +73,14 @@ export function isLocalOrPrivateHost(rawHost: string): boolean {
   if (fam === 4) return isPrivateIpv4Host(host);
   if (fam === 6) {
     if (host === '::' || host === '::1') return true;
-    const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host);
+    const v4 = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(host);
     if (v4) return isPrivateIpv4Host(v4[1]!);
     const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
     if (hex) {
       const hi = Number.parseInt(hex[1]!, 16), lo = Number.parseInt(hex[2]!, 16);
       return isPrivateIpv4Host(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
     }
-    return /^(?:fc|fd|fe[89ab]|ff)/i.test(host);
+    return /^(?:fc|fd|fe[89ab]|ff|64:ff9b(?::1)?:|2002:|2001:(?:0{0,4}:|db8:)|100::)/i.test(host);
   }
   return false;
 }
@@ -273,7 +273,7 @@ export async function runProxyFetchWithRedirects(params: {
   try {
     for (let hop = 0; ; hop += 1) {
       if (!activeProxy || shouldBypassProxy(currentUrl.hostname, bypass)) {
-        const forceManual = Boolean(activeProxy) && redirectMode !== 'manual';
+        const forceManual = redirectMode !== 'manual';
         const directRes = await fetch(currentUrl.href, {
           method, headers, signal: scoped.signal,
           redirect: forceManual || hop > 0 ? 'manual' : redirectMode,

@@ -189,6 +189,7 @@ final class PetLifeState {
         case "rocky":  w = 1.80
         case "joi":    w = 1.28
         case "tars":   w = 1.55
+        case "claude", "gemini", "chatgpt", "grok": w = 1.40
         default:       w = 2.00
         }
 
@@ -377,10 +378,11 @@ extension OasisDesktopPetPanel {
     }
 
     func speakQuip(_ text: String, durationSec: Double, now: CFAbsoluteTime) {
-        activeQuip = text
+        let localized = state.isTraditionalChinese ? PetZhTw.convert(text) : text
+        activeQuip = localized
         activeBubbleConversationId = nil
         bubbleUntil = max(bubbleUntil, now + durationSec)
-        speechEngine.begin(text: text, character: state.character, bubbleDurationSec: durationSec, now: now)
+        speechEngine.begin(text: localized, character: state.character, bubbleDurationSec: durationSec, now: now)
     }
 
     func wantCalmBreathNow(_ now: CFAbsoluteTime) -> Bool {

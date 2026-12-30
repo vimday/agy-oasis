@@ -35,16 +35,18 @@ describe('v2.31.0 Security Hardening, Native Antigravity Theme Plugins, Refined 
     assert.ok(webhookSrc.includes('servername: url.hostname'), 'webhook preserves TLS SNI hostname for certificate verification');
     assert.ok(webhookSrc.includes('rejectUnauthorized: true'), 'webhook enforces strict TLS cert verification');
 
-    // 1b. Windows Credential Manager PowerShell script is static zero-interpolation (immune to Unicode smart-quote \u2019 injection)
+    // 1b. Windows Credential Manager PowerShell script is static zero-interpolation & stdin-piped (WSL-safe, zero env secret exposure, atomic swap)
     const readScript = power.buildWindowsCredmanScript('read');
     const writeScript = power.buildWindowsCredmanScript('write');
     const deleteScript = power.buildWindowsCredmanScript('delete');
-    assert.ok(readScript.includes('$env:OASIS_VAULT_TARGET'), 'read script reads target from env');
-    assert.ok(writeScript.includes('$env:OASIS_VAULT_SECRET_B64'), 'write script reads secret from env');
-    assert.ok(deleteScript.includes('$env:OASIS_VAULT_TARGET'), 'delete script reads target from env');
+    assert.ok(readScript.includes('[Console]::In.ReadLine()'), 'read script reads target from stdin');
+    assert.ok(writeScript.includes('$secretB64 = [Console]::In.ReadLine()'), 'write script reads secret from stdin');
+    assert.ok(writeScript.includes('Move-Item -Force'), 'write script commits DPAPI blob atomically');
+    assert.ok(deleteScript.includes('[Console]::In.ReadLine()'), 'delete script reads target from stdin');
     assert.ok(!writeScript.includes('FromBase64String(\''), 'no inline base64 string interpolation in PowerShell script');
+    assert.ok(!writeScript.includes('$env:OASIS_VAULT_SECRET_B64'), 'no process-env secret exposure');
     const vaultSrc = fs.readFileSync(path.join(ROOT, 'packages/power-services/src/accounts/credential-vault.ts'), 'utf8');
-    assert.ok(vaultSrc.includes('OASIS_VAULT_TARGET') && vaultSrc.includes('OASIS_VAULT_SECRET_B64'), 'vault passes target & secret via process env');
+    assert.ok(vaultSrc.includes("'-EncodedCommand'") && !vaultSrc.includes('OASIS_VAULT_SECRET_B64'), 'vault passes static EncodedCommand + stdin pipe');
 
     // 1c. Proxy redirect blocks public -> loopback/private SSRF AND https -> http protocol downgrade
     const pubBase = {

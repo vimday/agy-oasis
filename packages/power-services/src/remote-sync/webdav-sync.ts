@@ -178,6 +178,11 @@ export class WebdavSyncService {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw createCodedError('WEBDAV_INVALID_URL', 'WebDAV base URL must use http or https');
     }
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+    const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    if (parsed.protocol === 'http:' && !isLoopback) {
+      throw createCodedError('WEBDAV_INSECURE_URL', 'WebDAV base URL must use https:// for non-loopback hosts');
+    }
     const base = cfg.baseUrl.replace(/\/+$/, '');
     const rawDir = (cfg.remoteDir ?? 'agy-oasis').replace(/^\/+|\/+$/g, '');
     const segments = rawDir ? rawDir.split('/').filter(Boolean) : [];

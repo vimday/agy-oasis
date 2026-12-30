@@ -51,6 +51,7 @@ export interface TelemetryAggregatorOptions extends DiscoverSourcesOptions {
   db?: OasisDb | null;
   maxScanStageBytes?: number;
   maxConversationsPerSource?: number;
+  retentionDays?: number;
   env?: OasisPathEnv & NodeJS.ProcessEnv;
 }
 
@@ -137,6 +138,7 @@ export class TelemetryAggregator {
       remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,
     };
     const maxPerSource = this.options.maxConversationsPerSource ?? 500;
+    const cutoffMs = this.options.retentionDays && this.options.retentionDays > 0 ? nowMs - (this.options.retentionDays + 1) * 86_400_000 : 0;
 
     let databasesInspected = 0;
     let databasesReparsed = 0;
@@ -161,6 +163,7 @@ export class TelemetryAggregator {
 
       dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
       for (const item of dbFiles.slice(0, maxPerSource)) {
+        if (cutoffMs > 0 && item.mtimeMs < cutoffMs) continue;
         databasesInspected++;
         const walStamp = walFileStamp(`${item.dbPath}-wal`);
         const mainStamp = walStamp === null ? '' : fileStamp(item.dbPath);
@@ -205,11 +208,12 @@ export class TelemetryAggregator {
           fallbackTimestampMs: Math.floor(item.mtimeMs),
         });
 
-        if (this.db && events.length > 0) {
-          eventsPersisted += this.db.upsertRequestEvents(events);
-        } else {
-          this.memoryEvents.set(wmKey, events);
-          eventsPersisted += events.length;
+        const persisted = cutoffMs > 0 ? events.filter((ev) => ev.timestampMs >= cutoffMs) : events;
+        if (this.db && persisted.length > 0) {
+          eventsPersisted += this.db.upsertRequestEvents(persisted);
+        } else if (!this.db) {
+          this.memoryEvents.set(wmKey, persisted);
+          eventsPersisted += persisted.length;
         }
 
         const summary = buildConversationSummary({

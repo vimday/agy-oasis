@@ -77,19 +77,14 @@ export interface QuotaSnapshot {
 }
 
 export interface RequestLogItem {
-  modelId?: string;
-  conversationId?: string;
-  costKnown?: boolean;
-  id: string;
-  ts: number;
-  source: 'app' | 'cli' | 'acp';
-  model: string;
-  inputTokens: number;
-  cacheReadTokens: number;
-  outputTokens: number;
-  tps: number;
-  ttftMs: number;
-  costUsd: number;
+  id: string; ts: number; source: 'app' | 'cli' | 'acp'; model: string;
+  modelId?: string; conversationId?: string; costKnown?: boolean;
+  responseModel?: string; responseModelFull?: string; requestedModel?: string;
+  modelEnum?: number; modelEnumName?: string; serviceTier?: string; role?: string; projectName?: string;
+  inputTokens: number; cacheReadTokens: number; outputTokens: number;
+  thinkingTokens?: number; responseTokens?: number;
+  tps: number; wholeTps?: number; ttftMs: number; streamingMs?: number; durationMs?: number;
+  costUsd: number; retries?: number;
   anomalies: Array<'cache-drop' | 'model-switch' | 'compaction' | '429-retry'>;
 }
 

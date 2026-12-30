@@ -13,7 +13,7 @@ function execAgentApi(
   if (!exe) return Promise.resolve({ ok: false, error: 'ANTIGRAVITY_AGENTAPI_EXE not configured' });
 
   const childEnv: NodeJS.ProcessEnv = { ...env };
-  if (projectId) childEnv.ANTIGRAVITY_PROJECT_ID = projectId;
+  if (projectId && isSafeCliToken(projectId)) childEnv.ANTIGRAVITY_PROJECT_ID = projectId;
 
   return new Promise((resolve) => {
     execFile(
@@ -103,10 +103,14 @@ export async function handleSidecarSdkRoutes(
         ? body.conversationId.trim()
         : ctx.env.ANTIGRAVITY_CONVERSATION_ID || '';
     const title = typeof body.title === 'string' ? body.title : undefined;
-    const projectId = typeof body.projectId === 'string' ? body.projectId : undefined;
+    const projectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : undefined;
 
     if (conversationId && !isSafeCliToken(conversationId)) {
       sendJson(res, 400, { ok: false, error: 'invalid conversationId' });
+      return true;
+    }
+    if (projectId && !isSafeCliToken(projectId)) {
+      sendJson(res, 400, { ok: false, error: 'invalid projectId' });
       return true;
     }
 
@@ -151,10 +155,14 @@ export async function handleSidecarSdkRoutes(
     const body = await readJsonBody(req);
     const message = typeof body.message === 'string' ? body.message : '';
     const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : 'flash';
-    const projectId = typeof body.projectId === 'string' ? body.projectId : undefined;
+    const projectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : undefined;
 
     if (!isSafeCliToken(model)) {
       sendJson(res, 400, { ok: false, error: 'invalid model' });
+      return true;
+    }
+    if (projectId && !isSafeCliToken(projectId)) {
+      sendJson(res, 400, { ok: false, error: 'invalid projectId' });
       return true;
     }
 

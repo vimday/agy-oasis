@@ -88,7 +88,7 @@ const commands: Record<string, Command> = {
     argument: 'action [value]',
     choices: ['status', 'on', 'off', 'character', 'style', 'size', 'anchor', 'import', 'list', 'remove', 'say', 'chat', 'poke', 'stroll', 'chase', 'trick', 'dance', 'spin', 'treat', ...DESKTOP_PET_CHARACTERS],
     flags: ['--style', '--size', '--temperament', '--anchor', '--roam', '--no-roam', '--smart-presence', '--no-smart-presence', '--market', '--no-market', '--price-only', '--no-price-only', '--in-app', '--id', '--name', '--physics', '--blend', '--json'],
-    synopsis: '[--style auto|...] [--size sm|md|lg|xl] [--temperament quiet|calm|playful] [--anchor bottomRight|...] [--roam|--no-roam] [--smart-presence|--no-smart-presence] [--market|--no-market] [--in-app] [--json]',
+    synopsis: '[--style auto|...] [--size sm|md|lg|xl] [--temperament quiet|calm|playful] [--anchor bottomRight|...] [--roam|--no-roam] [--smart-presence|--no-smart-presence] [--market|--no-market] [--price-only|--no-price-only] [--in-app] [--id <slug>] [--name <label>] [--physics gentle|playful|lively|still] [--blend crossfade|snap] [--json]',
     details: [
       'Actions      status, on [char], off, character <id>, style <id>, size <sm|md|lg|xl>, anchor <pos>,',
       '             import <path>, list, remove <id>, say <text>, chat [text], poke, stroll, chase, trick, dance, spin, treat',
@@ -97,18 +97,20 @@ const commands: Record<string, Command> = {
       'Sizes        ' + DESKTOP_PET_SIZES.join(', '),
       'Temperaments quiet, calm, playful',
       'Anchors      bottomRight, bottomLeft, topRight',
+      'Import Flags --id <slug> --name <label> --physics gentle|playful|lively|still --blend crossfade|snap',
       '',
       'Import Confirmo 8x7 PNG/WebP or Codex 8x9/8x11 sprite sheets with "agy-oasis pet import <path>".',
     ].join('\n'),
   },
   theme: {
-    group: 'Customize', description: 'List presets, change host theme/fonts, or sync agy CLI themes', argument: 'option [value]', flags: json,
-    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', 'fonts', ...ThemePresetIdSchema.options],
+    group: 'Customize', description: 'List presets, change host theme/optics/fonts, or sync agy CLI themes', argument: 'option [value]', flags: json,
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', 'fonts', 'prose', 'grain', 'headings', ...ThemePresetIdSchema.options],
     details: [
       'Run theme list to see presets. Selecting one preserves your host setting.',
       'host-on applies the theme to Antigravity. host-off restores native styling.',
-      'font [status|import-ghostty|host-on|host-off|ui-on|ui-off|reset|<preset>] manages Ghostty/Neovim fonts & ligatures.',
-      `cli-sync exports all ${ThemePresetIdSchema.options.length} presets and keeps Oasis Current in sync.`,
+      'prose [minimal|balanced|editorial], grain [on|off], headings [on|off] tune editorial reading optics.',
+      'font|fonts [status|import-ghostty|host-on|host-off|ui-on|ui-off|reset|<12 presets>] manages Ghostty/Neovim fonts & ligatures.',
+      `cli-sync exports all 57 CLI themes (${ThemePresetIdSchema.options.length} presets + dual-polarity variants + Oasis Current).`,
       'In agy, run /theme and choose Oasis Current or a fixed preset.',
       'cli-stop pauses updates and leaves your theme files in place.',
     ].join('\n'),
@@ -151,6 +153,9 @@ const commands: Record<string, Command> = {
   uninstall: {
     group: 'Maintain', description: 'Remove the plugin, keeping your data by default', flags: ['--purge'],
     details: 'Passing --purge also deletes local Oasis data and packs.',
+  },
+  version: {
+    group: 'Maintain', description: 'Print the installed agy-oasis version', flags: [],
   },
   completion: {
     group: 'Maintain', description: 'Output shell completion script (zsh, bash, fish)',

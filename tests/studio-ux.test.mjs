@@ -291,7 +291,7 @@ test('keyboard selection synchronizes both metrics and opens the selected reques
   const root = mount(t, 'stats', {}, { requests });
   t.after(restore);
   const sliders = root.all((el) => el.getAttribute('role') === 'slider');
-  assert.equal(sliders.length, 2);
+  assert.equal(sliders.length, 3);
   await sliders[0].fire('keydown', { key: 'Home' });
   assert.equal(sliders[1].getAttribute('aria-valuenow'), '1');
   assert.match(sliders[1].getAttribute('aria-valuetext'), /—/);
@@ -411,11 +411,11 @@ test('Usage Explorer sorts requests, exports filtered CSV/JSON, and renders spar
   await sort.fire('change');
   assert.match(rowModels()[0], /Alpha-Old-Expensive/);
   const dashedGuides = root.all((el) => el.tagName === 'line' && el.getAttribute('stroke-dasharray') === '2 3');
-  assert.equal(dashedGuides.length, 4);
+  assert.equal(dashedGuides.length, 6);
   const slider = root.all((el) => el.getAttribute('role') === 'slider')[0];
   await slider.fire('focusin');
   const crosshairs = root.all((el) => el.tagName === 'line' && el.getAttribute('stroke') === 'var(--oasis-b2)');
-  assert.equal(crosshairs.length, 2);
+  assert.equal(crosshairs.length, 3);
   const blobs = [];
   const origCreate = URL.createObjectURL;
   const origRevoke = URL.revokeObjectURL;

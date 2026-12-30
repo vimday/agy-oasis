@@ -257,13 +257,14 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const pRest = 'linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent) 16%,color-mix(in srgb,var(--oasis-beam-1) 54%,transparent) 42%,color-mix(in srgb,var(--oasis-beam-2) 54%,transparent) 68%,color-mix(in srgb,var(--oasis-beam-3) 48%,transparent) 86%,transparent calc(100% - 8px))';
   const pFocus = 'linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))';
   const fLineBase = surfaceStyle === 'flat' ? 'border-color:transparent!important' : `border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important`;
+  const lightFlatSheen = surfaceStyle === 'flat' && tokens.mode === 'light' && options.glassMaterial !== 'opaque' ? ',inset 0 1px 0 rgba(255,255,255,.94),0 4px 18px -6px rgba(15,23,42,.08)' : '';
   const focusCss = focusStyle === 'none'
     ? surfaceStyle === 'flat'
       ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important}`
       : `${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important}`
     : focusStyle === 'ring'
       ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important}\n`
-        + (surfaceStyle === 'flat' ? `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--primary) 52%,transparent)!important}` : '')
+        + (surfaceStyle === 'flat' ? `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--primary) 52%,transparent)${lightFlatSheen}!important}` : '')
       : `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card{background-image:${pRest}!important;background-size:100% 1.5px!important;background-position:bottom center!important;background-repeat:no-repeat!important}\n`
         + `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card:focus-within{${fLineBase};background-image:${pFocus}!important;background-size:100% 2px!important;background-position:bottom center!important;background-repeat:no-repeat!important}\n`
         + `${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card,${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}`;
@@ -288,7 +289,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
     buildSpatialGlassCss(R, tokens.mode === 'dark', options.glassMaterial, surfaceStyle),
-    buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced', surfaceStyle),
+    buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced', surfaceStyle, options.userBubbleTint !== 0),
     buildEditorialHeadingsCss(R, options.editorialHeadings, options.fontFamily),
     focusCss,
     THEME_SYNTAX_CSS.replaceAll('__R__', R),

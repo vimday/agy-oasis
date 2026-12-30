@@ -165,14 +165,14 @@ export function buildMacKeychainWriteScript(service: string, account: string, da
 
 /**
  * Builds a static, zero-interpolation PowerShell DPAPI vault script.
- * Target name and base64 payload are supplied strictly via `$env:OASIS_VAULT_TARGET`
- * and `$env:OASIS_VAULT_SECRET_B64` to eliminate quote/Unicode parser injection.
+ * Target name and base64 payload are supplied line-by-line over stdin (`[Console]::In.ReadLine()`),
+ * avoiding both shell/Unicode quote injection and process-environment / WSLENV secret exposure.
  */
 export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete'): string {
   return [
     '$ErrorActionPreference = "Stop"',
     'Add-Type -AssemblyName System.Security',
-    '$target = $env:OASIS_VAULT_TARGET',
+    '$target = [Console]::In.ReadLine()',
     'if ([string]::IsNullOrEmpty($target)) { exit 2 }',
     '$dir = Join-Path $env:LOCALAPPDATA "agy-oasis\\vault"',
     '$sha = [System.Security.Cryptography.SHA256]::Create()',
@@ -181,7 +181,7 @@ export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete'): 
     action === 'read'
       ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($raw))'
       : action === 'write'
-        ? 'New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($env:OASIS_VAULT_SECRET_B64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [IO.File]::WriteAllBytes($file, $enc)'
+        ? '$secretB64 = [Console]::In.ReadLine(); if ([string]::IsNullOrEmpty($secretB64)) { exit 2 }; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($secretB64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $enc); Move-Item -Force -LiteralPath $tmp -Destination $file'
         : 'if (Test-Path $file) { Remove-Item -Force $file }',
   ].join('\n');
 }

@@ -101,7 +101,8 @@ export const USAGE_STYLES = `
 .oasis-export button { display: flex; width: 100%; justify-content: start; }
 .oasis-pagination { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .oasis-pagination .oasis-muted { font-variant-numeric: tabular-nums; }
-.oasis-plot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.oasis-plot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.oasis-trend-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .oasis-plot-grid [role="slider"] { cursor: crosshair; border-radius: var(--oasis-r-sm); }
 .oasis-plot { display: flex; flex-direction: column; gap: 9px; }
 .oasis-plot .oasis-between { font-size: 12px; color: var(--oasis-fg2); }
@@ -137,6 +138,74 @@ export const USAGE_STYLES = `
 .oasis-request-row > span:first-child { font-family: var(--oasis-mono); font-size: 11px; color: var(--oasis-fg3); }
 .oasis-request-row strong { display: block; font-size: 13px; font-weight: 500; }
 .oasis-request-row small { display: block; color: var(--oasis-fg3); font-size: 11px; margin-top: 2px; }
+.oasis-request-sub { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.oasis-exact-inline, .oasis-exact-chip, .oasis-enum-tag, .oasis-meta-chip {
+  font-family: var(--oasis-mono); font-size: 11px; line-height: 1.25; border-radius: 5px;
+}
+.oasis-exact-inline {
+  display: inline-flex; align-items: center; padding: 1px 6px;
+  color: color-mix(in srgb, var(--oasis-fg) 78%, var(--oasis-accent));
+  background: color-mix(in srgb, var(--oasis-fg) 5.5%, transparent);
+}
+.oasis-exact-inline.is-variant, .oasis-exact-chip.is-variant {
+  color: var(--oasis-warn);
+  background: color-mix(in srgb, var(--oasis-warn) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-warn) 35%, transparent);
+}
+.oasis-exact-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 0; cursor: pointer;
+  color: var(--oasis-fg); font-weight: 500;
+  background: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s2));
+  transition: background-color 140ms var(--oasis-ease);
+}
+.oasis-exact-chip:hover { background: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s2)); }
+.oasis-enum-tag, .oasis-meta-chip {
+  padding: 2px 6px; color: var(--oasis-fg3);
+  background: color-mix(in srgb, var(--oasis-fg) 4.5%, transparent);
+}
+.oasis-model-matrix { gap: 10px; }
+.oasis-routing-alert {
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: var(--oasis-r-sm); font-size: 12px;
+  background: color-mix(in srgb, var(--oasis-warn) 11%, transparent);
+  border-left: 2.5px solid var(--oasis-warn); color: var(--oasis-fg);
+}
+.oasis-routing-alert strong { color: var(--oasis-warn); font-size: 12px; }
+.oasis-matrix-list { display: flex; flex-direction: column; gap: 3px; }
+.oasis-matrix-item { display: flex; align-items: center; gap: 6px; border-radius: var(--oasis-r-sm); transition: background-color 140ms var(--oasis-ease); }
+.oasis-matrix-item:hover { background: var(--oasis-s2); }
+.oasis-matrix-item[data-active="true"] { background: var(--oasis-accent-soft); }
+.oasis-matrix-row {
+  display: grid; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 8px 6px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(56px, .9fr) 48px 58px 56px 52px;
+  border: 0; border-radius: var(--oasis-r-sm); background: transparent; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.oasis-matrix-copy { flex: none; margin-inline-end: 4px; min-height: 26px; padding: 2px 8px; font-size: 11px; }
+.oasis-matrix-row .oasis-bar { height: 5px; }
+.oasis-matrix-id-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.oasis-matrix-id-col small { color: var(--oasis-fg3); font-size: 11px; }
+.oasis-matrix-id-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.oasis-matrix-stat { text-align: right; font-size: 12px; font-weight: 500; }
+.oasis-matrix-stat small { display: block; font-size: 10px; font-weight: 400; color: var(--oasis-fg3); }
+.oasis-id-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.oasis-meter-block { display: flex; flex-direction: column; gap: 5px; }
+.oasis-seg-bar {
+  display: flex; width: 100%; height: 6px; border-radius: 999px; overflow: hidden; gap: 1px;
+  background: color-mix(in srgb, var(--oasis-fg) 7%, transparent);
+}
+.oasis-seg-bar .is-cache { background: var(--oasis-accent); }
+.oasis-seg-bar .is-in { background: var(--oasis-week); }
+.oasis-seg-bar .is-think { background: var(--oasis-warn); }
+.oasis-seg-bar .is-reply { background: var(--oasis-ok); }
+.oasis-seg-bar .is-ttft { background: var(--oasis-warn); }
+.oasis-seg-bar .is-stream { background: var(--oasis-accent); }
+.oasis-meter-legend i {
+  display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px;
+}
+.oasis-meter-legend i.is-cache { background: var(--oasis-accent); }
+.oasis-meter-legend i.is-in { background: var(--oasis-week); }
+.oasis-meter-legend i.is-think { background: var(--oasis-warn); }
+.oasis-meter-legend i.is-reply { background: var(--oasis-ok); }
 .oasis-request-row > span:nth-child(4), .oasis-request-row > span:nth-child(5) { text-align: right; }
 .oasis-request-row > span:nth-child(5) { font-weight: 600; }
 .oasis-request-tags { display: flex; gap: 4px; justify-content: end; flex-wrap: wrap; }
@@ -145,6 +214,9 @@ export const USAGE_STYLES = `
 .oasis-requests .oasis-item-detail { margin: 4px 0 8px; font-size: 12px; border: 0; border-radius: 10px; padding: 10px 13px; background: color-mix(in srgb, var(--oasis-fg) 3%, transparent); }
 @container content (max-width: 660px) {
   .oasis-day { gap: 12px; }
+  .oasis-matrix-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; }
+  .oasis-matrix-row .oasis-bar, .oasis-matrix-row > span:nth-child(5), .oasis-matrix-row > span:nth-child(6) { display: none; }
+  .oasis-plot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-request-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; padding: 9px 2px; }
   .oasis-request-row > span:first-child { grid-area: 1 / 1; }
   .oasis-request-row > span:nth-child(2) { grid-area: 1 / 2 / 2 / -1; }

@@ -18,6 +18,7 @@ export const PET_DEFAULT_CFG: DesktopPetConfig = {
 };
 export const PET_CHAR_KEYS: Readonly<Partial<Record<VectorCompanionId, OasisMessageKey>>> = {
   pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', whale: 'oasis.pet.whale', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi', tars: 'oasis.pet.tars',
+  claude: 'oasis.pet.claude', gemini: 'oasis.pet.gemini', chatgpt: 'oasis.pet.chatgpt', grok: 'oasis.pet.grok',
 };
 export const PET_MOODS: readonly VectorCompanionMood[] = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
 export const PET_SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey }> = [

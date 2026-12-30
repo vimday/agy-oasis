@@ -41,7 +41,17 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
       left: `${pos.left}px`,
       ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : { top: `${pos.top ?? 12}px` }),
       maxHeight: `${Math.min(pos.maxHeight, 556)}px`,
-    }} role="dialog" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}>
+    }} role="dialog" aria-modal="false" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== 'Tab') return;
+        const focusable = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+        if (!focusable.length) return;
+        const root = e.currentTarget.getRootNode?.() as { activeElement?: Element | null } | undefined;
+        const cur = root?.activeElement ?? document.activeElement;
+        const first = focusable[0]!, last = focusable[focusable.length - 1]!;
+        if (e.shiftKey && (cur === first || cur === e.currentTarget)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+      }}>
       <header class="oasis-pop-head">
         <span class="oasis-pop-brand">
           <OasisMark size={18} />

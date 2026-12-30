@@ -10,7 +10,9 @@ export interface StoredRequestEvent {
   model: string;
   responseModel?: string;
   responseModelFull?: string;
+  requestedModel?: string;
   modelEnum?: number | null;
+  modelEnumName?: string;
   apiProvider?: number | null;
   serviceTier?: string;
   role?: string;

@@ -208,7 +208,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     const root = mountApp(t, 'stats', { requests });
     // KPI numerals have no inline semantic color override
     const kpiVals = root.all((el) => el.getAttribute('class') === 'oasis-kv-val');
-    assert.equal(kpiVals.length, 4);
+    assert.equal(kpiVals.length, 5);
     for (const val of kpiVals) assert.equal(val.style.getPropertyValue('color'), '');
 
     // Sparkline hover-preview returns to latest on pointerleave unless clicked to pin

@@ -285,8 +285,10 @@ export class OasisDb {
   }
 
   insertHookEvent(ev: StoredHookEvent): number {
+    const rawStr = JSON.stringify(ev.raw ?? {});
+    const boundedRaw = rawStr.length <= 4096 ? rawStr : JSON.stringify({ _truncated: true, bytes: rawStr.length });
     const res = this.stmt(`INSERT INTO hook_events (event_name,conversation_id,transcript_path,model_name,cwd,tool_name,tool_call_id,step_idx,invocation_num,error_text,termination_reason,fully_idle,continuation_active,ts_ms,raw_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(ev.eventName, ev.conversationId ?? '', ev.transcriptPath ?? '', ev.modelName ?? '', ev.cwd ?? '', ev.toolName ?? '', ev.toolCallId ?? '', ev.stepIdx ?? null, ev.invocationNum ?? null, ev.errorText ?? '', ev.terminationReason ?? '', ev.fullyIdle == null ? null : ev.fullyIdle ? 1 : 0, ev.continuationActive == null ? null : ev.continuationActive ? 1 : 0, Math.floor(ev.tsMs), JSON.stringify(ev.raw ?? {}));
+      .run(ev.eventName, ev.conversationId ?? '', ev.transcriptPath ?? '', ev.modelName ?? '', ev.cwd ?? '', ev.toolName ?? '', ev.toolCallId ?? '', ev.stepIdx ?? null, ev.invocationNum ?? null, ev.errorText ?? '', ev.terminationReason ?? '', ev.fullyIdle == null ? null : ev.fullyIdle ? 1 : 0, ev.continuationActive == null ? null : ev.continuationActive ? 1 : 0, Math.floor(ev.tsMs), boundedRaw);
     return Number(res.lastInsertRowid);
   }
 
@@ -297,10 +299,16 @@ export class OasisDb {
     return rows.map(mapHookEventRow);
   }
 
-  pruneRetention(maxHooks = 10_000, maxTranslations = 4_000): void {
+  pruneRetention(maxHooks = 2_000, maxTranslations = 4_000, maxAgeDays = 30, nowMs = Date.now()): void {
     try {
       this.stmt('DELETE FROM hook_events WHERE id NOT IN (SELECT id FROM hook_events ORDER BY id DESC LIMIT ?)').run(maxHooks);
       this.stmt('DELETE FROM translation_cache WHERE cache_key NOT IN (SELECT cache_key FROM translation_cache ORDER BY last_used_at_ms DESC LIMIT ?)').run(maxTranslations);
+      if (maxAgeDays > 0) {
+        const cutoffMs = Math.floor(nowMs - maxAgeDays * 86_400_000);
+        this.stmt('DELETE FROM request_events WHERE timestamp_ms < ?').run(cutoffMs);
+        this.stmt('DELETE FROM hook_events WHERE ts_ms < ?').run(cutoffMs);
+        this.stmt('DELETE FROM quota_samples WHERE last_at_ms < ?').run(cutoffMs);
+      }
     } catch {}
   }
 

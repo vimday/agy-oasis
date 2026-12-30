@@ -327,6 +327,7 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.rocky': '로키',
   'oasis.pet.joi': '조이',
   'oasis.pet.tars': '타스',
+  'oasis.pet.claude': '클로드', 'oasis.pet.gemini': '제미나이', 'oasis.pet.chatgpt': 'ChatGPT', 'oasis.pet.grok': '그록',
   'oasis.pet.size': '크기',
   'oasis.pet.sizeSm': '소',
   'oasis.pet.sizeMd': '중',

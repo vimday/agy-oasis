@@ -473,7 +473,7 @@ extension OasisDesktopPetPanel {
             ("claude", zh ? "Claude 娘 · 小C" : "Claude · Scholar"),
             ("gemini", zh ? "Gemini · 双子星" : "Gemini · Twin-Star"),
             ("chatgpt", zh ? "ChatGPT · 白龙娘" : "ChatGPT · Senpai"),
-            ("grok", zh ? "Grok · 暗夜双马尾" : "Grok · Cyber-Goth"),
+            ("grok", zh ? "Grok · 暗夜双马尾" : "Grok · Red Panda"),
         ]
         for item in aiChars {
             let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
@@ -718,6 +718,7 @@ extension OasisDesktopPetPanel {
         let hideItem = NSMenuItem(title: zh ? "隐藏桌面伙伴" : "Hide Desktop Pet", action: #selector(menuHidePet(_:)), keyEquivalent: "")
         hideItem.target = self
         menu.addItem(hideItem)
+        if state.isTraditionalChinese { PetZhTw.apply(to: menu) }
         return menu
     }
 

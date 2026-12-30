@@ -261,6 +261,11 @@ export function startDaemonMaintenanceLoop(deps: {
   db: OasisDb; env: NodeJS.ProcessEnv; settings: SettingsStore; updateService: OasisUpdateService;
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onRestartForUpgrade: () => void;
 }): ReturnType<typeof setInterval> {
+  const bootPrune = setTimeout(() => {
+    if (deps.isClosing()) return;
+    try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch {}
+  }, 15_000);
+  bootPrune.unref?.();
   const timer = setInterval(() => {
     if (deps.isClosing()) return;
     try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch (err) {

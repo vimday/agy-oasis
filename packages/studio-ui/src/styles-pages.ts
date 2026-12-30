@@ -167,6 +167,7 @@ export const STUDIO_PAGE_STYLES = `
   background: var(--oasis-b1); border: 1px solid var(--oasis-b1);
   border-radius: var(--oasis-r-xl); box-shadow: var(--oasis-card-shadow); overflow: hidden;
 }
+.oasis-kpi-grid[data-bays="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .oasis-kpi-bay {
   position: relative; display: flex; flex-direction: column; gap: 6px;
   padding: 20px 18px 16px; background: var(--oasis-s1); min-width: 0;
@@ -179,6 +180,8 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-kpi-bay[data-tone="cache"] { --kpi-tick: var(--oasis-ok); }
 .oasis-kpi-bay[data-tone="cache"][data-health="low"] { --kpi-tick: var(--oasis-warn); }
 .oasis-kpi-bay[data-tone="speed"] { --kpi-tick: var(--oasis-accent); }
+.oasis-kpi-bay[data-tone="ttft"] { --kpi-tick: var(--oasis-ok); }
+.oasis-kpi-bay[data-tone="ttft"][data-health="low"] { --kpi-tick: var(--oasis-warn); }
 .oasis-kpi-bay[data-tone="cost"] { --kpi-tick: var(--oasis-week); }
 .oasis-kpi-bay .oasis-kv-label {
   font: 500 11px/1.3 var(--oasis-font); letter-spacing: .005em; color: var(--oasis-fg3);

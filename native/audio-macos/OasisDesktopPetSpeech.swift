@@ -227,6 +227,8 @@ enum PetSpeechFX {
             return PetSpeechMotion(dx: sway * 0.35 * a, dy: -0.85 * a, angle: sway * 0.022 * a, scaleX: 1.0, scaleY: 1.0)
         case "whale":
             return PetSpeechMotion(dx: 0, dy: -0.95 * a, angle: sway * 0.020 * a, scaleX: 1.0 - 0.010 * a, scaleY: 1.0 + 0.018 * a)
+        case "claude", "gemini", "chatgpt", "grok":
+            return PetSpeechMotion(dx: 0, dy: -0.72 * a, angle: sway * 0.015 * a, scaleX: 1.0, scaleY: 1.0)
         default: // pup / golden
             return PetSpeechMotion(dx: 0, dy: -1.05 * a, angle: sway * 0.022 * a, scaleX: 1.0 - 0.012 * a, scaleY: 1.0 + 0.022 * a)
         }

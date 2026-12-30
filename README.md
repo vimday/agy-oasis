@@ -5,7 +5,7 @@
 **A calm, high-craft sensory workspace, telemetry cockpit & power suite for Antigravity Desktop and `agy` CLI.**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.34.3-1B5DAF?style=flat-square" alt="Release v2.34.3" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.35.0-1B5DAF?style=flat-square" alt="Release v2.35.0" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/themes-42%20OKLCH%20%2B%2028%20Native-2B3648?style=flat-square" alt="42 OKLCH Themes" />
   <img src="https://img.shields.io/badge/companions-10%20Built--In%20%2B%20Open%20Import-10A37F?style=flat-square" alt="10 Companions" />
@@ -83,7 +83,7 @@ Built on **OKLCH perceptual 5-tier elevation** and **APCA-W3 + WCAG dual-constra
 - **Activity Cursive Ligatures & 12 Local Font Suites**: Harmonizes *FiraCode* / *Maple Mono NF CN* across code blocks, comments, and live agent activity headers (`Worked for`, `Message from`, `Explored`, `Rebasing`…) while keeping filenames, commands, and prose crisp — complete with local font readiness detection and one-click `brew install --cask` hints.
 - **Pixel-Zero Borderless Unity & In-App Spatial Liquid Glass**: True 3-pane monolithic canvas (`Flat` mode), native CSS `mask-image` top/bottom scroll feathering, Tahoe Liquid Glass on floating overlays only, and a default prismatic composer underline strictly mutually exclusive with the outer perimeter ring.
 
-![Oasis 6-Flagship Antigravity Host Theme Showcase: Velvet, Flexoki, Kanagawa, Rams, Monolith, and Ocean with Zero-Border Unity, Editorial Markdown, Shiki syntax, semantic diffs, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
+![Oasis 6-Flagship Antigravity Host Theme Showcase: Oasis Prism, Celadon, Aperture, Velvet, Flexoki, and Kanagawa with Zero-Border Unity, Editorial Dual-Tone Prose Optics, Unified Activity Cursive, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
 
 ![Oasis Appearance Workshop showing Oasis Prism Dark, APCA Lc preview, expanded Craft & Atmosphere drawer, Prose Optics, Surface Grain, Display Headings, and all 42 OKLCH themes](./docs/assets/oasis-appearance.png)
 
@@ -141,10 +141,12 @@ Powered by a native **macOS Metal 3.0 articulated skeleton engine** (`120 Hz` Pr
 
 ## 3 · Telemetry Cockpit & 20 Borderless Stages
 
-### Mission Control, Burn-Rate ETA & Local Focus Cards
-Monitor every Antigravity App, `agy` CLI, ACP, Subagent, and External Worker session in a 3-lane **Mission Board** (`Needs Attention` · `Running` · `Recent Done`), track 5h & 7d quotas with **live burn-rate ETA**, surface `/compact` & `branch-session` hints proactively with **Cache & Context Advisor**, pin live **Indices / Crypto / US / HK (`0700.HK`) / China A-share (`600519.SH`)** tickers, and export privacy-safe `1600 × 840` local **Focus Cards**.
+### Mission Control, Exact Backend Model IDs, Burn-Rate ETA & Local Focus Cards
+Monitor every Antigravity App, `agy` CLI, ACP, Subagent, and External Worker session in a 3-lane **Mission Board** (`Needs Attention` · `Running` · `Recent Done`), inspect **exact backend model IDs** (`↳ gemini-4-neon`, A/B canary variants like `↳ gemini-4-neon-control`, requested slugs, and enum tags) with automatic **backend routing-shift detection**, **5-Bay KPI & TTFT P50/P90 percentiles**, **3-curve sparklines**, and a lightweight **30-day auto-pruned** SQLite index cache; track 5h & 7d quotas with **live burn-rate ETA**, surface `/compact` & `branch-session` hints proactively with **Cache & Context Advisor**, pin live **Indices / Crypto / US / HK (`0700.HK`) / China A-share (`600519.SH`)** tickers, and export privacy-safe `1600 × 840` local **Focus Cards**.
 
 ![Oasis Full Workspace Overview showing Quota Burn-Rate ETA rings, Multi-Agent Mission Lanes, Market Pulse, Focus Terrarium, and Sessions](./docs/assets/oasis-overview.png)
+
+![Oasis Usage Telemetry Cockpit showing the 5-Bay KPI & TTFT P50/P90 Deck, Exact Backend Models matrix with canary routing-shift detection, 3-Curve sparklines, and expanded Token/Latency waterfall](./docs/assets/oasis-usage.png)
 
 ### 20 Borderless Interactive Composer Stages + 10-Piece Felt Piano
 Floating organically above your prompt card with **zero rectangular frames (`0 roundRect`, `0 clip`)**, responding live to keystrokes and streaming speed, then settling smoothly to `0 FPS` at rest.
@@ -169,7 +171,7 @@ Floating organically above your prompt card with **zero rectangular frames (`0 r
 | :--- | :--- |
 | **Composer & Sidebar** | Native **Git Branch & Worktree Switcher Pill**, large file drop (`@path`) & folder drop, opt-in **Safe Turbo Auto-Allow Guard** (`once`/`session` only; blocks destructive confirmations), sidebar activity beams & creation dates, pin-open Overview, native **Fork**, **Edit & Resend**, Markdown export, `/compact`, and `/` instant search. |
 | **Connections & Non-TUN Proxy** | OS-vaulted multi-account switching with quota auto-switch; **Non-TUN Proxy Smart Probe**, system auto-detect & one-click HTTP/2 fix (`GODEBUG=http2client=0`) over HTTP `CONNECT` / `socks5` / `socks5h`. |
-| **AI Assist & External Workers** | Free Google GTX / Edge / LLM **Thinking & Title Translators**, Intent Predictor, workspace-aware Prompt Enhancer; **Codex / Claude Code / Custom API / Companion Mod** workers (`backend::model` routing, concurrency caps & `agentapi` wakeups); **9 MCP Tools** & **96 Typed JSON-RPC Methods**. |
+| **AI Assist & External Workers** | Free Google GTX / Edge / LLM **Thinking & Title Translators**, Intent Predictor, workspace-aware Prompt Enhancer; **Codex / Claude Code / Custom API / Companion Mod** workers (`backend::model` routing, concurrency caps & `agentapi` wakeups); **10 MCP Tools** & **97 Typed JSON-RPC Methods**. |
 | **Local Previews & Sync** | Workspace-jailed `.xlsx` / `.xls` / `.csv` / `.tsv` / `.docx` & capability-sandboxed HTML previews; **Cross-Machine WebDAV Sync & Atomic Restore** + shared-folder usage sync; JSON settings backup & Diagnostics ring buffer. |
 | **Self-Update & Recovery** | **In-App & CLI SemVer 2.0 Self-Updater** (`Stable`/`Beta`, proxy-aware, archive + per-file SHA-256 verification, atomic rollback); opt-in **Upgrade-Resilient Auto-Relaunch** (`agy-oasis relaunch auto-on`); macOS floating Micro-Pill & `CGDisplayIsInMirrorSet` screen-mirroring Auto-Zen guard. |
 | **Open Packs & 13 Locales** | Hot-reloading `entity`, `sound`, `theme`, `scene` & `rules` packs (built-in pixel companions Nyx, Moss, Kanso, Lantern, Bonsai); complete parity across `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, and `th`. |
@@ -192,13 +194,13 @@ Antigravity App / agy CLI
   └── Shadow-DOM Stage UI (OasisMotionClock · Lazy Studio SPA & WebGL · 0% Idle CPU · Auto-Suspend Audio)
 ```
 
-| Engineering Gate | Verified Baseline (`v2.34.3`) |
+| Engineering Gate | Verified Baseline (`v2.35.0`) |
 | :--- | :--- |
-| **TypeScript Strictness** | **541** TS/TSX modules · **0 `any`** · `tsc --noEmit` 0 errors · every file **≤ 350 LOC** |
-| **Native macOS & C11 Probes** | **34** Swift modules (max `1,112 / 1,200 LOC`) · C hook **0 heap symbols** (`1.4 ms` median spawn) |
-| **Browser Bundle Purity** | Zero Zod · Zero `eval` / `innerHTML` · `stage-ui.js 926 / 1280 KB` · `studio-ui.js 952 / 960 KB` |
-| **Automated Verification** | **764 passing tests** (incl. built-bundle VM smoke) across 4 CI matrices (`macOS`, `Windows`, `Ubuntu Node 22 & 22.14`) + strict plugin validation (`0` findings on both `agy-oasis` and `agy-oasis-themes`) |
-| **Privacy & Host Safety** | Never patches `app.asar` or `~/.gemini/config/config.json` · strictly local `~/.gemini/oasis/` (`0o600`/`0o700`) · WebDAV, AI Assist & remote workers off by default |
+| **TypeScript Strictness** | **542** TS/TSX modules · **0 `any`** · `tsc --noEmit` 0 errors · every file **≤ 350 LOC** |
+| **Native macOS & C11 Probes** | **35** Swift modules (max `1,112 / 1,200 LOC`) · C hook **0 heap symbols** (`1.3 ms` median spawn) |
+| **Browser Bundle Purity** | Zero Zod · Zero `eval` / `innerHTML` · `stage-ui.js 924 / 1280 KB` · `studio-ui.js 956 / 960 KB` |
+| **Automated Verification** | **769 passing tests** (incl. built-bundle VM smoke) across 4 CI matrices (`macOS`, `Windows`, `Ubuntu Node 22 & 22.14`) + strict plugin validation (`0` findings on both `agy-oasis` and `agy-oasis-themes`) |
+| **Privacy & Host Safety** | Never patches `app.asar` or `~/.gemini/config/config.json` · strictly local `~/.gemini/oasis/` (`0o600`/`0o700`) · WebDAV, AI Assist & remote workers off by default · see [SECURITY.md](./SECURITY.md) |
 
 ---
 
@@ -222,16 +224,16 @@ Antigravity App / agy CLI
 ### CLI Reference
 
 <details>
-<summary><strong>Complete <code>agy-oasis</code> CLI Reference (18 commands · supports <code>--json</code> &amp; <code>--no-color</code>)</strong></summary>
+<summary><strong>Complete <code>agy-oasis</code> CLI Reference (20 commands · supports <code>--json</code> &amp; <code>--no-color</code>)</strong></summary>
 
 | Command | Description |
 | :--- | :--- |
 | `agy-oasis status [--json]` | One-line shell summary with 5h & 7d quota headroom |
 | `agy-oasis tui [--once] [--no-color]` | Live terminal cockpit (`1`/`2`/`3` modes, `m` sound, `r` refresh, `q` quit) |
 | `agy-oasis scene [zen\|studio\|stage] [--json]` | View or apply workspace mode (`stage` turns felt piano sound on) |
-| `agy-oasis piano [mute\|unmute\|typing-mode\|loop-mode\|visualizer\|track] [--json]` | Choose piece, typing/loop mode, visualizer, or mute state |
-| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|import <path>\|list\|remove <id>\|say <text>\|chat [text]\|poke\|stroll\|chase\|trick\|dance\|spin\|treat] [flags]` | Summon & control all 10 built-in companions (`pup`, `golden`, `whale`, `rocky`, `joi`, `tars`, `claude`, `gemini`, `chatgpt`, `grok`) or `custom:<slug>` packs (`--style`, `--size`, `--temperament`, `--roam`, `--smart-presence`, `--market`, `--price-only`) |
-| `agy-oasis theme [list\|<preset>\|host-on\|host-off\|cli-sync\|cli-stop]` | Switch palettes, toggle host theming, or sync 57 themes to `agy` CLI |
+| `agy-oasis piano [ambient <off\|brown-noise\|rain-window\|lofi-warmth>\|mute\|unmute\|typing-mode\|loop-mode\|visualizer\|track] [--json]` | Choose piece, procedural focus soundscape, typing/loop mode, visualizer, or mute state |
+| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|import <path>\|list\|remove <id>\|say <text>\|chat [text]\|poke\|stroll\|chase\|trick\|dance\|spin\|treat] [flags]` | Summon & control all 10 built-in companions (`pup`, `golden`, `whale`, `rocky`, `joi`, `tars`, `claude`, `gemini`, `chatgpt`, `grok`) or `custom:<slug>` packs (`--style`, `--size`, `--temperament`, `--roam`, `--smart-presence`, `--market`, `--price-only`, `--id`, `--name`, `--physics`, `--blend`) |
+| `agy-oasis theme [list\|<preset>\|host-on\|host-off\|font\|fonts\|prose\|grain\|headings\|cli-sync\|cli-stop]` | Switch palettes, configure 12 font suites & editorial prose optics (`minimal`/`balanced`/`editorial`, grain, display headings), or sync 57 themes to `agy` CLI |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | Analyze tokens, cache hit rate, estimated cost & period comparisons |
 | `agy-oasis journal [--days N] [--json]` | View local daily focus minutes, turns & streaks |
 | `agy-oasis recap [--json]` | Print today's Markdown or JSON focus recap |
@@ -243,7 +245,7 @@ Antigravity App / agy CLI
 | `agy-oasis validate [dir] [--json]` | Validate an Oasis plugin bundle directory strictly |
 | `agy-oasis version` / `--version` | Print installed Oasis version |
 | `agy-oasis relaunch [auto-on\|auto-off] [--dry-run] [--json]` | Relaunch Antigravity with CDP & proxy or toggle opt-in auto-recovery |
-| `agy-oasis update [--check] [--channel stable\|beta] [--json]` | Check GitHub Releases or atomically install SHA-256 verified updates |
+| `agy-oasis update [--check] [--rollback] [--channel stable\|beta] [--json]` | Check GitHub Releases, atomically install SHA-256 verified updates, or roll back |
 | `agy-oasis install` / `uninstall [--purge]` | Install or remove plugin & launcher (`--purge` removes `~/.gemini/oasis/`) |
 
 </details>
@@ -257,10 +259,14 @@ npm run typecheck          # Full monorepo TypeScript strict check (0 any)
 npm run build:native       # Build universal native C11 hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ & dist/marketplace-themes/ (--strict)
 npm run check:hygiene      # Enforce <=350 TS LOC, <=1200 Swift LOC & bundle budgets
-npm test                   # Run all 764 automated tests (incl. built-bundle VM smoke)
+npm test                   # Run all 769 automated tests (incl. built-bundle VM smoke)
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html (--full-motion optional)
 ```
+
+## Contributing, Security & License
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture boundaries & hygiene gates, and [SECURITY.md](./SECURITY.md) for our local-first threat model and vulnerability reporting.
 
 ## License
 

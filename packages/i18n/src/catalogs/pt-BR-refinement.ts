@@ -326,6 +326,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.rocky': 'Rocky',
   'oasis.pet.joi': 'Joi',
   'oasis.pet.tars': 'TARS',
+  'oasis.pet.claude': 'Claude', 'oasis.pet.gemini': 'Gemini', 'oasis.pet.chatgpt': 'ChatGPT', 'oasis.pet.grok': 'Grok',
   'oasis.pet.size': 'Tamanho',
   'oasis.pet.sizeSm': 'P',
   'oasis.pet.sizeMd': 'M',

@@ -87,7 +87,7 @@ describe('Atelier Precision v1.1.0 regression suite', () => {
     t.after(() => { studio.render(null, root); cleanup(); });
 
     const wraps = root.all((el) => el.getAttribute('class') === 'oasis-spark-wrap');
-    assert.equal(wraps.length, 2, 'renders cache and speed AreaSparklines');
+    assert.equal(wraps.length, 3, 'renders cache, speed, and TTFT AreaSparklines');
     for (const wrap of wraps) {
       const svg = wrap.all((el) => el.tagName === 'svg')[0];
       assert.ok(svg, 'sparkline contains svg');

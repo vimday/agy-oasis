@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
 import {
   AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES,
   type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type ProseAccent, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
@@ -61,6 +61,8 @@ export function encodeThemeShareCode(theme: ThemeParams): string {
     g: theme.glassMaterial ?? 'liquid', a: theme.ambientWash ?? 'subtle', y: theme.syntaxStyle ?? 'preset',
     f: theme.composerFocusStyle ?? 'auto', pa: theme.proseAccent ?? 'balanced',
     ...(theme.surfaceGrain ? { sg: 1 } : {}), ...(theme.editorialHeadings ? { eh: 1 } : {}),
+    ...(theme.circadianWarmth ? { cw: 1 } : {}), ...(theme.userBubbleTint === false ? { bt: 0 } : {}),
+    ...(theme.compactLayout ? { cl: 1 } : {}),
   };
   const b64 = typeof btoa === 'function' ? btoa(JSON.stringify(payload)) : Buffer.from(JSON.stringify(payload)).toString('base64');
   return 'oasis1:' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -96,6 +98,12 @@ export function decodeThemeShareCode(raw: string): (Partial<Palette> & { editori
     else if (d.sg === 0 || d.sg === false) out.surfaceGrain = false;
     if (d.eh === 1 || d.eh === true) out.editorialHeadings = true;
     else if (d.eh === 0 || d.eh === false) out.editorialHeadings = false;
+    if (d.cw === 1 || d.cw === true) out.circadianWarmth = true;
+    else if (d.cw === 0 || d.cw === false) out.circadianWarmth = false;
+    if (d.bt === 1 || d.bt === true) out.userBubbleTint = true;
+    else if (d.bt === 0 || d.bt === false) out.userBubbleTint = false;
+    if (d.cl === 1 || d.cl === true) out.compactLayout = true;
+    else if (d.cl === 0 || d.cl === false) out.compactLayout = false;
     return out;
   } catch {
     return null;
@@ -105,6 +113,7 @@ export function decodeThemeShareCode(raw: string): (Partial<Palette> & { editori
 export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus, t }: Props) {
   const [open, setOpen] = useState(false);
   const [importDraft, setImportDraft] = useState('');
+  const bodyId = useId();
   const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
   const curMode = theme.mode ?? 'auto';
   const curGlass: GlassMaterial = theme.glassMaterial ?? 'liquid';
@@ -140,11 +149,11 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
 
   return (
     <div class="oasis-craft-drawer" data-open={String(open)}>
-      <button type="button" class="oasis-craft-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" class="oasis-craft-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((v) => !v)}>
         <span>{t('oasis.theme.craftDrawer')}</span>
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
-      {open && <div class="oasis-craft-body">
+      {open && <div id={bodyId} class="oasis-craft-body">
         <div class="oasis-craft-row">
           <span>{t('oasis.theme.polarity')}</span>
           <div class="oasis-seg" role="group" aria-label={t('oasis.theme.polarity')}>
@@ -226,6 +235,7 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
           <label class="oasis-slider">
             <span>{t('oasis.theme.warmth')}</span>
             <input type="range" min={-1} max={1} step={0.05} value={warmth} disabled={applying}
+              aria-valuetext={warmth >= 0 ? `+${warmth.toFixed(2)}` : warmth.toFixed(2)}
               onInput={(e) => onUpdate({ warmth: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ warmth: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{warmth >= 0 ? `+${warmth.toFixed(2)}` : warmth.toFixed(2)}</span>
@@ -233,6 +243,7 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
           <label class="oasis-slider">
             <span>{t('oasis.theme.surfaceChroma')}</span>
             <input type="range" min={0} max={0.06} step={0.001} value={surfChroma} disabled={applying}
+              aria-valuetext={surfChroma.toFixed(3)}
               onInput={(e) => onUpdate({ surfaceChroma: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ surfaceChroma: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{surfChroma.toFixed(3)}</span>
@@ -240,6 +251,7 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
           <label class="oasis-slider">
             <span>{t('oasis.theme.radiusScale')}</span>
             <input type="range" min={0.5} max={1.5} step={0.05} value={radius} disabled={applying}
+              aria-valuetext={`${radius.toFixed(2)}×`}
               onInput={(e) => onUpdate({ radiusScale: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ radiusScale: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{radius.toFixed(2)}×</span>
@@ -247,22 +259,22 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
         </div>
         <div class="oasis-row" style={{ gap: '12px', flexWrap: 'wrap' }}>
           <label class="oasis-switch">
-            <input type="checkbox" disabled={applying} checked={Boolean(theme.surfaceGrain)}
+            <input type="checkbox" role="switch" disabled={applying} checked={Boolean(theme.surfaceGrain)}
               onChange={(e) => onUpdate({ surfaceGrain: e.currentTarget.checked }, 'choose')} />
             <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.surfaceGrain')}</span>
           </label>
           <label class="oasis-switch">
-            <input type="checkbox" disabled={applying} checked={Boolean(theme.circadianWarmth)}
+            <input type="checkbox" role="switch" disabled={applying} checked={Boolean(theme.circadianWarmth)}
               onChange={(e) => onUpdate({ circadianWarmth: e.currentTarget.checked }, 'choose')} />
             <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.circadian')}</span>
           </label>
           <label class="oasis-switch">
-            <input type="checkbox" disabled={applying} checked={theme.userBubbleTint !== false}
+            <input type="checkbox" role="switch" disabled={applying} checked={theme.userBubbleTint !== false}
               onChange={(e) => onUpdate({ userBubbleTint: e.currentTarget.checked }, 'choose')} />
             <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.userBubbleTint')}</span>
           </label>
           <label class="oasis-switch">
-            <input type="checkbox" disabled={applying} checked={Boolean(theme.compactLayout)}
+            <input type="checkbox" role="switch" disabled={applying} checked={Boolean(theme.compactLayout)}
               onChange={(e) => onUpdate({ compactLayout: e.currentTarget.checked }, 'choose')} />
             <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.compact')}</span>
           </label>

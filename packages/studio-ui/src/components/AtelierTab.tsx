@@ -96,8 +96,9 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   ] as const;
   const values = { ...theme, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, contrast: seed.contrast, warmth: seed.warmth, surfaceChroma: seed.surfaceChroma };
   const defaults = presetPatch(theme.preset);
-  const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
-  const curFlat = curSurface === 'flat';
+  const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset), curFlat = curSurface === 'flat';
+  const prevNonFlat = useRef<'layered' | 'hairline' | 'framed'>('layered');
+  if (curSurface !== 'flat') prevNonFlat.current = curSurface;
   const modified = sliders.some(([field]) => theme[field] !== defaults[field]) ||
     (theme.mode ?? defaults.mode) !== defaults.mode || curSurface !== defaults.surfaceStyle ||
     (theme.warmth ?? defaults.warmth) !== defaults.warmth || (theme.surfaceChroma ?? defaults.surfaceChroma) !== defaults.surfaceChroma ||
@@ -189,7 +190,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     description: resolveLocalizedThemeDescription(previewId, snapshot.language, snapshot.hostAppearance?.lang),
     glassMaterial: theme.glassMaterial, surfaceStyle: previewSurface, composerFocusStyle: theme.composerFocusStyle,
     ambientWash: theme.ambientWash, userBubbleTint: theme.userBubbleTint, italicComments: theme.italicComments,
-    proseAccent: theme.proseAccent, surfaceGrain: theme.surfaceGrain, editorialHeadings: active.editorialHeadings,
+    proseAccent: theme.proseAccent, surfaceGrain: theme.surfaceGrain, editorialHeadings: active.editorialHeadings, bodyFontFamily: active.fontFamily, workedLabel: (snapshot.language || snapshot.hostAppearance?.lang || '').toLowerCase().startsWith('zh') ? '已思考 18s ›' : 'Worked for 18s ›',
     perimeterRing: snapshot.sensory?.perimeterRing, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat,
   };
   const schoolKeys = { flagship: 'oasis.theme.groupFlagship', light: 'oasis.theme.groupLight', flatDark: 'oasis.theme.groupFlatDark', classicDark: 'oasis.theme.groupClassicDark' } as const;
@@ -210,7 +211,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
             </button>}
           </div>
           <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
-            <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
+            <input type="checkbox" role="switch" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
               onChange={(e) => { const enabled = e.currentTarget.checked; change({ applyToHost: enabled, enabled }); }} />
             <span class="oasis-switch-track" aria-hidden="true" />
             <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
@@ -226,7 +227,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           <div class="oasis-theme-choices">
             {comparison ? (
               <div class="oasis-comparison" role="group" aria-label={t('oasis.theme.compare')} aria-busy={busy}>
-                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens} flat={Boolean(comparison.baseline.flatBorderless)}
+                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens} flat={Boolean(comparison.baseline.flatBorderless)} surfaceStyle={resolveSurfaceStyle(comparison.baseline.surfaceStyle, comparison.baseline.flatBorderless, comparison.baseline.preset)}
                   command={comparison.baseline.preset} name={t(`oasis.theme.${comparison.baseline.preset}`)} />
                 <ThemePreview compact {...preview} title={t('oasis.recap.preview')} />
                 <div class="oasis-compare-actions">
@@ -309,7 +310,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
             <div class="oasis-card-head">
               <h3>{t('oasis.studio.customize')} · OKLCH</h3>
               <div class="oasis-row">
-                <label class="oasis-switch"><input type="checkbox" disabled={applying} checked={curFlat} aria-label={t('oasis.theme.flatBorderless')} onChange={(e) => { const f = e.currentTarget.checked; updateColors({ flatBorderless: f, surfaceStyle: f ? 'flat' : 'layered' }, 'choose'); }} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.flatBorderless')}</span></label>
+                <label class="oasis-switch"><input type="checkbox" role="switch" disabled={applying} checked={curFlat} aria-label={t('oasis.theme.flatBorderless')} onChange={(e) => { const f = e.currentTarget.checked; updateColors({ flatBorderless: f, surfaceStyle: f ? 'flat' : prevNonFlat.current }, 'choose'); }} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.flatBorderless')}</span></label>
                 <button class="oasis-btn sm ghost" disabled={!modified || applying} type="button" onClick={() => updateColors(presetPatch(theme.preset), 'choose')}>{t('oasis.theme.resetPreset')}</button>
               </div>
             </div>

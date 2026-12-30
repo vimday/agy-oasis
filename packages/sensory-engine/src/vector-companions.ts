@@ -45,7 +45,7 @@ export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCom
   claude: { id: 'claude', name: 'Claude', zhName: 'Claude 娘 · 小C', subtitle: 'Terracotta Scholar · Clawd', zhSubtitle: '橙发优等生 · 像素小蟹', accentHex: '#D97757', emote: '✳' },
   gemini: { id: 'gemini', name: 'Gemini', zhName: 'Gemini 双子星', subtitle: 'Twin-Star Aurora', zhSubtitle: '紫蓝异瞳猫耳 · 哈基米', accentHex: '#6B7CFF', emote: '✦' },
   chatgpt: { id: 'chatgpt', name: 'ChatGPT', zhName: 'ChatGPT 白龙娘', subtitle: 'Emerald Senpai', zhSubtitle: '银发白龙前辈 · 翡翠回纹', accentHex: '#10A37F', emote: '❖' },
-  grok: { id: 'grok', name: 'Grok', zhName: 'Grok 暗夜双马尾', subtitle: 'Cyber-Goth · Slash', zhSubtitle: '金发双马尾 · 小红熊猫', accentHex: '#E2E8F0', emote: '⚡' },
+  grok: { id: 'grok', name: 'Grok', zhName: 'Grok 暗夜双马尾', subtitle: 'Cyber-Goth · Red Panda', zhSubtitle: '金发双马尾 · 小红熊猫', accentHex: '#E2E8F0', emote: '⚡' },
 });
 
 export const isVectorCompanionId = (id: string): id is VectorCompanionId =>

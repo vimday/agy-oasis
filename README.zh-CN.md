@@ -5,7 +5,7 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.34.3-1B5DAF?style=flat-square" alt="版本 v2.34.3" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.35.0-1B5DAF?style=flat-square" alt="版本 v2.35.0" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2028%20原生-2B3648?style=flat-square" alt="42 套 OKLCH 主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20社区导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
@@ -83,7 +83,7 @@
 - **活动行连体艺术字 & 12 套本地字体套件**：在代码块、注释以及 `Worked for` / `Message from` / `Explored` / `Rebasing` 等实时活动标签上优雅统一 *FiraCode* / *Maple Mono NF CN* 连笔斜体，正文、文件名与命令保持清晰端正；自带本机字体就绪状态与一键复制 `brew install --cask` 提示。
 - **像素级零边框一体化 & 空间液态毛玻璃**：三栏严丝合缝零残框（`扁平 Flat` 模式），原生 CSS `mask-image` 对话上下滚动羽化，仅在浮层启用 Tahoe 液态毛玻璃；无外层光环时默认启用多彩流光输入底线（与外环严格互斥）。
 
-![Oasis 六大旗舰主题宿主界面实景：丝绒暮金 Velvet、墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith 与深海平境 Ocean](./docs/assets/oasis-themes-showcase.png)
+![Oasis 六大旗舰主题宿主界面实景：绿洲棱镜 Oasis Prism、天青汝窑 Celadon、徕卡光圈 Aperture、丝绒暮金 Velvet、墨纸柔光 Flexoki 与浮世浪墨 Kanagawa，含零边框一体化、出版级双色光学与统一连体活动行](./docs/assets/oasis-themes-showcase.png)
 
 ![Oasis 外观工坊中文实景：展示绿洲棱镜 Oasis Prism 暗色、APCA 对比度预览、展开的材质与氛围精调抽屉、正文微彩、哑光颗粒、标题展示体与全部 42 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
 
@@ -141,10 +141,12 @@
 
 ## 3 · 遥测驾驶舱与 20 款无边框舞台
 
-### 多代理指挥泳道、配额燃烧速率与本地专注卡
-一屏汇总 Antigravity App、`agy` CLI、ACP、Subagent 与外部 Worker 的三泳道状态（`待处理` · `执行中` · `近期完成`），实时预测 5h / 7d **配额燃烧速率 ETA**，通过 **缓存与上下文诊断** 主动提醒 `/compact` 或 `branch-session`，自由钉选 **全球指数 / 加密 / 美股 / 港股（`0700.HK`）/ A 股（`600519.SH`）** 实时行情，并一键导出 100% 本地生成的 `1600 × 840` 隐私安全 **专注打卡卡**。
+### 多代理指挥泳道、精确后端模型 ID、配额燃烧速率与本地专注卡
+一屏汇总 Antigravity App、`agy` CLI、ACP、Subagent 与外部 Worker 的三泳道状态（`待处理` · `执行中` · `近期完成`）；在 Usage 页透视每条请求的 **精确后端模型 ID**（如 `↳ gemini-4-neon`、`↳ gemini-4-neon-control` 等灰度变体、请求 slug 与模型枚举），配合 **后端路由切换自动告警**、**5 槽 KPI 与 TTFT P50/P90 分位数**、**三曲线联动趋势图** 及轻量 **30 天自动滚动保留** 索引缓存；实时预测 5h / 7d **配额燃烧速率 ETA**，通过 **缓存与上下文诊断** 主动提醒 `/compact` 或 `branch-session`，自由钉选 **全球指数 / 加密 / 美股 / 港股（`0700.HK`）/ A 股（`600519.SH`）** 实时行情，并一键导出 100% 本地生成的 `1600 × 840` 隐私安全 **专注打卡卡**。
 
 ![Oasis 完整工作区中文实景：展示双环配额与燃烧速率 ETA、多代理指挥泳道、实时行情、今日专注与会话列表](./docs/assets/oasis-overview-zh-CN.png)
+
+![Oasis Usage 遥测分析中文实景：展示 5 槽 KPI 与 TTFT P50/P90 分位数、精确后端模型 ID 矩阵与灰度路由切换告警、三曲线联动图及 Token/延迟瀑布抽屉](./docs/assets/oasis-usage-zh-CN.png)
 
 ### 20 款无边框交互舞台 + 10 首名曲毛毡钢琴
 自然生长于输入框边缘（**0 矩形底框、0 裁剪黑盒**），实时响应每次击键与 Token 速率脉冲，静置后平滑归零至 `0 FPS`。
@@ -169,7 +171,7 @@
 | :--- | :--- |
 | **输入框与侧栏增强** | 原生 **Git 分支与 Worktree 切换胶囊**、大文件拖入（`@path`）与侧栏文件夹拖放、可选 **安全版 Turbo 自动放行守卫**（仅限 `once`/`session`，严拦截高危/永久授权）、侧栏活动光束与创建日期、可钉住常开的概览浮窗、原生 **Fork**、**编辑重发**、Markdown 导出、`/compact` 与 `/` 全站即时搜索。 |
 | **多账号与非 TUN 代理** | 系统钥匙串加密多账号切换与配额低谷自动切号；**非 TUN 代理智能探针**、系统代理自动发现与一键 HTTP/2 兼容修复（`GODEBUG=http2client=0`），原生支持 HTTP `CONNECT` / `socks5` / `socks5h`。 |
-| **AI 助手与外部 Agent** | 免费 Google GTX / Edge / LLM **思考与标题翻译**、意图预测与工作区感知提示词润色；**Codex / Claude Code / 自定义 API / Companion Mod** 外部 Worker 编排（`backend::model` 路由、并发限流与 `agentapi` 唤醒）；内置 **9 大 MCP 工具** 与 **96 个强类型 JSON-RPC 接口**。 |
+| **AI 助手与外部 Agent** | 免费 Google GTX / Edge / LLM **思考与标题翻译**、意图预测与工作区感知提示词润色；**Codex / Claude Code / 自定义 API / Companion Mod** 外部 Worker 编排（`backend::model` 路由、并发限流与 `agentapi` 唤醒）；内置 **10 大 MCP 工具** 与 **97 个强类型 JSON-RPC 接口**。 |
 | **本地沙箱预览与同步** | 工作区沙箱直览 `.xlsx` / `.xls` / `.csv` / `.tsv` / `.docx` 与能力令牌隔离的本地 HTML；**跨机 WebDAV 同步与原子回滚恢复** + 共享目录用量同步；JSON 配置备份与诊断环形日志。 |
 | **热更新与无感恢复** | **应用内与 CLI SemVer 2.0 一键热更新**（`Stable`/`Beta`、走代理、归档+逐文件 SHA-256 校验、原子回滚）；可选 **宿主升级自动恢复**（`agy-oasis relaunch auto-on`）；macOS 刘海微胶囊中继与 `CGDisplayIsInMirrorSet` 投屏自动静音/Auto-Zen 护航。 |
 | **开放扩展与 13 语言** | 热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包（内置 Nyx / Moss / Kanso / Lantern / Bonsai）；完整覆盖 `en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th` 十三语种。 |
@@ -192,13 +194,13 @@ Antigravity App / agy CLI
   └── Shadow-DOM 舞台层（OasisMotionClock · 懒加载 Studio SPA & WebGL · 空闲 0% CPU · 音频自动挂起）
 ```
 
-| 工程红线 | 实测基线（`v2.34.3`） |
+| 工程红线 | 实测基线（`v2.35.0`） |
 | :--- | :--- |
-| **TypeScript 严格规范** | **541** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
-| **原生 macOS 与 C11 探针** | **34** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.4 ms`） |
-| **浏览器产物纯净度** | 零 Zod · 零 `eval` / `innerHTML` · `stage-ui.js 926 / 1280 KB` · `studio-ui.js 952 / 960 KB` |
-| **全平台自动化验收** | **764 项测试全绿**（含生产产物 VM 冒烟），覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
-| **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离在 `~/.gemini/oasis/`（`0o600`/`0o700`）· WebDAV / AI 助手 / 远程代理默认关闭 |
+| **TypeScript 严格规范** | **542** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
+| **原生 macOS 与 C11 探针** | **35** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.3 ms`） |
+| **浏览器产物纯净度** | 零 Zod · 零 `eval` / `innerHTML` · `stage-ui.js 924 / 1280 KB` · `studio-ui.js 956 / 960 KB` |
+| **全平台自动化验收** | **769 项测试全绿**（含生产产物 VM 冒烟），覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
+| **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离在 `~/.gemini/oasis/`（`0o600`/`0o700`）· WebDAV / AI 助手 / 远程代理默认关闭 · 详见 [SECURITY.md](./SECURITY.md) |
 
 ---
 
@@ -222,16 +224,16 @@ Antigravity App / agy CLI
 ### CLI 命令参考
 
 <details>
-<summary><strong>展开全部 <code>agy-oasis</code> CLI 命令（18 条 · 全面支持 <code>--json</code> 与 <code>--no-color</code>）</strong></summary>
+<summary><strong>展开全部 <code>agy-oasis</code> CLI 命令（20 条 · 全面支持 <code>--json</code> 与 <code>--no-color</code>）</strong></summary>
 
 | 命令 | 说明 |
 | :--- | :--- |
 | `agy-oasis status [--json]` | 输出单行终端状态与 5h / 7d 配额余量 |
 | `agy-oasis tui [--once] [--no-color]` | 交互式终端驾驶舱（`1`/`2`/`3` 切模式、`m` 静音、`r` 刷新、`q` 退出） |
 | `agy-oasis scene [zen\|studio\|stage] [--json]` | 查看或切换工作区模式（`stage` 自动开启钢琴声） |
-| `agy-oasis piano [mute\|unmute\|typing-mode\|loop-mode\|visualizer\|track] [--json]` | 选曲、打字/循环模式、切换动效或静音控制 |
-| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|import <路径>\|list\|remove <id>\|say <文本>\|chat [文本]\|poke\|stroll\|chase\|trick\|dance\|spin\|treat] [参数]` | 召唤并互动全部 10 位内置伴侣（`pup` / `golden` / `whale` / `rocky` / `joi` / `tars` / `claude` / `gemini` / `chatgpt` / `grok`）或 `custom:<slug>` 社区包（`--style`、`--size`、`--temperament`、`--roam`、`--smart-presence`、`--market`、`--price-only`） |
-| `agy-oasis theme [list\|<preset>\|host-on\|host-off\|cli-sync\|cli-stop]` | 切主题、控制宿主换色或同步 57 份主题至 `agy` CLI |
+| `agy-oasis piano [ambient <off\|brown-noise\|rain-window\|lofi-warmth>\|mute\|unmute\|typing-mode\|loop-mode\|visualizer\|track] [--json]` | 选曲、零素材程序化专注声景、打字/循环模式、切换动效或静音控制 |
+| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|import <路径>\|list\|remove <id>\|say <文本>\|chat [文本]\|poke\|stroll\|chase\|trick\|dance\|spin\|treat] [参数]` | 召唤并互动全部 10 位内置伴侣（`pup` / `golden` / `whale` / `rocky` / `joi` / `tars` / `claude` / `gemini` / `chatgpt` / `grok`）或 `custom:<slug>` 社区包（`--style`、`--size`、`--temperament`、`--roam`、`--smart-presence`、`--market`、`--price-only`、`--id`、`--name`、`--physics`、`--blend`） |
+| `agy-oasis theme [list\|<preset>\|host-on\|host-off\|font\|fonts\|prose\|grain\|headings\|cli-sync\|cli-stop]` | 切主题、配置 12 套字体与出版级双色光学（`minimal`/`balanced`/`editorial`、颗粒、展示标题），或同步 57 份主题至 `agy` CLI |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | 分析 Token、缓存命中、估算费用及跨周期对比 |
 | `agy-oasis journal [--days N] [--json]` | 查看近 N 天本地专注时长、轮次与连续记录 |
 | `agy-oasis recap [--json]` | 输出今日 Markdown 或 JSON 专注复盘 |
@@ -243,7 +245,7 @@ Antigravity App / agy CLI
 | `agy-oasis validate [dir] [--json]` | 严格校验指定目录的 Oasis 插件产物 |
 | `agy-oasis version` / `--version` | 打印当前已安装的 Oasis 版本号 |
 | `agy-oasis relaunch [auto-on\|auto-off] [--dry-run] [--json]` | 携带 CDP 与代理平滑重启 Antigravity，或切换升级后自动恢复 |
-| `agy-oasis update [--check] [--channel stable\|beta] [--json]` | 检查 GitHub Releases 或执行 SHA-256 校验原子热更新 |
+| `agy-oasis update [--check] [--rollback] [--channel stable\|beta] [--json]` | 检查 GitHub Releases、执行 SHA-256 校验原子热更新或一键回滚 |
 | `agy-oasis install` / `uninstall [--purge]` | 安装或卸载插件与启动器（`--purge` 一并清理 `~/.gemini/oasis/`） |
 
 </details>
@@ -257,10 +259,14 @@ npm run typecheck          # 全仓 TypeScript strict 类型检查（0 any）
 npm run build:native       # 编译通用原生 C11 Hook 与 macOS Swift 伴侣
 npm run build              # 严格模式构建 dist/plugin/ 与 dist/marketplace-themes/
 npm run check:hygiene      # 校验 <=350 TS LOC、<=1200 Swift LOC 与产物体积上限
-npm test                   # 运行全部 764 项自动化测试（含生产产物 VM 冒烟）
+npm test                   # 运行全部 769 项自动化测试（含生产产物 VM 冒烟）
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # 生成离线交互预览 dist/studio-preview.html（可加 --full-motion）
 ```
+
+## 贡献、安全与许可证
+
+架构规范与工程红线详见 [CONTRIBUTING.md](./CONTRIBUTING.md)，本地安全模型与漏洞报告通道详见 [SECURITY.md](./SECURITY.md)。
 
 ## 许可证
 

@@ -4,58 +4,54 @@
 /* Fast Non-Blocking Transport Ladder + Lock-Free Spool Fallback              */
 /* -------------------------------------------------------------------------- */
 
-static bool resolve_oasis_home(char *out, size_t out_sz) {
-    const char *env_home = getenv("AGY_OASIS_HOME");
-    if (env_home && env_home[0] != '\0') {
-        size_t n = strlen(env_home);
-        while (n > 1 && (env_home[n - 1] == '/' || env_home[n - 1] == '\\')) {
+#ifdef _WIN32
+
+#include <wchar.h>
+
+static bool resolve_oasis_home_win(wchar_t *out, size_t out_cnt) {
+    const wchar_t *env_home = _wgetenv(L"AGY_OASIS_HOME");
+    if (env_home && env_home[0] != L'\0') {
+        size_t n = wcslen(env_home);
+        while (n > 1 && (env_home[n - 1] == L'/' || env_home[n - 1] == L'\\')) {
             n--;
         }
-        if (n + 1 > out_sz) return false;
-        memcpy(out, env_home, n);
-        out[n] = '\0';
+        if (n + 1 > out_cnt) return false;
+        wmemcpy(out, env_home, n);
+        out[n] = L'\0';
         return true;
     }
 
-#ifdef _WIN32
-    const char *user_home = getenv("USERPROFILE");
-    if (!user_home || user_home[0] == '\0') return false;
-    int len = snprintf(out, out_sz, "%s\\.gemini\\oasis", user_home);
-#else
-    const char *user_home = getenv("HOME");
-    if (!user_home || user_home[0] == '\0') return false;
-    int len = snprintf(out, out_sz, "%s/.gemini/oasis", user_home);
-#endif
-    return len > 0 && (size_t)len < out_sz;
+    const wchar_t *user_home = _wgetenv(L"USERPROFILE");
+    if (!user_home || user_home[0] == L'\0') return false;
+    int len = swprintf(out, out_cnt, L"%ls\\.gemini\\oasis", user_home);
+    return len > 0 && (size_t)len < out_cnt;
 }
 
-#ifdef _WIN32
-
-static void mkdir_p_win(const char *path) {
-    char tmp[1024];
-    size_t len = strlen(path);
-    if (len == 0 || len >= sizeof(tmp)) return;
-    memcpy(tmp, path, len + 1);
+static void mkdir_p_win(const wchar_t *path) {
+    wchar_t tmp[1024];
+    size_t len = wcslen(path);
+    if (len == 0 || len >= 1024) return;
+    wmemcpy(tmp, path, len + 1);
     for (size_t i = 1; i < len; i++) {
-        if (tmp[i] == '\\' || tmp[i] == '/') {
-            if (i == 2 && tmp[1] == ':') continue;
-            char saved = tmp[i];
-            tmp[i] = '\0';
-            (void)CreateDirectoryA(tmp, NULL);
+        if (tmp[i] == L'\\' || tmp[i] == L'/') {
+            if (i == 2 && tmp[1] == L':') continue;
+            wchar_t saved = tmp[i];
+            tmp[i] = L'\0';
+            (void)CreateDirectoryW(tmp, NULL);
             tmp[i] = saved;
         }
     }
-    (void)CreateDirectoryA(tmp, NULL);
+    (void)CreateDirectoryW(tmp, NULL);
 }
 
 static bool send_windows_pipe(const char *line, size_t line_len) {
-    HANDLE h = CreateFileA(
-        OASIS_PIPE_PATH,
+    HANDLE h = CreateFileW(
+        L"\\\\.\\pipe\\agy-oasis-hooks",
         GENERIC_WRITE,
         0,
         NULL,
         OPEN_EXISTING,
-        0,
+        SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
         NULL
     );
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -69,12 +65,12 @@ static bool send_windows_pipe(const char *line, size_t line_len) {
     return ok && written == (DWORD)line_len;
 }
 
-static void append_spool_win(const char *oasis_home, const char *line, size_t line_len) {
-    char spool_path[1088];
-    int n = snprintf(spool_path, sizeof(spool_path), "%s\\spool.jsonl", oasis_home);
-    if (n <= 0 || (size_t)n >= sizeof(spool_path)) return;
+static void append_spool_win(const wchar_t *oasis_home, const char *line, size_t line_len) {
+    wchar_t spool_path[1088];
+    int n = swprintf(spool_path, 1088, L"%ls\\spool.jsonl", oasis_home);
+    if (n <= 0 || (size_t)n >= 1088) return;
 
-    HANDLE h = CreateFileA(
+    HANDLE h = CreateFileW(
         spool_path,
         FILE_APPEND_DATA,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -85,7 +81,7 @@ static void append_spool_win(const char *oasis_home, const char *line, size_t li
     );
     if (h == INVALID_HANDLE_VALUE) {
         mkdir_p_win(oasis_home);
-        h = CreateFileA(
+        h = CreateFileW(
             spool_path,
             FILE_APPEND_DATA,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -97,7 +93,9 @@ static void append_spool_win(const char *oasis_home, const char *line, size_t li
     }
     if (h != INVALID_HANDLE_VALUE) {
         DWORD written = 0;
-        (void)WriteFile(h, line, (DWORD)line_len, &written, NULL);
+        if (!WriteFile(h, line, (DWORD)line_len, &written, NULL)) {
+            /* Fail-open: never block hook execution on spool write errors. */
+        }
         CloseHandle(h);
     }
 }
@@ -110,13 +108,32 @@ void hook_deliver_payload(char *payload, size_t json_len) {
         return;
     }
 
-    char oasis_home[1024];
-    if (resolve_oasis_home(oasis_home, sizeof(oasis_home))) {
+    wchar_t oasis_home[1024];
+    if (resolve_oasis_home_win(oasis_home, 1024)) {
         append_spool_win(oasis_home, payload, line_len);
     }
 }
 
 #else /* POSIX */
+
+static bool resolve_oasis_home(char *out, size_t out_sz) {
+    const char *env_home = getenv("AGY_OASIS_HOME");
+    if (env_home && env_home[0] != '\0') {
+        size_t n = strlen(env_home);
+        while (n > 1 && (env_home[n - 1] == '/' || env_home[n - 1] == '\\')) {
+            n--;
+        }
+        if (n + 1 > out_sz) return false;
+        memcpy(out, env_home, n);
+        out[n] = '\0';
+        return true;
+    }
+
+    const char *user_home = getenv("HOME");
+    if (!user_home || user_home[0] == '\0') return false;
+    int len = snprintf(out, out_sz, "%s/.gemini/oasis", user_home);
+    return len > 0 && (size_t)len < out_sz;
+}
 
 static void mkdir_p_posix(const char *path) {
     char tmp[1024];

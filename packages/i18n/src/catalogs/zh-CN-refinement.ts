@@ -327,6 +327,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.rocky': '石头 · Rocky',
   'oasis.pet.joi': '光影伴侣',
   'oasis.pet.tars': 'TARS · 机甲',
+  'oasis.pet.claude': 'Claude 娘 · 小C', 'oasis.pet.gemini': 'Gemini 双子星', 'oasis.pet.chatgpt': 'ChatGPT 白龙娘', 'oasis.pet.grok': 'Grok 暗夜双马尾',
   'oasis.pet.size': '尺寸',
   'oasis.pet.sizeSm': '小',
   'oasis.pet.sizeMd': '中',

@@ -294,16 +294,17 @@ extension PetCanvasView {
     }
 
     func resolvePillContent(snap: PetRenderSnapshot, isDark: Bool) -> PetPillContent? {
+        let fmt: (String) -> String = { snap.state.isTraditionalChinese ? PetZhTw.convert($0) : $0 }
         if let sat = snap.hoveredSatellite {
             return PetPillContent(
                 kind: .telemetry,
-                text: PetSatelliteLayer.summaryText(hovered: sat, all: snap.state.satellites, isChinese: snap.state.isChinese),
+                text: fmt(PetSatelliteLayer.summaryText(hovered: sat, all: snap.state.satellites, isChinese: snap.state.isChinese)),
                 marketText: nil,
                 leadDir: "flat"
             )
         }
         if let quip = snap.activeQuip, !quip.isEmpty, snap.state.showSpeechBubble {
-            return PetPillContent(kind: .speech, text: quip, marketText: nil, leadDir: "flat")
+            return PetPillContent(kind: .speech, text: fmt(quip), marketText: nil, leadDir: "flat")
         }
         if snap.isHovered {
             var parts: [String] = []
@@ -319,7 +320,7 @@ extension PetCanvasView {
             if let pct = snap.state.ctxPct { parts.append("\(pct)%") }
             if snap.state.character == "tars" { parts.append(snap.state.isChinese ? "幽默:\(snap.trick.humorPct)%" : "H:\(snap.trick.humorPct)%") }
             if snap.state.bondLevel > 1 { parts.append("♥ Lv.\(snap.state.bondLevel)") }
-            return PetPillContent(kind: .telemetry, text: parts.joined(separator: " · "), marketText: nil, leadDir: "flat")
+            return PetPillContent(kind: .telemetry, text: fmt(parts.joined(separator: " · ")), marketText: nil, leadDir: "flat")
         }
         if snap.state.showMarketTicker && !snap.state.marketItems.isEmpty {
             let fg = isDark

@@ -92,12 +92,19 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
   async storeCredential(accountId: string, credentialPayload: Buffer | string): Promise<{ ok: boolean; error?: string }> {
     const account = this.snapshot.accounts.find((a) => a.id === accountId);
     if (!account) throw createCodedError('ACCOUNT_NOT_FOUND', 'Account not found');
+    const preMeta = extractCredentialMeta(credentialPayload);
+    if (preMeta.emailConflict || (preMeta.email && account.email && preMeta.email !== account.email)) {
+      this.quarantineAccount(account.id, 'chimera-credential', preMeta.hash, preMeta.refreshHash);
+      return { ok: false, error: 'Credential email does not match account slot; quarantined' };
+    }
     const target = vaultTargetForAccount(this.scope, accountId);
     const writeRes = await this.vault.write(target, credentialPayload);
     if (!writeRes.ok) return { ok: false, error: writeRes.error || 'Vault write failed' };
 
-    const meta = await this.vault.inspect(target);
+    const inspected = await this.vault.inspect(target);
+    const meta = inspected.exists ? inspected : preMeta;
     if (meta.emailConflict || (meta.email && account.email && meta.email !== account.email)) {
+      await this.vault.remove(target).catch(() => {});
       this.quarantineAccount(account.id, 'chimera-credential', meta.hash, meta.refreshHash);
       return { ok: false, error: 'Credential email does not match account slot; quarantined' };
     }
@@ -253,7 +260,12 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
         this.quarantineAccount(target.id, 'missing-vault-secret', target.credHash, target.refreshHash);
         return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: 'Stored credential missing from vault' };
       }
-      const meta = await this.vault.inspect(slotTarget);
+      const meta = extractCredentialMeta(targetSecret);
+      if (plan.expectedHash && meta.hash && meta.hash !== plan.expectedHash) {
+        this.snapshot.deferredSwitch = null;
+        this.quarantineAccount(target.id, 'hash-mismatch', meta.hash, meta.refreshHash);
+        return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: 'Stored credential hash mismatch; slot quarantined' };
+      }
       if (meta.emailConflict || (meta.email && target.email && meta.email !== target.email)) {
         this.snapshot.deferredSwitch = null;
         this.quarantineAccount(target.id, 'email-mismatch', meta.hash, meta.refreshHash);

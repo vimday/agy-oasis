@@ -39,8 +39,13 @@ export function serializeRequests(rows: RequestLogItem[], format: Format): strin
     const costUsd = requestCost(r);
     return {
       id: r.id, timestamp: new Date(r.ts).toJSON(), source: r.source, model: r.model,
-      modelId: r.modelId ?? null, conversationId: r.conversationId ?? null,
+      modelId: r.modelId ?? null,
+      responseModel: r.responseModel ?? null, responseModelFull: r.responseModelFull ?? null,
+      requestedModel: r.requestedModel ?? null, modelEnum: r.modelEnum ?? null, modelEnumName: r.modelEnumName ?? null,
+      conversationId: r.conversationId ?? null,
       inputTokens: r.inputTokens, cacheReadTokens: r.cacheReadTokens, outputTokens: r.outputTokens,
+      thinkingTokens: r.thinkingTokens ?? null, responseTokens: r.responseTokens ?? null,
+      streamingMs: r.streamingMs ?? null, durationMs: r.durationMs ?? null,
       totalTokens: requestTokens(r), ttftMs: measurement(r.ttftMs), tps: measurement(r.tps),
       costUsd, costKnown: costUsd !== null, anomalies: r.anomalies,
     };

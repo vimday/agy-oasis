@@ -79,7 +79,7 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
       try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
       catch { sendJson(res, 400, { ok: false, error: 'malformed url' }); return; }
       const hasValidAuth = isAuthorized(req, url, deps.token);
-      if ((hostHeader !== undefined || req.httpVersion) && !hasValidAuth) {
+      if (hostHeader !== undefined || req.httpVersion) {
         if (!isAllowedSidecarHost(hostHeader)) {
           deps.routeContext.diagnostics?.record('warn', 'daemon', 'HOST_REJECTED', `Rejected Host header: ${String(hostHeader ?? '').slice(0, 64)}`);
           return sendJson(res, 403, { ok: false, error: 'forbidden host' });

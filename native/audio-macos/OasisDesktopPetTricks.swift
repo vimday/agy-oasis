@@ -15,6 +15,10 @@ enum PetTrickKind: UInt8 {
     case joiRainRunway
     case pupBiscuitFetch
     case goldenTennisCatch
+    case aiClaudeAudit
+    case aiGeminiPrism
+    case aiChatgptPlan
+    case aiGrokRoast
 }
 
 struct PetTrickSnapshot {
@@ -56,7 +60,7 @@ enum PetTrickQuips {
 
     static func dance(_ char: String, zh: Bool) -> String {
         if let q = PetAtlasCache.customQuip(character: char, category: "dance", isChinese: zh, counter: 0) { return q }
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "欢庆胜利四拍舞！♪" : "Victory celebration dance! ♪" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "欢庆胜利四拍舞！♪" : "Victory celebration dance! ♪" }
         switch char {
         case "whale":  return zh ? "深海泡泡四拍华尔兹！🫧♪" : "Deep-ocean bubble waltz! 🫧♪"
         case "tars":   return zh ? "永恒号四拍风车机械舞！◈♪" : "Endurance 4-beat pinwheel boogie! ◈♪"
@@ -69,7 +73,7 @@ enum PetTrickQuips {
 
     static func headPat(_ char: String, zh: Bool) -> String {
         if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 0) { return q }
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "摸摸头好舒服～♥" : "Soft head pat~ ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "摸摸头好舒服～♥" : "Soft head pat~ ♥" }
         switch char {
         case "whale":  return zh ? "蓝鲸呆毛开心翘起～🫧" : "Whale ahoge bouncing~ 🫧"
         case "tars":   return zh ? "顶部钛壳轻拍，指标正常 ◈" : "Top chassis brushed. Nominal ◈"
@@ -82,7 +86,7 @@ enum PetTrickQuips {
 
     static func bellyTickle(_ char: String, zh: Bool) -> String {
         if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 2) { return q }
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "嘿嘿有点痒呀！♥" : "Hehe! That tickles! ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "嘿嘿有点痒呀！♥" : "Hehe! That tickles! ♥" }
         switch char {
         case "whale":  return zh ? "刚干完白米饭别戳肚皮啦 🍚" : "No poking after rice! 🫧"
         case "tars":   return zh ? "下段液压怕痒？否定……好吧一点点 ◈" : "Actuator ticklish? …Slightly ◈"
@@ -242,15 +246,17 @@ struct PetTrickState {
                 humorPct: nil
             )
         case "claude", "gemini", "chatgpt", "grok":
-            activeKind = .none
+            activeKind = character == "claude" ? .aiClaudeAudit
+                : character == "gemini" ? .aiGeminiPrism
+                : character == "chatgpt" ? .aiChatgptPlan : .aiGrokRoast
             startedAt = now
-            duration = 0
+            duration = 1.9
             let fallback = zh ? "高能模式已启动！✦" : "Signature focus boost engaged! ✦"
             let q = PetAtlasCache.customQuip(character: character, category: "happy", isChinese: zh, counter: 0) ?? fallback
             return PetTrickLaunch(
                 quip: q,
-                triggerSpin: true,
-                triggerTreat: true,
+                triggerSpin: false,
+                triggerTreat: false,
                 cameoPose: nil,
                 cameoDuration: 0,
                 runJoiRunway: false,
@@ -343,6 +349,9 @@ enum PetTrickRenderer {
             return (0, -CGFloat(abs(nod) * 1.8), CGFloat(nod * 0.05))
         case .joiRainRunway:
             return (0, -CGFloat(sin(p * .pi) * 2.0), 0)
+        case .aiClaudeAudit, .aiGeminiPrism, .aiChatgptPlan, .aiGrokRoast:
+            let sway = sin(p * .pi * 2.0) * (1.0 - p * 0.4)
+            return (0, -CGFloat(sin(p * .pi) * 2.4), CGFloat(sway * 0.032))
         case .none:
             return (0, 0, 0)
         }
@@ -541,6 +550,59 @@ enum PetTrickRenderer {
                 ctx.strokePath()
                 ctx.setStrokeColor(rgba(63, 98, 18, 0.75 * fade)); ctx.setLineWidth(0.65)
                 ctx.strokeEllipse(in: ballRect)
+            }
+
+        case .aiClaudeAudit:
+            let fade = CGFloat(sin(p * .pi))
+            let terra = rgba(217, 119, 87, 0.88 * fade)
+            let amber = rgba(245, 198, 128, 0.82 * fade)
+            ctx.setStrokeColor(terra); ctx.setLineWidth(1.15)
+            ctx.beginPath()
+            ctx.addArc(center: CGPoint(x: 32, y: 28), radius: CGFloat(17.0 + p * 6.0), startAngle: -2.6, endAngle: -0.5, clockwise: false)
+            ctx.strokePath()
+            for idx in 0..<3 {
+                let ang = CGFloat(-2.5 + Double(idx) * 0.95 + p * 0.9)
+                PetVectorRenderer.drawSparkle(in: ctx, cx: 32 + cos(ang) * 21.0, cy: 26 + sin(ang) * 16.0, r: 2.3, color: idx == 1 ? amber : terra)
+            }
+
+        case .aiGeminiPrism:
+            let fade = CGFloat(sin(p * .pi))
+            let cyan = rgba(56, 189, 248, 0.90 * fade)
+            let violet = rgba(139, 92, 246, 0.88 * fade)
+            for idx in 0..<4 {
+                let ang = CGFloat(p * .pi * 2.2 + Double(idx) * (.pi * 0.5))
+                let rx: CGFloat = 21.0 + CGFloat(sin(p * .pi)) * 3.0
+                let ry: CGFloat = 15.0
+                PetVectorRenderer.drawSparkle(in: ctx, cx: 32 + cos(ang) * rx, cy: 27 + sin(ang) * ry, r: idx % 2 == 0 ? 2.6 : 2.0, color: idx % 2 == 0 ? cyan : violet)
+            }
+
+        case .aiChatgptPlan:
+            let fade = CGFloat(sin(p * .pi))
+            let emerald = rgba(16, 163, 127, 0.88 * fade)
+            let mint = rgba(110, 231, 183, 0.80 * fade)
+            ctx.setStrokeColor(emerald); ctx.setLineWidth(1.25)
+            strokeHexagon(in: ctx, cx: 32, cy: 28, r: CGFloat(17.0 + p * 5.0), rot: CGFloat(p * 0.85))
+            for idx in 0..<3 {
+                let ang = CGFloat(p * .pi * 1.8 + Double(idx) * (.pi * 2.0 / 3.0))
+                ctx.setFillColor(mint)
+                ctx.fillEllipse(in: CGRect(x: 32 + cos(ang) * 20.5 - 1.6, y: 28 + sin(ang) * 16.5 - 1.6, width: 3.2, height: 3.2))
+            }
+
+        case .aiGrokRoast:
+            let fade = CGFloat(sin(p * .pi))
+            let bolt = rgba(226, 232, 240, 0.94 * fade)
+            let spark = rgba(56, 189, 248, 0.88 * fade)
+            ctx.setLineWidth(1.35)
+            for (side, col) in [(-1.0 as CGFloat, bolt), (1.0 as CGFloat, spark)] {
+                let bx: CGFloat = 32.0 + side * CGFloat(19.0 + p * 4.5)
+                let by: CGFloat = 17.0 + CGFloat(sin(p * .pi * 3.0)) * 3.0
+                ctx.setStrokeColor(col)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: bx + side * 2.0, y: by - 4.0))
+                ctx.addLine(to: CGPoint(x: bx - side * 1.5, y: by + 0.5))
+                ctx.addLine(to: CGPoint(x: bx + side * 1.8, y: by + 0.5))
+                ctx.addLine(to: CGPoint(x: bx - side * 1.8, y: by + 5.2))
+                ctx.strokePath()
             }
 
         case .none:

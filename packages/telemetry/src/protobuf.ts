@@ -46,6 +46,7 @@ export const KNOWN_MODEL_ENUMS: ReadonlyMap<number, string> = new Map<number, st
   [1534, 'Gemini 4 Neon (Low)'],
   [1535, 'Gemini 4 Neon (XHigh)'],
   [1537, 'Orchestrator (Neon)'],
+  [1562, 'Gemini Helium (XHigh)'],
   [1667, 'Orchestrator (Carbon)'],
   [1668, 'Orchestrator (Argon)'],
   [1669, 'Gemini 4 Hydrogen (Orchestrator)'],
@@ -79,6 +80,7 @@ export const MODEL_PLACEHOLDER_ALIASES: ReadonlyMap<string, string> = new Map<st
   ['model_placeholder_m534', 'Gemini 4 Neon (Low)'],
   ['model_placeholder_m535', 'Gemini 4 Neon (XHigh)'],
   ['model_placeholder_m537', 'Orchestrator (Neon)'],
+  ['model_placeholder_m562', 'Gemini Helium (XHigh)'],
   ['model_placeholder_m667', 'Orchestrator (Carbon)'],
   ['model_placeholder_m669', 'Gemini 4 Hydrogen (Orchestrator)'],
   ['model_placeholder_m681', 'Orchestrator (Argon)'],
@@ -125,6 +127,8 @@ export interface DecodedGeneration {
   modelName: string;
   responseModel: string;
   responseModelFull: string;
+  requestedModel: string;
+  modelEnumName: string;
   apiProvider: number | null;
   serviceTier: string;
   modelEnum: number | null;
@@ -158,13 +162,13 @@ export function decodeGeneration(bytes: Uint8Array | Buffer): DecodedGeneration 
   const executionModelEnum = firstNumber(planExecute, 1, 0) || null;
 
   let requestId = '';
+  let modelEnumName = '';
   for (const entryBuf of chat.get(20) ?? []) {
     if (!Buffer.isBuffer(entryBuf)) continue;
     const entry = decodeFields(entryBuf);
-    if (stringField(entry, 1) === 'request_id') {
-      requestId = stringField(entry, 2);
-      break;
-    }
+    const k = stringField(entry, 1);
+    if (k === 'request_id') requestId = stringField(entry, 2);
+    else if (k === 'model_enum') modelEnumName = stringField(entry, 2);
   }
 
   const retryErrors: string[] = [];
@@ -209,6 +213,8 @@ export function decodeGeneration(bytes: Uint8Array | Buffer): DecodedGeneration 
     modelName: normalizeModelName(stringField(chat, 21) || stringField(chat, 19)) || (modelEnum != null ? (KNOWN_MODEL_ENUMS.get(modelEnum) ?? '') : ''),
     responseModel: stringField(chat, 19),
     responseModelFull: stringField(chat, 22),
+    requestedModel: stringField(plannerConfig, 28),
+    modelEnumName,
     apiProvider: firstNumber(usage, 6, 0) || null,
     serviceTier: stringField(usage, 13),
     modelEnum,

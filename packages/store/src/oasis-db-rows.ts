@@ -22,6 +22,7 @@ export function safeJsonParse<T>(raw: unknown, fallback: T): T {
 }
 
 export function mapRequestEventRow(r: Record<string, unknown>): StoredRequestEvent {
+  const extra = safeJsonParse<Record<string, unknown>>(r.extra_json, {});
   return {
     id: String(r.id),
     conversationId: String(r.conversation_id),
@@ -34,7 +35,9 @@ export function mapRequestEventRow(r: Record<string, unknown>): StoredRequestEve
     model: String(r.model || ''),
     responseModel: String(r.response_model || ''),
     responseModelFull: String(r.response_model_full || ''),
+    requestedModel: typeof extra.requestedModel === 'string' ? extra.requestedModel : '',
     modelEnum: r.model_enum != null ? Number(r.model_enum) : null,
+    modelEnumName: typeof extra.modelEnumName === 'string' ? extra.modelEnumName : '',
     apiProvider: r.api_provider != null ? Number(r.api_provider) : null,
     serviceTier: String(r.service_tier || ''),
     role: String(r.role || ''),
@@ -58,7 +61,7 @@ export function mapRequestEventRow(r: Record<string, unknown>): StoredRequestEve
     error: String(r.error || ''),
     retries: Number(r.retries || 0),
     retryErrors: safeJsonParse<string[]>(r.retry_errors_json, []),
-    extra: safeJsonParse<Record<string, unknown>>(r.extra_json, {}),
+    extra,
   };
 }
 

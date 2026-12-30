@@ -14,7 +14,7 @@ enum PetPhysicsQuips {
 
     static func pickup(_ char: String, zh: Bool, counter: Int = 0) -> String {
         if let q = PetAtlasCache.customQuip(character: char, category: "drag", isChinese: zh, counter: counter) { return q }
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "起飞啦！抱紧我～" : "Wheee! Hold tight!" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "起飞啦！抱紧我～" : "Wheee! Hold tight!" }
         switch char {
         case "whale":  return pick(zh ? ["啊呀被捞起来啦！🫧", "浮空巡航中～放我回桌面海域！🫧", "双脚离地啦，小肥鱼抱紧！🫧"]
                                       : ["Scooped out of the sea! 🫧", "Floating mid-air~ set me down gentle! 🫧", "Holding tight to the plushie! 🫧"], counter: counter)
@@ -51,7 +51,7 @@ enum PetPhysicsQuips {
 
     static func rub(_ char: String, zh: Bool, counter: Int = 0) -> String {
         if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: counter) { return q }
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "摸摸好舒服～♥" : "Soft pats feel great~ ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "摸摸好舒服～♥" : "Soft pats feel great~ ♥" }
         switch char {
         case "whale":  return pick(zh ? ["摸摸鲸鱼鳍～开心冒泡！🫧", "呼呼～摸头让蓝鲸娘超安心！🫧", "柔柔的摸摸，呆毛都放松了～🫧"]
                                       : ["Patting the fin~ bubbly purr! 🫧", "Soft head pats—feeling cozy! 🫧", "Ahoge relaxing under your hand~ 🫧"], counter: counter)

@@ -10,14 +10,14 @@ const CURRENT = '[aria-current="step"],[data-status="in_progress"],[data-status=
 const PROSE_PUNCT = /[。！？]|[!?](?:\s|$)|(?:^|[^.])\.(?:\s|$)/;
 const CLOCK = /^(?:[·•]\s*)?(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
 const DIFF_STAT = /^[+-]\d+$/;
-const MCP_CALL = /^[a-z][a-z0-9_-]{1,48}\s*[·•]\s*[a-z0-9][a-z0-9_.-]{1,64}$/i;
+const MCP_CALL = /^(?:@[a-z0-9_-]+\/)?[a-z][a-z0-9_./-]{1,48}(?:\s*[·•]\s*|:)[a-z][a-z0-9_.-]{1,64}$/i;
 const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}\s*[hms]\s*){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
 const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Explored|Auditing|Verifying|Building|Running|Reading|Editing|Executing|Writing|Testing|Debugging|Diagnosing|Checking|Inspecting|Updating|Creating|Deleting|Fetching|Loading|Listing|Probing|Viewing|Rebasing|Pushing|Pulling|Merging|Cloning|Compiling|Installing|Deploying|Formatting|Linting|Fixing|Packaging|Publishing|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索))(?:\.{2,3}|…)?$/i;
 const TOOL_CLAUSE = '(?:explored(?:\\s+(?:(?:\\d+\\s+)?files?|\\d+\\s+search(?:es)?))?|(?:ran|executed)\\s+(?:\\d+\\s+)?commands?|(?:edited|read|updated|created|deleted|wrote|analyzed|checked|reviewed|viewed|inspected)\\s+(?:\\d+\\s+)?files?|\\d+\\s+search(?:es)?|searched|analyzed|checked|verified)';
-const PROGRESS = new RegExp(`^(?:\\d+\\s*/\\s*\\d+\\s*(?:steps?|步)|\\d+\\s*(?:subagents?|tasks?) running|\\d+\\s*个(?:子代理|任务)运行中|Message from [^\\n。！？]{2,110}[^\\s.!?。！？]|Started\\s+(?:\\d+\\s+)?subagents?|${TOOL_CLAUSE}(?:,\\s*${TOOL_CLAUSE}){0,5})$`, 'i');
+const PROGRESS = new RegExp(`^(?:\\d+\\s*/\\s*\\d+\\s*(?:steps?|步)|\\d+\\s*(?:subagents?|tasks?) running|\\d+\\s*个(?:子代理|任务)运行中|Message from [^\\n。！？]{2,180}[^\\s.!?。！？]|Started\\s+(?:\\d+\\s+)?subagents?(?:\\s*[·•]\\s*[^\\n。！？]{2,48})?|${TOOL_CLAUSE}(?:,\\s*${TOOL_CLAUSE}){0,5})$`, 'i');
 const isStatus = (text: string) => !PROSE_PUNCT.test(text) && (DURATION.test(text) || PHASE.test(text) || PROGRESS.test(text));
 const ACTION = /^(?:Started|Ran|Running|Executed|Executing|Read|Reading|Edited|Editing|Analyzed|Analyzing|Checked|Checking|Updated|Updating|Created|Creating|Deleted|Deleting|Explored|Exploring|Searched|Searching|Viewed|Viewing|Wrote|Written|Writing|Reviewed|Reviewing|Inspected|Inspecting|Fetched|Fetching|Listed|Listing|Found|Verified|Verifying|Built|Building|Tested|Testing|Probed|Probing|Called|Calling|Invoked|Invoking|Loaded|Loading|Saved|Moved|Renamed|Copied|Removed|Fixed|Fixing|Rebased|Rebasing|Pushed|Pushing|Pulled|Pulling|Merged|Merging|Cloned|Cloning|Compiled|Compiling|Installed|Installing|Deployed|Deploying|Message from|已运行|已执行|已读取|已编辑|已搜索|已启动|已分析|已探索|已检查|已更新|已创建|已删除|已查看|已验证|正在运行|正在执行|正在读取|正在编辑|正在搜索|正在分析|正在探索)$/i;
-const SUMMARY_BTN = /^(?:(?:Ran|Running|Executed|Executing|Checked|Checking|Started|Explored|Exploring|Analyzed|Analyzing|Edited|Editing|Read|Reading|Searched|Searching|Rebased|Rebasing|Updated|Created|Deleted|Reviewed|Viewed|Verified|Built|Tested|Fetched|Pushed|Pulled|Merged|Fixed) [^\n。！？]{3,128}|[^\n。！？]{4,128} (?:finished|completed|已完成))$/i;
+const SUMMARY_BTN = /^(?:(?:Ran|Running|Executed|Executing|Checked|Checking|Started|Explored|Exploring|Analyzed|Analyzing|Edited|Editing|Read|Reading|Searched|Searching|Rebased|Rebasing|Updated|Created|Deleted|Reviewed|Viewed|Verified|Built|Tested|Fetched|Pushed|Pulled|Merged|Fixed) [^\n。！？]{3,168}|(?:已运行|已执行|已读取|已编辑|已搜索|已启动|已分析|已探索|已检查|已更新|已创建|已删除|已查看|已验证|正在运行|正在执行|正在读取|正在编辑|正在搜索|正在分析|正在探索)\s*[^\n。！？]{2,96}|[^\n。！？]{4,168} (?:finished|completed|已完成))$/i;
 const NOT_GERUND = '(?!Nothing\\b|Something\\b|Everything\\b|Anything\\b|During\\b|Spring\\b|String\\b|Morning\\b|Evening\\b|Warning\\b|Meaning\\b|Setting\\b|Feeling\\b|Meeting\\b)';
 const FOCUS_TEXT = new RegExp(`^(?:${NOT_GERUND}[A-Z][a-z]{1,18}ing [^\\n。！？]{2,108}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\\n。！？]{2,52})$`);
 const INLINE_FOCUS = new RegExp(`^(?:${NOT_GERUND}[A-Z][a-z]{1,18}ing [^\\n。！？]{2,104}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\\n。！？]{2,48})(?:\\s*·?\\s*(?:\\d{1,4}\\s*[hms]\\s*){1,3})(?:\\s*[⌄›>▾▼]+)?$`);
@@ -125,7 +125,7 @@ function reconcile(root: Element, viewRoot?: Element): void {
   const check = (el: Element) => {
     if (el.childElementCount > 8 || el.closest(EXCLUDED)) return;
     const text = el.textContent?.trim();
-    if (!text || text.length > 140) return;
+    if (!text || text.length > 200) return;
     const plan = el.closest(PLAN);
     const current = plan && el.closest(CURRENT);
     if (plan && (!current || current === plan || !plan.contains(current))) return;
@@ -150,8 +150,9 @@ function reconcile(root: Element, viewRoot?: Element): void {
       return;
     }
     const isMcpPair = parts.length === 2
-      && /^[a-z][a-z0-9]*[_-][a-z0-9_-]{1,44}$/i.test(parts[0]!.textContent?.trim() || '')
-      && /^[a-z0-9][a-z0-9_.-]{1,64}$/i.test(parts[1]!.textContent?.trim() || '');
+      && /^(?:@[a-z0-9_-]+\/)?[a-z][a-z0-9_./-]{1,48}$/i.test(parts[0]!.textContent?.trim() || '')
+      && /[_./-]/.test(parts[0]!.textContent?.trim() || '')
+      && /^[a-z][a-z0-9_.-]{1,64}$/i.test(parts[1]!.textContent?.trim() || '');
     if (plain && cleanText && el.matches('button,summary,.cursor-pointer,[role="button"],[aria-expanded],div:has(>svg):has(>span),div:has(>span>svg),div:has(>div>svg)') && (MCP_CALL.test(norm) || isMcpPair)) {
       if (parts.length && !directText) parts.forEach(mark);
       else mark(el);
@@ -226,7 +227,7 @@ function reconcile(root: Element, viewRoot?: Element): void {
 }
 
 const disabled = new WeakSet<Document>();
-const active = new WeakMap<Document, { view: Element; observer: MutationObserver | null }>();
+const active = new WeakMap<Document, { view: Element; observer: MutationObserver | null; cancelRaf?: () => void }>();
 
 export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targetView?: Element | null): void {
   if (!enabled) {
@@ -252,11 +253,26 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
     return best;
   };
 
+  let pendingRoots = new Set<Element>();
+  let rafId = 0;
+  const flushRoots = () => {
+    rafId = 0;
+    if (active.get(doc)?.observer !== observer || pendingRoots.size === 0) { pendingRoots.clear(); return; }
+    const roots = pendingRoots;
+    pendingRoots = new Set<Element>();
+    const deduped = roots.size > 1
+      ? Array.from(roots).filter(r => {
+          for (let p = r.parentElement; p && p !== view; p = p.parentElement) if (roots.has(p)) return false;
+          return true;
+        })
+      : roots;
+    for (const root of deduped) if (view.contains(root)) reconcile(root, view);
+  };
+
   // Telemetry and sidebar updates must not rescan the entire transcript. A reused
   // control can change just its text node, without adding or removing any elements.
   const observer = new MutationObserver(records => {
     if (active.get(doc)?.observer !== observer) return;
-    const roots = new Set<Element>();
     for (const r of records) {
       const target = r.target.nodeType === 1 ? r.target as Element : r.target.parentElement;
       if (!target || !view.contains(target)) continue;
@@ -268,26 +284,34 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
         && /markdown-body|prose|bg-sidebar|surface-composer-card/.test((r.oldValue || '') + ' ' + (target.getAttribute('class') || ''));
       if (!exclClassFlip && !target.hasAttribute(ATTR) && target.closest(EXCLUDED)) continue;
       const control = findOuterControl(target);
-      if (control && control !== view && view.contains(control)) roots.add(control);
-      else if (r.type === 'attributes' || target.hasAttribute(ATTR) || ((r.removedNodes?.length ?? 0) > 0 && target.querySelector?.(MARKED))) roots.add(target);
+      if (control && control !== view && view.contains(control)) pendingRoots.add(control);
+      else if (r.type === 'attributes' || target.hasAttribute(ATTR) || ((r.removedNodes?.length ?? 0) > 0 && target.querySelector?.(MARKED))) pendingRoots.add(target);
       else for (const node of r.addedNodes) {
-        if (node.nodeType === 1 && !(node as Element).matches(EXCLUDED)) roots.add(node as Element);
+        if (node.nodeType === 1 && !(node as Element).matches(EXCLUDED)) pendingRoots.add(node as Element);
       }
     }
-    const deduped = roots.size > 1
-      ? Array.from(roots).filter(r => {
-          for (let p = r.parentElement; p && p !== view; p = p.parentElement) if (roots.has(p)) return false;
-          return true;
-        })
-      : roots;
-    for (const root of deduped) if (view.contains(root)) reconcile(root, view);
+    if (pendingRoots.size === 0) return;
+    if (typeof requestAnimationFrame === 'function') {
+      if (!rafId) rafId = requestAnimationFrame(flushRoots);
+    } else {
+      flushRoots();
+    }
   });
   observer.observe(view, { subtree: true, childList: true, characterData: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-current', 'data-status', 'role', 'aria-live', 'aria-expanded', 'data-testid', 'contenteditable'] });
-  active.set(doc, { view, observer });
+  active.set(doc, {
+    view,
+    observer,
+    cancelRaf: () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = 0;
+      pendingRoots.clear();
+    },
+  });
 }
 
 export function clearThoughtCursiveMarkers(doc: Document): void {
   const previous = active.get(doc);
+  previous?.cancelRaf?.();
   previous?.observer?.disconnect();
   active.delete(doc);
   const root = previous?.view ?? doc;

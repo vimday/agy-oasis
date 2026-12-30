@@ -90,7 +90,11 @@ export async function runCli(
     if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
     if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
   }
-  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2) : cmd === 'search' ? 16 : cmd === 'theme' && rest[0] === 'font' ? 3 : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
+  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2)
+    : cmd === 'search' ? 16
+      : cmd === 'theme' && ['font', 'fonts', 'prose', 'grain', 'headings'].includes(rest[0] ?? '') ? 3
+        : cmd === 'piano' && rest[0] === 'ambient' ? 2
+          : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
   if (command.choices && rest.length && !command.choices.includes(rest[0]) && !(cmd === 'pet' && rest[0]!.startsWith('custom:'))) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);

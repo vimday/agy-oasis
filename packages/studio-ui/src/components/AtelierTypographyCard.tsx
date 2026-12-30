@@ -40,6 +40,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
   const [codeSizeDraft, setCodeSizeDraft] = useState(theme.codeFontSizePx ?? 0);
   const locale = resolveEffectiveLocale(language, hostLang);
   const isZh = locale === 'zh-CN' || locale === 'zh-TW';
+  const fmtZh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
 
   useEffect(() => { setUiFontDraft(theme.fontFamily ?? ''); }, [theme.fontFamily]);
   useEffect(() => { setMonoDraft(theme.monoFontFamily ?? ''); }, [theme.monoFontFamily]);
@@ -154,7 +155,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
       <div class="oasis-card-head">
         <h3>{t('oasis.typo.title')}</h3>
         <label class="oasis-switch" title={t('oasis.typo.applyTip')}>
-          <input type="checkbox" checked={hostApplied} disabled={Boolean(theme.applyToHost)}
+          <input type="checkbox" role="switch" checked={hostApplied} disabled={Boolean(theme.applyToHost)}
             aria-label={t('oasis.typo.applyAria')}
             onChange={(e) => onChange({ applyTypographyToHost: e.currentTarget.checked })} />
           <span class="oasis-switch-track" aria-hidden="true" />
@@ -217,6 +218,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
         <label class="oasis-slider" style={{ alignSelf: 'end', minHeight: '32px' }}>
           <span class="oasis-field-label" style={{ margin: 0 }}>{t('oasis.typo.codeSize')}</span>
           <input type="range" min={9} max={24} step={1} value={codeSizeDraft >= 10 ? codeSizeDraft : 9}
+            aria-valuetext={codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}
             onInput={(e) => { const v = Number(e.currentTarget.value); setCodeSizeDraft(v <= 9 ? 0 : v); }}
             onChange={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; setCodeSizeDraft(px); onChange({ codeFontSizePx: px }); }} />
           <span class="oasis-mono">{codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}</span>
@@ -230,21 +232,21 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
       </div>
 
       <div class="oasis-typo-toggles">
-        <label class="oasis-switch"><input type="checkbox" checked={ligatures} onChange={(e) => onChange({ ligatures: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.ligatures')}</span></label>
+        <label class="oasis-switch"><input type="checkbox" role="switch" checked={ligatures} onChange={(e) => onChange({ ligatures: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.ligatures')}</span></label>
         <label class="oasis-switch" title={t('oasis.typo.fullMonoTip')}>
-          <input type="checkbox" checked={applyMonoToUi} onChange={(e) => onChange({ applyMonoToUi: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} />
+          <input type="checkbox" role="switch" checked={applyMonoToUi} onChange={(e) => onChange({ applyMonoToUi: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} />
           <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.fullMono')}</span>
         </label>
         <label class="oasis-switch" title={t('oasis.typo.cursiveStatusTip')}>
-          <input type="checkbox" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} />
           <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.cursiveStatus')}</span>
         </label>
-        <label class="oasis-switch"><input type="checkbox" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.italicKw')}</span></label>
-        <label class="oasis-switch"><input type="checkbox" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.thicken')}</span></label>
-        <label class="oasis-switch"><input type="checkbox" checked={editorialHeadings} onChange={(e) => onChange({ editorialHeadings: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.editorialHeadings')}</span></label>
+        <label class="oasis-switch"><input type="checkbox" role="switch" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.italicKw')}</span></label>
+        <label class="oasis-switch"><input type="checkbox" role="switch" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.thicken')}</span></label>
+        <label class="oasis-switch"><input type="checkbox" role="switch" checked={editorialHeadings} onChange={(e) => onChange({ editorialHeadings: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.editorialHeadings')}</span></label>
       </div>
 
-      <div class="oasis-typo-chips" role="group" aria-label="OpenType features">
+      <div class="oasis-typo-chips" role="group" aria-label={`${t('oasis.typo.title')} · OpenType`}>
         <span class="oasis-muted" style={{ fontSize: '11px' }}>OpenType</span>
         {FEATURE_CHIPS.map((tag) => {
           const on = parsedFeatures.tags.includes(tag);
@@ -272,17 +274,17 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
           <span class="oasis-typo-prose-title" style={{
             ...(headingFont ? { fontFamily: headingFont } : {}),
             ...(proseTok ? { color: proseTok.headingTint } : {}),
-          }}>{isZh ? '中英混排预览 · 出版光学' : 'Editorial Optics Specimen'}</span>
+          }}>{isZh ? fmtZh('中英混排预览 · 出版光学') : 'Editorial Optics Specimen'}</span>
           <span class="oasis-typo-prose-thought" style={{
             ...(italicComments ? { fontFamily: previewVars['--oasis-font-italic'], fontStyle: 'italic' } : {}),
             ...(proseTok ? { color: proseTok.thoughtInk } : {}),
-          }}>Worked for 18s ›</span>
+          }}>{isZh ? fmtZh('已思考 18s ›') : 'Worked for 18s ›'}</span>
         </div>
         <div>
-          <strong style={{ fontWeight: 600 }}>{isZh ? '黑曜石质感：' : 'Quiet Craft: '}</strong>
-          {isZh ? '全亮度中文正文搭配宝石色 ' : 'Full-luminance prose paired with '}
-          <code style={{ fontFamily: previewVars['--oasis-mono'], ...(proseTok ? { color: proseTok.codeInk } : {}) }}>v2.33.0</code>
-          {isZh ? '（中文标点与等宽数字 1280px 平衡对齐）。' : ' (中文标点 & 1280px optical alignment).'}
+          <strong style={{ fontWeight: 600 }}>{isZh ? fmtZh('黑曜石质感：') : 'Quiet Craft: '}</strong>
+          {isZh ? fmtZh('全亮度中文正文搭配宝石色 ') : 'Full-luminance prose paired with '}
+          <code style={{ fontFamily: previewVars['--oasis-mono'], ...(proseTok ? { color: proseTok.codeInk } : {}) }}>tokens.css</code>
+          {isZh ? fmtZh('（中文标点与等宽数字 1280px 平衡对齐）。') : ' (中文标点 & 1280px optical alignment).'}
         </div>
       </div>
 

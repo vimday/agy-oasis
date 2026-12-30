@@ -25,9 +25,9 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   const barHi = dark ? '.42' : '.50';
   const railFill = flat ? c.s1 : c.s0;
   const cardFill = flat ? ink : c.s2;
-  const cardOp = flat ? (dark ? '.045' : '.042') : '1';
+  const cardOp = flat ? (dark ? '.085' : '.052') : '1';
   const cardFill3 = flat ? ink : c.s3;
-  const cardOp3 = flat ? (dark ? '.07' : '.065') : '1';
+  const cardOp3 = flat ? (dark ? '.12' : '.082') : '1';
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s1 }}>
@@ -52,14 +52,14 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
       {d && <g clip-path={`url(#${clipId})`}>
         <rect x="0" y="0" width="120" height="50" fill={d.s1} />
-        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.05' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".75" />
+        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.085' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".75" />
         {flat && <rect x="89" y="27.2" width="24" height="1.8" fill={d.primary} />}
         <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={d.primary} />
         <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
         <circle cx="98" cy="14.7" r="2.2" fill={d.s4} stroke={d.foreground} stroke-opacity={flat ? '0' : '.18'} stroke-width=".5" />
         <circle cx="105" cy="14.7" r="2.2" fill={d.primary} />
-        <rect x="35" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.05' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
-        <rect x="76" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s3} fill-opacity={flat ? '.075' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
+        <rect x="35" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.085' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
+        <rect x="76" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s3} fill-opacity={flat ? '.12' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
         <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
         <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={d.primary} opacity=".88" />
         <line x1="64" y1="0" x2="48" y2="50" stroke={d.foreground} stroke-opacity=".22" stroke-width=".9" />
@@ -72,11 +72,12 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, perimeterRing, controls, compact, flat }: {
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, bodyFontFamily, workedLabel, perimeterRing, controls, compact, flat }: {
   name: string; title: string; command: string; tokens: GeneratedThemeTokens;
   syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
   surfaceStyle?: SurfaceStyle; composerFocusStyle?: ComposerFocusStyle; ambientWash?: AmbientWash;
-  userBubbleTint?: boolean; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean; perimeterRing?: boolean;
+  userBubbleTint?: boolean; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean;
+  bodyFontFamily?: string; workedLabel?: string; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
@@ -189,17 +190,21 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           {(proseTok || editorialHeadings) && (
             <div class="oasis-preview-optics">
               <strong style={{
-                ...(editorialHeadings ? { fontFamily: "'Newsreader', ui-serif, 'Charter', 'Songti SC', Georgia, serif" } : {}),
+                ...(editorialHeadings ? {
+                  fontFamily: Boolean(bodyFontFamily && /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(bodyFontFamily))
+                    ? "'Inter Display', 'Inter', 'IBM Plex Sans SC', 'SF Pro Display', -apple-system, 'PingFang SC', sans-serif"
+                    : "'Newsreader', ui-serif, 'Charter', 'Songti SC', Georgia, serif",
+                } : {}),
                 ...(proseTok ? { color: proseTok.headingTint } : {}),
               }}>{name}</strong>
               <span style={{
                 ...(italicComments !== false ? { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' } : {}),
                 color: proseTok ? proseTok.thoughtInk : inks.mutedForeground,
-              }}>Worked for 18s ›</span>
+              }}>{workedLabel || 'Worked for 18s ›'}</span>
               <i class="oasis-mono" style={{
                 background: isFlat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2,
                 color: proseTok ? proseTok.codeInk : inks.foreground,
-              }}>v2.33</i>
+              }}>tokens.css</i>
             </div>
           )}
           <div>

@@ -29,6 +29,12 @@ const TEXT_REPLACEMENTS = [
   { file: 'native/audio-macos/OasisAudioCompanion.swift', re: /(private let companionVersion = ")([^"]+)(")/g },
   { file: 'native/audio-macos/build.sh', re: /(assert probe\["version"\] == ")([^"]+)(")/g },
   { file: 'native/audio-macos/build.sh', re: /("version": ")([^"]+)("\}, r1)/g },
+  { file: 'README.md', re: /(badge\/release-v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(-1B5DAF)/g },
+  { file: 'README.md', re: /(alt="Release v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(")/g },
+  { file: 'README.md', re: /(Verified Baseline \(`v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(`\))/g },
+  { file: 'README.zh-CN.md', re: /(badge\/版本-v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(-1B5DAF)/g },
+  { file: 'README.zh-CN.md', re: /(alt="版本 v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(")/g },
+  { file: 'README.zh-CN.md', re: /(实测基线（`v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(`）)/g },
 ];
 
 function checkConsistency() {

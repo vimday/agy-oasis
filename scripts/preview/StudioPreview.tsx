@@ -25,7 +25,12 @@ function sample(state: string): StudioSnapshot {
   const now = Date.now();
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const interval = Math.min(95000, Math.floor((now - midnight) / 50));
-  const models = ['Gemini Neon', 'Gemini Carbon', 'Claude Opus'];
+  const models = ['Gemini Neon (XHigh)', 'Gemini Helium (XHigh)', 'Claude Opus 5.5 (High)'];
+  const backendMeta = [
+    { responseModel: 'gemini-4-neon', requestedModel: 'gemini-4-neon-xhigh', modelEnum: 1535, modelEnumName: 'MODEL_PLACEHOLDER_M535' },
+    { responseModel: 'gemini-helium-tiered-xhigh', requestedModel: 'gemini-helium-xhigh', modelEnum: 1562, modelEnumName: 'MODEL_PLACEHOLDER_M562' },
+    { responseModel: 'claude-opus-5-5-20260918', requestedModel: 'claude-opus-5-5-high', modelEnum: 1402, modelEnumName: 'MODEL_PLACEHOLDER_M402' },
+  ];
   s.quota = {
     accountLabel: 'Demo', planKind: 'consumer', fiveHourRemaining: 0.72,
     sevenDayRemaining: 0.48, sevenDayPaceExpected: 0.57, updatedAt: now - 50000,
@@ -55,13 +60,28 @@ function sample(state: string): StudioSnapshot {
     costUsd: 0, updatedAt: now - i * interval,
     subagents: i === 0 ? [{ id: '1', label: 'Design review', kind: 'codex', status: 'running', stepCount: 2 }] : [],
   }));
-  s.requests = Array.from({ length: 50 }, (_, i) => ({
-    id: 'request-' + i, ts: now - i * interval, conversationId: s.sessions[i % 5].conversationId,
-    source: s.sessions[i % 5].source, model: s.sessions[i % 5].model,
-    inputTokens: 600 + i * 30, outputTokens: 150 + i * 12, cacheReadTokens: Math.round(4200 + Math.sin(i) * 2400),
-    tps: i === 17 ? 0 : 74 + Math.cos(i * 0.78) * 27 + Math.sin(i * 9) * 15, ttftMs: 1230,
-    costUsd: [0.036, 0.084, 0.127, 0.026, 0.061][i % 5], anomalies: i % 11 ? [] : ['cache-drop'],
-  }));
+  s.requests = Array.from({ length: 50 }, (_, i) => {
+    const mIdx = (i % 5) % 3;
+    const bm = backendMeta[mIdx];
+    const isCanary = mIdx === 0 && (i === 0 || i === 3 || i === 8);
+    const outTok = 280 + i * 16;
+    const thinkTok = mIdx !== 2 ? Math.round(outTok * 0.58) : Math.round(outTok * 0.32);
+    const tps = 174 + Math.cos(i * 0.78) * 58 + Math.sin(i * 9) * 24;
+    const ttftMs = Math.round(920 + ((i * 217) % 1850));
+    const streamingMs = tps > 0 ? Math.round((outTok * 1000) / tps) : 0;
+    return {
+      id: 'request-' + i, ts: now - i * interval, conversationId: s.sessions[i % 5].conversationId,
+      source: s.sessions[i % 5].source, model: s.sessions[i % 5].model,
+      responseModel: isCanary ? 'gemini-4-neon-control' : bm.responseModel,
+      requestedModel: bm.requestedModel, modelEnum: bm.modelEnum, modelEnumName: bm.modelEnumName,
+      projectName: 'agy-oasis',
+      inputTokens: 600 + i * 30, outputTokens: outTok, thinkingTokens: thinkTok, responseTokens: outTok - thinkTok,
+      cacheReadTokens: Math.round(14200 + Math.sin(i) * 4400),
+      tps, wholeTps: streamingMs + ttftMs > 0 ? Number(((outTok * 1000) / (streamingMs + ttftMs)).toFixed(1)) : 0,
+      ttftMs, streamingMs, durationMs: ttftMs + streamingMs,
+      costUsd: [0.036, 0.084, 0.127, 0.026, 0.061][i % 5], anomalies: i > 0 && i % 11 === 0 ? ['cache-drop'] : [],
+    };
+  });
   for (const row of s.requests) {
     const session = s.sessions.find((entry) => entry.conversationId === row.conversationId)!;
     session.tokensTotal += row.inputTokens + row.outputTokens + row.cacheReadTokens;
