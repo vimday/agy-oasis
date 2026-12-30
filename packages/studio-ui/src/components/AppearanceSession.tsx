@@ -16,12 +16,12 @@ interface Editor {
 export function paletteOf(theme: ThemeParams) {
   const {
     preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, inkWarmth, stepDeltaL,
-    radiusScale, circadianWarmth, compactLayout, userBubbleTint, flatBorderless, surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle,
+    radiusScale, circadianWarmth, compactLayout, userBubbleTint, flatBorderless, surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle, proseAccent, surfaceGrain,
   } = theme;
   return {
     preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, inkWarmth, stepDeltaL,
     radiusScale, circadianWarmth, compactLayout, userBubbleTint, flatBorderless: Boolean(flatBorderless),
-    surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle,
+    surfaceStyle, glassMaterial, ambientWash, syntaxStyle, composerFocusStyle, proseAccent, surfaceGrain: Boolean(surfaceGrain),
   };
 }
 export type Palette = ReturnType<typeof paletteOf>;

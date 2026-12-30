@@ -30,7 +30,7 @@ export function presetColorPatch(preset: ThemePresetId): Partial<Palette> {
   };
 }
 export function presetPatch(preset: ThemePresetId): Palette {
-  return { ...(presetColorPatch(preset) as Palette), radiusScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true, glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto' };
+  return { ...(presetColorPatch(preset) as Palette), radiusScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true, glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto', proseAccent: 'balanced', surfaceGrain: false };
 }
 
 export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPreset, onRevealed, onLiveTheme, t }: Props) {
@@ -103,7 +103,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     (theme.warmth ?? defaults.warmth) !== defaults.warmth || (theme.surfaceChroma ?? defaults.surfaceChroma) !== defaults.surfaceChroma ||
     (theme.radiusScale ?? 1.0) !== 1.0 || Boolean(theme.circadianWarmth) || Boolean(theme.compactLayout) || theme.userBubbleTint === false ||
     (theme.glassMaterial ?? 'liquid') !== 'liquid' || (theme.ambientWash ?? 'subtle') !== 'subtle' ||
-    (theme.syntaxStyle ?? 'preset') !== 'preset' || (theme.composerFocusStyle ?? 'auto') !== 'auto';
+    (theme.syntaxStyle ?? 'preset') !== 'preset' || (theme.composerFocusStyle ?? 'auto') !== 'auto' ||
+    (theme.proseAccent ?? 'balanced') !== 'balanced' || Boolean(theme.surfaceGrain);
   const publish = (patch: Partial<ThemeParams>) => {
     if (queue.disposed) return;
     const next = { ...queue.latest, ...patch };
@@ -151,14 +152,17 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     if (action !== 'tune') flush(action, tuning);
   };
   const applying = comparing && busy;
-  const rebaseSeedIfFlipped = (patch: Partial<Palette>): Partial<Palette> => {
+  const rebaseSeedIfFlipped = (patch: Partial<Palette> & { editorialHeadings?: boolean }): Partial<Palette> & { editorialHeadings?: boolean } => {
     if (!('lightness' in patch) || (seed.mode === 'dark') === (theme.lightness < 0.5)) return patch;
     return { hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth: seed.inkWarmth ?? 0, contrast: seed.contrast, ...patch };
   };
-  const updateColors = (patch: Partial<Palette>, action: 'tune' | 'choose') => {
+  const updateColors = (patch: Partial<Palette> & { editorialHeadings?: boolean }, action: 'tune' | 'choose') => {
     const resolved = rebaseSeedIfFlipped(patch);
     if (!comparison) return change(resolved, action);
-    if (!applying) setComparison({ ...comparison, candidate: { ...comparison.candidate, ...resolved } });
+    if (!applying) {
+      const { editorialHeadings: _eh, ...pal } = resolved;
+      setComparison({ ...comparison, candidate: { ...comparison.candidate, ...pal } });
+    }
   };
   const canApply = comparison && !busy && (Object.keys(comparison.candidate) as (keyof Palette)[])
     .some((key) => comparison.candidate[key] !== comparison.baseline[key]);
@@ -185,6 +189,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     description: resolveLocalizedThemeDescription(previewId, snapshot.language, snapshot.hostAppearance?.lang),
     glassMaterial: theme.glassMaterial, surfaceStyle: previewSurface, composerFocusStyle: theme.composerFocusStyle,
     ambientWash: theme.ambientWash, userBubbleTint: theme.userBubbleTint, italicComments: theme.italicComments,
+    proseAccent: theme.proseAccent, surfaceGrain: theme.surfaceGrain, editorialHeadings: active.editorialHeadings,
     perimeterRing: snapshot.sensory?.perimeterRing, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat,
   };
   const schoolKeys = { flagship: 'oasis.theme.groupFlagship', light: 'oasis.theme.groupLight', flatDark: 'oasis.theme.groupFlatDark', classicDark: 'oasis.theme.groupClassicDark' } as const;
@@ -325,7 +330,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           </div>
         </div>
       </section>
-      <AtelierTypographyCard theme={active} isDark={previewTokens.mode === 'dark'} syntax={previewSyntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+      <AtelierTypographyCard theme={active} tokens={previewTokens} proseAccent={theme.proseAccent} isDark={previewTokens.mode === 'dark'} syntax={previewSyntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
         onChange={(patch) => change(patch)} onStatus={onStatus} t={t} />
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
         const open = e.currentTarget.open;

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.32.2 Crisp Dark CJK Luminosity, 12 Local Font Suites, Faithful Optical Thicken &amp; Zero-Drift Oasis Prism</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.33.0 Editorial Dual-Tone Prose Optics, 0-FPS Matte Grain, Display Headings &amp; Local Font Readiness</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -30,7 +30,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **42 APCA-W3 + OKLCH perceptual themes** (led by 14 adaptive dual-polarity flagships — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki**, **Kanagawa**, **Rams**, **Velvet**, plus original OASIS signatures **Oasis Prism**, **Celadon** & **Aperture** — with 42/42 curated syntax palettes, 16-color ANSI terminals, pixel-zero borderless unity, **In-App Spatial Liquid Glass**, and a default prismatic composer underline when the outer ring is off), **Editorial Markdown & CJK micro-typography**, **Shiki/Monaco/Diff host coverage**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **42 APCA-W3 + OKLCH perceptual themes** (led by 14 adaptive dual-polarity flagships — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki**, **Kanagawa**, **Rams**, **Velvet**, plus original OASIS signatures **Oasis Prism**, **Celadon** & **Aperture** — with 42/42 curated syntax palettes, 16-color ANSI terminals, pixel-zero borderless unity, **In-App Spatial Liquid Glass**, and a default prismatic composer underline when the outer ring is off), **Editorial Markdown & CJK micro-typography** (APCA-solved 3-tier **Prose Optics** `minimal`/`balanced`/`editorial` with jewel inline code, cool-warm thinking counterpoint & dual-tone gradient rails, optional **0-FPS matte grain**, contrasting **Display Headings**, and 12 local font suites with readiness indicators & one-click Homebrew hints), **Shiki/Monaco/Diff host coverage**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |

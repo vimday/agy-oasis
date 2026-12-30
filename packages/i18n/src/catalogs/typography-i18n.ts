@@ -23,6 +23,11 @@ export const EN_TYPOGRAPHY_I18N = {
   'oasis.typo.cursiveStatusTip': 'Accent agent activity labels, tool verbs, active step, Overview status and code comments. Prose, filenames and code stay upright.',
   'oasis.typo.italicKw': 'Italic Keywords',
   'oasis.typo.thicken': 'Optical Thicken',
+  'oasis.typo.editorialHeadings': 'Display Headings',
+  'oasis.typo.fontReady': 'Ready',
+  'oasis.typo.fontMissing': 'Missing {fonts} (using fallback)',
+  'oasis.typo.copyInstall': 'Copy brew',
+  'oasis.typo.installCopied': 'Install command copied',
 } as const;
 
 type TypoRecord = Readonly<Record<keyof typeof EN_TYPOGRAPHY_I18N, string>>;
@@ -43,7 +48,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     '字体预设', '界面正文字体栈', '代码等宽字体栈', '连笔字体（状态 / 注释）', '代码字号', '自动',
     '编程连笔', '全局等宽界面', '将等宽字体用于整个界面。关闭时保留正文原有字体。',
     '状态与注释连笔', '点缀 Agent 工作轨迹、思考状态、工具动作、当前步骤、概览状态与代码注释；正文、文件名与代码保持直立。',
-    '斜体关键字', 'Retina 光学加粗',
+    '斜体关键字', 'Retina 光学加粗', '标题展示体混搭', '已就绪', '缺少 {fonts}（当前自动回退）', '复制安装命令', '已复制安装命令',
   ]),
   ja: mk([
     'タイポグラフィとリガチャー · Ghostty / Neovim',
@@ -53,7 +58,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'フォントプリセット', 'UI サンセリフフォント', 'コード等幅フォント', '筆記体フォント（状態 / コメント）', 'コードサイズ', '自動',
     'リガチャー', 'UI 全体を等幅にする', 'インターフェース全体にコードフォントを使用します。オフで標準フォントを維持。',
     '状態とコメントを筆記体', 'エージェントの状態・ツール動詞・コメントを筆記体で演出。本文とコードは直立を維持。',
-    'キーワードを斜体', '光学ウェイト補正',
+    'キーワードを斜体', '光学ウェイト補正', '見出しディスプレイ書体', '利用可能', '{fonts} 未インストール（代替書体）', 'brew をコピー', 'コマンドをコピーしました',
   ]),
   ko: mk([
     '타이포그래피 및 합자 · Ghostty / Neovim',
@@ -63,7 +68,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     '글꼴 프리셋', 'UI 산세리프 글꼴', '코드 고정폭 글꼴', '필기체 글꼴 (상태 / 주석)', '코드 크기', '자동',
     '코딩 합자', '전체 UI 고정폭', '인터페이스 전체에 코딩 글꼴을 사용합니다. 끄면 기본 본문 글꼴 유지.',
     '상태 및 주석 필기체', '에이전트 활동·도구 동사·개요 상태와 주석에만 필기체를 적용합니다.',
-    '키워드 기울임', '광학 두께 보정',
+    '키워드 기울임', '광학 두께 보정', '제목 디스플레이 글꼴', '사용 가능', '{fonts} 미설치 (대체 글꼴)', 'brew 복사', '설치 명령 복사됨',
   ]),
   fr: mk([
     'Typographie & Ligatures · Ghostty / Neovim',
@@ -73,7 +78,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Préréglages typographiques', 'Police UI sans-serif', 'Police code chasse fixe', 'Police cursive (statut / commentaires)', 'Taille du code', 'Auto',
     'Ligatures', 'Interface toute chasse fixe', 'Utilise la police de code partout. Désactivé conserve la police de texte.',
     'Statut & commentaires cursifs', 'Accentue les verbes d’outil, l’étape active et les commentaires ; le reste demeure droit.',
-    'Mots-clés italiques', 'Épaississement optique',
+    'Mots-clés italiques', 'Épaississement optique', 'Titres éditoriaux', 'Prêt', '{fonts} manquant (repli actif)', 'Copier brew', 'Commande copiée',
   ]),
   de: mk([
     'Typografie & Ligaturen · Ghostty / Neovim',
@@ -83,7 +88,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Schrift-Presets', 'UI-Sans-Schrift', 'Code-Monospace-Schrift', 'Kursivschrift (Status / Kommentare)', 'Code-Größe', 'Auto',
     'Ligaturen', 'Gesamte UI Monospace', 'Nutzt die Code-Schrift überall. Aus behält die native Textschrift.',
     'Status & Kommentare kursiv', 'Hebt Agenten-Status, Tool-Verben und Kommentare hervor; Fließtext bleibt gerade.',
-    'Schlüsselwörter kursiv', 'Optische Verstärkung',
+    'Schlüsselwörter kursiv', 'Optische Verstärkung', 'Display-Überschriften', 'Bereit', '{fonts} fehlt (Fallback aktiv)', 'brew kopieren', 'Befehl kopiert',
   ]),
   es: mk([
     'Tipografía y ligaduras · Ghostty / Neovim',
@@ -93,7 +98,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Preajustes tipográficos', 'Fuente UI sans-serif', 'Fuente monoespaciada de código', 'Fuente cursiva (estado / comentarios)', 'Tamaño de código', 'Auto',
     'Ligaduras', 'Interfaz monoespaciada', 'Usa la fuente de código en toda la interfaz. Desactivado conserva la fuente nativa.',
     'Estado y comentarios cursivos', 'Resalta etiquetas de agente, verbos y comentarios; texto y código permanecen rectos.',
-    'Palabras clave cursivas', 'Engrosado óptico',
+    'Palabras clave cursivas', 'Engrosado óptico', 'Titulares editoriales', 'Listo', 'Falta {fonts} (respaldo activo)', 'Copiar brew', 'Comando copiado',
   ]),
   'pt-BR': mk([
     'Tipografia e ligaduras · Ghostty / Neovim',
@@ -103,7 +108,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Predefinições de fonte', 'Fonte UI sans-serif', 'Fonte monoespaçada de código', 'Fonte cursiva (status / comentários)', 'Tamanho do código', 'Auto',
     'Ligaduras', 'UI toda monoespaçada', 'Usa a fonte de código em toda a interface. Desligado mantém a fonte nativa.',
     'Status e comentários cursivos', 'Destaca atividade do agente, verbos e comentários; texto e código ficam retos.',
-    'Palavras-chave itálicas', 'Espessamento óptico',
+    'Palavras-chave itálicas', 'Espessamento óptico', 'Títulos editoriais', 'Pronto', 'Falta {fonts} (fallback ativo)', 'Copiar brew', 'Comando copiado',
   ]),
   ru: mk([
     'Типографика и лигатуры · Ghostty / Neovim',
@@ -113,7 +118,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Пресеты шрифтов', 'Шрифт интерфейса', 'Моноширинный шрифт кода', 'Курсивный шрифт (статус / комментарии)', 'Размер кода', 'Авто',
     'Лигатуры', 'Моноширинный интерфейс', 'Использовать шрифт кода во всём интерфейсе. Выкл. — оставить стандартный.',
     'Курсив статусов и комментариев', 'Выделяет статусы агента, глаголы и комментарии; основной текст остаётся прямым.',
-    'Курсив ключевых слов', 'Оптическое утолщение',
+    'Курсив ключевых слов', 'Оптическое утолщение', 'Заголовки дисплей', 'Готово', 'Нет {fonts} (запасной шрифт)', 'Копировать brew', 'Команда скопирована',
   ]),
   tr: mk([
     'Tipografi ve Bitişik Harfler · Ghostty / Neovim',
@@ -123,7 +128,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Yazı tipi önayarları', 'UI Sans yazı tipi', 'Kod eş aralıklı yazı tipi', 'El yazısı fontu (durum / yorumlar)', 'Kod Boyutu', 'Oto',
     'Bitişik harfler', 'Tam UI Eş Aralıklı', 'Tüm arayüzde kod yazı tipini kullanır. Kapalıyken yerel yazı tipi korunur.',
     'Durum ve Yorumlarda El Yazısı', 'Ajan etkinliği, araç fiilleri ve yorumları vurgular; metin ve kod dik kalır.',
-    'Eğik Anahtar Kelimeler', 'Optik Kalınlaştırma',
+    'Eğik Anahtar Kelimeler', 'Optik Kalınlaştırma', 'Editoryal Başlıklar', 'Hazır', '{fonts} eksik (yedek aktif)', 'brew kopyala', 'Komut kopyalandı',
   ]),
   vi: mk([
     'Kiểu chữ & Nét nối · Ghostty / Neovim',
@@ -133,7 +138,7 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'Mẫu kiểu chữ', 'Phông chữ giao diện', 'Phông mã đơn cách', 'Phông chữ nghiêng (trạng thái / chú thích)', 'Cỡ chữ mã', 'Tự động',
     'Nét nối lập trình', 'Toàn giao diện đơn cách', 'Dùng phông mã cho toàn bộ giao diện. Tắt để giữ phông văn bản gốc.',
     'Chữ nghiêng trạng thái & chú thích', 'Tạo điểm nhấn cho trạng thái tác nhân, động từ công cụ và chú thích mã.',
-    'Từ khóa in nghiêng', 'Làm đậm quang học',
+    'Từ khóa in nghiêng', 'Làm đậm quang học', 'Tiêu đề tạp chí', 'Sẵn sàng', 'Thiếu {fonts} (dùng phông dự phòng)', 'Chép brew', 'Đã sao chép lệnh',
   ]),
   th: mk([
     'ตัวอักษรและอักษรเชื่อม · Ghostty / Neovim',
@@ -143,6 +148,6 @@ export const TYPOGRAPHY_I18N_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' |
     'พรีเซ็ตฟอนต์', 'ฟอนต์ UI หลัก', 'ฟอนต์โค้ดความกว้างคงที่', 'ฟอนต์ตัวเขียน (สถานะ / คอมเมนต์)', 'ขนาดโค้ด', 'อัตโนมัติ',
     'อักษรเชื่อมโค้ด', 'ใช้ฟอนต์โค้ดทั้ง UI', 'ใช้ฟอนต์โค้ดทั่วทั้งอินเทอร์เฟซ ปิดไว้เพื่อคงฟอนต์ข้อความเดิม',
     'ตัวเขียนสำหรับสถานะและคอมเมนต์', 'เน้นป้ายสถานะเอเจนต์ กริยาเครื่องมือ และคอมเมนต์โค้ด ส่วนเนื้อหายังตั้งตรง',
-    'คีย์เวิร์ดตัวเอียง', 'เพิ่มความหนาเชิงแสง',
+    'คีย์เวิร์ดตัวเอียง', 'เพิ่มความหนาเชิงแสง', 'หัวข้อสไตล์นิตยสาร', 'พร้อมใช้', 'ไม่มี {fonts} (ใช้ฟอนต์สำรอง)', 'คัดลอก brew', 'คัดลอกคำสั่งแล้ว',
   ]),
 });

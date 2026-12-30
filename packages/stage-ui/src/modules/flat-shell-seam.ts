@@ -41,8 +41,19 @@ function hasBoxRim(cs: CSSStyleDeclaration): boolean {
   return Boolean(cs.filter && cs.filter.includes('drop-shadow'));
 }
 
-const hasNonWashBg = (cs: CSSStyleDeclaration | null | undefined): boolean =>
-  Boolean(cs?.backgroundImage && cs.backgroundImage !== 'none' && !/^radial-gradient\((?:ellipse\s+)?(?:75%\s+180px\s+at\s+50%\s+-40px|68%\s+220px\s+at\s+26%\s+-30px)/.test(cs.backgroundImage));
+const OASIS_GRAIN_LEAD_RE = /^url\(["']?data:image\/svg\+xml,[^)"']*oasis-grain[^)"']*["']?\)(?:\s*,\s*)?/i;
+const OASIS_WASH_LEAD_RE = /^radial-gradient\((?:ellipse\s+)?(?:75%\s+180px\s+at\s+50%\s+-40px|68%\s+220px\s+at\s+26%\s+-30px)/i;
+const NON_OASIS_BG_RE = /\b(?:linear|conic|repeating-linear|repeating-conic)-gradient\(|url\((?!["']?data:image\/svg\+xml,[^)"']*oasis-grain)/i;
+
+const hasNonWashBg = (cs: CSSStyleDeclaration | null | undefined): boolean => {
+  const bg = cs?.backgroundImage?.trim();
+  if (!bg || bg === 'none') return false;
+  if (NON_OASIS_BG_RE.test(bg)) return true;
+  const hadGrain = OASIS_GRAIN_LEAD_RE.test(bg);
+  const rest = hadGrain ? bg.replace(OASIS_GRAIN_LEAD_RE, '') : bg;
+  if (!rest) return !hadGrain;
+  return !OASIS_WASH_LEAD_RE.test(rest);
+};
 
 function hasPseudoRim(el: Element, getCS: (e: Element, p?: string | null) => CSSStyleDeclaration): boolean {
   for (const p of ['::before', '::after']) {

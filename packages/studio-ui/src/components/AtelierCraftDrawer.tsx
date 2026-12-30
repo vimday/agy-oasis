@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import {
-  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, SURFACE_STYLES, SYNTAX_STYLES,
-  type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
+  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES,
+  type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type ProseAccent, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
 } from '@agy-oasis/protocol/browser';
 import {
   clamp, exportThemeConfig, isThemePresetId, resolveSurfaceStyle,
@@ -15,7 +15,7 @@ interface Props {
   theme: ThemeParams;
   tokens?: GeneratedThemeTokens;
   applying: boolean;
-  onUpdate: (patch: Partial<Palette>, action: 'tune' | 'choose') => void;
+  onUpdate: (patch: Partial<Palette> & { editorialHeadings?: boolean }, action: 'tune' | 'choose') => void;
   onStatus: (msg: string) => void;
   t: TranslatorFn;
 }
@@ -47,6 +47,11 @@ const FOCUS_KEYS: Record<ComposerFocusStyle, 'oasis.theme.focusAuto' | 'oasis.th
   line: 'oasis.theme.focusLine',
   none: 'oasis.theme.focusNone',
 };
+const PROSE_KEYS: Record<ProseAccent, 'oasis.theme.proseMinimal' | 'oasis.theme.proseBalanced' | 'oasis.theme.proseEditorial'> = {
+  minimal: 'oasis.theme.proseMinimal',
+  balanced: 'oasis.theme.proseBalanced',
+  editorial: 'oasis.theme.proseEditorial',
+};
 
 export function encodeThemeShareCode(theme: ThemeParams): string {
   const payload = {
@@ -54,13 +59,14 @@ export function encodeThemeShareCode(theme: ThemeParams): string {
     k: theme.contrast, w: theme.warmth ?? 0, sc: theme.surfaceChroma ?? 0.0045, r: theme.radiusScale ?? 1,
     s: resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset),
     g: theme.glassMaterial ?? 'liquid', a: theme.ambientWash ?? 'subtle', y: theme.syntaxStyle ?? 'preset',
-    f: theme.composerFocusStyle ?? 'auto',
+    f: theme.composerFocusStyle ?? 'auto', pa: theme.proseAccent ?? 'balanced',
+    ...(theme.surfaceGrain ? { sg: 1 } : {}), ...(theme.editorialHeadings ? { eh: 1 } : {}),
   };
   const b64 = typeof btoa === 'function' ? btoa(JSON.stringify(payload)) : Buffer.from(JSON.stringify(payload)).toString('base64');
   return 'oasis1:' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function decodeThemeShareCode(raw: string): Partial<Palette> | null {
+export function decodeThemeShareCode(raw: string): (Partial<Palette> & { editorialHeadings?: boolean }) | null {
   const s = raw.trim();
   if (!s.startsWith('oasis1:') || s.length > 512) return null;
   try {
@@ -68,7 +74,7 @@ export function decodeThemeShareCode(raw: string): Partial<Palette> | null {
     const json = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('utf8');
     const d = JSON.parse(json) as Record<string, unknown>;
     if (d.v !== 1 || typeof d.p !== 'string' || !isThemePresetId(d.p)) return null;
-    const out: Partial<Palette> = { preset: d.p as ThemePresetId };
+    const out: Partial<Palette> & { editorialHeadings?: boolean } = { preset: d.p as ThemePresetId };
     if (d.m === 'auto' || d.m === 'light' || d.m === 'dark') out.mode = d.m;
     if (typeof d.h === 'number' && Number.isFinite(d.h)) out.hue = Math.round(clamp(d.h, 0, 360));
     if (typeof d.c === 'number' && Number.isFinite(d.c)) out.chroma = Number(clamp(d.c, 0.04, 0.24).toFixed(3));
@@ -85,6 +91,11 @@ export function decodeThemeShareCode(raw: string): Partial<Palette> | null {
     if (typeof d.a === 'string' && (AMBIENT_WASHES as readonly string[]).includes(d.a)) out.ambientWash = d.a as AmbientWash;
     if (typeof d.y === 'string' && (SYNTAX_STYLES as readonly string[]).includes(d.y)) out.syntaxStyle = d.y as SyntaxStyle;
     if (typeof d.f === 'string' && (COMPOSER_FOCUS_STYLES as readonly string[]).includes(d.f)) out.composerFocusStyle = d.f as ComposerFocusStyle;
+    if (typeof d.pa === 'string' && (PROSE_ACCENTS as readonly string[]).includes(d.pa)) out.proseAccent = d.pa as ProseAccent;
+    if (d.sg === 1 || d.sg === true) out.surfaceGrain = true;
+    else if (d.sg === 0 || d.sg === false) out.surfaceGrain = false;
+    if (d.eh === 1 || d.eh === true) out.editorialHeadings = true;
+    else if (d.eh === 0 || d.eh === false) out.editorialHeadings = false;
     return out;
   } catch {
     return null;
@@ -100,6 +111,7 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
   const curWash: AmbientWash = theme.ambientWash ?? 'subtle';
   const curSyn: SyntaxStyle = theme.syntaxStyle ?? 'preset';
   const curFocus: ComposerFocusStyle = theme.composerFocusStyle ?? 'auto';
+  const curProse: ProseAccent = theme.proseAccent ?? 'balanced';
   const warmth = theme.warmth ?? 0;
   const surfChroma = theme.surfaceChroma ?? 0.0045;
   const radius = theme.radiusScale ?? 1.0;
@@ -199,6 +211,17 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
             ))}
           </div>
         </div>
+        <div class="oasis-craft-row">
+          <span>{t('oasis.theme.proseAccent')}</span>
+          <div class="oasis-seg" role="group" aria-label={t('oasis.theme.proseAccent')}>
+            {PROSE_ACCENTS.map((pa) => (
+              <button key={pa} type="button" disabled={applying} data-active={String(curProse === pa)} aria-pressed={curProse === pa}
+                onClick={() => onUpdate({ proseAccent: pa }, 'choose')}>
+                {t(PROSE_KEYS[pa])}
+              </button>
+            ))}
+          </div>
+        </div>
         <div class="oasis-grid-2x2 oasis-theme-sliders">
           <label class="oasis-slider">
             <span>{t('oasis.theme.warmth')}</span>
@@ -222,7 +245,12 @@ export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus
             <span class="oasis-mono">{radius.toFixed(2)}×</span>
           </label>
         </div>
-        <div class="oasis-row" style={{ gap: '12px' }}>
+        <div class="oasis-row" style={{ gap: '12px', flexWrap: 'wrap' }}>
+          <label class="oasis-switch">
+            <input type="checkbox" disabled={applying} checked={Boolean(theme.surfaceGrain)}
+              onChange={(e) => onUpdate({ surfaceGrain: e.currentTarget.checked }, 'choose')} />
+            <span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.surfaceGrain')}</span>
+          </label>
           <label class="oasis-switch">
             <input type="checkbox" disabled={applying} checked={Boolean(theme.circadianWarmth)}
               onChange={(e) => onUpdate({ circadianWarmth: e.currentTarget.checked }, 'choose')} />

@@ -43,6 +43,9 @@ export const APPEARANCE_STYLES = `
 .oasis-preview-thread { width: 100%; margin: 18px auto; max-width: 500px; display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: break-word; }
 .oasis-preview-thread > span { justify-self: end; font-weight: 500; padding: 6px 14px; border-radius: 14px 14px 4px 14px; border: 1px solid; }
 .oasis-preview-thread > div { display: flex; align-items: flex-start; gap: 8px; }
+.oasis-preview-thread > .oasis-preview-optics { align-items: baseline; flex-wrap: wrap; font-size: 11px; line-height: 1.3; padding-inline: 2px; }
+.oasis-preview-optics strong { font-size: 12px; font-weight: 600; letter-spacing: -.018em; }
+.oasis-preview-optics i { font-style: normal; font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-left: auto; }
 .oasis-preview-thread code { flex: 1; padding: 9px 12px; border: 1px solid; border-radius: var(--oasis-r-md); font: 400 11.5px/1.55 var(--oasis-mono); display: block; }
 .oasis-preview-diff { display: flex; gap: 8px; margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--preview-line); font-size: 10.5px; }
 .oasis-preview-diff span { padding: 0 5px; border-radius: 3px; }
@@ -240,6 +243,9 @@ export const APPEARANCE_STYLES = `
 }
 .oasis-typo-banner strong { font-size: 12px; font-weight: 600; color: var(--oasis-fg); }
 .oasis-typo-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.oasis-typo-presets button { display: inline-flex; align-items: center; gap: 5px; }
+.oasis-font-dot { width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--oasis-ok); }
+.oasis-font-dot[data-ready="false"] { background: var(--oasis-warn); opacity: .82; }
 .oasis-typo-presets button[data-active="true"] {
   border-color: var(--oasis-accent); background: var(--oasis-accent-soft); color: var(--oasis-accent);
 }
@@ -258,6 +264,16 @@ export const APPEARANCE_STYLES = `
   color: var(--oasis-fg); font-size: 13px; line-height: 1.68;
   text-autospace: normal; text-spacing-trim: normal;
 }
+.oasis-typo-prose-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; padding-bottom: 4px; }
+.oasis-typo-prose-title { font-size: 13.5px; font-weight: 600; letter-spacing: -.018em; }
+.oasis-typo-prose-thought { font-size: 11.5px; color: var(--oasis-fg2); }
+.oasis-typo-missing {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 7px 10px; border-radius: var(--oasis-r-sm); font-size: 11.5px; color: var(--oasis-fg2);
+  border: 1px solid color-mix(in srgb, var(--oasis-warn) 34%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--oasis-warn) 8%, var(--oasis-s0));
+}
+.oasis-typo-missing code { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--oasis-s1); color: var(--oasis-fg); user-select: all; }
 .oasis-typo-prose-specimen code {
   padding: .08em .32em; margin-inline: .08em; border-radius: 4.5px; font-size: .85em;
   background: color-mix(in srgb, var(--oasis-fg) 6%, transparent);

@@ -19,6 +19,7 @@ export type {
   OklchThemeParams,
   OklchThemeSeed,
   PianoChassisTokens,
+  ProseAccent,
   RadiusTokens,
   RgbColor,
   StatusTokens,
@@ -78,6 +79,9 @@ export {
 export type { CircadianCurveOptions, CircadianWarmthSample } from './presets.js';
 
 export { applySyntaxStyle, isFlatMaterialPreset, resolvePresetSyntax, resolveSurfaceStyle } from './preset-syntax.js';
+export { buildEditorialHeadingsCss, buildProseAccentCss, solveProseAccentTokens } from './css-editorial.js';
+export type { ProseAccentTokens } from './css-editorial.js';
+export { buildSurfaceGrainDataUri } from './host-css-layers.js';
 export {
   applyThemeToDocument,
   clearThemeFromDocument,

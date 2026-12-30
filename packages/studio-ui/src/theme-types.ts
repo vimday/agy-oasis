@@ -1,4 +1,4 @@
-import type { AmbientWash, ComposerFocusStyle, GlassMaterial, SurfaceStyle, SyntaxStyle, ThemePresetId } from '@agy-oasis/protocol/browser';
+import type { AmbientWash, ComposerFocusStyle, GlassMaterial, ProseAccent, SurfaceStyle, SyntaxStyle, ThemePresetId } from '@agy-oasis/protocol/browser';
 
 export interface ThemeParams {
   applyToHost?: boolean;
@@ -25,6 +25,9 @@ export interface ThemeParams {
   ambientWash?: AmbientWash;
   syntaxStyle?: SyntaxStyle;
   composerFocusStyle?: ComposerFocusStyle;
+  proseAccent?: ProseAccent;
+  surfaceGrain?: boolean;
+  editorialHeadings?: boolean;
   userBubbleTint?: boolean;
   fontFamily?: string;
   monoFontFamily?: string;
@@ -71,4 +74,6 @@ export interface FontDiscoverySnapshot {
     configPaths: string[];
   } | null;
   installedCodingFonts?: string[];
+  installedUiFonts?: string[];
+  platform?: string;
 }

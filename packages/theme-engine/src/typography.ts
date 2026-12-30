@@ -33,7 +33,7 @@ export type { TypographyPreset };
 export interface TypographyOptions {
   fontFamily?: string; monoFontFamily?: string; italicFontFamily?: string; codeFontSizePx?: number;
   ligatures?: boolean; fontFeatures?: string; italicComments?: boolean; italicKeywords?: boolean;
-  fontThicken?: boolean; applyMonoToUi?: boolean;
+  fontThicken?: boolean; applyMonoToUi?: boolean; editorialHeadings?: boolean;
 }
 
 const GENERIC_FAMILIES = new Set([
@@ -191,6 +191,7 @@ export function typographyOptionsFromParams(p: Partial<OklchThemeParams> | undef
     ligatures: p.ligatures !== false, fontFeatures: p.fontFeatures ?? 'calt, liga',
     italicComments: p.italicComments !== false, italicKeywords: Boolean(p.italicKeywords),
     fontThicken: Boolean(p.fontThicken), applyMonoToUi: Boolean(p.applyMonoToUi),
+    ...(typeof p.editorialHeadings === 'boolean' ? { editorialHeadings: p.editorialHeadings } : {}),
   };
 }
 

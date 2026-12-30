@@ -82,7 +82,8 @@ export function createCommandPaletteModule(
     const compiled = compileSeedToCss(seed, {
       themeId: presetId, flatBorderless: Boolean(preset.flat), surfaceStyle: preset.flat ? 'flat' : 'layered',
       glassMaterial: curP.glassMaterial, ambientWash: curP.ambientWash, syntaxStyle: curP.syntaxStyle,
-      composerFocusStyle: curP.composerFocusStyle, compactLayout: curP.compactLayout,
+      composerFocusStyle: curP.composerFocusStyle, proseAccent: curP.proseAccent, surfaceGrain: curP.surfaceGrain,
+      editorialHeadings: curP.editorialHeadings, compactLayout: curP.compactLayout,
       userBubbleTint: curP.userBubbleTint ? 0.28 : 0, ...typographyOptionsFromParams(curP),
     });
     if (!previewStyleEl) {

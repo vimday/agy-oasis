@@ -1,18 +1,24 @@
 import { useEffect, useId, useMemo, useState } from 'preact/hooks';
 import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
 import {
-  parseOpenTypeFeatures, resolveTypographyVars, TYPOGRAPHY_PRESETS, type SyntaxTokens, type TypographyPreset,
+  parseOpenTypeFeatures, resolveTypographyVars, solveProseAccentTokens, TYPOGRAPHY_PRESETS,
+  type GeneratedThemeTokens, type ProseAccent, type SyntaxTokens, type TypographyPreset,
 } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
 import type { FontDiscoverySnapshot, ThemeParams } from '../types.js';
+import { resolvePresetFontStatus } from './typography-font-status.js';
 
 type ThemePatch = Parameters<StudioTransport['updateTheme']>[0];
 const FEATURE_CHIPS = ['calt', 'liga', 'zero', 'ss01', 'ss02', 'dlig'] as const;
+const SERIF_HEADING_FONT = "'Newsreader', ui-serif, 'Charter', 'OasisEditorialCJKSerif', 'Songti SC', 'Hiragino Mincho ProN', Georgia, serif";
+const SANS_HEADING_FONT = "'Inter Display', 'Inter', 'OasisPlexCJK', 'IBM Plex Sans SC', 'SF Pro Display', -apple-system, 'PingFang SC', sans-serif";
 
 interface Props {
   theme: ThemeParams;
+  tokens?: GeneratedThemeTokens;
+  proseAccent?: ProseAccent;
   isDark?: boolean;
   syntax?: SyntaxTokens;
   specimenBg?: string;
@@ -24,7 +30,7 @@ interface Props {
   t: TranslatorFn;
 }
 
-export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, specimenFg, language, hostLang, onChange, onStatus, t }: Props) {
+export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, syntax, specimenBg, specimenFg, language, hostLang, onChange, onStatus, t }: Props) {
   const api = useStudioApi();
   const listId = useId();
   const [discovery, setDiscovery] = useState<FontDiscoverySnapshot | null>(null);
@@ -52,6 +58,13 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
   const italicKeywords = Boolean(theme.italicKeywords);
   const fontThicken = Boolean(theme.fontThicken);
   const applyMonoToUi = Boolean(theme.applyMonoToUi);
+  const editorialHeadings = Boolean(theme.editorialHeadings);
+  const curProse: ProseAccent = proseAccent ?? theme.proseAccent ?? 'balanced';
+  const proseTok = useMemo(() => (
+    curProse === 'minimal' || !tokens ? null : solveProseAccentTokens(tokens, syntax ?? tokens.syntax, tokens.beamOrb.stops[1], curProse)
+  ), [curProse, tokens, syntax]);
+  const bodyIsSerif = /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(uiFontDraft);
+  const headingFont = editorialHeadings ? (bodyIsSerif ? SANS_HEADING_FONT : SERIF_HEADING_FONT) : undefined;
   const features = theme.fontFeatures ?? 'calt, liga';
   const parsedFeatures = useMemo(() => parseOpenTypeFeatures(features, ligatures), [features, ligatures]);
   const previewVars = useMemo(() => resolveTypographyVars({
@@ -70,6 +83,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
   const hostApplied = Boolean(theme.applyToHost || theme.applyTypographyToHost);
   const rec = discovery?.recommended ?? null;
   const installed = discovery?.installedCodingFonts ?? [];
+  const installedUi = discovery?.installedUiFonts ?? [];
 
   const applyPreset = (p: TypographyPreset) => {
     const nextUi = p.uiFontFamily ?? '';
@@ -86,6 +100,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
       italicComments: p.italicComments,
       italicKeywords: p.italicKeywords,
       fontThicken: p.fontThicken,
+      editorialHeadings: p.id === 'native' ? false : Boolean(p.editorialHeadings),
       ...(p.id !== 'native'
         ? { applyTypographyToHost: true }
         : { codeFontSizePx: 0, applyMonoToUi: false, applyTypographyToHost: false }),
@@ -129,6 +144,10 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
       p.monoFontFamily === (theme.monoFontFamily ?? '') &&
       p.italicFontFamily === (theme.italicFontFamily ?? ''),
   )?.id;
+  const activeFontStatus = useMemo(
+    () => (activePresetId ? resolvePresetFontStatus(activePresetId, discovery) : null),
+    [activePresetId, discovery],
+  );
 
   return (
     <section class="oasis-card oasis-typo-card">
@@ -158,18 +177,25 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
       )}
 
       <div class="oasis-typo-presets" role="group" aria-label={t('oasis.typo.presetsAria')}>
-        {TYPOGRAPHY_PRESETS.map((p) => (
-          <button key={p.id} type="button" class="oasis-btn sm" data-active={String(activePresetId === p.id)}
-            aria-pressed={activePresetId === p.id} title={p.description} onClick={() => applyPreset(p)}>
-            {p.id === 'native' ? t('oasis.typo.presetNative') : isZh ? (locale === 'zh-TW' ? toZhTw(p.zhName) : p.zhName) : p.name}
-          </button>
-        ))}
+        {TYPOGRAPHY_PRESETS.map((p) => {
+          const st = resolvePresetFontStatus(p.id, discovery);
+          const tip = st.probed && p.id !== 'native'
+            ? `${p.description} · ${st.ready ? t('oasis.typo.fontReady') : t('oasis.typo.fontMissing', undefined, { fonts: st.missing.join(', ') })}`
+            : p.description;
+          return (
+            <button key={p.id} type="button" class="oasis-btn sm" data-active={String(activePresetId === p.id)}
+              aria-pressed={activePresetId === p.id} title={tip} onClick={() => applyPreset(p)}>
+              {st.probed && p.id !== 'native' && <span class="oasis-font-dot" data-ready={String(st.ready)} aria-hidden="true" />}
+              {p.id === 'native' ? t('oasis.typo.presetNative') : isZh ? (locale === 'zh-TW' ? toZhTw(p.zhName) : p.zhName) : p.name}
+            </button>
+          );
+        })}
       </div>
 
       <div class="oasis-typo-fields">
         <label class="oasis-col">
           <span class="oasis-field-label">{t('oasis.typo.uiFont')}</span>
-          <input type="text" class="oasis-input" value={uiFontDraft}
+          <input type="text" class="oasis-input" list={listId + '-ui'} value={uiFontDraft}
             placeholder="Inter, SF Pro Text, PingFang SC"
             onInput={(e) => setUiFontDraft(e.currentTarget.value)} onBlur={commitFonts}
             onKeyDown={(e) => { if (e.key === 'Enter') commitFonts(); }} />
@@ -198,6 +224,9 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         <datalist id={listId}>
           {installed.map((f) => <option key={f} value={f} />)}
         </datalist>
+        <datalist id={listId + '-ui'}>
+          {installedUi.map((f) => <option key={f} value={f} />)}
+        </datalist>
       </div>
 
       <div class="oasis-typo-toggles">
@@ -212,6 +241,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         </label>
         <label class="oasis-switch"><input type="checkbox" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.italicKw')}</span></label>
         <label class="oasis-switch"><input type="checkbox" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.thicken')}</span></label>
+        <label class="oasis-switch"><input type="checkbox" checked={editorialHeadings} onChange={(e) => onChange({ editorialHeadings: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.typo.editorialHeadings')}</span></label>
       </div>
 
       <div class="oasis-typo-chips" role="group" aria-label="OpenType features">
@@ -235,11 +265,39 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         ...(specimenFg ? { color: specimenFg } : {}),
         WebkitFontSmoothing: fontThicken ? 'subpixel-antialiased' : 'antialiased',
       }}>
-        <strong style={{ fontWeight: 600 }}>{isZh ? '中英混排预览：' : 'Editorial Prose:'}</strong>
-        {isZh ? '静谧黑曜石与 ' : 'Quiet obsidian craft paired with '}
-        <code style={{ fontFamily: previewVars['--oasis-mono'] }}>v2.32.2</code>
-        {isZh ? '（中文标点与等宽数字 1280px 平衡对齐）。' : ' (中文标点 & 1280px optical alignment).'}
+        <div class="oasis-typo-prose-head" style={proseTok && tokens ? {
+          backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${tokens.accent.primary} 48%, transparent), color-mix(in srgb, ${proseTok.railEnd} 32%, transparent) 62%, transparent)`,
+          backgroundSize: '100% 1px', backgroundPosition: 'left bottom', backgroundRepeat: 'no-repeat',
+        } : undefined}>
+          <span class="oasis-typo-prose-title" style={{
+            ...(headingFont ? { fontFamily: headingFont } : {}),
+            ...(proseTok ? { color: proseTok.headingTint } : {}),
+          }}>{isZh ? '中英混排预览 · 出版光学' : 'Editorial Optics Specimen'}</span>
+          <span class="oasis-typo-prose-thought" style={{
+            ...(italicComments ? { fontFamily: previewVars['--oasis-font-italic'], fontStyle: 'italic' } : {}),
+            ...(proseTok ? { color: proseTok.thoughtInk } : {}),
+          }}>Worked for 18s ›</span>
+        </div>
+        <div>
+          <strong style={{ fontWeight: 600 }}>{isZh ? '黑曜石质感：' : 'Quiet Craft: '}</strong>
+          {isZh ? '全亮度中文正文搭配宝石色 ' : 'Full-luminance prose paired with '}
+          <code style={{ fontFamily: previewVars['--oasis-mono'], ...(proseTok ? { color: proseTok.codeInk } : {}) }}>v2.33.0</code>
+          {isZh ? '（中文标点与等宽数字 1280px 平衡对齐）。' : ' (中文标点 & 1280px optical alignment).'}
+        </div>
       </div>
+
+      {activeFontStatus && activeFontStatus.probed && !activeFontStatus.ready && (
+        <div class="oasis-typo-missing" role="status">
+          <span>{t('oasis.typo.fontMissing', undefined, { fonts: activeFontStatus.missing.join(', ') })}</span>
+          {activeFontStatus.brewCmd && <>
+            <code class="oasis-mono">{activeFontStatus.brewCmd}</code>
+            <button type="button" class="oasis-btn sm" onClick={() => {
+              try { void navigator.clipboard?.writeText?.(activeFontStatus.brewCmd!); } catch {}
+              onStatus(t('oasis.typo.installCopied'));
+            }}>{t('oasis.typo.copyInstall')}</button>
+          </>}
+        </div>
+      )}
 
       <pre class="oasis-typo-specimen" style={{
         fontFamily: previewVars['--oasis-mono'],

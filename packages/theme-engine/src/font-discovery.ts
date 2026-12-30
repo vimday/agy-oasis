@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   collectExtraEditorCandidates, discoverExtraEditorTypography, type ExtraEditorSource,
 } from './font-discovery-editors.js';
+import { scanInstalledFonts } from './font-discovery-catalog.js';
 import { sanitizeFontName } from './typography.js';
 
 export interface DiscoveredEditorTypography {
@@ -38,38 +39,11 @@ export interface FontDiscoveryResult {
   };
   readonly recommended: DiscoveredEditorTypography | null;
   readonly installedCodingFonts: readonly string[];
+  readonly installedUiFonts: readonly string[];
+  readonly platform: NodeJS.Platform;
 }
-
-interface KnownFontMatcher {
-  readonly family: string;
-  readonly pattern: RegExp;
-}
-
-const KNOWN_CODING_FONTS: readonly KnownFontMatcher[] = [
-  { family: 'FiraCode Nerd Font Mono', pattern: /firacode.*nerd.*mono/i },
-  { family: 'FiraCode Nerd Font', pattern: /firacode.*nerd/i },
-  { family: 'Fira Code', pattern: /fira[-_\s]?code/i },
-  { family: 'Maple Mono NF CN', pattern: /maple[-_\s]?mono.*nf[-_\s]?cn/i },
-  { family: 'Maple Mono NF', pattern: /maple[-_\s]?mono.*nf/i },
-  { family: 'Maple Mono', pattern: /maple[-_\s]?mono/i },
-  { family: 'JetBrainsMono Nerd Font', pattern: /jetbrains.*mono.*nerd/i },
-  { family: 'JetBrains Mono', pattern: /jetbrains[-_\s]?mono/i },
-  { family: 'Monaspace Neon', pattern: /monaspace[-_\s]?neon/i },
-  { family: 'Monaspace Radon', pattern: /monaspace[-_\s]?radon/i },
-  { family: 'Monaspace Argon', pattern: /monaspace[-_\s]?argon/i },
-  { family: 'Iosevka Nerd Font Mono', pattern: /iosevka.*nerd.*mono/i },
-  { family: 'Iosevka', pattern: /iosevka/i },
-  { family: 'Cascadia Code', pattern: /cascadia[-_\s]?code|caskaydia/i },
-  { family: 'Hack Nerd Font', pattern: /hack.*nerd/i },
-  { family: 'Victor Mono', pattern: /victor[-_\s]?mono/i },
-  { family: 'CommitMono', pattern: /commit[-_\s]?mono/i },
-  { family: 'Geist Mono', pattern: /geist[-_\s]?mono/i },
-  { family: 'Berkeley Mono', pattern: /berkeley[-_\s]?mono/i },
-  { family: 'LxgwWenKai Mono', pattern: /lxgw.*wenkai.*mono/i },
-];
 
 const MAX_CONFIG_BYTES = 128 * 1024;
-const FONT_EXT_RE = /\.(ttf|otf|ttc|woff2)$/i;
 
 function safeReadUtf8(filePath: string): string | null {
   try {
@@ -138,31 +112,6 @@ export function parseNvimConfigText(text: string): {
   return { guifont, italicComments, italicKeywords };
 }
 
-function scanFontDirs(dirs: readonly string[]): string[] {
-  const found = new Set<string>();
-  for (const dir of dirs) {
-    let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
-    catch { continue; }
-    const queue: Array<{ base: string; items: fs.Dirent[]; depth: number }> = [{ base: dir, items: entries, depth: 0 }];
-    while (queue.length > 0) {
-      const cur = queue.shift()!;
-      for (const ent of cur.items) {
-        if (ent.isDirectory() && cur.depth < 2) {
-          try {
-            queue.push({ base: path.join(cur.base, ent.name), items: fs.readdirSync(path.join(cur.base, ent.name), { withFileTypes: true }), depth: cur.depth + 1 });
-          } catch {}
-        } else if (FONT_EXT_RE.test(ent.name)) {
-          for (const matcher of KNOWN_CODING_FONTS) {
-            if (!found.has(matcher.family) && matcher.pattern.test(ent.name)) found.add(matcher.family);
-          }
-        }
-      }
-    }
-  }
-  return KNOWN_CODING_FONTS.map((m) => m.family).filter((f) => found.has(f));
-}
-
 let cachedResult: { stamp: string; result: FontDiscoveryResult } | null = null;
 
 function statStamp(p: string): string {
@@ -179,6 +128,8 @@ const EMPTY_FONT_DISCOVERY: FontDiscoveryResult = {
   nvim: { found: false, paths: [], guifont: null, italicComments: false, italicKeywords: false },
   recommended: null,
   installedCodingFonts: [],
+  installedUiFonts: [],
+  platform: process.platform,
 };
 
 export function discoverLocalTypography(opts: {
@@ -221,7 +172,7 @@ function discoverLocalTypographyImpl(opts: {
   const fontDirs = opts.extraFontDirs
     ? [...opts.extraFontDirs]
     : platform === 'darwin'
-      ? [path.join(home, 'Library', 'Fonts'), '/Library/Fonts']
+      ? [path.join(home, 'Library', 'Fonts'), '/Library/Fonts', '/System/Library/Fonts']
       : platform === 'win32'
         ? [path.join(home, 'AppData', 'Local', 'Microsoft', 'Windows', 'Fonts'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts')]
         : [path.join(home, '.local', 'share', 'fonts'), '/usr/local/share/fonts', '/usr/share/fonts'];
@@ -256,7 +207,7 @@ function discoverLocalTypographyImpl(opts: {
     if (parsed.italicKeywords) nvimItalicKeywords = true;
   }
 
-  const installedCodingFonts = scanFontDirs(fontDirs);
+  const { installedCodingFonts, installedUiFonts } = scanInstalledFonts(fontDirs, platform, !opts.extraFontDirs);
   const monoList = ghosttyParsed.families.length > 0
     ? ghosttyParsed.families
     : nvimGuifont ? [nvimGuifont] : [];
@@ -318,6 +269,8 @@ function discoverLocalTypographyImpl(opts: {
     },
     recommended,
     installedCodingFonts,
+    installedUiFonts,
+    platform,
   };
   if (!opts.bypassCache) cachedResult = { stamp, result };
   return result;

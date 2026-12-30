@@ -1,9 +1,9 @@
 import type {
-  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
 } from '@agy-oasis/protocol';
 
 export type {
-  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
 };
 
 export type ThemeMode = 'light' | 'dark';
@@ -281,6 +281,12 @@ export interface CompileThemeOptions {
   syntaxStyle?: SyntaxStyle;
   /** Composer focus indicator style: auto | ring | line | none. */
   composerFocusStyle?: ComposerFocusStyle;
+  /** Editorial dual-tone prose accent level: minimal | balanced | editorial. */
+  proseAccent?: ProseAccent;
+  /** Subtle static 0-fps matte surface grain texture on the main canvas. */
+  surfaceGrain?: boolean;
+  /** Contrasting display heading typography (serif display over sans prose or tight display sans over serif prose). */
+  editorialHeadings?: boolean;
   /** Optional user bubble tint: hex color or numeric blend strength in [0, 1]. */
   userBubbleTint?: string | number;
   /** Optional UI font stack override. */

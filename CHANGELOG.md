@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.33.0 (2026-12-30)
+
+## English
+
+### Editorial Dual-Tone Optics, Surface Grain & Magazine Contrast Typography
+- **APCA-Solved Dual-Tone Prose Optics (`proseAccent`: `minimal` | `balanced` *(default)* | `editorial`, `css-editorial.ts`, `css-compiler.ts`, `AtelierCraftDrawer.tsx`, `ThemePreview.tsx`):**
+  - Introduced `solveProseAccentTokens` across all 56 theme variants (42 presets + 14 adaptive dark), guaranteeing **WCAG `≥ 4.6:1` & APCA `|Lc| ≥ 65`** with **0/56 failures**, preserving monochrome silver-slate discipline on `monolith`/`titanium`, and resolving single-hue collisions into distinct dual-tone optical rails.
+  - **`minimal`**: 100% `v2.32.2` monochrome prose & inline-code parity.
+  - **`balanced` *(default)***: Jewel-toned inline `<code>` ink (tight `.08em` CJK-parenthesis margins, borderless silk dark / porcelain light chips), cool-warm cursive thinking counterpoint (`Worked for 19s ›`), `2px` dual-tone gradient left rails on user message bubbles & `blockquote`, gradient-fade `h1/h2` bottom rules immune to flat border stripping, and harmonized `li::marker` & Swiss table headers — while strictly preserving `v2.32.2`'s 100% Dark prose luminance, `600` bold hierarchy, and faithful `fontThicken`.
+  - **`editorial`**: Magazine-grade `h2` `2px` dual-tone vertical accent tick, `h3` tint, first-column table emphasis, richer jewel inline `<code>`, and subtle warm-ivory Dark `strong` highlight at `font-weight: 600`.
+- **Dual-Scale Wide-Viewport Caustic Wash & 0-FPS Static Matte Grain (`surfaceGrain`, `host-css-layers.ts`, `flat-shell-seam.ts`):**
+  - Expanded wide-viewport upper-right and lower-left optical caustic lobes alongside the primary refractions, eliminating flat single-tone dead zones on ultrawide displays.
+  - Added opt-in **`surfaceGrain`** (`false` default): a zero-network, 0-FPS static `160×160` desaturated SVG `feTurbulence` tile (`id="oasis-grain"`, `opacity: 0.020` dark / `0.014` light) stacked inside `background-image` with natural 8-bit gradient dithering, browser-hole isolation, and full `flat-shell-seam` compatibility (never breaks pixel-zero borderless unity).
+- **Magazine Contrast Display Headings & Local Font Readiness Guide (`editorialHeadings`, `font-discovery.ts`, `typography-font-status.ts`, `AtelierTypographyCard.tsx`):**
+  - Added **`editorialHeadings`** (linked to `editorial-book` and toggleable in Studio's Typography card): contrasts display serif headings (`Newsreader` / `Charter` / `Songti SC`) over sans prose or tight architectural display sans headings (`Inter Display` / `IBM Plex Sans SC`) over serif prose.
+  - Extended local font scanning to detect UI & CJK families (`installedUiFonts`, `platform`, macOS 15+ AssetsV2 built-in seeding), displaying live readiness dots across all 12 typography suites, an upgraded bilingual prose specimen reflecting `proseAccent` & `editorialHeadings` in real time, and a one-click copyable `brew install --cask …` bar when a selected preset's fonts are missing locally.
+  - Full-stack serialization across `@agy-oasis/protocol`, daemon snapshot & config routes, embedded Stage RPC, `oasis1:` theme share/import codes (v1 backwards-compatible), CLI `theme font`, and all 13 locales.
+
+## 简体中文
+
+### 出版级双色光学、画布哑光微颗粒与杂志混搭排版
+- **APCA 双约束语义微彩系统（`proseAccent`：`素雅 minimal` / `均衡 balanced` *(默认)* / `杂志 editorial`，`css-editorial.ts`、`css-compiler.ts`、`AtelierCraftDrawer.tsx`、`ThemePreview.tsx`）：**
+  - 全系 **56 套明暗变体**（42 套预设 + 14 套自适应深色）接入 `solveProseAccentTokens` 光学求解，严格满足 **WCAG `≥ 4.6:1` 与 APCA `|Lc| ≥ 65`**（56/56 零失败），在 `Monolith` / `Titanium` 上保持纯银灰克制，并自动避免单色相主题的渐变轨塌缩。
+  - **素雅（`minimal`）**：100% 保持 `v2.32.2` 纯净黑白灰正文与行内代码。
+  - **均衡（`balanced` · 默认）**：为行内 `<code>` 注入通透宝石色（保留 `.08em` 中文括号紧致边距与无硬框暗色胶囊）、为思考态斜体（如 `Worked for 19s ›`）轻点冷暖呼应辅色、为用户气泡与 `blockquote` 升级 `2px` 双色竖向渐变左轨、为 `h1/h2` 补齐扁平模式免疫的双色渐隐底线，并柔和点染列表标记与瑞士表头——同时严守 `v2.32.2` 的 100% 暗色中文亮度、`600` 加粗骨感与忠实 `fontThicken` 红线。
+  - **杂志（`editorial`）**：进一步强化出版物层次，加入 `h2` 左侧 `2px` 双色竖标、`h3` 色温光泽、表格首列锚定与暗色暖象牙 `600` 重点提亮。
+- **广域光学焦散底景与可选 0 FPS 哑光微颗粒（`surfaceGrain`，`host-css-layers.ts`、`flat-shell-seam.ts`）：**
+  - 扩充宽屏画布右上/左下广域光学焦散层，柔和消除宽屏大面积留白的死平单色感。
+  - 新增可选 **哑光微颗粒（`surfaceGrain`，默认关闭）**：零外网、0 FPS 静态 `160×160` 去饱和 SVG `feTurbulence` 纹理直接叠入 `background-image`（暗色 `0.020` / 浅色 `0.014`），消除 8-bit 渐变色带并兼容浏览器穿透挖空与 `flat-shell-seam` 零边框探测。
+- **杂志级标题展示体混搭与本机字体就绪引导（`editorialHeadings`、`font-discovery.ts`、`typography-font-status.ts`、`AtelierTypographyCard.tsx`）：**
+  - 新增 **标题展示体混搭（`editorialHeadings`）** 开关（并由 `editorial-book` 套件联动）：无衬线正文自动配现代衬线展示标题（`Newsreader` / `Charter` / `Songti SC`），衬线正文反配紧字距建筑展示黑体（`Inter Display` / `IBM Plex Sans SC`）。
+  - 扩展本机字体探测覆盖 UI 与中文字体族（适配 macOS 15+ AssetsV2 系统字体），在 12 套排版套件上展示实时就绪状态点；升级 Studio「中英混排预览」实时联动 `proseAccent` 与 `editorialHeadings`；若所选套件在本机缺失字体，自动呈现一行简洁提示与可一键复制的 `brew install --cask …` 安装命令。
+  - 全链路打通 `@agy-oasis/protocol`、守护进程快照与路由、内嵌 Stage RPC、向后兼容的 `oasis1:` 主题分享码、CLI 与全部 13 国语言。
+
 ## 2.32.2 (2026-12-30)
 
 ## English

@@ -1,7 +1,11 @@
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import type { AmbientWash, ComposerFocusStyle, GeneratedThemeTokens, GlassMaterial, SurfaceStyle, SyntaxTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
+import {
+  buildSurfaceGrainDataUri, solveProseAccentTokens,
+  type AmbientWash, type ComposerFocusStyle, type GeneratedThemeTokens, type GlassMaterial, type ProseAccent,
+  type SurfaceStyle, type SyntaxTokens, type ThemePresetPreviewSwatches,
+} from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
@@ -68,15 +72,17 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, perimeterRing, controls, compact, flat }: {
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, perimeterRing, controls, compact, flat }: {
   name: string; title: string; command: string; tokens: GeneratedThemeTokens;
   syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
   surfaceStyle?: SurfaceStyle; composerFocusStyle?: ComposerFocusStyle; ambientWash?: AmbientWash;
-  userBubbleTint?: boolean; italicComments?: boolean; perimeterRing?: boolean;
+  userBubbleTint?: boolean; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
   const syn = syntax ?? tokens.syntax;
+  const curProse: ProseAccent = proseAccent ?? 'balanced';
+  const proseTok = curProse === 'minimal' ? null : solveProseAccentTokens(tokens, syn, beamOrb.stops[1], curProse);
   const ratio = contrastReport.foregroundOnS1;
   const lc = Math.round(Math.abs(contrastReport.foregroundOnS1Lc ?? 90));
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
@@ -87,6 +93,12 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const isDarkMode = tokens.mode === 'dark';
   const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 10.5 : 7.6) : (isDarkMode ? 6.2 : 4.2);
   const washPct2 = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 7.4 : 5.6) : (isDarkMode ? 4.4 : 3.2);
+  const washImg = washPct > 0
+    ? `radial-gradient(ellipse 68% 82px at 26% 0%, color-mix(in srgb, ${accent.primary} ${washPct}%, transparent), transparent 72%), radial-gradient(ellipse 58% 86px at 82% 100%, color-mix(in srgb, ${syn.fn} ${washPct2}%, transparent), transparent 74%)`
+    : '';
+  const bgImg = surfaceGrain
+    ? (washImg ? `${buildSurfaceGrainDataUri(isDarkMode)}, ${washImg}` : buildSurfaceGrainDataUri(isDarkMode))
+    : (washImg || undefined);
   const focusMode: ComposerFocusStyle = composerFocusStyle ?? 'auto';
   const showRing = focusMode === 'ring' || (focusMode === 'auto' && perimeterRing !== false);
   const showLine = focusMode === 'line' || (focusMode === 'auto' && !showRing);
@@ -125,7 +137,8 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
     <figure class="oasis-workbench" aria-label={title + ' · ' + name} style={{
       '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
       backgroundColor: s.s1,
-      backgroundImage: washPct > 0 ? `radial-gradient(ellipse 68% 82px at 26% 0%, color-mix(in srgb, ${accent.primary} ${washPct}%, transparent), transparent 72%), radial-gradient(ellipse 58% 86px at 82% 100%, color-mix(in srgb, ${syn.fn} ${washPct2}%, transparent), transparent 74%)` : undefined,
+      backgroundImage: bgImg,
+      ...(surfaceGrain ? { backgroundRepeat: washImg ? 'repeat, no-repeat, no-repeat' : 'repeat', backgroundSize: washImg ? '160px 160px, auto, auto' : '160px 160px' } : {}),
       color: inks.foreground, borderColor: isFlat ? 'transparent' : isHairline ? borders.b1 : borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: isFlat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined }}>
@@ -162,13 +175,33 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
         </div>
         <div class="oasis-preview-thread">
           <span style={{
-            background: userBubbleTint === false
+            backgroundColor: userBubbleTint === false
               ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 3%, ${s.s1})` : s.s2)
-              : (isFlat ? `color-mix(in srgb, ${accent.primary} 7%, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} ${proseTok ? '8.5%' : '7%'}, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} ${proseTok ? '8%' : '6%'}, ${s.s2})`),
             borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1,
-            borderRadius: isFlat ? '0 6px 6px 0' : undefined,
-            boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined,
+            borderLeft: proseTok ? '0' : undefined,
+            borderRadius: proseTok ? '0 7px 7px 0' : (isFlat ? '0 6px 6px 0' : undefined),
+            ...(proseTok ? {
+              backgroundImage: `linear-gradient(180deg, ${accent.primary}, ${proseTok.railEnd})`,
+              backgroundSize: '2px 100%', backgroundPosition: 'left top', backgroundRepeat: 'no-repeat', boxShadow: 'none',
+            } : { boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined }),
           }}>{name}</span>
+          {(proseTok || editorialHeadings) && (
+            <div class="oasis-preview-optics">
+              <strong style={{
+                ...(editorialHeadings ? { fontFamily: "'Newsreader', ui-serif, 'Charter', 'Songti SC', Georgia, serif" } : {}),
+                ...(proseTok ? { color: proseTok.headingTint } : {}),
+              }}>{name}</strong>
+              <span style={{
+                ...(italicComments !== false ? { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' } : {}),
+                color: proseTok ? proseTok.thoughtInk : inks.mutedForeground,
+              }}>Worked for 18s ›</span>
+              <i class="oasis-mono" style={{
+                background: isFlat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2,
+                color: proseTok ? proseTok.codeInk : inks.foreground,
+              }}>v2.33</i>
+            </div>
+          )}
           <div>
             <OasisMark size={20} />
             <code style={{ background: isFlat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>

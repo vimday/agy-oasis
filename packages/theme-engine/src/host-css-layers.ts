@@ -33,24 +33,66 @@ export function resolveGlassMaterial(
   };
 }
 
+const GRAIN_TILE_PX = 160;
+
+/**
+ * Generates an invariant 0-FPS static `feTurbulence` matte micro-grain SVG tile data-URI
+ * with explicit `filterUnits="userSpaceOnUse"` bounds (zero stitch seams, desaturated so
+ * OKLCH hues stay pure, percent-encoded so Blink serialization is invariant for flat-shell-seam).
+ */
+export function buildSurfaceGrainDataUri(isDark: boolean): string {
+  const op = isDark ? '0.020' : '0.014';
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${GRAIN_TILE_PX}' height='${GRAIN_TILE_PX}'>` +
+    `<filter id='oasis-grain' x='0' y='0' width='${GRAIN_TILE_PX}' height='${GRAIN_TILE_PX}' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/>` +
+    `<feColorMatrix type='saturate' values='0'/>` +
+    `</filter>` +
+    `<rect width='${GRAIN_TILE_PX}' height='${GRAIN_TILE_PX}' filter='url(#oasis-grain)' opacity='${op}'/>` +
+    `</svg>`;
+  const encoded = svg
+    .replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('<', '%3C').replaceAll('>', '%3E')
+    .replaceAll("'", '%27').replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20');
+  return `url("data:image/svg+xml,${encoded}")`;
+}
+
 export function buildAmbientWashCss(
   rootSel: string,
   isDark: boolean,
   wash: AmbientWash = 'subtle',
   themeId?: string,
+  surfaceGrain = false,
 ): string {
   const strongRule = isDark
     ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){font-weight:600;color:color-mix(in srgb,var(--foreground) 94%,#fff 6%)}`
     : '';
-  if (wash === 'off') return strongRule;
-  const [p1, p2] = isDark
-    ? (wash === 'luminous' ? ['10.5%', '7.4%'] : ['6.2%', '4.4%'])
-    : (wash === 'luminous' ? ['7.6%', '5.6%'] : ['4.2%', '3.2%']);
-  const p3 = isDark ? (wash === 'luminous' ? '7.2%' : '4.8%') : (wash === 'luminous' ? '4.8%' : '3.2%');
-  const prismLobe = themeId === 'prism'
-    ? `,radial-gradient(ellipse 46% 180px at 78% -18px,color-mix(in srgb,var(--oasis-syn-keyword) ${p3},transparent),transparent 72%)`
+  const layers: string[] = [];
+  if (surfaceGrain) layers.push(buildSurfaceGrainDataUri(isDark));
+  if (wash !== 'off') {
+    const lum = wash === 'luminous';
+    const [p1, p1m, p2, p2m, w1, w1m, w2, w2m, p3, p3m] = isDark
+      ? (lum
+        ? ['10.5%', '3.8%', '7.4%', '2.6%', '4.2%', '1.5%', '4.8%', '1.7%', '7.2%', '2.6%']
+        : ['6.2%', '2.2%', '4.4%', '1.6%', '2.6%', '0.9%', '3.0%', '1.1%', '4.8%', '1.7%'])
+      : (lum
+        ? ['7.6%', '2.7%', '5.6%', '2.0%', '3.2%', '1.1%', '3.6%', '1.3%', '4.8%', '1.7%']
+        : ['4.2%', '1.5%', '3.2%', '1.1%', '1.9%', '0.7%', '2.2%', '0.8%', '3.2%', '1.1%']);
+    layers.push(
+      `radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) ${p1},transparent),color-mix(in srgb,var(--primary) ${p1m},transparent) 42%,transparent 78%)`,
+      `radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) ${p2},transparent),color-mix(in srgb,var(--oasis-theme-week) ${p2m},transparent) 44%,transparent 80%)`,
+      `radial-gradient(ellipse 74% 52% at 86% 12%,color-mix(in srgb,var(--oasis-theme-week) ${w1},transparent),color-mix(in srgb,var(--oasis-theme-week) ${w1m},transparent) 46%,transparent 82%)`,
+      `radial-gradient(ellipse 72% 54% at 14% 84%,color-mix(in srgb,var(--primary) ${w2},transparent),color-mix(in srgb,var(--primary) ${w2m},transparent) 46%,transparent 82%)`,
+    );
+    if (themeId === 'prism') {
+      layers.push(`radial-gradient(ellipse 46% 180px at 78% -18px,color-mix(in srgb,var(--oasis-syn-keyword) ${p3},transparent),color-mix(in srgb,var(--oasis-syn-keyword) ${p3m},transparent) 42%,transparent 78%)`);
+    }
+  }
+  if (layers.length === 0) return strongRule;
+  const gradCount = layers.length - (surfaceGrain ? 1 : 0);
+  const bgSizing = surfaceGrain
+    ? `;background-repeat:repeat${',no-repeat'.repeat(gradCount)};background-size:${GRAIN_TILE_PX}px ${GRAIN_TILE_PX}px${',100% 100%'.repeat(gradCount)}`
     : '';
-  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) ${p1},transparent),transparent 72%),radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) ${p2},transparent),transparent 74%)${prismLobe}}`;
+  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:${layers.join(',')}${bgSizing}}`;
   return strongRule ? `${washRule}\n${strongRule}` : washRule;
 }
 

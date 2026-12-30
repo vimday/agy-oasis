@@ -1,5 +1,6 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
+import { buildEditorialHeadingsCss, buildProseAccentCss, solveProseAccentTokens } from './css-editorial.js';
 import {
   buildAmbientWashCss, buildSpatialGlassCss, buildVscodeExtraEntries, resolveGlassMaterial, THEME_DIFF_AND_DIALOG_CSS,
 } from './host-css-layers.js';
@@ -77,6 +78,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     4.65,
     isDark ? 'lighter' : 'darker',
   );
+  const proseTok = solveProseAccentTokens(tokens, syn, weekColor, options.proseAccent ?? 'balanced');
 
   const pfx = <T extends string | number>(prefix: string, entries: ReadonlyArray<readonly [string, T]>): Array<[string, T]> =>
     entries.map(([k, v]) => [`${prefix}${k}`, v]);
@@ -87,6 +89,8 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['pill-bg', i.pillBg], ['bubble-bg', bubbleBg], ['bubble-border', i.bubbleBorder],
     ['card-shadow', i.cardShadow], ['shadow-float', i.floatShadow],
     ['glass-bg', glassBg], ['glass-hi', glassHi], ['code-bg', codeBg],
+    ['code-ink', proseTok.codeInk], ['thought-ink', proseTok.thoughtInk], ['heading-tint', proseTok.headingTint],
+    ['marker-ink', proseTok.markerInk], ['rail-end', proseTok.railEnd],
     ['syn-comment', syn.comment], ['syn-keyword', syn.keyword], ['syn-string', syn.string],
     ['syn-number', syn.number], ['syn-fn', syn.fn], ['syn-type', syn.type],
     ['syn-property', syn.property], ['syn-punct', syn.punct],
@@ -267,7 +271,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
     THEME_BASE_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
     THEME_EDITORIAL_CSS.replaceAll('__R__', R),
-    buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash, options.themeId),
+    buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash, options.themeId, Boolean(options.surfaceGrain)),
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
       monoFontFamily: options.monoFontFamily,
@@ -283,6 +287,8 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
     buildSpatialGlassCss(R, tokens.mode === 'dark', options.glassMaterial, surfaceStyle),
+    buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced', surfaceStyle),
+    buildEditorialHeadingsCss(R, options.editorialHeadings, options.fontFamily),
     focusCss,
     THEME_SYNTAX_CSS.replaceAll('__R__', R),
     THEME_DIFF_AND_DIALOG_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
@@ -328,6 +334,9 @@ export function compileFromThemeConfig(
     ambientWash: config.params.ambientWash,
     syntaxStyle: config.params.syntaxStyle,
     composerFocusStyle: config.params.composerFocusStyle,
+    proseAccent: config.params.proseAccent,
+    surfaceGrain: config.params.surfaceGrain,
+    editorialHeadings: config.params.editorialHeadings,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
     ...typographyOptionsFromParams(config.params),
     customCss: options.customCss

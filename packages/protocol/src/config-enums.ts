@@ -24,6 +24,7 @@ import {
   PIANO_MELODY_TRACKS,
   PIANO_MODES,
   PIANO_TYPING_MODES,
+  PROSE_ACCENTS,
   PROXY_MODES,
   SCENE_PRESETS,
   SIDEBAR_BEAM_STYLES,
@@ -45,6 +46,7 @@ export const GlassMaterialSchema = z.enum(GLASS_MATERIALS);
 export const AmbientWashSchema = z.enum(AMBIENT_WASHES);
 export const SyntaxStyleSchema = z.enum(SYNTAX_STYLES);
 export const ComposerFocusStyleSchema = z.enum(COMPOSER_FOCUS_STYLES);
+export const ProseAccentSchema = z.enum(PROSE_ACCENTS);
 export const CurrencyCodeSchema = z.enum(CURRENCY_CODES);
 export const SidebarBeamStyleSchema = z.enum(SIDEBAR_BEAM_STYLES);
 export const BorderBeamPaletteSchema = z.enum(BORDER_BEAM_PALETTES);

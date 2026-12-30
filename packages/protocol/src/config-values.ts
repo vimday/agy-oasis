@@ -81,6 +81,9 @@ export type SyntaxStyle = (typeof SYNTAX_STYLES)[number];
 export const COMPOSER_FOCUS_STYLES = ['auto', 'ring', 'line', 'none'] as const;
 export type ComposerFocusStyle = (typeof COMPOSER_FOCUS_STYLES)[number];
 
+export const PROSE_ACCENTS = ['minimal', 'balanced', 'editorial'] as const;
+export type ProseAccent = (typeof PROSE_ACCENTS)[number];
+
 export const CURRENCY_CODES = [
   'USD',
   'CNY',

@@ -23,6 +23,7 @@ export interface TypographyPreset {
   readonly italicComments: boolean;
   readonly italicKeywords: boolean;
   readonly fontThicken: boolean;
+  readonly editorialHeadings?: boolean;
 }
 
 export const EDITORIAL_CJK_SANS_FAMILY = 'OasisEditorialCJK';
@@ -106,7 +107,7 @@ export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = Object.freeze([
     monoFontFamily: 'Maple Mono NF CN, Maple Mono',
     italicFontFamily: 'Maple Mono NF CN',
     fontFeatures: 'calt, liga',
-    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false,
+    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false, editorialHeadings: true,
   },
   {
     id: 'apple-studio', name: 'Apple Native Studio', zhName: 'Apple 原生精工',

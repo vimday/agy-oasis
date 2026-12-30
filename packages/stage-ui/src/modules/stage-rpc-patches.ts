@@ -170,6 +170,9 @@ export function buildThemeConfigPatch(
   if (typeof patch.ambientWash === 'string') params.ambientWash = patch.ambientWash;
   if (typeof patch.syntaxStyle === 'string') params.syntaxStyle = patch.syntaxStyle;
   if (typeof patch.composerFocusStyle === 'string') params.composerFocusStyle = patch.composerFocusStyle;
+  if (typeof patch.proseAccent === 'string') params.proseAccent = patch.proseAccent;
+  if (typeof patch.surfaceGrain === 'boolean') params.surfaceGrain = patch.surfaceGrain;
+  if (typeof patch.editorialHeadings === 'boolean') params.editorialHeadings = patch.editorialHeadings;
   if (typeof patch.fontFamily === 'string') params.fontFamily = patch.fontFamily;
   if (typeof patch.monoFontFamily === 'string') params.monoFontFamily = patch.monoFontFamily;
   if (typeof patch.italicFontFamily === 'string') params.italicFontFamily = patch.italicFontFamily;

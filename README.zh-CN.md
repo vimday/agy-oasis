@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.32.2 暗色中文通透骨感精修、12 套本地字体套件、忠实光学增粗与零漂移 Oasis Prism</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.33.0 出版级双色光学、0 FPS 哑光微颗粒、标题展示体混搭与本机字体就绪引导</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -30,7 +30,7 @@
 
 ![Oasis 双极性 Braun / Teenage Engineering 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**42 套 APCA-W3 + OKLCH 感知主题**（14 大双极旗舰，含全新 OASIS 原创 **绿洲棱镜 Oasis Prism** / **天青汝窑 Celadon** / **徕卡光圈 Aperture**，42/42 专属语法和声、16 色 ANSI 终端、像素级零边框融合、**应用内空间液态毛玻璃**与无外环默认多彩输入底线）、**出版级中英微排版与 Shiki/Monaco/Diff 全覆盖**、**外观工坊 2.0（含一行 `oasis1:` 分享码）**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**42 套 APCA-W3 + OKLCH 感知主题**（14 大双极旗舰，含全新 OASIS 原创 **绿洲棱镜 Oasis Prism** / **天青汝窑 Celadon** / **徕卡光圈 Aperture**，42/42 专属语法和声、16 色 ANSI 终端、像素级零边框融合、**应用内空间液态毛玻璃**与无外环默认多彩输入底线）、**出版级双色光学与中英微排版**（56 套变体全 APCA 求解的三档 **正文微彩** 宝石行内代码/冷暖思考态/双色渐变标尺、可选 **0 FPS 哑光微颗粒**、**标题展示体混搭** 与 12 套本地字体就绪检测及 Homebrew 一键复制）与 **Shiki/Monaco/Diff 全覆盖**、**外观工坊 2.0（含一行 `oasis1:` 分享码）**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |

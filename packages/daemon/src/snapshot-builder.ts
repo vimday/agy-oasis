@@ -100,7 +100,7 @@ export function buildStudioThemePatch(
       lightness: p.baseL, contrast: p.contrast, surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma,
       warmth: p.warmth, inkWarmth: p.inkWarmth ?? 0, radiusScale: p.radiusScale, fontWeightScale: p.fontWeightScale,
       flatBorderless: Boolean(p.flatBorderless), surfaceStyle: p.surfaceStyle, glassMaterial: p.glassMaterial,
-      ambientWash: p.ambientWash, syntaxStyle: p.syntaxStyle, composerFocusStyle: p.composerFocusStyle ?? 'auto', userBubbleTint: p.userBubbleTint !== false, compactLayout: Boolean(p.compactLayout),
+      ambientWash: p.ambientWash, syntaxStyle: p.syntaxStyle, composerFocusStyle: p.composerFocusStyle ?? 'auto', proseAccent: p.proseAccent ?? 'balanced', surfaceGrain: Boolean(p.surfaceGrain), editorialHeadings: Boolean(p.editorialHeadings), userBubbleTint: p.userBubbleTint !== false, compactLayout: Boolean(p.compactLayout),
       fontFamily: p.fontFamily ?? '',
       monoFontFamily: p.monoFontFamily ?? '',
       italicFontFamily: p.italicFontFamily ?? '',

@@ -215,36 +215,19 @@ export async function handleConfigAndThemeRoutes(
             p.flatBorderless = Boolean(meta.flat);
             p.surfaceStyle = meta.flat ? 'flat' : 'layered';
           }
-          if (isFiniteNum(body.hue)) p.accentHue = body.hue;
-          if (isFiniteNum(body.surfaceHue)) p.surfaceHue = body.surfaceHue;
-          if (isFiniteNum(body.chroma)) p.accentChroma = body.chroma;
-          if (isFiniteNum(body.lightness)) p.baseL = body.lightness;
-          if (isFiniteNum(body.stepDeltaL)) p.stepDeltaL = body.stepDeltaL;
-          if (isFiniteNum(body.contrast)) p.contrast = body.contrast;
-          if (isFiniteNum(body.surfaceChroma)) p.surfaceChroma = body.surfaceChroma;
-          if (isFiniteNum(body.warmth)) p.warmth = body.warmth;
-          if (isFiniteNum(body.inkWarmth)) p.inkWarmth = body.inkWarmth;
-          if (isFiniteNum(body.radiusScale)) p.radiusScale = body.radiusScale;
-          if (isFiniteNum(body.fontWeightScale)) p.fontWeightScale = body.fontWeightScale;
-          if (typeof body.mode === 'string') p.mode = body.mode;
-          if (typeof body.circadianWarmth === 'boolean') p.circadianWarmth = body.circadianWarmth;
-          if (typeof body.compactLayout === 'boolean') p.compactLayout = body.compactLayout;
-          if (typeof body.userBubbleTint === 'boolean') p.userBubbleTint = body.userBubbleTint;
+          const numMap: ReadonlyArray<readonly [string, string]> = [
+            ['hue', 'accentHue'], ['surfaceHue', 'surfaceHue'], ['chroma', 'accentChroma'], ['lightness', 'baseL'],
+            ['stepDeltaL', 'stepDeltaL'], ['contrast', 'contrast'], ['surfaceChroma', 'surfaceChroma'], ['warmth', 'warmth'],
+            ['inkWarmth', 'inkWarmth'], ['radiusScale', 'radiusScale'], ['fontWeightScale', 'fontWeightScale'], ['codeFontSizePx', 'codeFontSizePx'],
+          ];
+          for (const [src, dst] of numMap) if (isFiniteNum(body[src])) p[dst] = body[src];
+          for (const k of ['mode', 'glassMaterial', 'ambientWash', 'syntaxStyle', 'composerFocusStyle', 'proseAccent', 'fontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures'] as const) {
+            if (typeof body[k] === 'string') p[k] = body[k];
+          }
+          for (const k of ['circadianWarmth', 'compactLayout', 'userBubbleTint', 'surfaceGrain', 'editorialHeadings', 'ligatures', 'italicComments', 'italicKeywords', 'fontThicken', 'applyMonoToUi'] as const) {
+            if (typeof body[k] === 'boolean') p[k] = body[k];
+          }
           if (typeof body.surfaceStyle === 'string') { p.surfaceStyle = body.surfaceStyle; p.flatBorderless = body.surfaceStyle === 'flat'; }
-          if (typeof body.glassMaterial === 'string') p.glassMaterial = body.glassMaterial;
-          if (typeof body.ambientWash === 'string') p.ambientWash = body.ambientWash;
-          if (typeof body.syntaxStyle === 'string') p.syntaxStyle = body.syntaxStyle;
-          if (typeof body.composerFocusStyle === 'string') p.composerFocusStyle = body.composerFocusStyle;
-          if (typeof body.fontFamily === 'string') p.fontFamily = body.fontFamily;
-          if (typeof body.monoFontFamily === 'string') p.monoFontFamily = body.monoFontFamily;
-          if (typeof body.italicFontFamily === 'string') p.italicFontFamily = body.italicFontFamily;
-          if (isFiniteNum(body.codeFontSizePx)) p.codeFontSizePx = body.codeFontSizePx;
-          if (typeof body.ligatures === 'boolean') p.ligatures = body.ligatures;
-          if (typeof body.fontFeatures === 'string') p.fontFeatures = body.fontFeatures;
-          if (typeof body.italicComments === 'boolean') p.italicComments = body.italicComments;
-          if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
-          if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
-          if (typeof body.applyMonoToUi === 'boolean') p.applyMonoToUi = body.applyMonoToUi;
           if (typeof body.flatBorderless === 'boolean' && typeof body.surfaceStyle !== 'string') { p.flatBorderless = body.flatBorderless; p.surfaceStyle = body.flatBorderless ? 'flat' : 'layered'; }
           return ctx.settings.updateConfig({
             theme: {
