@@ -584,10 +584,10 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       const ignored = mdProse.appendChild(new MockEl('span', { class: 'text-muted-foreground' }, 'Planning…'));
       const commentary = view.appendChild(new MockEl('div', { role: 'status' }, 'Waiting for the user to review'));
       stageUi.syncThoughtCursiveMarkers(doc, true);
-      for (const el of [waiting, agents, duration, steps, combined, chinese, verb, ran]) {
+      for (const el of [waiting, agents, duration, steps, combined, chinese, verb, filename, ran]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', el.textContent);
       }
-      for (const el of [reading, filename, tool, cmd, ignored, commentary, progress]) {
+      for (const el of [reading, tool, cmd, ignored, commentary, progress]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), null, el.textContent);
       }
       label.textContent = 'Worked for 4m then copied the result';

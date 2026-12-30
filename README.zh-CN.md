@@ -5,7 +5,7 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.34.2-1B5DAF?style=flat-square" alt="版本 v2.34.2" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.34.3-1B5DAF?style=flat-square" alt="版本 v2.34.3" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2028%20原生-2B3648?style=flat-square" alt="42 套 OKLCH 主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20社区导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
@@ -192,7 +192,7 @@ Antigravity App / agy CLI
   └── Shadow-DOM 舞台层（OasisMotionClock · 懒加载 Studio SPA & WebGL · 空闲 0% CPU · 音频自动挂起）
 ```
 
-| 工程红线 | 实测基线（`v2.34.2`） |
+| 工程红线 | 实测基线（`v2.34.3`） |
 | :--- | :--- |
 | **TypeScript 严格规范** | **541** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
 | **原生 macOS 与 C11 探针** | **34** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.4 ms`） |

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.34.3 (2026-12-30)
+
+## English
+
+### Unified Cursive Activity Rows (`Ran`, `Analyzed`, `Edited`, `MCP Tools`)
+- **Seamless Cursive Harmony Inside Expanded `Worked for` Trees (`packages/stage-ui/src/modules/thought-cursive.ts`):**
+  - Unified all expanded tool-activity rows — including `Ran <summary> ›` (both sibling-span and direct-text JSX layouts), `Analyzed <file> #L1-32` (including nested `<button>` / `<a>` file chips), `Reading <file>`, and `Edited <file>` — so the verb and its activity description/file target render cohesively in cursive ligatures instead of splitting half-cursive / half-upright.
+  - Added `MCP_CALL` detection for MCP tool invocation rows (e.g. `oasis_status · agy-oasis_oasis ›`, `fast_batch_search · agy-fast_fast ›`).
+  - Kept inline `<code>` snippets, diff `+N`/`-N` counters, elapsed clocks (`23s`), and all Markdown prose paragraphs strictly upright.
+
+## 简体中文
+
+### 展开任务树全统一连体艺术字（`Ran` / `Analyzed` / `Edited` / `MCP 工具调用`）
+- **彻底消除展开活动行中“前半连体、后半正体”的割裂感（`packages/stage-ui/src/modules/thought-cursive.ts`）：**
+  - 将 `Worked for` 展开后的全部工具活动行——包括 `Ran <任务描述> ›`（兼容兄弟 `<span>` 与直接文本节点结构）、`Analyzed <文件名> #L1-32`（兼容内嵌 `<button>` / `<a>` 文件标签）、`Reading <文件名>` 与 `Edited <文件名>`——统一为连体艺术字，视觉整体协调通透。
+  - 新增 MCP 工具调用行识别（如 `oasis_status · agy-oasis_oasis ›`），同步纳入连体艺术字风格。
+  - 行内 `<code>` 代码块、Diff 增删数字（`+18`/`-2`）、耗时时钟（`23s`）以及全部 Markdown 正文段落继续保持清晰端正。
+
 ## 2.34.2 (2026-12-30)
 
 ## English

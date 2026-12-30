@@ -116,12 +116,48 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
     const ex4 = view.appendChild(new El('button')).appendChild(new El('span', {}, 'Ran commands, edited files'));
     const ex5 = view.appendChild(new El('button')).appendChild(new El('span', {}, 'Started 2 subagents'));
 
-    // 3. Prose single-period & non-gerund false positives must stay upright
+    // 3. Unified expanded tool rows: Ran summaries (sibling spans + direct text), Analyzed file chips (<button>/<a>), and MCP calls
+    const ranSibBtn = view.appendChild(new El('button'));
+    const ranSibVerb = ranSibBtn.appendChild(new El('span', {}, 'Ran'));
+    const ranSibDesc = ranSibBtn.appendChild(new El('span', {}, 'fetch and pull agy-oasis v2.34.2'));
+    ranSibBtn.appendChild(new El('svg'));
+
+    const ranDirectBtn = view.appendChild(new El('button'));
+    ranDirectBtn.appendChild(new El('span', {}, 'Ran'));
+    ranDirectBtn.appendText(' build native binaries, bundle, test, and hygiene check v2.34.2');
+    ranDirectBtn.appendChild(new El('svg'));
+
+    const analyzedRow = view.appendChild(new El('div', { class: 'cursor-pointer' }));
+    const analyzedVerb = analyzedRow.appendChild(new El('span', {}, 'Analyzed'));
+    const analyzedLink = analyzedRow.appendChild(new El('a', { href: 'file:///CHANGELOG.md' }));
+    analyzedLink.appendChild(new El('svg'));
+    const analyzedFile = analyzedLink.appendChild(new El('span', {}, 'CHANGELOG.md'));
+    const analyzedLine = analyzedLink.appendChild(new El('span', {}, '#L1-32'));
+
+    const mcpBtn = view.appendChild(new El('button'));
+    const mcpTool = mcpBtn.appendChild(new El('span', {}, 'oasis_status'));
+    mcpBtn.appendChild(new El('span', {}, '·'));
+    const mcpSrv = mcpBtn.appendChild(new El('span', {}, 'agy-oasis_oasis'));
+    mcpBtn.appendChild(new El('svg'));
+
+    const mcpSingle = view.appendChild(new El('button', {}, 'oasis_status· agy-oasis_oasis'));
+
+    const ranCodeBtn = view.appendChild(new El('button'));
+    const ranCodeVerb = ranCodeBtn.appendChild(new El('span', {}, 'Ran'));
+    const ranCodeArg = ranCodeBtn.appendChild(new El('code', {}, 'npm test'));
+
+    const editDiffRow = view.appendChild(new El('div', { class: 'cursor-pointer' }));
+    const editDiffVerb = editDiffRow.appendChild(new El('span', {}, 'Edited'));
+    const editDiffFile = editDiffRow.appendChild(new El('span', {}, 'CHANGELOG.md'));
+    const editDiffAdd = editDiffRow.appendChild(new El('span', {}, '+18'));
+    const editDiffDel = editDiffRow.appendChild(new El('span', {}, '-2'));
+
+    // 4. Prose single-period & non-gerund false positives must stay upright
     const prosePeriod = view.appendChild(new El('div', { role: 'status' }, 'Checking your settings. Done.'));
     const nonGerund1 = view.appendChild(new El('button', {}, 'Nothing running 5s'));
     const nonGerund2 = view.appendChild(new El('button', {}, 'During build 12s'));
 
-    // 4. Stale mark cleanup when control wrapper loses its <svg>
+    // 5. Stale mark cleanup when control wrapper loses its <svg>
     const staleWrap = view.appendChild(new El('div'));
     const staleSvg = staleWrap.appendChild(new El('svg'));
     const staleSpan = staleWrap.appendChild(new El('span', {}, 'Explored'));
@@ -136,10 +172,14 @@ describe('v2.34.1 Cursive Ligature Consistency & Full-Stack Engineering Hardenin
     };
     try {
       thoughtCursive.syncThoughtCursiveMarkers(doc, true, view);
-      for (const el of [msgSpan1, msgBtn2, msgSpan3, ex1, ex2, ex3, ex4, ex5, staleSpan]) {
+      for (const el of [
+        msgSpan1, msgBtn2, msgSpan3, ex1, ex2, ex3, ex4, ex5, staleSpan,
+        ranSibVerb, ranSibDesc, ranDirectBtn, analyzedVerb, analyzedFile, analyzedLine,
+        mcpTool, mcpSrv, mcpSingle, ranCodeVerb, editDiffVerb, editDiffFile,
+      ]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on "${el.textContent}"`);
       }
-      for (const el of [prosePeriod, nonGerund1, nonGerund2]) {
+      for (const el of [prosePeriod, nonGerund1, nonGerund2, ranCodeArg, editDiffAdd, editDiffDel]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), null, `expected upright on "${el.textContent}"`);
       }
 

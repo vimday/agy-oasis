@@ -282,10 +282,10 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     };
     try {
       thoughtCursive.syncThoughtCursiveMarkers(doc, true, view);
-      for (const el of [focusCap, readVerb, editVerb, execVerb, exploreSpan, readPhase, mixedBtn, rebaseCap, checkedBtn, finishedMrBtn, rebaseFooter, checkingFooter]) {
+      for (const el of [focusCap, readVerb, readFile, editVerb, editFile, execVerb, exploreSpan, readPhase, mixedBtn, rebaseCap, checkedBtn, finishedMrBtn, rebaseFooter, checkingFooter]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on ${el.textContent}`);
       }
-      for (const el of [focusClock, readFile, readClock, editFile, execCode, mixedClock, proseChunk, rebaseClock, proseExclaim]) {
+      for (const el of [focusClock, readClock, execCode, mixedClock, proseChunk, rebaseClock, proseExclaim]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), null, `expected upright on ${el.textContent}`);
       }
       // Clock tick on nested .text-muted-foreground leaf must climb to outer <button> and preserve focusCap mark!
