@@ -5,11 +5,11 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.34.1-1B5DAF?style=flat-square" alt="版本 v2.34.1" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.34.2-1B5DAF?style=flat-square" alt="版本 v2.34.2" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2028%20原生-2B3648?style=flat-square" alt="42 套 OKLCH 主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20社区导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
-  <img src="https://img.shields.io/badge/测试-761%20全绿-10A37F?style=flat-square" alt="761 项测试全绿" />
+  <img src="https://img.shields.io/badge/测试-764%20全绿-10A37F?style=flat-square" alt="764 项测试全绿" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/协议-MIT-334155?style=flat-square" alt="MIT 协议" /></a>
 </p>
 
@@ -192,12 +192,12 @@ Antigravity App / agy CLI
   └── Shadow-DOM 舞台层（OasisMotionClock · 懒加载 Studio SPA & WebGL · 空闲 0% CPU · 音频自动挂起）
 ```
 
-| 工程红线 | 实测基线（`v2.34.1`） |
+| 工程红线 | 实测基线（`v2.34.2`） |
 | :--- | :--- |
 | **TypeScript 严格规范** | **541** 个 TS/TSX 模块 · **0 个 `any`** · `tsc --noEmit` 零错误 · 单文件严格 **≤ 350 LOC** |
 | **原生 macOS 与 C11 探针** | **34** 个 Swift 模块（最大 `1,112 / 1,200 LOC`）· C Hook **0 堆分配符号**（中位耗时 `1.4 ms`） |
 | **浏览器产物纯净度** | 零 Zod · 零 `eval` / `innerHTML` · `stage-ui.js 926 / 1280 KB` · `studio-ui.js 952 / 960 KB` |
-| **全平台自动化验收** | **761 项测试全绿**，覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
+| **全平台自动化验收** | **764 项测试全绿**（含生产产物 VM 冒烟），覆盖 4 组 CI 矩阵（`macOS` / `Windows` / `Ubuntu Node 22 & 22.14`）及双插件严格校验（`agy-oasis` 与 `agy-oasis-themes` 均为 `0` 告警） |
 | **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离在 `~/.gemini/oasis/`（`0o600`/`0o700`）· WebDAV / AI 助手 / 远程代理默认关闭 |
 
 ---
@@ -257,7 +257,7 @@ npm run typecheck          # 全仓 TypeScript strict 类型检查（0 any）
 npm run build:native       # 编译通用原生 C11 Hook 与 macOS Swift 伴侣
 npm run build              # 严格模式构建 dist/plugin/ 与 dist/marketplace-themes/
 npm run check:hygiene      # 校验 <=350 TS LOC、<=1200 Swift LOC 与产物体积上限
-npm test                   # 运行全部 761 项自动化测试
+npm test                   # 运行全部 764 项自动化测试（含生产产物 VM 冒烟）
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # 生成离线交互预览 dist/studio-preview.html（可加 --full-motion）
 ```

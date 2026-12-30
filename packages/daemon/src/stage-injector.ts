@@ -154,14 +154,22 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
   };
 ${stageBundleCode}
   const stageApi = typeof AgyOasisStage !== 'undefined' ? AgyOasisStage : globalThis.AgyOasisStage;
+  try { delete globalThis.__OasisStageError; } catch {}
   if (stageApi && typeof stageApi.mountOasisStage === 'function') {
     globalThis.AgyOasisStage = stageApi;
     try {
       stageApi.mountOasisStage(${stateJson}, bridge);
     } catch (err) {
-      globalThis.__OasisStageError = String((err && err.stack) || err);
+      const msg = String((err && err.stack) || err);
+      globalThis.__OasisStageError = msg;
+      void sendRpc('stage.emit', { event: 'stageMountError', payload: { error: msg.slice(0, 600) } }).catch(() => {});
     }
+  } else {
+    const msg = 'AgyOasisStage.mountOasisStage unavailable after bundle evaluation';
+    globalThis.__OasisStageError = msg;
+    void sendRpc('stage.emit', { event: 'stageMountError', payload: { error: msg } }).catch(() => {});
   }
+  return globalThis.__OasisStageError || null;
 })();`;
 }
 

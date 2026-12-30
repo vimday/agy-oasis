@@ -146,11 +146,12 @@ export async function injectTargetSource(
           }),
           session.send('Runtime.evaluate', { expression: source }),
         ]))[1]
-      : await session.send('Runtime.evaluate', { expression: source })
+      : await session.send('Runtime.evaluate', { expression: source, returnByValue: true })
   ) as CdpEvalResult | undefined;
+  const returnedErr = typeof evalRes?.result?.value === 'string' && evalRes.result.value.trim() ? evalRes.result.value : undefined;
   const exception = evalRes?.exceptionDetails
     ? evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Injection exception'
-    : undefined;
+    : returnedErr;
   return { scriptId, exception };
 }
 

@@ -120,6 +120,11 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   registerTypedRpc(registry, 'stage.emit', async ({ event, payload }, ctx) => {
+    if (event === 'stageMountError') {
+      const errText = typeof payload?.error === 'string' && payload.error.trim() ? payload.error.trim().slice(0, 600) : 'Unknown stage mount error';
+      deps.diagnostics?.record('error', 'cdp', 'STAGE_MOUNT_ERROR', errText, { meta: { targetId: ctx.targetId } });
+      return { ok: false, error: errText };
+    }
     if (event === 'loadNativeStudio') {
       const res = await deps.onLoadNativeStudio?.(ctx.targetId);
       return res ?? { ok: false, loaded: false, targetId: null, reason: 'no_handler' };

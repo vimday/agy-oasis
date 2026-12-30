@@ -706,18 +706,26 @@ async function buildPackedLabelModules(locales) {
       }
     }
   }
+  const assertPackedRefs = (label, block, tail, names) => {
+    const declared = [...block.matchAll(/\bconst\s+([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]);
+    const missing = declared.filter((id) => !names.includes(id) && new RegExp(`\\b${id}\\b`).test(tail));
+    if (missing.length) {
+      throw new Error(`browser-catalogs ${label} pack omitted referenced const(s): ${missing.join(', ')}`);
+    }
+  };
   const typoPath = path.join(ROOT_DIR, 'packages/theme-engine/src/typography.ts');
   if (fs.existsSync(typoPath)) {
     let src = fs.readFileSync(typoPath, 'utf8');
     const sIdx = src.indexOf("const NO_ICO = '");
     const eIdx = src.indexOf('\nexport function compileTypographyRules(');
     if (sIdx > 0 && eIdx > sIdx) {
-      const res = await build({
-        entryPoints: [typoPath], bundle: true, write: false,
-        format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
-      });
       const block = src.slice(sIdx, eIdx);
-      const names = ['CODE_SURFACES', 'CODE_DESCENDANTS', 'UI_LIGATURE_SURFACES', 'COMMENT_ITALIC_SEL', 'KEYWORD_ITALIC_SEL', 'THOUGHT_CURSIVE_SEL'];
+      const tail = src.slice(eIdx);
+      const names = [
+        'CODE_SURFACES', 'CODE_DESCENDANTS', 'UI_LIGATURE_SURFACES',
+        'COMMENT_ITALIC_SEL', 'KEYWORD_ITALIC_SEL', 'THOUGHT_CURSIVE_SEL', 'THOUGHT_CURSIVE_INNER_SEL',
+      ];
+      assertPackedRefs('typography.ts', block, tail, names);
       const evalCode = `${block}\nexport { ${names.join(', ')} };`;
       const mod = await import('data:text/javascript;base64,' + Buffer.from(evalCode).toString('base64'));
       const vals = names.map((n) => mod[n]);
@@ -728,7 +736,7 @@ async function buildPackedLabelModules(locales) {
             `const __TY = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
             ...names.map((n, i) => `const ${n} = __TY[${i}]!;`),
           ].join('\n');
-          out.set(typoPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${decls}${src.slice(eIdx)}`);
+          out.set(typoPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${decls}${tail}`);
         }
       }
     }
@@ -739,8 +747,11 @@ async function buildPackedLabelModules(locales) {
     const sIdx = src.indexOf('const BANTER_EN = (');
     const eIdx = src.indexOf('\nexport const isBandZhLocale');
     if (sIdx > 0 && eIdx > sIdx) {
+      const block = src.slice(sIdx, eIdx);
+      const tail = src.slice(eIdx);
       const names = ['BANTER_EN', 'BANTER_ZH', 'BANTER_ZH_TW', 'QUIPS_EN', 'QUIPS_ZH', 'QUIPS_ZH_TW'];
-      const evalCode = `${src.slice(sIdx, eIdx)}\nexport { ${names.join(', ')} };`;
+      assertPackedRefs('band-quips.ts', block, tail, names);
+      const evalCode = `${block}\nexport { ${names.join(', ')} };`;
       const mod = await import('data:text/javascript;base64,' + Buffer.from(evalCode).toString('base64'));
       const vals = names.map((n) => (Array.isArray(mod[n]) ? mod[n].join(';') : null));
       if (vals.every((v) => typeof v === 'string' && !v.includes(SEP))) {

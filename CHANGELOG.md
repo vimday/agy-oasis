@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.34.2 (2026-12-30)
+
+## English
+
+### Hotfix: Production `stage-ui.js` Mount Crash (`THOUGHT_CURSIVE_INNER_SEL`) & Built-Bundle VM Guard
+- **Fixed Production Bundle ReferenceError (`scripts/browser-catalogs.mjs`):** Added `THOUGHT_CURSIVE_INNER_SEL` to the `typography.ts` browser-catalog packer whitelist so `dist/plugin/dist/stage-ui.js` mounts Antigravity host themes, sidebar Oasis entry, Vibe Band, and HUD cleanly with zero `ReferenceError`.
+- **Build-Time Referenced-Symbol Guard (`scripts/browser-catalogs.mjs`):** Added `assertPackedRefs` across packed source blocks (`typography.ts`, `band-quips.ts`) so any future newly added constant referenced outside a packed slice fails `npm run build` immediately instead of being silently dropped.
+- **Zero-Silence Stage Mount Diagnostics (`stage-injector.ts`, `cdp-reload.ts`, `theme-sensory-packs-rpc.ts`):** `buildStageInjectionSource` now returns any mount exception synchronously to CDP (`CDP_INJECT_EXCEPTION`) and emits `stageMountError` to daemon diagnostics (`STAGE_MOUNT_ERROR`), ensuring `agy-oasis doctor` surfaces mount failures immediately.
+- **Production Built-Bundle VM Smoke Suite (`tests/stage-bundle-smoke.test.mjs`):** Executes the actual compiled `dist/plugin/dist/stage-ui.js` and `dist/plugin/dist/studio-ui.js` inside `node:vm` with full host theme + typography options (`Oasis Prism`, `flatBorderless`, `proseAccent`, `surfaceGrain`, `editorialHeadings`, `italicComments`), verifying zero errors and complete selector output on every CI run.
+
+## 简体中文
+
+### 紧急热修：生产包 `stage-ui.js` 挂载崩溃（`THOUGHT_CURSIVE_INNER_SEL`）与产物级 VM 冒烟防线
+- **修复生产产物 ReferenceError（`scripts/browser-catalogs.mjs`）：** 将 `v2.34.1` 新增的 `THOUGHT_CURSIVE_INNER_SEL` 补齐至 `typography.ts` 压缩白名单，彻底修复 `dist/plugin/dist/stage-ui.js` 挂载时因未定义常量导致的侧栏 Oasis 入口、主题、Vibe Band 与输入框 HUD 全部丢失问题。
+- **构建期引用符号完整性守卫（`scripts/browser-catalogs.mjs`）：** 新增 `assertPackedRefs` 静态扫描，自动核对压缩块内所有被后续代码引用的常量，一旦遗漏立即阻断 `npm run build`，彻底杜绝同类打包漏同步。
+- **挂载错误零静默诊断（`stage-injector.ts`、`cdp-reload.ts`、`theme-sensory-packs-rpc.ts`）：** 挂载异常现同时同步回传给 CDP（`CDP_INJECT_EXCEPTION`）并通过 `stageMountError` 上报守护进程诊断环（`STAGE_MOUNT_ERROR`），确保 `agy-oasis doctor` 第一时间暴露问题。
+- **生产产物级 VM 冒烟测试（`tests/stage-bundle-smoke.test.mjs`）：** 在 `node:vm` 中真实执行打包后的 `dist/plugin/dist/stage-ui.js` 与 `dist/plugin/dist/studio-ui.js`（启用完整 `Oasis Prism` + 扁平无边框 + 双色正文 + 颗粒 + 展示标题 + 连体斜体配置），每次测试与 CI 均直接验证生产产物挂载零异常、零 `undefined` 选择器。
+
 ## 2.34.1 (2026-12-30)
 
 ## English
