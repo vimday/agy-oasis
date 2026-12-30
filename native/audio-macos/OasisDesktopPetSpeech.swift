@@ -65,9 +65,13 @@ final class PetSpeechEngine {
         case "rocky":  tempo = 0.94
         case "whale":  tempo = 0.96
         case "golden": tempo = 0.98
-        case "tars":   tempo = 1.06
-        case "joi":    tempo = 1.12
-        default:       tempo = 1.00
+        case "tars":    tempo = 1.06
+        case "joi":     tempo = 1.12
+        case "claude":  tempo = 1.02
+        case "gemini":  tempo = 0.97
+        case "chatgpt": tempo = 0.99
+        case "grok":    tempo = 0.91
+        default:        tempo = 1.00
         }
 
         var out: [PetSpeechBeat] = []
@@ -289,6 +293,15 @@ enum PetSpeechFX {
                 if sp.stress >= 0.72 {
                     PetVectorRenderer.drawGlassBubble(in: ctx, cx: 49.5, cy: 12.5 - a * 2.5, r: 1.25, stroke: rgba(77, 107, 254, 0.85))
                 }
+            }
+
+        case "claude", "gemini", "chatgpt", "grok":
+            if sp.stress >= 0.68 && sp.mouthOpen {
+                let col: CGColor = ch == "claude" ? rgba(217, 119, 87, 0.86 * a)
+                    : ch == "gemini" ? rgba(107, 124, 255, 0.86 * a)
+                    : ch == "chatgpt" ? rgba(16, 163, 127, 0.86 * a)
+                    : (isDark ? rgba(226, 232, 240, 0.86 * a) : rgba(100, 116, 139, 0.86 * a))
+                PetVectorRenderer.drawSparkle(in: ctx, cx: 47.5, cy: 17.5 - a * 3.0, r: 2.0 + a * 0.6, color: col)
             }
 
         default: // pup & golden

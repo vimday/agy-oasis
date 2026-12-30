@@ -78,20 +78,20 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     '幽默度 75%，随时待命。|柱形机甲已上线。|诚实度 90%。|提示灯已就绪。;没时间谨慎了！|风车推进全开！|遥测数据流运转中…|高速对接执行中。;扫描轨道向量中…|解析日志矩阵。|轨迹已锁定。|遥测清晰。;提示灯亮着呢。|轮到你决策了，库珀。|等待下一道指令。|静候确认。;绝对诚实：代码很漂亮！|完美对接完成！◈|全绿通关，库珀。|一切指标 100% 正常。;10 秒后自毁…开玩笑的。|警告！检查轨道异常。|不太妙，库珀。|正在重新校准！;泊船休眠中 · 0% CPU。|四柱锁闭待机。|低功耗巡航…|仅保留微光提示灯。;幽默度设定：75%。◈|我有个提示灯能提示我在开玩笑。|彼岸见，库珀。|诚实度 90%：这波很优雅。|随时可开启风车旋转！',
   ],
   claude: [
-    'Let’s reason cleanly… ✳;Clawd pinched a bug! ✳;Reading every line… ✳;Ready for your review! ✳;Spotless diff! ✳;Notebooks flying! Let’s trace it.;Glasses folded… zzz;Don’t knock my glasses! ✳',
-    '规矩虽多，代码必须优雅～ ✳;小螃蟹 Clawd 夹住 Bug 啦！✳;认真研读上下文… ✳;方案整理好等你确认～ ✳;测试全绿 Diff 如艺术品！✳;笔记飞起来啦，快看堆栈！;摘下眼镜打个盹… zzz;别碰歪我的圆框眼镜呀～ ✳',
+    'Let’s reason cleanly… ✳|Desk tidy, diff ready. ✳;Clawd pinched a bug! ✳|Polishing clean syntax… ✳;Reading every line… ✳|Tracing imports calmly… ✳;Ready for your review! ✳|Awaiting your go-ahead. ✳;Spotless diff! ✳|All green, well-crafted! ✳;Notebooks flying! Let’s trace it.|Stack trace spotted—fixing cleanly.;Glasses folded… zzz|Quiet study nap… zzz;Don’t knock my glasses! ✳|Clawd waves hello! ✳',
+    '规矩虽多，代码必须优雅～ ✳|书桌整洁，随时开工！✳;小螃蟹 Clawd 夹住 Bug 啦！✳|细心打磨每一行改动… ✳;认真研读上下文… ✳|逐行梳理调用链… ✳;方案整理好等你确认～ ✳|请审阅这份改动～ ✳;测试全绿 Diff 如艺术品！✳|优雅交付，零警告！✳;笔记飞起来啦，快看堆栈！|别急，我们逐行定位！;摘下眼镜打个盹… zzz|琥珀台灯休眠中… zzz;别碰歪我的圆框眼镜呀～ ✳|像素小蟹向你挥挥钳！✳',
   ],
   gemini: [
-    '1M prism wide open! ✦;Weaving multimodal threads… ✦;Scanning pixels & code! ✦;Star prism bobbing—your turn! ✦;Aurora flare! All green! ✦;Constellation rings tangled!!;Hoodie up, star nightlight… zzz;Nya! Careful with my cat ears! ✦',
-    '紫蓝双瞳多模态全开！✦;编织多模态星光推理链… ✦;异瞳逐像素扫描中！✦;小星星晃呀晃等你拍板！✦;极光大爆发全绿通关！✦;星轨光环缠成毛线团啦！;戴上星空帽兜充能… zzz;喵！别揉星空猫耳啦～ ✦',
+    '1M prism wide open! ✦|Twin-star aura online! ✦;Weaving multimodal threads… ✦|Synthesizing across files… ✦;Scanning pixels & code! ✦|Prism eyes locked on clues! ✦;Star prism bobbing—your turn! ✦|Ready when you are! ✦;Aurora flare! All green! ✦|Constellation complete! ✦;Constellation rings tangled!!|Prism drift—recalibrating!;Hoodie up, star nightlight… zzz|Drifting in starlight… zzz;Nya! Careful with my cat ears! ✦|Star prism says hi! ✦',
+    '紫蓝双瞳多模态全开！✦|双子星光环就绪！✦;编织多模态星光推理链… ✦|跨文件全景综合中… ✦;异瞳逐像素扫描中！✦|锁定每一处关键线索！✦;小星星晃呀晃等你拍板！✦|随时等你下一步指令～ ✦;极光大爆发全绿通关！✦|星图点亮，完美收官！✦;星轨光环缠成毛线团啦！|别慌，重新校准星轨！;戴上星空帽兜充能… zzz|在星光里打个小盹… zzz;喵！别揉星空猫耳啦～ ✦|小星星向你眨眨眼！✦',
   ],
   chatgpt: [
-    'Certainly! Senior AI on watch. ❖;Step 1: analyze, Step 2: ship… ❖;Organizing crisp notes… ❖;Emerald orb pulsing for you! ❖;Spotless senpai-tier delivery! ❖;Apologies—let’s retry cleanly!;Blazer cozy, orb dimmed… zzz;Respect your senpai’s horns~ ❖',
-    '初代前辈就位，随时开工！❖;第一步分析，第二步落地… ❖;正在梳理清晰分点摘要… ❖;翡翠光球脉动等你拍板～ ❖;完美交付，前辈很满意！❖;抱歉出小状况，立刻修正！;披好外套优雅休眠… zzz;小心别乱碰琉璃小龙角哦～ ❖',
+    'Certainly! Senior AI on watch. ❖|Emerald orb steady & ready. ❖;Step 1: analyze, Step 2: ship… ❖|Drafting structured changes… ❖;Organizing crisp notes… ❖|Cross-checking every detail… ❖;Emerald orb pulsing for you! ❖|Ready for your decision! ❖;Spotless senpai-tier delivery! ❖|All checks green—well done! ❖;Apologies—let’s retry cleanly!|Caught an edge case—fixing!;Blazer cozy, orb dimmed… zzz|Quiet standby rest… zzz;Respect your senpai’s horns~ ❖|Emerald knot glowing warmly! ❖',
+    '初代前辈就位，随时开工！❖|翡翠光球稳稳待命～ ❖;第一步分析，第二步落地… ❖|条理清晰推进修改中… ❖;正在梳理清晰分点摘要… ❖|仔细核对每处边界… ❖;翡翠光球脉动等你拍板～ ❖|方案已备好，等你确认！❖;完美交付，前辈很满意！❖|全绿通过，干得漂亮！❖;抱歉出小状况，立刻修正！|捕获边界异常，马上搞定！;披好外套优雅休眠… zzz|光球柔光低功耗休息… zzz;小心别乱碰琉璃小龙角哦～ ❖|翡翠回纹向你闪光致意！❖',
   ],
   grok: [
-    'Zero fluff—what’re we shipping? ⚡;Visor down—hacking the real fix! ⚡;Skimming straight to the bug… ⚡;Well? Hit Enter already! ⚡;Boom!! First-try cinema! ⚡;Whoa—who wrote THIS line?! ⚡;Jacket up, panda snoring… zzz;Hands off the twin-tails! ⚡',
-    '少来客套，今天整什么狠活？⚡;护目镜拉下直奔根因！⚡;两秒锁定真正症结… ⚡;发啥呆呢？快按回车呀！⚡;漂亮！！一把通关封神！⚡;哈？！这行代码真敢写啊？⚡;拉高夹克抱着熊猫补觉… zzz;别拽金色双马尾！⚡',
+    'Zero fluff—what’re we shipping? ⚡|Cyber-goth mode online. ⚡;Visor down—hacking the real fix! ⚡|Cutting straight to shippable code! ⚡;Skimming straight to the bug… ⚡|Zeroing in on the root cause… ⚡;Well? Hit Enter already! ⚡|Clock’s ticking—your move! ⚡;Boom!! First-try cinema! ⚡|Cleanest ship of the night! ⚡;Whoa—who wrote THIS line?! ⚡|Spicy stack trace—patching now!;Jacket up, panda snoring… zzz|Power-nap with red panda… zzz;Hands off the twin-tails! ⚡|Red panda’s watching you! ⚡',
+    '少来客套，今天整什么狠活？⚡|暗夜模式就位，直接开干！⚡;护目镜拉下直奔根因！⚡|砍掉废话，精准下刀！⚡;两秒锁定真正症结… ⚡|直击核心代码现场… ⚡;发啥呆呢？快按回车呀！⚡|别墨迹，轮到你拍板啦！⚡;漂亮！！一把通关封神！⚡|今晚最爽的一次交付！⚡;哈？！这行代码真敢写啊？⚡|刺激的报错，马上反杀！;拉高夹克抱着熊猫补觉… zzz|和小红熊猫一起充个电… zzz;别拽金色双马尾！⚡|小红熊猫在瞪你呢！⚡',
   ],
 };
 

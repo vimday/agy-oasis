@@ -94,6 +94,7 @@ final class PetLifeState {
         case "whale":  pool = [.oceanFloat, .bubbleExhale, .ahogeBounce]
         case "rocky":  pool = [.carapaceTap, .legShift, .harmonicPulse]
         case "joi":    pool = [.holoBreeze, .headTurn]
+        case "claude", "gemini", "chatgpt", "grok": pool = [.headTurn, .holoBreeze]
         case "tars":   pool = [.oledTicker, .slabLean, .cueWink]
         case "golden": pool = [.earPerk, .tailWag, .playBow]
         default:       pool = [.earPerk, .tailWag, .playBow, .sniffGlance]
@@ -354,10 +355,11 @@ enum PetLifeQuips {
     ]
 
     static func next(character: String, isChinese: Bool, counter: Int) -> String {
-        if let customLine = PetAtlasCache.customQuip(character: character, category: "idle", isChinese: isChinese, counter: counter) {
+        if let customLine = PetAtlasCache.customQuip(character: character, category: "spontaneous", isChinese: isChinese, counter: counter)
+            ?? PetAtlasCache.customQuip(character: character, category: "idle", isChinese: isChinese, counter: counter) {
             return customLine
         }
-        if PetAtlasCache.isCustomCharacter(character) {
+        if PetAtlasCache.isCustomCharacter(character) || DesktopPetState.isAiPersona(character) {
             let neutral = isChinese
                 ? ["我就在你旁边陪着你！♥", "随时待命出发～", "安静帮你盯着代码进度", "今天的桌面氛围真舒服～"]
                 : ["Right here beside you! ♥", "Ready whenever you are.", "Keeping watch on the code.", "Quiet desk vibes~"]

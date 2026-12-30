@@ -400,7 +400,7 @@ struct PetLiveHitGeometry {
         let u = Double(source.x), v = Double(source.y)
 
         guard let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) else {
-            let insetX: Double = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
+            let insetX: Double = character == "joi" ? 0.30 : ((character == "whale" || DesktopPetState.isAiPersona(character)) ? 0.22 : 0.14)
             guard u >= insetX && u <= (1.0 - insetX) && v >= 0.08 && v <= 0.96 else { return nil }
             return (u, v)
         }
@@ -445,7 +445,7 @@ struct PetLiveHitGeometry {
                 uv = uv.insetBy(dx: -CGFloat(tarsExtraWidth), dy: 0)
             }
         } else {
-            let insetX: CGFloat = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
+            let insetX: CGFloat = character == "joi" ? 0.30 : ((character == "whale" || DesktopPetState.isAiPersona(character)) ? 0.22 : 0.14)
             uv = CGRect(x: insetX, y: 0.08, width: 1.0 - insetX * 2.0, height: 0.88)
         }
         let safeDepth = depthScale.isFinite ? CGFloat(max(0.20, depthScale)) : 1.0

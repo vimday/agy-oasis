@@ -14,7 +14,7 @@ import { ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonito
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { focusHostConversation } from './desktop-pet-helpers.js';
-import { createDesktopPetSync, type DesktopPetSync } from './desktop-pet-sync.js';
+import { registerBundledPetAssetRoot } from './pet-catalog.js'; import { createDesktopPetSync, type DesktopPetSync } from './desktop-pet-sync.js';
 import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-ring.js';
 import { isSessionActive } from './session-state.js';
 import { HookReceiver, moodForOrbMode } from './hook-receiver.js';
@@ -76,7 +76,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const packs = new PackManager({ packsDir: paths.packsDir, db, settingsStore: settings });
   const rulesEngine = new RulesEngine();
   rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules').filter((p) => packs.isPackEnabled(p.meta.id)));
-  const baseDir = dirname(fileURLToPath(import.meta.url));
+  const baseDir = dirname(fileURLToPath(import.meta.url)); registerBundledPetAssetRoot(baseDir);
   const sshWorkerCode = readOptionalFile([
     join(baseDir, '../../dist/ssh-remote-worker.mjs'), join(baseDir, '../dist/ssh-remote-worker.mjs'),
     join(baseDir, '../../../dist/plugin/dist/ssh-remote-worker.mjs'),

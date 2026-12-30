@@ -32,7 +32,7 @@ enum PetPhysicsQuips {
     }
 
     static func dizzy(_ char: String, zh: Bool, counter: Int = 0) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!" }
         switch char {
         case "whale":  return pick(zh ? ["漩涡里转晕啦～吐泡泡…", "呜哇！像被海浪卷起来啦…🫧"]
                                       : ["Whirlpool dizzy… bubbles!", "Whoa—caught in a tiny riptide… 🫧"], counter: counter)
@@ -69,7 +69,7 @@ enum PetPhysicsQuips {
     }
 
     static func treat(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "啊呜！接住小零食啦！♥" : "Nom! Caught the treat! ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return PetAtlasCache.customQuip(character: char, category: "happy", isChinese: zh, counter: 0) ?? (zh ? "收到能量补给！✦" : "Energy boost received! ✦") }
         switch char {
         case "whale":  return zh ? "啊呜！香喷喷白米饭！🍚" : "Yum! Steaming white rice! 🍚"
         case "tars":   return zh ? "幽默度 → 100%！*闪灯* ◈" : "Humor → 100%! *cue light* ◈"
@@ -81,7 +81,7 @@ enum PetPhysicsQuips {
     }
 
     static func spin(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "360° 开心转圈圈！♥" : "360° happy twirl! ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "360° 轻盈旋身！✦" : "360° playful twirl! ✦" }
         switch char {
         case "whale":  return zh ? "360° 蓝鲸跃浪旋舞！🫧" : "360° tidal whale breach! 🫧"
         case "tars":   return zh ? "永恒号风车全速旋转！◈" : "Endurance pinwheel engaged! ◈"
@@ -93,7 +93,7 @@ enum PetPhysicsQuips {
     }
 
     static func stroll(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "桌面散步巡逻出发！🐾" : "Taking a little desk stroll! 🐾" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "桌面散步巡逻出发！✦" : "Taking a little desk stroll! ✦" }
         switch char {
         case "whale":  return zh ? "碧海巡游出发啦～ 🫧" : "Buoyant desktop swim~ 🫧"
         case "tars":   return zh ? "风车巡逻模式开启。◈" : "Pinwheel patrol engaged. ◈"
@@ -105,7 +105,7 @@ enum PetPhysicsQuips {
     }
 
     static func chase(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "追逐模式！来抓你的光标！🐾" : "Chase mode! Catch that cursor! 🐾" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "追逐模式！来抓你的光标！✦" : "Chase mode! Catch that cursor! ✦" }
         switch char {
         case "whale":  return zh ? "大肥鱼甩尾追光标来啦！🫧" : "Whale chase! Try to dodge! 🫧"
         case "tars":   return zh ? "锁定光标拦截向量！◈" : "Cursor intercept vector locked! ◈"
@@ -117,7 +117,7 @@ enum PetPhysicsQuips {
     }
 
     static func chaseCatch(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "抓到鼠标啦！好耶！♥" : "Gotcha! Tag, you're it! ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "抓到鼠标啦！好耶！✦" : "Gotcha! Tag, you're it! ✦" }
         switch char {
         case "whale":  return zh ? "抓到啦！奖励一碗白米饭 🍚" : "Caught it! Rice bowl please! 🍚"
         case "tars":   return zh ? "光标对接完成！完美！◈" : "Cursor docking complete! ◈"
@@ -457,7 +457,7 @@ extension OasisDesktopPetPanel {
                 emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
                 renderCurrentFrame(); reconcileTimers(); return
             }
-            if PetAtlasCache.isCustomCharacter(state.character) {
+            if PetAtlasCache.isCustomCharacter(state.character) || DesktopPetState.isAiPersona(state.character) {
                 handleQuickPlay("spin_flourish")
                 return
             }

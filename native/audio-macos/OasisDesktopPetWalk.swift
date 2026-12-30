@@ -455,32 +455,41 @@ enum PetWalkProfile: String {
         let right = smooth(split - 48, split + 48, x)
         let bend = (small ? -4 : -7) * fold
         w.detailY.x = bend * (1 - right)
-        w.detailY.y = bend * right * (1 - smooth(352, 407, x))
+        w.detailY.y = bend * right * (ai ? 1.0 : (1 - smooth(352, 407, x)))
         let hem = smooth(small ? 389 : 283, small ? 461 : 357, y) * (1 - smooth(small ? 485 : 378, small ? 534 : 436, y))
         w.detailX.z -= (small ? 4 : 5) * hem
-        w.turn(small ? 298 : 270, small ? 405 : 278, sway: -0.034 * hem)
+        w.turn(ai ? 320 : (small ? 298 : 270), ai ? 290 : (small ? 405 : 278), sway: -0.034 * hem)
 
         let upper = 1 - smooth(small ? 305 : 166, small ? 442 : 297, y)
         w.bodyX.x -= 4 * upper
         w.detailX.w += 5 * upper
-        w.turn(small ? 310 : 273, small ? 293 : 158, sway: -0.018 * upper, trail: 0.015 * upper)
-        let curlX: Float = small ? 293 : 263
-        let curl = (1 - smooth(small ? 61 : 32, small ? 107 : 68, y))
-            * (1 - smooth(54, 119, abs(x - curlX)))
-        w.turn(curlX, small ? 84 : 45, trail: -0.124 * curl)
+        w.turn(ai ? 320 : (small ? 310 : 273), ai ? 165 : (small ? 293 : 158), sway: -0.018 * upper, trail: 0.015 * upper)
+        if ai {
+            let hair = (1 - smooth(60, 140, y)) * smooth(160, 220, x) * (1 - smooth(420, 480, x))
+            w.turn(320, 110, trail: -0.032 * hair)
+            let shL = smooth(150, 210, x) * (1 - smooth(245, 290, x)) * smooth(165, 220, y) * (1 - smooth(285, 345, y))
+            let shR = smooth(350, 395, x) * (1 - smooth(430, 490, x)) * smooth(165, 220, y) * (1 - smooth(285, 345, y))
+            w.turn(265, 220, swing: -0.042 * shL)
+            w.turn(375, 220, swing: 0.042 * shR)
+        } else {
+            let curlX: Float = small ? 293 : 263
+            let curl = (1 - smooth(small ? 61 : 32, small ? 107 : 68, y))
+                * (1 - smooth(54, 119, abs(x - curlX)))
+            w.turn(curlX, small ? 84 : 45, trail: -0.124 * curl)
 
-        // The open palm pivots first at the elbow, then at the cuff.
-        // Keep the thumb off the cheek and carry the plush with the sleeve.
-        let cuff: Float = small ? 315 : 198
-        let arm = smooth(59, 145, x) * (1 - smooth(196, 243, x)) * smooth(cuff - 119, cuff - 63, y)
-            * (1 - smooth(cuff + 7, cuff + 74, y))
-        w.turn(small ? 222 : 210, cuff + 44, swing: -0.087 * arm)
-        w.turn(small ? 201 : 194, cuff, trail: -0.079 * arm)
-        w.bodyY.z += 3 * arm
-        let hold = smooth(small ? 265 : 219, small ? 313 : 272, x) * (1 - smooth(small ? 388 : 334, small ? 457 : 380, x))
-            * smooth(cuff - 29, cuff + 22, y) * (1 - smooth(cuff + 87, cuff + 141, y))
-        w.turn(small ? 394 : 340, cuff + 66, swing: 0.045 * hold)
-        w.detailY.z += 2.5 * hold
+            // The open palm pivots first at the elbow, then at the cuff.
+            // Keep the thumb off the cheek and carry the plush with the sleeve.
+            let cuff: Float = small ? 315 : 198
+            let arm = smooth(59, 145, x) * (1 - smooth(196, 243, x)) * smooth(cuff - 119, cuff - 63, y)
+                * (1 - smooth(cuff + 7, cuff + 74, y))
+            w.turn(small ? 222 : 210, cuff + 44, swing: -0.087 * arm)
+            w.turn(small ? 201 : 194, cuff, trail: -0.079 * arm)
+            w.bodyY.z += 3 * arm
+            let hold = smooth(small ? 265 : 219, small ? 313 : 272, x) * (1 - smooth(small ? 388 : 334, small ? 457 : 380, x))
+                * smooth(cuff - 29, cuff + 22, y) * (1 - smooth(cuff + 87, cuff + 141, y))
+            w.turn(small ? 394 : 340, cuff + 66, swing: 0.045 * hold)
+            w.detailY.z += 2.5 * hold
+        }
         return w
     }
 

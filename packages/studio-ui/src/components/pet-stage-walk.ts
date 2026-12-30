@@ -264,6 +264,6 @@ export function stepStageWalk(w: StageWalk, elapsed: number) {
 
 export function stageHop(w: StageWalk) {
   const beat = Math.sin(w.phase);
-  if (w.id === 'whale') return -4.2 * beat * beat * w.weight + w.landing * 1.4;
+  if (w.id === 'whale' || isAiCompanionId(w.id)) return -4.2 * beat * beat * w.weight + w.landing * 1.4;
   return 0;
 }

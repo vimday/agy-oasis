@@ -1,5 +1,5 @@
 import { toZhTw } from '@agy-oasis/i18n/studio';
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 
 export type StudioMicroZone =
   | 'noseBoop' | 'earL' | 'earR' | 'tail' | 'ahoge' | 'plushie'
@@ -133,7 +133,7 @@ export function classifyStudioPetZone(character: VectorCompanionId, u: number, v
 
 export function studioRubMaxNy(character: VectorCompanionId): number {
   if (character === 'joi') return -0.34;
-  if (character === 'whale') return -0.18;
+  if (character === 'whale' || isAiCompanionId(character)) return -0.18;
   if (character === 'tars') return 0.12;
   if (character === 'rocky') return 0.18;
   return 0.28;

@@ -236,12 +236,15 @@ function customCategoryKey(category: PetQuipCategory): 'idle' | 'working' | 'wai
 
 function pickCustomQuips(quips: OasisPetQuips | undefined, category: PetQuipCategory, isZh: boolean): readonly string[] | null {
   if (!quips) return null;
+  const directKey = category === 'tool_search' ? 'reading' : category;
   const key = customCategoryKey(category);
   const mappedKey = key === 'dance' || key === 'bondUp' ? 'happy' : key;
-  if (isZh && quips.zh) {
-    const zhList = quips.zh[category] ?? quips.zh[key] ?? quips.zh[mappedKey];
-    if (zhList && zhList.length > 0) return zhList;
+  if (isZh) {
+    const zhList = quips.zh?.[directKey] ?? quips.zh?.[category] ?? quips.zh?.[key] ?? quips.zh?.[mappedKey];
+    return zhList && zhList.length > 0 ? zhList : null;
   }
+  const direct = (quips as Record<string, unknown>)[directKey];
+  if (Array.isArray(direct) && direct.length > 0) return direct as readonly string[];
   const enList = quips[mappedKey as keyof Omit<OasisPetQuips, 'zh'>];
   return Array.isArray(enList) && enList.length > 0 ? enList : null;
 }
@@ -267,6 +270,10 @@ export function getPetQuipPool(
   }
   const charKey: BuiltinDesktopPetCharacter = character;
   if (isMicroQuipCategory(category)) {
+    if (!BANK[charKey]) {
+      const bundledHit = pickCustomQuips(loadBundledCompanionQuips(charKey), 'poke1', isZh);
+      if (bundledHit) return bundledHit;
+    }
     const tierKey = charKey === 'tars' && humorPct <= 10 ? ':0' : '';
     const mKey = `micro:${charKey}:${category}:${isZh ? 'z' : 'e'}${tierKey}`;
     const mHit = SPLIT_CACHE.get(mKey);

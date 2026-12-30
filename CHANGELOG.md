@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.34.1 (2026-12-30)
+
+## English
+
+### Activity Cursive Consistency & Full-Stack Companion Engineering Hardening
+- **Unified Cursive Ligatures Across All Activity & Subagent Rows (`thought-cursive.ts`, `typography.ts`):**
+  - Fixed mixed-inline subagent message rows (e.g. `Message from TARS Working+Sleep Pair Artist (image-generator) ›`) by accepting clean inline phrasing descendants (`span`, `strong`, `b`, `em`, `i`) in `collectLeaves()` and adding `THOUGHT_CURSIVE_INNER_SEL` cascade rules so nested inline type badges render in matching cursive ligatures without double-opacity dimming.
+  - Unified standalone `Explored ›` and comma-joined tool summaries (`Explored, ran commands ›`, `Explored files, ran command, edited files ›`, `Ran commands, edited files ›`, `Started 2 subagents ›`) via a composable `TOOL_CLAUSE` grammar while tightening single-period prose & non-gerund (`Nothing` / `During` / `Warning`) false-positive guards, FIFO echo eviction, and stale-marker cleanup on DOM icon removal.
+  - Hardened `typography.ts` & `css-compiler.ts`: prevented multi-font `monoFontFamily` CJK fallbacks (e.g. `JetBrains Mono, PingFang SC`) from being hijacked as italic, preserved `font-synthesis-style:auto` when no separate italic family is set, wired `editorialHeadings` & `italicComments: false` into standalone typography detection/emission, and normalized `body` `fontFamily` through `buildSafeFontStack`.
+- **Full-Stack AI Persona & Native macOS Swift Hardening (14 Swift files + Daemon / Protocol / Sensory / Studio):**
+  - **Native macOS Context Menu, Framing & Metal Walk (`OasisDesktopPetModel.swift`, `HitMask.swift`, `Walk.swift`, `Presentation.swift`, `RigChoreography.swift`, `Renderers.swift`):** Added all 4 AI personas (`Claude`, `Gemini`, `ChatGPT`, `Grok`) to the right-click character menu & `menuSelectCharacter`, unified `1.22×` tall-anime `opticalScale` & `0.22` `hitInsetX`, centered `PetWalkProfile.aiBiped` pivots at `x = 320` (eliminating inherited Whale tail/ahoge/arm warps), forced `idle` during AI walks so Metal gait runs from every mood, wired humanoid biped dance/greet/idle choreography, and added morph crossfade & missing-asset fallback in CoreGraphics.
+  - **Zero Pup-Quip Leaks, Strict Language Priority & Security (`sidecar-server.ts`, `pet-catalog.ts`, `pet-quip-bank.ts`, `pet-chime-foley.ts`, `pet-mind-helpers.ts`, `OasisDesktopPetAtlas.swift`, `Interactions/Zones/Tricks/Joi/Life/Speech.swift`):** Registered bundled pet root immediately at daemon startup; guarded `pet-catalog.ts` against path traversal, symlinks, malformed JSON & stale miss caching; expanded `OasisPetQuipsSchema` for `reading`/`spontaneous`; prevented EN→ZH fallback leaks across daemon, Studio, and Swift; added distinct AI persona foley chords, speech tempos & tinted sparkles; prevented invalid Joi `'rain'` cameos on AI/custom pets; bounded `pet-assets.ts` TTL caches; and completed Studio CSS/hop/rub/crown parity.
+
+## 简体中文
+
+### 对话活动行连体艺术字全统一 + 全栈工程与原生 macOS 伴侣深度加固
+- **活动行与子代理消息连体艺术字全面一致（`thought-cursive.ts`、`typography.ts`）：**
+  - 修复带内联样式标签的子代理消息行（如 `Message from TARS Working+Sleep Pair Artist (image-generator) ›`）未启用连体斜体的问题：允许 `collectLeaves()` 识别纯净行内短语子元素（`span / strong / b / em / i`），并通过 `THOUGHT_CURSIVE_INNER_SEL` 让内嵌标签一致呈现连体斜体且避免双重降透明。
+  - 统一覆盖独立 `Explored ›` 与逗号拼接工具摘要（`Explored, ran commands ›`、`Explored files, ran command, edited files ›`、`Ran commands, edited files ›`、`Started 2 subagents ›`）；同步收紧英文单句句点与非动名词（`Nothing / During / Warning` 等）误触防护、FIFO 缓存淘汰与 DOM 图标移除后的残留标记清理。
+  - 加固 `typography.ts` 与 `css-compiler.ts`：防止多字体 `monoFontFamily` 中的中文字体回退（如 `JetBrains Mono, PingFang SC`）误被当作斜体加载、未设独立斜体字族时保留 `font-synthesis-style:auto`、在独立排版模式补齐 `editorialHeadings` 与 `italicComments: false` 生效，以及通过 `buildSafeFontStack` 规范正文 `fontFamily`。
+- **全栈 AI 拟人伴侣与原生 macOS Swift 全面加固（14 个 Swift 模块 + 守护进程 / 协议 / 感官引擎 / Studio）：**
+  - **macOS 右键菜单、构图比例与 Metal 步行网格（`OasisDesktopPetModel / HitMask / Walk / Presentation / RigChoreography / Renderers.swift`）：** 将 `Claude / Gemini / ChatGPT / Grok` 全部接入右键切换菜单与事件接收，统一 `1.22×` 日漫站姿视觉缩放与 `0.22` 点击边距，将 `PetWalkProfile.aiBiped` 骨骼轴心居中校准至 `x = 320`（彻底移除继承自蓝鲸娘的尾鳍/呆毛/单臂形变），在任意心情起步时强制切回 `idle` 以保证 Metal 步行动画生效，补齐四位 AI 伴侣的舞蹈/挥手/待机骨骼律动及 CoreGraphics 切换淡入淡出。
+  - **零小白串台、严格语言回退与安全边界（`sidecar-server.ts`、`pet-catalog.ts`、`pet-quip-bank.ts`、`pet-chime-foley.ts`、`pet-mind-helpers.ts`、`OasisDesktopPetAtlas / Interactions / Zones / Tricks / Joi / Life / Speech.swift`）：** 守护进程启动时即注册内置素材根目录；为 `pet-catalog.ts` 补齐路径穿越防护、符号链接拒绝、Schema 校验与 mtime 缓存；在 `OasisPetQuipsSchema` 放行 `reading / spontaneous`；在守护进程、Studio 与 Swift 三端杜绝中文模式下误落入英文台词及默认小白台词串台；补齐四位 AI 伴侣专属微音效、语速节拍与角色色星光、禁止向非 Joi 角色派发无效 `rain` 客串、收敛缓存上限并补齐 Studio 缩放/弹跳/摸头/隐藏像素皇冠一致性。
+
 ## 2.34.0 (2026-12-30)
 
 ## English

@@ -289,7 +289,7 @@ extension OasisDesktopPetPanel {
             return clip.walkingPose
         }
         if (physicsState.isWalking || physicsState.gait.amount > 0),
-           state.character == "whale" || state.character == "tars" {
+           state.character == "whale" || state.character == "tars" || DesktopPetState.isAiPersona(state.character) {
             let pose = DesktopPetState.resolvePoseKey(character: state.character,
                 mood: "idle", style: activeStyle, altFrame: false)
             if PetWalkProfile(character: state.character, pose: pose) != nil

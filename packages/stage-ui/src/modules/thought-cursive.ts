@@ -6,16 +6,18 @@ const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has
 const EXCLUDED = 'p,pre,code,kbd,samp,a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="artifact-view"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
 const PLAN = '[data-testid="step-plan"]';
 const CURRENT = '[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
-const PROSE_PUNCT = /[。！？]|[!?](?:\s|$)/;
+const PROSE_PUNCT = /[。！？]|[!?](?:\s|$)|(?:^|[^.])\.(?:\s|$)/;
 const CLOCK = /^(?:[·•]\s*)?(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
 const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}\s*[hms]\s*){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
-const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Auditing|Verifying|Building|Running|Reading|Editing|Executing|Writing|Testing|Debugging|Diagnosing|Checking|Inspecting|Updating|Creating|Deleting|Fetching|Loading|Listing|Probing|Viewing|Rebasing|Pushing|Pulling|Merging|Cloning|Compiling|Installing|Deploying|Formatting|Linting|Fixing|Packaging|Publishing|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索))(?:\.{2,3}|…)?$/i;
-const PROGRESS = /^(?:\d+\s*\/\s*\d+\s*(?:steps?|步)|\d+\s*(?:subagents?|tasks?) running|\d+\s*个(?:子代理|任务)运行中|Message from [^\n。！？]{2,86}[^\s.!?。！？]|Explored (?:(?:\d+ )?files?|\d+ search(?:es)?)(?:,\s*(?:(?:ran|executed) (?:\d+ )?commands?|(?:edited|read) (?:\d+ )?files?|\d+ search(?:es)?)){0,4})$/i;
+const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Explored|Auditing|Verifying|Building|Running|Reading|Editing|Executing|Writing|Testing|Debugging|Diagnosing|Checking|Inspecting|Updating|Creating|Deleting|Fetching|Loading|Listing|Probing|Viewing|Rebasing|Pushing|Pulling|Merging|Cloning|Compiling|Installing|Deploying|Formatting|Linting|Fixing|Packaging|Publishing|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索))(?:\.{2,3}|…)?$/i;
+const TOOL_CLAUSE = '(?:explored(?:\\s+(?:(?:\\d+\\s+)?files?|\\d+\\s+search(?:es)?))?|(?:ran|executed)\\s+(?:\\d+\\s+)?commands?|(?:edited|read|updated|created|deleted|wrote|analyzed|checked|reviewed|viewed|inspected)\\s+(?:\\d+\\s+)?files?|\\d+\\s+search(?:es)?|searched|analyzed|checked|verified)';
+const PROGRESS = new RegExp(`^(?:\\d+\\s*/\\s*\\d+\\s*(?:steps?|步)|\\d+\\s*(?:subagents?|tasks?) running|\\d+\\s*个(?:子代理|任务)运行中|Message from [^\\n。！？]{2,110}[^\\s.!?。！？]|Started\\s+(?:\\d+\\s+)?subagents?|${TOOL_CLAUSE}(?:,\\s*${TOOL_CLAUSE}){0,5})$`, 'i');
 const isStatus = (text: string) => !PROSE_PUNCT.test(text) && (DURATION.test(text) || PHASE.test(text) || PROGRESS.test(text));
 const ACTION = /^(?:Started|Ran|Running|Executed|Executing|Read|Reading|Edited|Editing|Analyzed|Analyzing|Checked|Checking|Updated|Updating|Created|Creating|Deleted|Deleting|Explored|Exploring|Searched|Searching|Viewed|Viewing|Wrote|Written|Writing|Reviewed|Reviewing|Inspected|Inspecting|Fetched|Fetching|Listed|Listing|Found|Verified|Verifying|Built|Building|Tested|Testing|Probed|Probing|Called|Calling|Invoked|Invoking|Loaded|Loading|Saved|Moved|Renamed|Copied|Removed|Fixed|Fixing|Rebased|Rebasing|Pushed|Pushing|Pulled|Pulling|Merged|Merging|Cloned|Cloning|Compiled|Compiling|Installed|Installing|Deployed|Deploying|Message from|已运行|已执行|已读取|已编辑|已搜索|已启动|已分析|已探索|已检查|已更新|已创建|已删除|已查看|已验证|正在运行|正在执行|正在读取|正在编辑|正在搜索|正在分析|正在探索)$/i;
 const SUMMARY_BTN = /^(?:(?:Ran|Running|Executed|Executing|Checked|Checking|Started|Explored|Exploring|Analyzed|Analyzing|Edited|Editing|Read|Reading|Searched|Searching|Rebased|Rebasing|Updated|Created|Deleted|Reviewed|Viewed|Verified|Built|Tested|Fetched|Pushed|Pulled|Merged|Fixed) [^\n。！？]{3,96}|[^\n。！？]{4,96} (?:finished|completed|已完成))$/i;
-const FOCUS_TEXT = /^(?:[A-Z][a-z]{1,18}ing [^\n。！？]{2,108}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\n。！？]{2,52})$/;
-const INLINE_FOCUS = /^(?:[A-Z][a-z]{1,18}ing [^\n。！？]{2,104}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\n。！？]{2,48})(?:\s*·?\s*(?:\d{1,4}\s*[hms]\s*){1,3})(?:\s*[⌄›>▾▼]+)?$/;
+const NOT_GERUND = '(?!Nothing\\b|Something\\b|Everything\\b|Anything\\b|During\\b|Spring\\b|String\\b|Morning\\b|Evening\\b|Warning\\b|Meaning\\b|Setting\\b|Feeling\\b|Meeting\\b)';
+const FOCUS_TEXT = new RegExp(`^(?:${NOT_GERUND}[A-Z][a-z]{1,18}ing [^\\n。！？]{2,108}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\\n。！？]{2,52})$`);
+const INLINE_FOCUS = new RegExp(`^(?:${NOT_GERUND}[A-Z][a-z]{1,18}ing [^\\n。！？]{2,104}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\\n。！？]{2,48})(?:\\s*·?\\s*(?:\\d{1,4}\\s*[hms]\\s*){1,3})(?:\\s*[⌄›>▾▼]+)?$`);
 const LIVE_FOCUS_VERB = /^(?:Rebasing|Checking|Running|Reading|Editing|Executing|Exploring|Analyzing|Searching|Inspecting|Probing|Diagnosing|Debugging|Auditing|Verifying|Building|Testing|Updating|Creating|Deleting|Fetching|Loading|Listing|Viewing|Writing|Reviewing|Compiling|Installing|Deploying|Rendering|Generating|Preparing|Scanning|Syncing|Cloning|Pushing|Pulling|Merging|Resolving|Validating|Formatting|Refactoring|Migrating|Packaging|Publishing|Monitoring|Watching|Fixing|Polishing|Hardening|Cleaning|Upgrading|Designing|Implementing|Investigating|Comparing|Evaluating|Summarizing|Configuring|Optimizing|Patching|Switching) [^\n。！？]{2,108}$/;
 const FILE_LIKE = /\.[a-z]{1,5}\b|[\\/]/i;
 const DECOR_TEXT = /^[·•›>⌄▾▼▴▲▸▹]+$/;
@@ -44,6 +46,18 @@ const hasDirectText = (el: Element): boolean => {
   return false;
 };
 
+const INLINE_PHRASE = 'span,div,time,strong,b,em,i';
+
+function hasOnlyInlineDesc(node: Element, depth = 0): boolean {
+  if (depth > 3) return false;
+  for (const c of Array.from(node.children)) {
+    if (isDecor(c)) continue;
+    if (c.matches(EXCLUDED) || !c.matches(INLINE_PHRASE)) return false;
+    if (c.childElementCount && !hasOnlyInlineDesc(c, depth + 1)) return false;
+  }
+  return true;
+}
+
 function collectLeaves(root: Element): { leaves: Element[]; clean: boolean } {
   const leaves: Element[] = [];
   let clean = true;
@@ -52,12 +66,16 @@ function collectLeaves(root: Element): { leaves: Element[]; clean: boolean } {
     for (const c of Array.from(node.children)) {
       if (isDecor(c)) continue;
       if (c.matches(EXCLUDED)) { clean = false; continue; }
-      if (!c.matches('span,div,time')) { clean = false; continue; }
+      if (!c.matches(INLINE_PHRASE)) { clean = false; continue; }
       if (!c.childElementCount) {
         if ((c.textContent || '').trim()) leaves.push(c);
         continue;
       }
-      if (hasDirectText(c)) { clean = false; continue; }
+      if (hasDirectText(c)) {
+        if (hasOnlyInlineDesc(c)) leaves.push(c);
+        else clean = false;
+        continue;
+      }
       walk(c, depth + 1);
     }
   };
@@ -73,7 +91,7 @@ function reconcile(root: Element, viewRoot?: Element): void {
   if (viewRoot && echoes && !focusEchoes.has(viewRoot)) focusEchoes.set(viewRoot, echoes);
   const rememberEcho = (caption: string) => {
     if (!echoes || !caption) return;
-    if (echoes.size > 48) echoes.clear();
+    if (echoes.size >= 48) { const oldest = echoes.values().next().value; if (oldest !== undefined) echoes.delete(oldest); }
     echoes.add(caption);
   };
   const mark = (el: Element) => {
@@ -213,7 +231,7 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
       if (!exclClassFlip && !target.hasAttribute(ATTR) && target.closest(EXCLUDED)) continue;
       const control = findOuterControl(target);
       if (control && control !== view && view.contains(control)) roots.add(control);
-      else if (r.type === 'attributes' || target.hasAttribute(ATTR)) roots.add(target);
+      else if (r.type === 'attributes' || target.hasAttribute(ATTR) || ((r.removedNodes?.length ?? 0) > 0 && target.querySelector?.(MARKED))) roots.add(target);
       else for (const node of r.addedNodes) {
         if (node.nodeType === 1 && !(node as Element).matches(EXCLUDED)) roots.add(node as Element);
       }
@@ -235,5 +253,6 @@ export function clearThoughtCursiveMarkers(doc: Document): void {
   previous?.observer?.disconnect();
   active.delete(doc);
   const root = previous?.view ?? doc;
+  if (previous?.view) focusEchoes.delete(previous.view);
   if (root.querySelectorAll) for (const el of root.querySelectorAll(MARKED)) el.removeAttribute(ATTR);
 }

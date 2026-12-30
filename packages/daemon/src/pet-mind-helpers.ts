@@ -152,12 +152,13 @@ export class FlowCadenceTracker {
   }
 }
 
-export function cameoStyleFor(character: DesktopPetCharacter): string {
+export function cameoStyleFor(character: DesktopPetCharacter): string | undefined {
   if (character === 'pup' || character === 'golden') return 'duo';
   if (character === 'tars') return 'case';
   if (character === 'rocky') return 'eva';
   if (character === 'whale') return 'r1';
-  return 'rain';
+  if (character === 'joi') return 'rain';
+  return undefined;
 }
 
 function shuffledIndices(n: number, avoidFirst: number, rng: () => number): number[] {

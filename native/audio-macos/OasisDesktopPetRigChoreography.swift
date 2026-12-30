@@ -266,6 +266,15 @@ final class PetRigChoreographer {
             out.bones[2].angle += 0.058 * trail
             out.bones[5].dy -= 0.018 * max(0, side)
             out.bones[7].dx -= 0.034 * trail
+        case "claude", "gemini", "chatgpt", "grok":
+            lift = 0.036
+            reach = 0.018
+            out.bones[1].angle -= 0.034 * side
+            out.bones[2].angle += 0.054 * trail
+            out.bones[3].angle += 0.070 * trail
+            out.bones[4].angle -= 0.070 * trail
+            out.bones[5].angle += 0.140 * side
+            out.bones[6].angle -= 0.140 * side
         default:
             return
         }
@@ -327,6 +336,11 @@ final class PetRigChoreographer {
             default:
                 out.reachR += SIMD2(0.50 * envelope, -waveGuide * 0.75)
             }
+        case "claude", "gemini", "chatgpt", "grok":
+            out.bones[2].angle += 0.042 * sweep
+            out.bones[5].angle += 0.165 * sweep - 0.028 * envelope
+            out.bones[5].dy -= 0.014 * envelope
+            out.bones[6].angle -= 0.045 * envelope
         default:
             break
         }
@@ -350,10 +364,11 @@ final class PetRigChoreographer {
         let isRocky = (ch == "rocky")
         let isDog = (ch == "pup" || ch == "golden")
         let isWhale = (ch == "whale")
+        let isAi = DesktopPetState.isAiPersona(ch)
 
         let tempMul: Float = input.temperament == "quiet" ? 0.48 : (input.temperament == "playful" ? 1.24 : 1.0)
         // Joi & Rocky stay dignified & photorealistic/rigid; Dogs & Whale are warmly expressive yet calm
-        let charMul: Float = isJoi ? 0.72 : (isRocky ? 0.76 : 1.0)
+        let charMul: Float = isJoi ? 0.72 : (isRocky ? 0.76 : (isAi ? 0.88 : 1.0))
         let amp = tempMul * charMul
         let env = max(0.0, min(1.0, input.breathEnv))
 
@@ -363,7 +378,7 @@ final class PetRigChoreographer {
         Self.applyDance(input, amplitude: tempMul, to: &out)
 
         // 1. Slow Continuous Living Baseline (3.8–5.2s calm breathing & weight shift — zero jitter!)
-        let slowFreq: Float = isJoi ? 1.18 : (isWhale ? 1.32 : (isRocky ? 1.25 : 1.48))
+        let slowFreq: Float = isJoi ? 1.18 : ((isWhale || isAi) ? 1.32 : (isRocky ? 1.25 : 1.48))
         let weightShift = sin(t * slowFreq * 0.52) * env
         let breathWave = sin(t * slowFreq) * env
         let lagWave = sin(t * slowFreq - 0.85) * env
@@ -421,6 +436,11 @@ final class PetRigChoreographer {
             out.bones[1].angle += sin(t * 1.05) * 0.022 * env * tempMul + input.gazeX * 0.032 * tempMul
             out.bones[4].angle -= sin(t * 1.55 + 0.8) * 0.038 * env * tempMul
             out.bones[6].angle += sin(t * 1.55) * 0.068 * env * tempMul
+        } else if isAi {
+            out.bones[3].angle += lagWave * 0.044 * tempMul
+            out.bones[4].angle += sin(t * slowFreq - 1.0) * 0.044 * env * tempMul
+            out.bones[5].dy -= breathWave * 0.004 * tempMul
+            out.bones[6].dy -= breathWave * 0.004 * tempMul
         }
 
         // 1B. Character-Differentiated Typing-Flow Resonance (zero rubber squash on Joi/Rocky/TARS!)
@@ -447,6 +467,10 @@ final class PetRigChoreographer {
                 // Serene micro-nod & whisper-soft coat hem shimmer (zero cartoonish bounce!)
                 out.bones[2].angle += bs * fe * 0.018 * tempMul
                 out.bones[7].dx += bs * fe * 0.006 * tempMul
+            } else if isAi {
+                out.bones[2].angle += bs * fe * 0.026 * tempMul
+                out.bones[3].angle += bs * fe * 0.055 * tempMul
+                out.bones[4].angle -= bs * fe * 0.055 * tempMul
             }
         }
 

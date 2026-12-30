@@ -39,12 +39,14 @@ function customStudioPool(category: StudioQuipCategory, isZh: boolean, quips?: O
     : 'idle';
   if (quips) {
     const mapped = bucket === 'dance' ? 'happy' : bucket;
-    if (isZh && quips.zh) {
-      const zhList = quips.zh[category] ?? quips.zh[bucket] ?? quips.zh[mapped];
+    if (isZh) {
+      const zhList = quips.zh?.[category] ?? quips.zh?.[bucket] ?? quips.zh?.[mapped];
       if (zhList?.length) return zhList;
+    } else {
+      const direct = (quips as Record<string, unknown>)[category];
+      const enList = Array.isArray(direct) && direct.length ? direct : quips[mapped as keyof Omit<OasisPetQuips, 'zh'>];
+      if (Array.isArray(enList) && enList.length) return enList as readonly string[];
     }
-    const enList = quips[mapped as keyof Omit<OasisPetQuips, 'zh'>];
-    if (Array.isArray(enList) && enList.length) return enList;
   }
   return CUSTOM_STUDIO_FALLBACK[bucket][isZh ? 1 : 0].split('|');
 }
@@ -65,7 +67,8 @@ export function pickStudioQuip(
       })();
   const fmt = (s: string) => (opts?.locale === 'zh-TW' ? toZhTw(s) : s);
   if (pool.length <= 1) return fmt(pool[0] ?? '');
-  const key = `${opts?.custom ? 'custom' : character}:${isZh ? 'z' : 'e'}:${category}`;
+  const customTag = opts?.custom ? `custom:${opts.customQuips?.idle?.[0]?.slice(0, 12) ?? character}` : character;
+  const key = `${customTag}:${isZh ? 'z' : 'e'}:${category}`;
   let b = bags.get(key);
   if (!b || b.order.length !== pool.length) { b = { order: shuffle(pool.length, -1), cursor: 0, last: -1 }; bags.set(key, b); }
   if (b.cursor >= b.order.length) { b.order = shuffle(pool.length, b.last); b.cursor = 0; }
@@ -99,7 +102,7 @@ export const PET_PLAY_LABELS: Readonly<Record<VectorCompanionId, readonly [strin
 };
 export const PET_ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
   pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', whale: 'DeepSeek · 藍色大肥魚', rocky: '挽救計畫·寫實石頭', joi: '銀翼殺手 2049', tars: '星際效應 · 鈦金矩陣',
-  claude: 'Anthropic · 琥珀書房', gemini: 'Google · 雙子星稜鏡', chatgpt: 'OpenAI · 翡翠白龍娘', grok: 'xAI · 暗夜雙馬尾',
+  claude: '橙髮優等生 · 像素小蟹', gemini: '紫藍異瞳貓耳 · 哈基米', chatgpt: '銀髮白龍前輩 · 翡翠回紋', grok: '金髮雙馬尾 · 小紅熊貓',
 };
 const READING_LABELS: Readonly<Record<string, string>> = {
   'zh-CN': '阅读', 'zh-TW': '閱讀', ja: '読取', ko: '읽기', fr: 'Lecture', de: 'Lesen',

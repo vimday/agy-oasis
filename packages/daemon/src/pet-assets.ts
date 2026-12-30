@@ -276,7 +276,7 @@ export function loadBuiltinPetAtlases(
       } catch { /* ignore invalid atlas */ }
     }
   }
-  builtinAtlasCache.set(cacheKey, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
+  if (builtinAtlasCache.size >= 32) { const k = builtinAtlasCache.keys().next().value; if (k !== undefined) builtinAtlasCache.delete(k); } builtinAtlasCache.set(cacheKey, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
   return out;
 }
 
@@ -337,7 +337,7 @@ export function loadCustomDesktopPetSummaries(paths?: Pick<OasisPaths, 'oasisHom
       ...(m.quips ? { quips: m.quips } : {}),
     });
   }
-  customSummaryCache.set(root, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
+  if (customSummaryCache.size >= 32) { const k = customSummaryCache.keys().next().value; if (k !== undefined) customSummaryCache.delete(k); } customSummaryCache.set(root, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
   return out;
 }
 

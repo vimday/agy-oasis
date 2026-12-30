@@ -220,8 +220,16 @@ enum PetVectorRenderer {
         ctx.translateBy(x: -32.0, y: -pivotY)
         let drawRect = CGRect(x: 2.0, y: 1.5, width: 60.0, height: 60.0)
         let baseAlpha: CGFloat = (snap.effectiveMood == "sleep" && snap.pokeProgress <= 0.001) ? 0.92 : 1.0
+        let mp = max(0.0, min(1.0, snap.morphProgress))
+        if mp < 0.999, let prevChar = snap.previousCharacter,
+           let prevImg = PetArtCache.image(for: prevChar, pose: snap.previousPoseKey ?? DesktopPetState.defaultPose(for: prevChar)) {
+            drawUprightImage(in: ctx, image: prevImg, rect: drawRect, alpha: CGFloat(1.0 - mp) * baseAlpha)
+        }
         if let sprite = PetArtCache.image(for: ch, pose: snap.poseKey) {
-            drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha)
+            drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: CGFloat(mp) * baseAlpha)
+        } else {
+            ctx.setFillColor(isDark ? rgba(148, 163, 184, 0.24) : rgba(100, 116, 139, 0.22))
+            ctx.fillEllipse(in: CGRect(x: 16.0, y: 14.0, width: 32.0, height: 36.0))
         }
         ctx.restoreGState()
     }

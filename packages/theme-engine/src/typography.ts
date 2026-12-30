@@ -1,3 +1,4 @@
+import { buildEditorialHeadingsCss } from './css-editorial.js';
 import { clamp } from './oklch.js';
 import {
   buildEditorialCjkFontFace,
@@ -97,9 +98,12 @@ function italicWeightLocals(fam: string, weight: 300 | 400 | 500 | 600 | 700): s
  * italic face (e.g. `FiraCode Nerd Font Mono` upright + `Maple Mono NF CN Italic` cursive),
  * so Chromium never synthesizes ugly slanted FiraCode on Shiki/Monaco/Prism/Markdown italics.
  */
+const CURSIVE_ITALIC_HINT_RE = /(?:maple|victor|cascadia|operator|monaspace|fantasque|cartograph|dank|italic)/i;
+
 export function buildGhosttyCompositeFontFace(opts: TypographyOptions): string {
   const mono = firstNamedFamily(opts.monoFontFamily);
-  const italic = firstNamedFamily(opts.italicFontFamily) || (opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '') || mono;
+  const second = opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '';
+  const italic = firstNamedFamily(opts.italicFontFamily) || (second && CURSIVE_ITALIC_HINT_RE.test(second) ? second : '') || mono;
   if (!italic || (opts.italicComments === false && !opts.italicKeywords)) return '';
   const faces: string[] = [];
   if (mono) {
@@ -199,7 +203,8 @@ export function hasCustomTypography(opts: TypographyOptions): boolean {
   return Boolean(
     opts.fontFamily?.trim() || opts.monoFontFamily?.trim() || opts.italicFontFamily?.trim() ||
     (typeof opts.codeFontSizePx === 'number' && opts.codeFontSizePx > 0) ||
-    opts.ligatures === false || opts.italicKeywords || opts.fontThicken || opts.applyMonoToUi ||
+    opts.ligatures === false || opts.italicComments === false || opts.italicKeywords || opts.fontThicken ||
+    opts.applyMonoToUi || opts.editorialHeadings ||
     (opts.fontFeatures && opts.fontFeatures.trim() && opts.fontFeatures.trim() !== 'calt, liga'),
   );
 }
@@ -241,6 +246,7 @@ const KEYWORD_ITALIC_SEL =
   ':is(.hljs-keyword,.hljs-selector-tag,.hljs-attr,.cm-keyword,.tok-keyword,[data-oasis-syn="keyword"],.token.keyword,.token.attr-name,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
 // Only the verified label, never a disclosure's contents or its neighbors.
 const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"]${NO_SVG}`;
+const THOUGHT_CURSIVE_INNER_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"] :is(span,strong,b,em,i)${NO_SVG}`;
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
@@ -261,7 +267,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
-  const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : '';
+  const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : ';font-synthesis-style:auto';
   // Respect the user's explicit fontThicken toggle faithfully across all displays & polarities
   // (critical for crisp macOS Retina CJK & code bone structure when enabled).
   const smoothDecl = opts.fontThicken
@@ -288,6 +294,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ];
   if (opts.italicComments !== false) {
     rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl};opacity:.78}`);
+    rules.push(`${rootSel} ${THOUGHT_CURSIVE_INNER_SEL}{${italicDecl}}`);
     // Host hydration can temporarily nest code under an old status label.
     rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp){font-family:var(--oasis-mono)!important;font-style:normal!important}`);
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
@@ -299,5 +306,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
 }
 
 export function compileStandaloneTypographyCss(opts: TypographyOptions): string {
-  return compileTypographyRules('html[data-oasis-typography="1"]', opts) + '\n';
+  const rootSel = 'html[data-oasis-typography="1"]';
+  const headingCss = buildEditorialHeadingsCss(rootSel, opts.editorialHeadings, opts.fontFamily);
+  return compileTypographyRules(rootSel, opts) + (headingCss ? `\n${headingCss}` : '') + '\n';
 }

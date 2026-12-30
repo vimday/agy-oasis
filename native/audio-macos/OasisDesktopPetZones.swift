@@ -113,7 +113,7 @@ enum PetAnatomicalZones {
     static func rubNyRange(for character: String) -> ClosedRange<Double> {
         switch character {
         case "joi":   return (-1.00)...(-0.34)
-        case "whale": return (-1.00)...(-0.18)
+        case "whale", "claude", "gemini", "chatgpt", "grok": return (-1.00)...(-0.18)
         case "rocky": return (-0.65)...(0.18)
         case "tars":  return (-0.85)...(0.12)
         default:      return (-0.98)...(0.28)
@@ -254,6 +254,10 @@ enum PetMicroQuips {
             return up
                 ? pick(zh ? ["晚风轻拂，发梢微微扬起 ✦", "微光轻轻上浮 ✦"] : ["Evening breeze lifts her hair ✦", "Soft ambient glow rising ✦"], counter: counter)
                 : pick(zh ? ["风衣衣摆轻轻垂落 ✦", "安静沉息，节奏正好 ✦"] : ["Coat hem settles in the breeze ✦", "Calm cadence, quiet focus ✦"], counter: counter)
+        case "claude", "gemini", "chatgpt", "grok":
+            return up
+                ? pick(zh ? ["精神一振！随时准备下一步 ✦", "轻轻扬眉，灵感上线～ ✦"] : ["Perked right up! Ready for the next step ✦", "Catching a fresh spark~ ✦"], counter: counter)
+                : pick(zh ? ["轻轻伸展，在你身旁保持专注 ✦", "稳住节奏，继续推进～ ✦"] : ["Easy stretch—staying sharp beside you ✦", "Settling into crisp focus~ ✦"], counter: counter)
         case "golden":
             return up
                 ? pick(zh ? ["小金毛精神一振！竖耳！★", "嘿咻！轻轻蹦一下～★"] : ["Golden perked right up! ★", "Happy little lift! ★"], counter: counter)

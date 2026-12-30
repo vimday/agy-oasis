@@ -186,6 +186,22 @@ export function buildPetFoleyNotes(
     const pair = kind === 'error' ? [64, 61] : [64, 71];
     return pair.map((m, i) => [m, Math.max(14, baseVel - 3 - i * 2), i * 44, 185]);
   }
+  if (character === 'claude') {
+    const seq = kind === 'error' ? [71, 69] : kind === 'waiting' ? [71, 74] : [71, 74, 78];
+    return seq.map((m, i) => [m, Math.max(14, baseVel - 3 - i * 2), i * 44, 190]);
+  }
+  if (character === 'gemini') {
+    const seq = kind === 'error' ? [76, 74] : kind === 'waiting' ? [76, 81] : [76, 81, 88];
+    return seq.map((m, i) => [m, Math.max(14, baseVel - 3 - i * 2), i * 40, 210]);
+  }
+  if (character === 'chatgpt') {
+    const seq = kind === 'error' ? [69, 67] : kind === 'waiting' ? [69, 73] : [69, 73, 76];
+    return seq.map((m, i) => [m, Math.max(14, baseVel - 2 - i * 2), i * 42, 185]);
+  }
+  if (character === 'grok') {
+    const seq = kind === 'error' ? [67, 65] : kind === 'waiting' ? [67, 74] : [67, 74, 79];
+    return seq.map((m, i) => [m, Math.max(14, baseVel - 2 - i * 2), i * 36, 170]);
+  }
   const root = character === 'golden' ? 72 : 74;
   const seq = kind === 'error' ? [root, root - 2] : kind === 'hydration' ? [root, root + 4, root + 7] : [root, root + 7];
   return seq.map((m, i) => [m, Math.max(14, baseVel - 2 - i * 2), i * 42, 165]);

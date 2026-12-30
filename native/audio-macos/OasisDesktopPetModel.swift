@@ -374,14 +374,15 @@ struct PetLayoutMetrics {
         }
         // Optical height compensation for tall full-body figures (Joi & Blue Whale Girl).
         // Panel retains pill/FX headroom; pixel-exact alpha hit-mask + dynamic click-through keeps transparent margins 100% pass-through.
-        let opticalScale: CGFloat = character == "joi" ? 1.34 : (character == "whale" ? 1.22 : 1.0)
+        let isTallAnime = character == "whale" || DesktopPetState.isAiPersona(character)
+        let opticalScale: CGFloat = character == "joi" ? 1.34 : (isTallAnime ? 1.22 : 1.0)
         let effChar = floor((baseChar * opticalScale) / 2.0) * 2.0
         let sidePad: CGFloat = 64.0
         let proxR: CGFloat = 34.0
         let bottomPad: CGFloat = 56.0
         let panelW = max(basePanelW, effChar + sidePad * 2.0)
         let panelH = effChar + headroom + bottomPad
-        let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.30) : (character == "whale" ? floor(effChar * 0.22) : floor(effChar * 0.12))
+        let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.30) : (isTallAnime ? floor(effChar * 0.22) : floor(effChar * 0.12))
         return PetLayoutMetrics(
             panelSize: NSSize(width: panelW, height: panelH),
             charSize: effChar, pillFontSize: pillFont, hitInsetX: hitInsetX,
@@ -463,6 +464,18 @@ extension OasisDesktopPetPanel {
             ("tars", zh ? "TARS · 星际穿越" : "TARS · Interstellar"),
         ]
         for item in chars {
+            let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = item.id; mi.state = (state.character == item.id) ? .on : .off
+            menu.addItem(mi)
+        }
+        menu.addItem(.separator())
+        let aiChars: [(id: String, title: String)] = [
+            ("claude", zh ? "Claude 娘 · 小C" : "Claude · Scholar"),
+            ("gemini", zh ? "Gemini · 双子星" : "Gemini · Twin-Star"),
+            ("chatgpt", zh ? "ChatGPT · 白龙娘" : "ChatGPT · Senpai"),
+            ("grok", zh ? "Grok · 暗夜双马尾" : "Grok · Cyber-Goth"),
+        ]
+        for item in aiChars {
             let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
             mi.target = self; mi.representedObject = item.id; mi.state = (state.character == item.id) ? .on : .off
             menu.addItem(mi)
@@ -619,6 +632,7 @@ extension OasisDesktopPetPanel {
         ]
         for pl in plays {
             if pl.id == "tars_pinwheel" && state.character != "tars" { continue }
+            if pl.id == "hologram_morph" && (DesktopPetState.isAiPersona(state.character) || PetAtlasCache.isCustomCharacter(state.character)) { continue }
             if pl.id == "stroll" && !canWalk { continue }
             if pl.id == "chase" && (!canWalkCurrentLook || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || PetGaitClock.facesViewer(state.character)) { continue }
             let mi = NSMenuItem(title: pl.title, action: #selector(menuQuickPlay(_:)), keyEquivalent: "")
@@ -743,7 +757,7 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String,
-              (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) || PetAtlasCache.isCustomCharacter(id)) else { return }
+              (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) || DesktopPetState.isAiPersona(id) || PetAtlasCache.isCustomCharacter(id)) else { return }
         activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
         let next = syncLockedState({
             $0.character = id

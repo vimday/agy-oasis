@@ -177,15 +177,23 @@ enum PetAtlasCache {
     private static let maxCachedSheets = 4
     private static let statIntervalSec: CFAbsoluteTime = 2.0
     private static let missBackoffSec: CFAbsoluteTime = 3.0
-    private static var companionQuips: [String: (en: [String: [String]], zh: [String: [String]])] = [:]
-    private static var companionQuipMiss: Set<String> = []
+    private struct CompanionQuipEntry {
+        let path: String
+        let mtime: TimeInterval
+        let size: UInt64
+        var lastStatAt: CFAbsoluteTime
+        let en: [String: [String]]
+        let zh: [String: [String]]
+    }
+    private static var companionQuips: [String: CompanionQuipEntry] = [:]
+    private static var companionQuipMissUntil: [String: CFAbsoluteTime] = [:]
     private static let builtinSet: Set<String> = ["pup", "golden", "whale", "rocky", "joi", "tars", "claude", "gemini", "chatgpt", "grok"]
 
     static func releaseAll() {
         entries.removeAll(keepingCapacity: false)
         missRetryAfter.removeAll(keepingCapacity: false)
         companionQuips.removeAll(keepingCapacity: false)
-        companionQuipMiss.removeAll(keepingCapacity: false)
+        companionQuipMissUntil.removeAll(keepingCapacity: false)
     }
 
     static func isValidSlug(_ slug: String) -> Bool {
@@ -323,11 +331,21 @@ enum PetAtlasCache {
 
     private static func loadBundledCompanionQuips(for character: String) -> (en: [String: [String]], zh: [String: [String]])? {
         let key = character.lowercased()
-        if let hit = companionQuips[key] { return hit }
-        if companionQuipMiss.contains(key) { return nil }
+        let now = CFAbsoluteTimeGetCurrent()
+        if var hit = companionQuips[key] {
+            if now - hit.lastStatAt < statIntervalSec { return (hit.en, hit.zh) }
+            if let meta = statRegularFile(atPath: hit.path, maxBytes: maxManifestBytes),
+               meta.mtime == hit.mtime, meta.size == hit.size {
+                hit.lastStatAt = now
+                companionQuips[key] = hit
+                return (hit.en, hit.zh)
+            }
+            companionQuips.removeValue(forKey: key)
+        }
+        if let retryAt = companionQuipMissUntil[key], now < retryAt { return nil }
         for dir in candidateDirs(for: key) {
             let url = dir.appendingPathComponent("companion.json").standardizedFileURL
-            guard statRegularFile(atPath: url.path, maxBytes: maxManifestBytes) != nil,
+            guard let meta = statRegularFile(atPath: url.path, maxBytes: maxManifestBytes),
                   let data = try? Data(contentsOf: url),
                   let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let qObj = raw["quips"] as? [String: Any] else { continue }
@@ -346,11 +364,11 @@ enum PetAtlasCache {
                     if !clean.isEmpty { qEn[k.lowercased()] = clean }
                 }
             }
-            let pair = (en: qEn, zh: qZh)
-            companionQuips[key] = pair
-            return pair
+            companionQuips[key] = CompanionQuipEntry(path: url.path, mtime: meta.mtime, size: meta.size, lastStatAt: now, en: qEn, zh: qZh)
+            companionQuipMissUntil.removeValue(forKey: key)
+            return (qEn, qZh)
         }
-        companionQuipMiss.insert(key)
+        companionQuipMissUntil[key] = now + missBackoffSec
         return nil
     }
 
@@ -367,6 +385,8 @@ enum PetAtlasCache {
         let fallback = isChinese ? q.en : q.zh
         for key in order {
             if let list = primary[key], !list.isEmpty { return list[abs(counter) % list.count] }
+        }
+        for key in order {
             if let list = fallback[key], !list.isEmpty { return list[abs(counter) % list.count] }
         }
         return nil
@@ -433,10 +453,11 @@ struct PetActionMachine {
         switch character {
         case "pup":    return 0
         case "golden": return 1
-        case "whale", "claude", "gemini", "chatgpt", "grok":  return 2
+        case "whale":  return 2
         case "joi":    return 3
         case "rocky":  return 4
         case "tars":   return 5
+        case "claude", "gemini", "chatgpt", "grok": return 6
         default:
             switch manifestPhysics {
             case "anime":     return 2

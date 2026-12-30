@@ -51,6 +51,7 @@ const QuipListSchema = z.array(z.string().trim().min(1).max(120)).max(24);
 export const OasisPetQuipsSchema = z.object({
   idle: QuipListSchema.optional(),
   working: QuipListSchema.optional(),
+  reading: QuipListSchema.optional(),
   waiting: QuipListSchema.optional(),
   happy: QuipListSchema.optional(),
   excited: QuipListSchema.optional(),
@@ -61,6 +62,7 @@ export const OasisPetQuipsSchema = z.object({
   drag: QuipListSchema.optional(),
   dragging: QuipListSchema.optional(),
   click: QuipListSchema.optional(),
+  spontaneous: QuipListSchema.optional(),
   zh: z.record(z.string().max(24), QuipListSchema).optional(),
 }).strict();
 export type OasisPetQuips = z.infer<typeof OasisPetQuipsSchema>;

@@ -11,7 +11,8 @@ import {
 } from './preset-syntax.js';
 import { seedFromOklchParams } from './presets.js';
 import {
-  buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS, typographyOptionsFromParams,
+  buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS,
+  DEFAULT_UI_FALLBACKS, DEFAULT_UI_SERIF_FALLBACKS, typographyOptionsFromParams,
 } from './typography.js';
 import type {
   CompileThemeOptions,
@@ -235,7 +236,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const fontRules: string[] = [];
 
   if (options.fontFamily) {
-    const fam = sanitizeCssValue(options.fontFamily);
+    const fam = buildSafeFontStack(options.fontFamily, /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(options.fontFamily) ? DEFAULT_UI_SERIF_FALLBACKS : DEFAULT_UI_FALLBACKS);
     if (fam) fontRules.push(`  font-family: ${fam} !important;`);
   }
   if (typeof options.fontSizePx === 'number' && Number.isFinite(options.fontSizePx)) {

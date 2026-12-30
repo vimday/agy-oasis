@@ -27,10 +27,14 @@ enum PetQuipBook {
     private static let comboEn: [String: String] = [
         "pup": "Belly rub unlocked! ♥", "golden": "Warmest Retriever hug! ★", "whale": "Chubby whale squish! 🫧",
         "rocky": "Fist my bump! Amaze! ♬", "joi": "You look like a good coder. ✦", "tars": "Humor: 100%! *cue light* ◈",
+        "claude": "Clawd salutes your clean diff! ✳", "gemini": "1M context sparkle combo! ✦",
+        "chatgpt": "Senpai approves—flawless! ❖", "grok": "Red panda approves the chaos! ⚡",
     ]
     private static let comboZh: [String: String] = [
         "pup": "小白肚皮任撸！♥", "golden": "小金毛超暖贴贴！★", "whale": "大肥鱼软乎乎任rua！🫧",
         "rocky": "超绝碰拳！太棒了！♬", "joi": "今天的你写代码真迷人。✦", "tars": "幽默度拉满 100%！*闪灯* ◈",
+        "claude": "小螃蟹 Clawd 为你点赞！✳", "gemini": "紫蓝极光三连暴击！✦",
+        "chatgpt": "白龙前辈盖章满分！❖", "grok": "小红熊猫都看乐了！⚡",
     ]
 
     static func comboQuip(character: String, isChinese: Bool) -> String {

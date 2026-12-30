@@ -94,7 +94,7 @@ enum PetTrickQuips {
     }
 
     static func scroll(_ char: String, zh: Bool, humorPct: Int) -> String {
-        if PetAtlasCache.isCustomCharacter(char) { return zh ? "咻——轻盈蹦跶一下！♥" : "Boing! Happy little hop! ♥" }
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "咻——轻盈蹦跶一下！✦" : "Boing! Happy little hop! ✦" }
         switch char {
         case "tars":   return tarsHumor(humorPct, zh: zh)
         case "whale":  return zh ? "咕噜咕噜～掀起小浪花！🫧" : "Splash! Rolling tidal bubbles! 🫧"

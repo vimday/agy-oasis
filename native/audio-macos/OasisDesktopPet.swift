@@ -593,7 +593,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         }
 
         if let hp = ev.humorPct { trickState.setTarsHumor(hp) }
-        if let cameo = ev.cameo, !cameo.isEmpty {
+        if let cameo = ev.cameo, !cameo.isEmpty,
+           PetArtCache.image(for: state.character, pose: cameo, allowFallback: false) != nil {
             fxState.setCameo(pose: cameo, now: now, duration: max(2.2, min(3.2, durSec)))
         }
         if ev.urgent || ev.kind == "waiting" || ev.kind == "error" || (ev.kind == "done" && (ev.taskDurationSec ?? 0) >= 20) {
