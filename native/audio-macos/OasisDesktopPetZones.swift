@@ -104,31 +104,31 @@ enum PetAnatomicalZones {
 
         case "claude":
             if cu >= 0.41 && cu <= 0.56 && cv >= 0.14 && cv <= 0.23 { return .noseBoop }
-            if cv >= 0.22 && cv <= 0.36 && (cu < 0.42 || cu > 0.57) { return .plushie }
+            if cu >= 0.43 && cu <= 0.60 && cv >= 0.27 && cv <= 0.42 { return .plushie }
             if cv < 0.28 { return .head }
             return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
 
         case "gemini":
             if cv < 0.14 && cu < 0.48 { return .earL }
             if cv < 0.14 && cu > 0.54 { return .earR }
-            if (cu < 0.39 || cu > 0.63) && cv >= 0.16 && cv <= 0.46 { return .oled }
+            if cu >= 0.28 && cu <= 0.42 && cv >= 0.19 && cv <= 0.31 { return .oled }
             if cv < 0.28 { return .head }
             return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
 
         case "chatgpt":
-            if cv < 0.14 && cu < 0.43 { return .earL }
-            if cv < 0.14 && cu >= 0.43 && cu <= 0.58 { return .earR }
-            if cu < 0.34 && cv >= 0.26 && cv <= 0.50 { return .oled }
-            if cu >= 0.55 && cv >= 0.44 && cv <= 0.82 { return .tail }
+            if cv < 0.14 && cu < 0.40 { return .earL }
+            if cv < 0.14 && cu >= 0.46 && cu <= 0.56 { return .earR }
+            if cu >= 0.22 && cu <= 0.36 && cv >= 0.14 && cv <= 0.26 { return .oled }
+            if (cu >= 0.55 && cv >= 0.47 && cv <= 0.66) || (cu >= 0.49 && cv >= 0.57 && cv <= 0.65) { return .tail }
             if cv < 0.28 { return .head }
-            return cv >= 0.46 && cv < 0.62 ? .belly : .body
+            return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
 
         case "grok":
-            if cv >= 0.08 && cv <= 0.34 && cu < 0.39 { return .earL }
-            if cv >= 0.08 && cv <= 0.34 && cu > 0.61 { return .earR }
-            if (cu < 0.38 || cu > 0.60) && cv >= 0.34 && cv <= 0.64 { return .plushie }
+            if cu >= 0.52 && cu <= 0.67 && cv >= 0.27 && cv <= 0.53 { return .plushie }
+            if cv >= 0.05 && cv <= 0.34 && cu < 0.39 { return .earL }
+            if cv >= 0.05 && cv <= 0.34 && cu > 0.61 { return .earR }
             if cv < 0.28 { return .head }
-            return cv >= 0.46 && cv < 0.64 ? .belly : .body
+            return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
 
         default:
             if cv < 0.40 { return .head }
@@ -209,8 +209,8 @@ enum PetMicroQuips {
 
         case .plushie:
             if character == "claude" {
-                return pick(zh ? ["Clawd 挥挥像素小钳子向你问好！✳", "肩头小螃蟹说：这段代码很工整哦～ ✳"]
-                               : ["Clawd waves its tiny pixel pincers at you! ✳", "Shoulder crab approves of this clean architecture~ ✳"], counter: counter)
+                return pick(zh ? ["Clawd 挥挥像素小钳子向你问好！✳", "怀里的小螃蟹说：这段代码很工整哦～ ✳"]
+                               : ["Clawd waves its tiny pixel pincers at you! ✳", "Clawd approves of this clean architecture~ ✳"], counter: counter)
             }
             if character == "grok" {
                 return pick(zh ? ["小红熊猫扶了扶墨镜：这波稳了！⚡", "捏小红熊猫可以，不许偷走它的迷你键盘！⚡"]
@@ -290,6 +290,7 @@ enum PetMicroQuips {
     }
 
     static func dizzyRecover(character: String, zh: Bool, counter: Int) -> String {
+        if let q = PetAtlasCache.customQuip(character: character, category: "dizzy", isChinese: zh, counter: counter) { return q }
         switch character {
         case "pup":    return pick(zh ? ["甩甩耳朵！小白满血复活啦！♥", "呼——晃回神了，毛都蓬松啦！♥"]
                                       : ["Shake-shake! Ears back online! ♥", "Phew—all fluffy and steady again! ♥"], counter: counter)

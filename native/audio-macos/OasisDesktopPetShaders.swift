@@ -402,8 +402,9 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         float blink = clamp(u.blinkAux.x, 0.0, 1.0);
         if (blink > 0.004) {
             float4 colBlink = texBlink.sample(s, uv);
+            float eyeFeather = (mode == 6 || mode == 3) ? 0.004 : 0.018;
             float eyeMask = (talk > 0.01 || t > 0.01 || mode == 2)
-                ? (1.0 - smoothstep(u.blinkAux.y - 0.025, u.blinkAux.y + 0.025, in.rawUV.y))
+                ? (1.0 - smoothstep(u.blinkAux.y - eyeFeather, u.blinkAux.y + eyeFeather, in.rawUV.y))
                 : 1.0;
             float blinkCurve = (mode == 0 || mode == 1) ? smoothstep(0.18, 0.82, blink) : smoothstep(0.0, 1.0, blink);
             col = mix(col, colBlink, blinkCurve * eyeMask);

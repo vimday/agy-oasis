@@ -382,12 +382,15 @@ test('AI greetings stay smooth across ordinary updates, interrupt on 2nd tap int
   render({ desktopPet: { ...snapshot.desktopPet, character: 'claude' }, desktopPetPoses: actors, desktopPetMood: 'idle' });
   await byClass('follow').fire('click', {});
   pet().getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
-  // Head tap must NOT hijack into greet.webp
+  // Head & cradled Clawd plushie taps must NOT hijack into greet.webp
   await pet().fire('click', { detail: 1, clientX: 50, clientY: 12 });
   assert.ok(!byClass('greet'), 'head tap stays on direct bone micro-reaction');
   t.mock.timers.tick(4000);
-  // First body tap starts greeting and ordinary telemetry updates do not rewind it
-  await pet().fire('click', { detail: 1, clientX: 50, clientY: 36 });
+  await pet().fire('click', { detail: 1, clientX: 52, clientY: 35 });
+  assert.ok(!byClass('greet'), 'Clawd plushie tap stays on plushSqueeze micro-reaction');
+  t.mock.timers.tick(4000);
+  // First torso body tap starts greeting and ordinary telemetry updates do not rewind it
+  await pet().fire('click', { detail: 1, clientX: 40, clientY: 40 });
   await step(0);
   assert.equal(byClass('greet')?.getAttribute('data-phase'), 'playing');
   render({ desktopPetMood: 'working' });
@@ -396,7 +399,7 @@ test('AI greetings stay smooth across ordinary updates, interrupt on 2nd tap int
   assert.equal(mood(), 'idle');
   assert.deepEqual(frames, [0, 21]);
   // 2nd tap during greeting immediately cancels greet into live combo feedback
-  await pet().fire('click', { detail: 1, clientX: 50, clientY: 36 });
+  await pet().fire('click', { detail: 1, clientX: 40, clientY: 40 });
   assert.ok(!byClass('greet'), '2nd tap during greet immediately cancels greet into combo feedback');
   render({ desktopPetMood: 'reading' });
   t.mock.timers.tick(2500);

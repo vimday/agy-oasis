@@ -12,7 +12,7 @@
   "quips": {
     "idle": [
       "Let's reason this through cleanly… ✳",
-      "Clawd is standing by on my shoulder!",
+      "Clawd is cradled right here, ready to debug!",
       "Clean architecture, zero shortcuts. ✳",
       "Whenever you're ready—let's craft something thoughtful."
     ],
@@ -85,7 +85,7 @@
     "zh": {
       "idle": [
         "规矩虽多，但代码必须工整优雅～ ✳",
-        "小螃蟹 Clawd 已在肩头待命！",
+        "怀里的小螃蟹 Clawd 已随时待命！",
         "思路理顺再落笔，绝不敷衍。✳",
         "随时准备好陪你深度推演啦～"
       ],

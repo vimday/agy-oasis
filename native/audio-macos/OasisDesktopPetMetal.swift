@@ -337,7 +337,7 @@ final class PetMetalRenderer {
         case "tars":   return (5.0, 0.60, 0.042, 0.00, 0.500)
         case "claude": return (6.0, 0.78, 0.048, 0.82, 0.194)
         case "gemini", "chatgpt": return (6.0, 0.78, 0.048, 0.82, 0.203)
-        case "grok":   return (6.0, 0.78, 0.048, 0.82, 0.175)
+        case "grok":   return (6.0, 0.78, 0.048, 0.82, 0.181)
         default:       return (0.0, 0.88, 0.046, 0.90, 0.405)
         }
     }

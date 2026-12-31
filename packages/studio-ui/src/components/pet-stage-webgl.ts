@@ -7,7 +7,7 @@ export function eyeSplitRatio(id: VectorCompanionId, variant?: StageVariant): nu
   if (id === 'whale') return variant === 'chibi' ? 0.391 : 0.203;
   if (id === 'claude') return 0.194;
   if (id === 'gemini' || id === 'chatgpt') return 0.203;
-  if (id === 'grok') return 0.175;
+  if (id === 'grok') return 0.181;
   if (id === 'golden') return 0.425;
   if (id === 'pup') return 0.405;
   return 0.46;
@@ -113,7 +113,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
           ctx.drawImage(image, 0, 0);
           if (blinkOverlay && blinkSrc) {
             const splitY = Math.max(16, Math.min(PORTRAIT_SIZE - 16, Math.round(PORTRAIT_SIZE * eyeSplitRatio(id, variant))));
-            const feather = 6, bandH = Math.min(PORTRAIT_SIZE, splitY + feather);
+            const feather = (id === 'joi' || isAiCompanionId(id)) ? 2 : 6, bandH = Math.min(PORTRAIT_SIZE, splitY + feather);
             const makeMask = (c: CanvasRenderingContext2D) => {
               const g = c.createLinearGradient(0, Math.max(0, splitY - feather), 0, bandH);
               g.addColorStop(0, 'rgba(0,0,0,1)');

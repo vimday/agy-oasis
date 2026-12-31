@@ -124,20 +124,37 @@ describe('v2.38.0 P0-P2 fixes, AI companion parity, asset clipping guards & secu
   });
 
   it('P1 #4 & #5: calibrates AI zones, dual-end tricks, bilingual companion.json, WebGL2 alpha blend, dual blink+talk, and normalized AI sprites', () => {
-    // 1. Calibrated AI zones: head strictly v < 0.28, chest at (0.50, 0.36) is body, props mapped
+    // 1. Pixel-calibrated AI zones: unambiguous torso body, head v < 0.28, exact prop hit boxes & non-overlap guards
+    const bodyPts = { claude: [0.40, 0.40], gemini: [0.51, 0.38], chatgpt: [0.43, 0.37], grok: [0.47, 0.37] };
+    const headPts = { claude: [0.50, 0.10], gemini: [0.51, 0.12], chatgpt: [0.43, 0.10], grok: [0.50, 0.12] };
     for (const id of ['claude', 'gemini', 'chatgpt', 'grok']) {
-      assert.equal(petQuipsMicro.classifyStudioPetZone(id, 0.50, 0.36, true), 'body', `${id} chest must be body, not head`);
-      const headPt = id === 'chatgpt' ? [0.43, 0.18] : [0.50, 0.12];
-      assert.equal(petQuipsMicro.classifyStudioPetZone(id, headPt[0], headPt[1], true), 'head', `${id} face/top head must be head`);
+      assert.equal(petQuipsMicro.classifyStudioPetZone(id, bodyPts[id][0], bodyPts[id][1], true), 'body', `${id} torso must be body, not head or prop`);
+      assert.equal(petQuipsMicro.classifyStudioPetZone(id, headPts[id][0], headPts[id][1], true), 'head', `${id} crown/head must be head`);
+      assert.equal(petQuipsMicro.classifyStudioPetZone(id, 0.50, 0.68, true), 'hem', `${id} lower skirt/legs must map consistently to hem`);
     }
-    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.50, 0.12, true), 'earR', 'chatgpt crystal dragon horn');
     assert.equal(petQuipsMicro.classifyStudioPetZone('claude', 0.48, 0.18, true), 'noseBoop', 'claude glasses zone');
-    assert.equal(petQuipsMicro.classifyStudioPetZone('claude', 0.36, 0.28, true), 'plushie', 'claude shoulder crab Clawd zone');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('claude', 0.52, 0.35, true), 'plushie', 'claude cradled Clawd crab zone');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('claude', 0.36, 0.34, true), 'body', 'claude viewer-left cardigan must not misfire plushie');
     assert.equal(petQuipsMicro.classifyStudioPetZone('gemini', 0.42, 0.08, true), 'earL', 'gemini left cat ear');
-    assert.equal(petQuipsMicro.classifyStudioPetZone('gemini', 0.30, 0.30, true), 'oled', 'gemini floating star prism');
-    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.70, 0.60, true), 'tail', 'chatgpt white dragon tail');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('gemini', 0.35, 0.25, true), 'oled', 'gemini left floating star prism');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('gemini', 0.66, 0.25, true), 'head', 'gemini right hair must not misfire oled');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.38, 0.10, true), 'earL', 'chatgpt left crystal dragon horn');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.50, 0.10, true), 'earR', 'chatgpt right crystal dragon horn');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.28, 0.20, true), 'oled', 'chatgpt upper-left emerald orb (before head)');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('chatgpt', 0.70, 0.58, true), 'tail', 'chatgpt white dragon tail');
     assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.30, 0.20, true), 'earL', 'grok left twin-tail');
-    assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.70, 0.48, true), 'plushie', 'grok red panda');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.72, 0.20, true), 'earR', 'grok right twin-tail');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.58, 0.38, true), 'plushie', 'grok red panda center');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.63, 0.30, true), 'plushie', 'grok red panda right ear/shades must beat earR');
+    assert.equal(petQuipsMicro.classifyStudioPetZone('grok', 0.30, 0.45, true), 'body', 'grok left belt/sleeve must not misfire plushie');
+
+    // Verify exact Swift <-> Studio hit-zone parity & macOS dizzyRecover custom-quip support
+    const zonesSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetZones.swift'), 'utf8');
+    assert.match(zonesSwift, /cu >= 0\.43 && cu <= 0\.60 && cv >= 0\.27 && cv <= 0\.42 \{ return \.plushie \}/);
+    assert.match(zonesSwift, /cu >= 0\.28 && cu <= 0\.42 && cv >= 0\.19 && cv <= 0\.31 \{ return \.oled \}/);
+    assert.match(zonesSwift, /cu >= 0\.22 && cu <= 0\.36 && cv >= 0\.14 && cv <= 0\.26 \{ return \.oled \}/);
+    assert.match(zonesSwift, /cu >= 0\.52 && cu <= 0\.67 && cv >= 0\.27 && cv <= 0\.53 \{ return \.plushie \}/);
+    assert.match(zonesSwift, /category: "dizzy", isChinese: zh, counter: counter/);
 
     // 2. Dual-end signature tricks & enriched companion.json quips
     const tricksSrc = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/components/pet-tricks-studio.ts'), 'utf8');
@@ -443,9 +460,12 @@ print("PIXEL_AUDIT_OK")
     assert.match(petSwift, /hasBlinkSprite = .*isAiPersona\(state\.character\)/);
     const metalSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8');
     assert.match(metalSwift, /profile\(for: params\.character, poseKey: params\.primaryKey\)/);
+    assert.match(metalSwift, /case "grok":\s+return \(6\.0, 0\.78, 0\.048, 0\.82, 0\.181\)/);
+    const shaderSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetShaders.swift'), 'utf8');
+    assert.match(shaderSwift, /eyeFeather = \(mode == 6 \|\| mode == 3\) \? 0\.004 : 0\.018/);
     assert.equal(petWebgl.eyeSplitRatio('whale'), 0.203);
     assert.equal(petWebgl.eyeSplitRatio('whale', 'chibi'), 0.391);
-    assert.equal(petWebgl.eyeSplitRatio('grok'), 0.175);
+    assert.equal(petWebgl.eyeSplitRatio('grok'), 0.181);
 
     // 5. Obstruction probe ignores sticky & auto-zIndex absolute elements
     const obstSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/composer-obstruction.ts'), 'utf8');

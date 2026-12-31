@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.38.1 (2026-12-31)
+
+## English
+
+### Pixel-Calibrated AI Hit Zones, Grok Dual-Expression Split Precision & Crisp Metal/WebGL2 Feathering
+- **Exact 640×640 Prop Hit-Zone Calibration (`OasisDesktopPetZones.swift`, `pet-quips-micro-studio.ts`, `plugin/assets/pet/claude/companion.json`):**
+  - Recalibrated all 4 AI companion prop zones identically across macOS Swift and Studio TS against actual `idle.webp` pixels: `claude` Clawd plushie (`u: 0.43..0.60, v: 0.27..0.42`), `chatgpt` upper-left emerald orb (`u: 0.22..0.36, v: 0.14..0.26`, checked before `head`), `grok` right-side red panda (`u: 0.52..0.67, v: 0.27..0.53`, prioritized ahead of `earR` so the panda's ear/shades never misfire as twin-tail while eliminating left-belt false hits), and `gemini` left floating star prism (`u: 0.28..0.42, v: 0.19..0.31`, removing right-hair false hits).
+  - Restored ChatGPT's top crown `head` gap between horns (`earL: u < 0.40`, `earR: 0.46..0.56`), tightened ChatGPT's dragon tail box (`v: 0.47..0.66` + root `u >= 0.49, v: 0.57..0.65`), unified `.hem` (`v >= 0.62`) across all 4 AI personas, aligned Claude's Clawd copy with her cradled pose, and wired `dizzyRecover` on macOS to honor `companion.json` `dizzy` quips.
+- **Dual Blink+Talk `splitV` & Micro-Feather Upgrade (`OasisDesktopPetMetal.swift`, `OasisDesktopPetShaders.swift`, `pet-stage-webgl.ts`):**
+  - Updated `grok`'s `splitV` / `eyeSplitRatio` from `0.175` to `0.181` (dead-center of the `y=113..118` cheek bridge, verified `0.0` RGB diff on both closed eyelids and upper lip/mouth corner — avoiding both `0.175` lower-iris ghosting and `0.186` upper-lip clipping).
+  - Narrowed the dual-expression feather band on tall anime/portrait rigs (AI personas & Joi) from `±0.025` (32px) to `±0.004` (5px) in Metal and from `±6px` to `±2px` in Studio WebGL2, eliminating eyelid-to-mouth bleed across all 4 AI companions.
+
+## 简体中文
+
+### AI 伴侣 640×640 道具热区像素级校准、Grok 眼口分割线精修与 Metal/WebGL2 零串色羽化
+- **4 位 AI 伴侣道具热区与解剖边界双端校准（`OasisDesktopPetZones.swift`、`pet-quips-micro-studio.ts`、`claude/companion.json`）：**
+  - 按实际 640×640 `idle.webp` 像素位置同步校准 macOS Swift 与 Studio TS 道具热区：`claude` 怀里小蟹 Clawd（`u: 0.43..0.60, v: 0.27..0.42`）、`chatgpt` 左上悬浮翡翠光球（`u: 0.22..0.36, v: 0.14..0.26`，置于 `head` 判定之前）、`grok` 右侧小红熊猫（`u: 0.52..0.67, v: 0.27..0.53`，优先于 `earR` 消除红熊猫右耳/墨镜误判并移除左侧腰带误触发）、`gemini` 左侧悬浮星棱镜（`u: 0.28..0.42, v: 0.19..0.31`，去掉右侧蓝发袖子误判）。
+  - 同步收窄 ChatGPT 龙角区间（`earL < 0.40`、`earR 0.46..0.56`）恢复头顶摸头区、精修白龙尾巴包围盒并统一 4 位 AI 伴侣的 `hem`（`v >= 0.62`）区间；修正 Claude 文案与怀抱姿势一致，并补齐 macOS `dizzyRecover` 读取 `companion.json` 专属晕眩台词。
+- **说话+眨眼分割线与高清微羽化升级（`OasisDesktopPetMetal.swift`、`OasisDesktopPetShaders.swift`、`pet-stage-webgl.ts`）：**
+  - 将 `grok` 的 `splitV` / `eyeSplitRatio` 由 `0.175` 校准至 `0.181`（精准落在 `y=113..118` 纯脸颊过渡带正中，实测闭眼下眶与张嘴上唇/嘴角均为 `0.0` RGB 误差，同时避免 `0.175` 下眼睑残影与 `0.186` 裁切上唇边）。
+  - 将高挑立绘（4 位 AI 伴侣与 Joi）的说话+眨眼过渡羽化带在 Metal 着色器中由 `±0.025`（32px）收窄至 `±0.004`（5px）、在 WebGL2 中由 `±6px` 收窄至 `±2px`，彻底消除眼口串色重影。
+
 ## 2.38.0 (2026-12-31)
 
 ## English
