@@ -48,16 +48,26 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     db.exec("PRAGMA journal_mode=WAL; CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT); INSERT INTO kv VALUES ('a', 'hello'); PRAGMA wal_checkpoint(TRUNCATE);");
     // Force a non-empty WAL sidecar alongside the checkpointed main DB
     db.exec("INSERT INTO kv VALUES ('b', 'world');");
+    const hasUri = db.prepare("SELECT sqlite_compileoption_used('USE_URI') AS enabled").get()?.enabled === 1;
     try {
-      // Tiny per-DB cap (1024 bytes) smaller than the DB file must still succeed via CoW clone or immutable fallback
-      const opened = roOpen.openStrictZeroWriteDb(dbPath, 'non-empty-wal', 1024, { remainingBytes: 1024 });
+      // Tiny per-DB cap (1024 bytes) smaller than the DB file must succeed via APFS CoW / immutable URI when supported,
+      // or cleanly enforce STAGE_BUDGET_EXCEEDED on non-reflink filesystems without SQLITE_USE_URI (e.g. Node 22 ext4/NTFS).
+      let opened = null;
       try {
-        const rows = opened.db.prepare('SELECT k, v FROM kv ORDER BY k').all();
-        assert.ok(rows.length >= 1, 'should read rows cleanly even when DB exceeds byte-copy cap');
-        if (process.platform === 'darwin') assert.equal(rows.length, 2, 'APFS CoW clone must preserve active WAL rows');
-      } finally {
-        opened.db.close();
-        opened.cleanup?.();
+        opened = roOpen.openStrictZeroWriteDb(dbPath, 'non-empty-wal', 1024, { remainingBytes: 1024 });
+      } catch (err) {
+        if (process.platform === 'darwin' || hasUri) throw err;
+        assert.equal(err?.code, 'STAGE_BUDGET_EXCEEDED');
+      }
+      if (opened) {
+        try {
+          const rows = opened.db.prepare('SELECT k, v FROM kv ORDER BY k').all();
+          assert.ok(rows.length >= 1, 'should read rows cleanly even when DB exceeds byte-copy cap');
+          if (process.platform === 'darwin') assert.equal(rows.length, 2, 'APFS CoW clone must preserve active WAL rows');
+        } finally {
+          opened.db.close();
+          opened.cleanup?.();
+        }
       }
     } finally {
       db.close();
