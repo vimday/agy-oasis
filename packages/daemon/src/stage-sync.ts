@@ -29,24 +29,17 @@ const lastSwarmThemeByTm = new WeakMap<TargetManager, string>();
 const baseDirByTm = new WeakMap<TargetManager, string>();
 const sentVectorPoseByTm = new WeakMap<TargetManager, Map<string, string>>();
 const lastStageExprByTm = new WeakMap<TargetManager, Map<string, string>>();
-
-function getSentPoseMap(tm: TargetManager): Map<string, string> {
-  let map = sentVectorPoseByTm.get(tm);
-  if (!map) { map = new Map(); sentVectorPoseByTm.set(tm, map); }
+const hubReloadEpochByTm = new WeakMap<TargetManager, Map<string, number>>();
+function getTmMap<V>(wm: WeakMap<TargetManager, Map<string, V>>, tm: TargetManager): Map<string, V> {
+  let map = wm.get(tm);
+  if (!map) { map = new Map(); wm.set(tm, map); }
   return map;
 }
+const getEpochMap = (tm: TargetManager) => getTmMap(hubReloadEpochByTm, tm);
+const getSentPoseMap = (tm: TargetManager) => getTmMap(sentVectorPoseByTm, tm);
+const getLastExprMap = (tm: TargetManager) => getTmMap(lastStageExprByTm, tm);
 
-function getLastExprMap(tm: TargetManager): Map<string, string> {
-  let map = lastStageExprByTm.get(tm);
-  if (!map) { map = new Map(); lastStageExprByTm.set(tm, map); }
-  return map;
-}
-
-function loadActiveVectorPoses(
-  cfg: OasisConfig,
-  baseDir: string | undefined,
-  paths: OasisPaths,
-): Readonly<Record<string, Readonly<Record<string, string>>>> | null {
+function loadActiveVectorPoses(cfg: OasisConfig, baseDir: string | undefined, paths: OasisPaths): Readonly<Record<string, Readonly<Record<string, string>>>> | null {
   if (!baseDir) return null;
   const packId = cfg.sensory.activeEntityPackId ?? '';
   if (!packId.startsWith('vector:')) return null;
@@ -264,13 +257,15 @@ async function dispatchStageSyncOnce(
     list.push(id);
     byCascade.set(cid, list);
   }
-  const sentPoseMap = getSentPoseMap(targetManager);
-  const lastExprMap = getLastExprMap(targetManager);
+  const sentPoseMap = getSentPoseMap(targetManager), lastExprMap = getLastExprMap(targetManager), epochMap = getEpochMap(targetManager);
   const vecChar = cfg.sensory.activeEntityPackId?.startsWith('vector:') ? cfg.sensory.activeEntityPackId.slice(7) : '';
   const validVecChar = vecChar && isDesktopPetCharacterId(vecChar) ? vecChar : '';
   if (!validVecChar) sentPoseMap.clear();
   const needsPoses = Boolean(validVecChar && hubIds.some((id) => sentPoseMap.get(id) !== validVecChar));
   const vectorPoses = needsPoses ? loadActiveVectorPoses(cfg, baseDirByTm.get(targetManager), deps.paths) : null;
+  const liveHubSet = new Set(hubIds);
+  for (const k of lastExprMap.keys()) if (!liveHubSet.has(k)) lastExprMap.delete(k);
+  for (const k of sentPoseMap.keys()) if (!liveHubSet.has(k)) sentPoseMap.delete(k);
   await Promise.allSettled([...byCascade.entries()].map(async ([cid, ids]) => {
     const { payload, wsRoot } = projectStage(deps, cfg, convs, cid);
     payload.git = wsRoot ? git(wsRoot, ids, cid) : null;
@@ -279,15 +274,18 @@ async function dispatchStageSyncOnce(
     const expr = buildStageSyncExpression(payload);
     const staleIds = groupNeedsPoses ? ids : ids.filter((id) => lastExprMap.get(id) !== expr);
     if (!staleIds.length) return;
-    if (byCascade.size === 1 && ids.length > 1 && staleIds.length === ids.length) {
-      await targetManager.broadcastEvaluate(expr, 'hub');
+    const epochsBefore = new Map(staleIds.map((id) => [id, epochMap.get(id) ?? 0]));
+    if (!groupNeedsPoses && byCascade.size === 1 && ids.length > 1 && staleIds.length === ids.length) {
+      const okIds = await targetManager.broadcastEvaluate(expr, 'hub');
+      if (Array.isArray(okIds)) {
+        for (const id of okIds) if ((epochMap.get(id) ?? 0) === epochsBefore.get(id)) lastExprMap.set(id, expr);
+      }
       return;
     }
     const results = await Promise.allSettled(staleIds.map((id) => targetManager.evaluateTarget(id, expr)));
     for (let i = 0; i < staleIds.length; i++) {
-      const id = staleIds[i]!;
-      const r = results[i];
-      if (r && r.status === 'fulfilled' && r.value !== false && r.value !== null) {
+      const id = staleIds[i]!, r = results[i];
+      if (r && r.status === 'fulfilled' && r.value !== false && r.value !== null && (epochMap.get(id) ?? 0) === epochsBefore.get(id)) {
         lastExprMap.set(id, expr);
         if (groupNeedsPoses && validVecChar) sentPoseMap.set(id, validVecChar);
       }
@@ -311,7 +309,8 @@ export function createCdpTargetManager(opts: {
       const cfg = opts.settings.getConfig();
       opts.diagnostics?.setStageYielded(target.id, false);
       const desktopPetPoses = loadActiveVectorPoses(cfg, opts.baseDir, opts.paths);
-      const sentMap = getSentPoseMap(tm);
+      const sentMap = getSentPoseMap(tm), epMap = getEpochMap(tm);
+      epMap.set(target.id, (epMap.get(target.id) ?? 0) + 1);
       lastStageExprByTm.get(tm)?.delete(target.id);
       if (desktopPetPoses) sentMap.set(target.id, Object.keys(desktopPetPoses)[0]!);
       else sentMap.delete(target.id);
@@ -335,6 +334,7 @@ export function createCdpTargetManager(opts: {
     onTargetDetached: (id) => {
       sentVectorPoseByTm.get(tm)?.delete(id);
       lastStageExprByTm.get(tm)?.delete(id);
+      hubReloadEpochByTm.get(tm)?.delete(id);
       opts.onTargetDetached?.(id);
     },
   });

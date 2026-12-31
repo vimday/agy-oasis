@@ -51,7 +51,7 @@ const MACOS_GRACEFUL_RELAUNCH_SH = [
 
 const LINUX_GRACEFUL_RELAUNCH_SH = [
   'sleep 0.25',
-  'PIDS=$(ps -u "$(id -u)" -o pid=,args= | awk \'/[\\/]antigravity([[:space:]]|$)/ && $0 !~ /--type=/ {print $1}\')',
+  'PIDS=$(ps -u "$(id -u)" -o pid=,args= | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  for p in $PIDS; do kill -TERM "$p" 2>/dev/null || true; done;',
   '  i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
@@ -63,14 +63,15 @@ const LINUX_GRACEFUL_RELAUNCH_SH = [
 
 const WIN32_RESTART_PS = [
   'Start-Sleep -Milliseconds 300',
-  '$exe = $env:OASIS_RELAUNCH_EXE',
-  '$argsJson = $env:OASIS_RELAUNCH_ARGS',
+  '$exe = $env:OASIS_RELAUNCH_EXE; $argsJson = $env:OASIS_RELAUNCH_ARGS',
+  'Remove-Item Env:OASIS_RELAUNCH_EXE, Env:OASIS_RELAUNCH_ARGS -ErrorAction SilentlyContinue',
   '$argList = if ($argsJson) { @(ConvertFrom-Json $argsJson) } else { @() }',
-  'Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue',
+  '$quoted = @($argList | ForEach-Object { $a = [string]$_; if ($a -eq \'\' -or $a -match \'[\\s"]\') { \'"\' + (($a -replace \'(\\\\*)"\',\'$1$1\\"\') -replace \'(\\\\+)$\',\'$1$1\') + \'"\' } else { $a } })',
+  'Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | ForEach-Object { try { [void]$_.CloseMainWindow() } catch {} }',
   'for ($i = 0; $i -lt 35; $i++) { if (-not (Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 200 }',
   'Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
   'Start-Sleep -Milliseconds 400',
-  'if ($argList.Count -gt 0) { Start-Process -FilePath $exe -ArgumentList $argList } else { Start-Process -FilePath $exe }',
+  'if ($quoted.Count -gt 0) { Start-Process -FilePath $exe -ArgumentList ($quoted -join " ") } else { Start-Process -FilePath $exe }',
 ].join('; ');
 
 function shellQuotePosix(arg: string): string {

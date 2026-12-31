@@ -3,8 +3,6 @@ import type { DataSourceKind } from '@agy-oasis/protocol';
 import type { StoredRequestEvent } from '@agy-oasis/store';
 import type { DecodedConversationDb } from './ro-sqlite.js';
 
-const AMBIGUOUS_DISPLAY_MODEL_ENUMS = new Set([1525, 1528, 1530, 1531]);
-
 // File mtime is a last-resort date, never the identity of a generation. Keep
 // only the original inferred date per gen_metadata row in the scan watermark,
 // so touching the DB cannot resurrect expired rows after request pruning.

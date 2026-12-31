@@ -144,7 +144,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const days7Usage = summarizeUsageGroups(groups.filter((g) => g.timestampMs >= r7.start));
   const days30Usage = summarizeUsageGroups(groups);
   const rawReqs = telemetryEnabled ? deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end, includeCli, includeAcp }) : [];
-  const anomalyMap = classifyRequestAnomalies(rawReqs, telemetryEnabled ? deps.db.getAccountTimeline().map((e) => e.sinceMs) : []);
+  const anomalyMap = classifyRequestAnomalies(rawReqs);
   const cdpHealth = deps.getTargetManager()?.getHealth();
   const quotaSnap = telemetryEnabled ? deps.getQuotaSnapshot?.() ?? null : null;
   const metricsList = telemetryEnabled ? deps.aggregator?.toConversationMetricsList() ?? [] : [];

@@ -61,11 +61,17 @@ export function classifyShikiSpan(color: string, text: string, italic = false): 
 
 function readSpanColor(sp: HTMLElement, isDark: boolean): string {
   const getProp = sp.style?.getPropertyValue?.bind(sp.style);
-  const themed = getProp ? ((isDark ? getProp('--shiki-dark') : getProp('--shiki-light')) || '') : '';
+  const themed = (getProp ? ((isDark ? getProp('--shiki-dark') : getProp('--shiki-light')) || '') : '').trim();
   if (themed) return themed;
   const direct = sp.style?.color;
   if (direct) return direct;
-  return getProp ? (getProp('--shiki-dark') || getProp('--shiki-light') || '') : '';
+  return (getProp ? (getProp('--shiki-dark') || getProp('--shiki-light') || '') : '').trim();
+}
+
+function readSpanItalic(sp: HTMLElement, isDark: boolean): boolean {
+  const getProp = sp.style?.getPropertyValue?.bind(sp.style);
+  const themed = (getProp ? ((isDark ? getProp('--shiki-dark-font-style') : getProp('--shiki-light-font-style')) || '') : '').trim();
+  return (themed || sp.style?.fontStyle || '') === 'italic';
 }
 
 const SHIKI_BLOCK_SEL = 'pre.shiki, pre[class*="shiki"], .shiki';
@@ -76,12 +82,13 @@ function scanBlock(block: Element, isDark: boolean): void {
   for (let j = 0; j < spans.length; j++) {
     const sp = spans[j] as HTMLElement;
     const color = readSpanColor(sp, isDark);
+    const italic = readSpanItalic(sp, isDark);
     const txt = sp.textContent || '';
-    const key = `${color}|${sp.style?.fontStyle || ''}|${txt}`;
+    const key = `${color}|${italic ? 'i' : ''}|${txt}`;
     if (sp.getAttribute(SYN_KEY_ATTR) === key) continue;
     sp.setAttribute(SYN_KEY_ATTR, key);
     if (!color) { sp.removeAttribute(SYN_ATTR); continue; }
-    const role = classifyShikiSpan(color, txt, sp.style?.fontStyle === 'italic');
+    const role = classifyShikiSpan(color, txt, italic);
     if (role) sp.setAttribute(SYN_ATTR, role);
     else sp.removeAttribute(SYN_ATTR);
   }

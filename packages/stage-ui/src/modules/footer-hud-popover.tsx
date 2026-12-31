@@ -74,7 +74,7 @@ export function ContextBreakdownPopover({
   };
   const hasCtx = Boolean(ctxData && ctxData.totalTokens > 0);
   const hasCache = (cacheReadTokens + inputTokens) > 0 || cacheRate > 0 || cacheHistory.length > 0;
-  const effMode: 'context' | 'cache' = mode === 'cache' && !hasCache && hasCtx ? 'context' : mode;
+  const effMode: 'context' | 'cache' = mode === 'cache' && !hasCache && hasCtx ? 'context' : mode === 'context' && !hasCtx && hasCache ? 'cache' : mode;
   const pctCache = Math.round(cacheRate * 100);
   const latestPrefix = t('oasis.dashboard.latest');
   const tabOrder = ['context', 'cache'] as const;

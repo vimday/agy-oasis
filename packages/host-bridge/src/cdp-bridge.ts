@@ -2,16 +2,8 @@ import { sendHostReply } from './rpc-registry.js';
 import { probeClosureScope, type ScopeBridgeResult } from './scope-bridge.js';
 import { bindTargetSessionEvents, disposeAttachedTarget, injectTargetSource, type CdpEvalResult } from './cdp-reload.js';
 import { CdpSession, antigravityUserDataDir, readActiveDebugPort, resolveDevToolsPortFile, type UserDataDirOptions } from './cdp-session.js';
-import {
-  classifyTarget, fetchDevToolsTargets, type AttachedTarget, type CdpDiagnosticEvent,
-  type DevToolsTarget, type TargetManagerOptions, type WslRelayAdapter, type WslRelayEndpoint,
-} from './cdp-types.js';
-
-export {
-  CdpSession, antigravityUserDataDir, classifyTarget, readActiveDebugPort, resolveDevToolsPortFile,
-  type AttachedTarget, type CdpDiagnosticEvent, type DevToolsTarget, type TargetManagerOptions,
-  type UserDataDirOptions, type WslRelayAdapter, type WslRelayEndpoint,
-};
+import { classifyTarget, fetchDevToolsTargets, type AttachedTarget, type CdpDiagnosticEvent, type DevToolsTarget, type TargetManagerOptions, type WslRelayAdapter, type WslRelayEndpoint } from './cdp-types.js';
+export { CdpSession, antigravityUserDataDir, classifyTarget, readActiveDebugPort, resolveDevToolsPortFile, type AttachedTarget, type CdpDiagnosticEvent, type DevToolsTarget, type TargetManagerOptions, type UserDataDirOptions, type WslRelayAdapter, type WslRelayEndpoint };
 
 /**
  * Manages CDP discovery (`DevToolsActivePort`), Hub + Swarm target attachment,
@@ -141,14 +133,24 @@ export class TargetManager {
     return null;
   }
 
-  async broadcastEvaluate(expression: string, kind: 'hub' | 'swarm' | 'all' = 'all'): Promise<void> {
-    const tasks: Promise<unknown>[] = [];
-    for (const entry of this.attached.values()) {
+  async broadcastEvaluate(expression: string, kind: 'hub' | 'swarm' | 'all' = 'all'): Promise<string[]> {
+    const entries: [string, AttachedTarget][] = [];
+    for (const [id, entry] of this.attached.entries()) {
       if (kind !== 'all' && entry.kind !== kind) continue;
       if (!entry.session.isOpen()) continue;
-      tasks.push(entry.session.send('Runtime.evaluate', { expression }).catch(() => {}));
+      entries.push([id, entry]);
     }
-    await Promise.allSettled(tasks);
+    const results = await Promise.allSettled(
+      entries.map(([, entry]) => entry.session.send('Runtime.evaluate', { expression, returnByValue: true })),
+    );
+    const okIds: string[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const r = results[i];
+      if (r?.status !== 'fulfilled') continue;
+      const val = r.value as { exceptionDetails?: unknown; result?: { value?: unknown } } | undefined;
+      if (!val?.exceptionDetails && val?.result?.value !== false && val?.result?.value !== null) okIds.push(entries[i]![0]);
+    }
+    return okIds;
   }
 
   async pollOnce(): Promise<void> {

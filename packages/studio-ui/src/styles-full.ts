@@ -327,21 +327,20 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 }
 @container studio (max-width: 480px) {
   .oasis-connection > span:last-child { display: none; }
-  .oasis-connection { width: 20px; height: 20px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .oasis-connection, .oasis-connection[data-online="true"] { width: 20px; height: 20px; padding: 0; justify-content: center; flex-shrink: 0; margin-right: 2px; }
   .oasis-topbar-search kbd { display: none; }
-  .oasis-header { gap: 4px; flex-wrap: nowrap; }
+  .oasis-shell[data-layout] .oasis-header { gap: 4px; flex-wrap: nowrap; }
   .oasis-header .oasis-pill { padding: 1px 6px; font-size: 11px; flex-shrink: 0; }
-  .oasis-topbar-search { margin-left: 4px; flex: 1 1 92px; min-width: 72px; }
+  .oasis-shell[data-layout] .oasis-topbar-search { margin-left: 4px; flex: 1 1 92px; min-width: 72px; }
   .oasis-topbar-search .oasis-input { font-size: 12px; min-height: 32px; padding-right: 28px; }
   .oasis-topbar-search .oasis-input:placeholder-shown { padding-right: 10px; }
   .oasis-matches { right: 0; width: min(315px, max(100%, calc(100cqi - 76px))); max-width: calc(100cqi - 76px); }
-  .oasis-connection { margin-right: 2px; }
 }
 @container studio (max-width: 339px) {
   .oasis-shell[data-layout] .oasis-header .oasis-brand { font-size: 0; gap: 0; }
   .oasis-connection > span:last-child { display: none; }
-  .oasis-connection { width: 20px; height: 20px; padding: 0; justify-content: center; flex-shrink: 0; }
-  .oasis-topbar-search { max-width: none; }
+  .oasis-connection, .oasis-connection[data-online="true"] { width: 20px; height: 20px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .oasis-shell[data-layout] .oasis-topbar-search { max-width: none; }
 }
 @container content (max-width: 609px) { .oasis-page { gap: 11px; padding: calc(var(--oasis-head-inset) + 12px) 10px 22px; } }
 `;

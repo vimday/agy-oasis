@@ -549,17 +549,19 @@ size_t hook_serialize_envelope(const HookEvent *ev, int64_t ts_ms, char *out, si
 
     const char *src_product = NULL;
     const char *cli_env = getenv("AGY_CLI_SESSION");
-    if ((cli_env && strcmp(cli_env, "1") == 0)
+    int is_acp = strstr(ev->transcript_path, "antigravity-acp") != NULL
+        || strstr(ev->artifact_dir_path, "antigravity-acp") != NULL;
+    if (is_acp) {
+        src_product = NULL;
+    } else if ((cli_env && strcmp(cli_env, "1") == 0)
         || strstr(ev->transcript_path, "antigravity-cli") != NULL
         || strstr(ev->artifact_dir_path, "antigravity-cli") != NULL) {
         src_product = "cli";
     } else if (strstr(ev->transcript_path, "antigravity-ide") != NULL
                || strstr(ev->artifact_dir_path, "antigravity-ide") != NULL) {
         src_product = "ide";
-    } else if (strstr(ev->transcript_path, "antigravity-acp") == NULL
-               && strstr(ev->artifact_dir_path, "antigravity-acp") == NULL
-               && (strstr(ev->transcript_path, "antigravity") != NULL
-                   || strstr(ev->artifact_dir_path, "antigravity") != NULL)) {
+    } else if (strstr(ev->transcript_path, "antigravity") != NULL
+               || strstr(ev->artifact_dir_path, "antigravity") != NULL) {
         src_product = "app";
     }
     if (src_product != NULL) {

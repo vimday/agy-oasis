@@ -271,7 +271,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const secondMono = opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '';
-  const hasExplicitItalic = Boolean(opts.italicFontFamily?.trim() || (secondMono && CURSIVE_ITALIC_HINT_RE.test(secondMono)));
+  const hasExplicitItalic = Boolean(fontFaceCss && (opts.italicFontFamily?.trim() || (secondMono && CURSIVE_ITALIC_HINT_RE.test(secondMono))));
   // Respect the user's explicit fontThicken toggle faithfully across all displays & polarities
   // (critical for crisp macOS Retina CJK & code bone structure when enabled).
   const smoothDecl = opts.fontThicken

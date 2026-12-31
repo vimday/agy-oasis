@@ -17,10 +17,12 @@ export function PianoOptions({ snapshot, onVoiceChange, onSensoryChange, t }:
   const { pianoMode = 'off', pianoMelodyLoop: melodyLoop = 'repeat', nativeAudioAvailable: nativeAvail,
     pianoTypingMode = 'melody', ambientSoundscape = 'off', ambientVolume = 0.28 } = snapshot.sensory ?? {};
   const [volDraft, setVolDraft] = useState(ambientVolume);
-  useEffect(() => { setVolDraft(ambientVolume); }, [ambientVolume]);
   const volRef = useRef(volDraft);
-  volRef.current = volDraft;
+  const volDirtyRef = useRef(false);
+  useEffect(() => { volDirtyRef.current = false; volRef.current = ambientVolume; setVolDraft(ambientVolume); }, [ambientVolume]);
   const volRange = useRangeCommit(() => {
+    if (!volDirtyRef.current) return;
+    volDirtyRef.current = false;
     if (Math.abs(volRef.current - ambientVolume) > 1e-4) onSensoryChange({ ambientVolume: volRef.current });
   }, ambientSoundscape !== 'off');
   const isMelody = pianoTypingMode === 'melody';
@@ -40,7 +42,7 @@ export function PianoOptions({ snapshot, onVoiceChange, onSensoryChange, t }:
             <span class="oasis-stage-range oasis-slider">
               <input type="range" min="0" max="1" step="0.05" value={volDraft}
                 aria-valuetext={`${Math.round(volDraft * 100)}%`}
-                onInput={(e) => { const v = e.currentTarget.valueAsNumber; volRef.current = v; setVolDraft(v); }}
+                onInput={(e) => { const v = e.currentTarget.valueAsNumber; volDirtyRef.current = true; volRef.current = v; setVolDraft(v); }}
                 {...volRange(0)} />
               <span class="oasis-mono">{Math.round(volDraft * 100)}%</span>
             </span>

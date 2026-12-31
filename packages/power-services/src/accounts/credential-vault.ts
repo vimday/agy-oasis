@@ -202,15 +202,18 @@ export class Win32CredmanVault implements CredentialVault {
 export class LinuxSecretServiceVault implements CredentialVault {
   readonly kind: VaultAdapterKind = 'linux-secret-service';
   private readonly run: CommandRunner;
+  private readonly env: NodeJS.ProcessEnv;
 
-  constructor(runCommand: CommandRunner = runVaultCommand) {
+  constructor(runCommand: CommandRunner = runVaultCommand, env: NodeJS.ProcessEnv = process.env) {
     this.run = runCommand;
+    this.env = env;
   }
 
   capability(): VaultCapability {
     const supported = process.platform === 'linux' && hasBinarySync('secret-tool', ['--version']);
     const uid = typeof process.getuid === 'function' ? process.getuid() : -1;
-    const hasBus = Boolean(process.env.DBUS_SESSION_BUS_ADDRESS || (uid >= 0 && existsSync(`/run/user/${uid}/bus`)));
+    const xdgBus = this.env.XDG_RUNTIME_DIR ? join(this.env.XDG_RUNTIME_DIR, 'bus') : '';
+    const hasBus = Boolean(this.env.DBUS_SESSION_BUS_ADDRESS || (xdgBus && existsSync(xdgBus)) || (uid >= 0 && existsSync(`/run/user/${uid}/bus`)));
     return { adapter: this.kind, supported, available: supported && hasBus };
   }
 
@@ -277,7 +280,7 @@ export function createCredentialVault(options: CredentialVaultOptions = {}): Cre
     case 'wsl-wincred':
       return new Win32CredmanVault('wsl-wincred', options.wslPowerShellExe || 'powershell.exe', options.runCommand);
     case 'linux-secret-service':
-      return new LinuxSecretServiceVault(options.runCommand);
+      return new LinuxSecretServiceVault(options.runCommand, env);
     case 'ssh-remote-envelope': {
       const dir = options.envelopeDir || join(resolveEffectiveOasisHome(env), 'ssh-envelopes');
       const backing = options.backingVault ?? createCredentialVault({ ...options, env, adapter: undefined });

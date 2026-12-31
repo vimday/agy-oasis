@@ -189,7 +189,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     const full = fullStyles.STUDIO_FULL_LAYOUT_STYLES;
     assert.match(full, /padding-right:\s*28px/);
     assert.doesNotMatch(full, /padding-right:\s*18px/);
-    assert.match(full, /\.oasis-connection\s*\{[^}]*width:\s*20px;\s*height:\s*20px;\s*padding:\s*0/s);
+    assert.match(full, /\.oasis-connection(?:,\s*\.oasis-connection\[data-online="true"\])?\s*\{[^}]*width:\s*20px;\s*height:\s*20px;\s*padding:\s*0/s);
     assert.match(full, /\.oasis-rail-item\s*\{[^}]*padding:\s*7px 4px/s);
     assert.match(full, /\.oasis-settings-picker-bar\s*\{[^}]*border-top:\s*1px solid var\(--oasis-b1\)/s);
     assert.match(STUDIO_STYLES, /@container content \(max-width: 440px\)/);

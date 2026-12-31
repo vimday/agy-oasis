@@ -186,6 +186,8 @@ export function createFooterHudModule(): StageHostModule {
     const showRateGroup = Boolean(s.config.telemetry.hudShowQuota || (layout.showSpeed && speed));
     const showMktGroup = Boolean(layout.showMarket && leadQuote);
     const showExpGroup = Boolean(s.config.telemetry.hudShowExportMd);
+    if (breakdownMode === 'cache' && !showCacheChip && showCtxChip) breakdownMode = 'context';
+    else if (breakdownMode === 'context' && !showCtxChip && showCacheChip) breakdownMode = 'cache';
 
     render(
       <div class="oasis-hud-group" data-density={layout.density} data-compact={layout.compact ? '1' : '0'}>
@@ -292,7 +294,6 @@ export function createFooterHudModule(): StageHostModule {
       mountHandle.container,
     );
     const canShowBreakdown = showCtxChip || showCacheChip;
-    if (breakdownMode === 'cache' && !showCacheChip && showCtxChip) breakdownMode = 'context';
     inPaint = true;
     try { if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown'); if (marketCtrl.isOpen() && (!layout.showMarket || !leadQuote)) marketCtrl.close(ctx); } finally { inPaint = false; }
     paintBreakdownPortal(ctx);
@@ -304,17 +305,16 @@ export function createFooterHudModule(): StageHostModule {
     const toolbar = ctx.anchors.findComposerBottomToolbar();
     if (!toolbar) {
       ctx.setRingSpotlight(false);
-      if (dock.handle) {
-        ctx.floating.close('contextBreakdown'); marketCtrl.close(ctx);
-        dock.clear((c) => render(null, c));
-      }
+      if (dock.handle) { ctx.floating.close('contextBreakdown'); marketCtrl.close(ctx); dock.clear((c) => render(null, c)); }
       unbindFocus(ctx); return;
     }
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
-        id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
-        getAnchors: () => [activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null, ctxBtnEl, cacheBtnEl, dock.handle?.host ?? null],
-        onClose: closeBreakdownPortal,
+        id: 'contextBreakdown', getHost: () => popMount?.host ?? null, onClose: closeBreakdownPortal,
+        getAnchors: () => {
+          const btns = [activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null, ctxBtnEl?.isConnected ? ctxBtnEl : null, cacheBtnEl?.isConnected ? cacheBtnEl : null].filter(Boolean) as HTMLElement[];
+          return btns.length ? btns : [dock.handle?.host ?? null];
+        },
       });
     }
     marketCtrl.ensureRegistered(ctx, () => dock.handle?.host ?? null, () => { if (lastCtx && !inPaint) paint(lastCtx); });

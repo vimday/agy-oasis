@@ -330,13 +330,15 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   registerTypedRpc(registry, 'session.compact', async ({ conversationId }, ctx) => {
     const tm = deps.getTargetManager();
     if (!tm) return { ok: false };
-    const targetId = conversationId
-      ? tm.getAttachedHubIds().find((id) => deps.hubActiveCascades?.get(id) === conversationId) ?? null
-      : resolveHubTargetId(tm, ctx.targetId, undefined, deps.hubActiveCascades);
+    const hubs = tm.getAttachedHubIds();
+    const exactId = conversationId ? hubs.find((id) => deps.hubActiveCascades?.get(id) === conversationId) ?? null : null;
+    const singleUnreported = Boolean(conversationId && !exactId && hubs.length === 1 && !deps.hubActiveCascades?.get(hubs[0]!));
+    const targetId = conversationId ? (exactId ?? (singleUnreported ? hubs[0]! : null)) : resolveHubTargetId(tm, ctx.targetId, undefined, deps.hubActiveCascades);
     if (!targetId) return { ok: false };
+    const cidJson = JSON.stringify(conversationId ?? '');
     const res = await tm.evaluateTarget(
       targetId,
-      `(() => { try { const st = globalThis.__OasisStage; if (typeof st?.triggerCompact === 'function') { st.triggerCompact(); return true; } if (typeof st?.runtime?.triggerCompact === 'function') { st.runtime.triggerCompact(); return true; } } catch {} return false; })()`,
+      `(() => { try { const want = ${cidJson}, st = globalThis.__OasisStage; if (${singleUnreported ? 'true' : 'false'} && want) { const cur = String(st?.getDiagnostics?.()?.activeCascadeId || '').trim(); if (cur && cur !== want) return false; const p = String(location?.pathname || ''); const pm = p.match(/^\\/(?:c|conversation)\\/([^/?#]+)/i); if (pm?.[1] && decodeURIComponent(pm[1]) !== want) return false; const um = String(location?.href || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); if (um?.[0] && um[0].toLowerCase() !== want.toLowerCase()) return false; } if (typeof st?.triggerCompact === 'function') return st.triggerCompact() !== false; if (typeof st?.runtime?.triggerCompact === 'function') return st.runtime.triggerCompact() !== false; } catch {} return false; })()`,
     );
     return { ok: Boolean(res) };
   });

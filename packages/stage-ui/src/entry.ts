@@ -16,7 +16,7 @@ export interface OasisStagePublicHandle {
   readonly runtime: StageRuntime;
   sync: (state: Partial<StageState>) => void;
   setScene: (scene: ScenePreset) => void;
-  triggerCompact: () => void;
+  triggerCompact: () => boolean;
   openNativePage: (section?: string) => void;
   dispatchPulse: (evt: VisualizerPulseEvent) => void;
   dispatchHookMood: (

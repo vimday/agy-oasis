@@ -23,9 +23,9 @@ export interface StageActionHost {
   sidecarSignal?: AbortSignal;
 }
 
-export function runCompactAction(host: StageActionHost): void {
+export function runCompactAction(host: StageActionHost): boolean {
   const editor = host.anchors.findComposerEditor();
-  if (!editor) { host.showToast(host.i18n.t('oasis.telemetry.compactNow'), 'warning'); return; }
+  if (!editor) { host.showToast(host.i18n.t('oasis.telemetry.compactNow'), 'warning'); return false; }
   const res = insertCompactToComposer(
     editor, host.anchors.findRawComposerCard(),
     (finalRes) => {
@@ -35,6 +35,7 @@ export function runCompactAction(host: StageActionHost): void {
     host.doc, host.win,
   );
   if (res === 'draft_preserved_copied' || res === 'copied') host.dispatchHookMood('happy', '/compact');
+  return true;
 }
 
 export async function runExportMarkdownAction(host: StageActionHost, cid: string): Promise<void> {

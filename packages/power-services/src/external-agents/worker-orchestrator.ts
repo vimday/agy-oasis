@@ -188,7 +188,12 @@ export class ExternalWorkerOrchestrator {
         this.store.upsertWorker(updated);
         return updated;
       } catch {
-        return { ...record, status, error: error ? redactSensitiveText(error).slice(0, 400) : undefined, updatedAtMs: this.now() };
+        return {
+          ...record, status,
+          summary: summary ? redactSensitiveText(summary).slice(0, 1200) : undefined,
+          error: error ? redactSensitiveText(error).slice(0, 400) : undefined,
+          updatedAtMs: this.now(),
+        };
       }
     };
 
@@ -206,10 +211,12 @@ export class ExternalWorkerOrchestrator {
         idleTimeoutMs: options.idleTimeoutMs,
         signal: controller.signal,
         onSpawn: (pid) => {
-          const cur = this.store.getWorker(workerId) ?? record;
-          cur.pid = pid;
-          cur.updatedAtMs = this.now();
-          this.store.upsertWorker(cur);
+          try {
+            const cur = this.store.getWorker(workerId) ?? record;
+            cur.pid = pid;
+            cur.updatedAtMs = this.now();
+            this.store.upsertWorker(cur);
+          } catch { /* DB may be closing during dispose */ }
         },
         onProgress: options.onProgress,
       }))

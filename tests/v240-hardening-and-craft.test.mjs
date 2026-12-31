@@ -531,7 +531,7 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     const audioSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisAudioCompanion.swift'), 'utf8');
     assert.match(audioSwift, /self\.engine === eng else \{ return \}/);
     assert.match(audioSwift, /let needRebuild = needsEngineRestart \|\| \(try\? eng\.start\(\)\) == nil/);
-    assert.match(audioSwift, /kill\(proc\.processIdentifier, SIGKILL\)/);
+    assert.match(audioSwift, /if pid > 0 \{ kill\(pid, SIGKILL\) \}/);
   });
 
   it('closes full-stack v2.40.3 adversarial audit gaps (SSRF IPv6, exact compact, quota jitter, mission dedupe, sparkline %, stage overlap, cursive & Swift)', async (t) => {
@@ -546,7 +546,7 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     const cascades = new Map([['hub-a', 'conv-a'], ['hub-b', 'conv-b']]);
     assert.equal(openStudioMod.resolveHubTargetId(fakeTm, 'hub-a', 'conv-b', cascades), 'hub-b');
     const rpcSrc = fs.readFileSync(path.join(process.cwd(), 'packages/daemon/src/rpc/ai-external-preview-session-rpc.ts'), 'utf8');
-    assert.match(rpcSrc, /tm\.getAttachedHubIds\(\)\.find\(\(id\) => deps\.hubActiveCascades\?\.get\(id\) === conversationId\)/);
+    assert.match(rpcSrc, /hubs\.find\(\(id\) => deps\.hubActiveCascades\?\.get\(id\) === conversationId\)/);
 
     // 3. QuotaBurnTracker tolerates ±120s resetTime jitter & 100%-full anchor transitions
     const tracker = new quotaBurnMod.QuotaBurnTracker(null);
@@ -623,7 +623,7 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
 
     const cursiveSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/thought-cursive.ts'), 'utf8');
     assert.match(cursiveSrc, /subagents\?\(\?:\\\\s\*\/\\\\s\*tasks\?\)\?\|tasks\?\) running/);
-    assert.match(cursiveSrc, /子代理\(\?:\/任\[務务\]\)\?/);
+    assert.match(cursiveSrc, /子代理\(\?:\\\\s\*\/\\\\s\*任\[務务\]\)\?/);
     assert.match(cursiveSrc, /r\.type === 'characterData'/);
 
     const winVault = credVaultMod.createCredentialVault({ adapter: 'win32-credman', env: { SystemRoot: 'C:\\Windows' } });
@@ -635,5 +635,66 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     assert.match(portraitSwift, /self\.talkPlayer === player else \{ return \}/);
     const layoutSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetLayout.swift'), 'utf8');
     assert.match(layoutSwift, /self\.removeDisplaySleepObservers\(\)/);
+  });
+
+  it('closes v2.40.4 post-release adversarial verification findings (0x0 reserve, avgTps buffered-tail, flat select chevron, multi-hub poses, relaunch & QuotaBurn)', async () => {
+    // 1. Buffered-tail flush avgTps never exceeds peakTps (derives duration from vetted tps)
+    const totals = usageDeckMod.computeUsageTelemetry([
+      { id: 'b1', model: 'm', role: 'main', inputTokens: 100, cacheReadTokens: 0, outputTokens: 1000, tps: 99.5, streamingMs: 50, durationMs: 10050, ttftMs: 10000, timestampMs: 1 },
+      { id: 'b2', model: 'm', role: 'main', inputTokens: 100, cacheReadTokens: 0, outputTokens: 1000, tps: 100.5, streamingMs: 9950, durationMs: 10000, ttftMs: 50, timestampMs: 2 },
+    ]);
+    assert.ok(totals.avgTps <= totals.peakTps + 0.01, `avgTps (${totals.avgTps}) must never exceed peakTps (${totals.peakTps})`);
+    assert.ok(totals.avgTps > 99 && totals.avgTps < 101);
+
+    // 2. QuotaBurnTracker ignores expired 100% cycles & retires synthetic anchor after concrete handoff
+    const tracker = new quotaBurnMod.QuotaBurnTracker(null);
+    const now = 1_760_000_000_000;
+    tracker.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 1.0, resetTimeMs: now - 5_000, nowMs: now - 60_000 });
+    const fresh = tracker.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 0.9, resetTimeMs: now + 18_000_000, nowMs: now });
+    assert.equal(fresh.length, 1, 'expired 100% cycle must not bleed into new cycle');
+    const t2 = new quotaBurnMod.QuotaBurnTracker(null);
+    t2.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 1.0, resetTimeMs: null, nowMs: now });
+    t2.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 0.92, resetTimeMs: now + 17_000_000, nowMs: now + 60_000 });
+    const pShift = t2.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 0.85, resetTimeMs: now + 17_500_000, nowMs: now + 120_000 });
+    assert.equal(pShift.length, 1, 'retired synthetic anchor must not resurrect when concrete reset shifts');
+
+    // 3. Flat Studio styles preserve <select> chevron background-image, narrow sidecar connection specificity & unified pet scale
+    const studioCss = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/styles.ts'), 'utf8');
+    assert.match(studioCss, /\[data-flat="1"\]\[data-oasis-scheme="dark"\] :is\(\.oasis-input, \.oasis-select, \.oasis-textarea\):not\(:focus\) \{ background-color:/);
+    const fullCss = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/styles-full.ts'), 'utf8');
+    assert.match(fullCss, /\.oasis-connection, \.oasis-connection\[data-online="true"\] \{ width: 20px; height: 20px; padding: 0;/);
+    const petCss = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/styles-pet-stage.ts'), 'utf8');
+    assert.match(petCss, /\.oasis-pet-stage \{ --pet-scale: 0\.84; \}/);
+
+    // 4. Flat host CSS restores form control borders; Spotlight badge lifts above piano/band; 0x0 topAnchorRect guarded
+    const flatCss = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'dark'), {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true,
+    }).css;
+    assert.match(flatCss, /:not\(input\):not\(select\):not\(textarea\)/);
+    assert.match(flatCss, /border-color:var\(--oasis-b2\)!important/);
+    const stageCss = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage-styles.ts'), 'utf8');
+    assert.match(stageCss, /\.oasis-ring-wrap:has\(\[data-spotlight="1"\]\)\{z-index:6\}/);
+    const seamSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/flat-shell-seam.ts'), 'utf8');
+    assert.match(seamSrc, /topAnchorRect\.width <= 0 \|\| topAnchorRect\.height <= 0/);
+
+    // 5. Multi-hub stage-sync excludes poses from broadcast fast path; Linux/Win relaunch & hook-json ACP parity
+    const syncSrc = fs.readFileSync(path.join(process.cwd(), 'packages/daemon/src/stage-sync.ts'), 'utf8');
+    assert.match(syncSrc, /if \(!groupNeedsPoses && byCascade\.size === 1 && ids\.length > 1/);
+    const relaunchSrc = fs.readFileSync(path.join(process.cwd(), 'packages/power-services/src/proxy/relaunch.ts'), 'utf8');
+    assert.match(relaunchSrc, /tolower\(\$2\) ~ \/\(\^\|\\\\\/\)antigravity\$\//);
+    assert.match(relaunchSrc, /CloseMainWindow\(\)/);
+    assert.match(relaunchSrc, /Remove-Item Env:OASIS_RELAUNCH_EXE/);
+    assert.match(relaunchSrc, /\(\\\\\\\\?\*\)"|\(\\\\\*\)"/);
+    const aggSrc = fs.readFileSync(path.join(process.cwd(), 'packages/telemetry/src/aggregator.ts'), 'utf8');
+    assert.match(aggSrc, /existing\.source !== src\.source \|\| canonicalDirKey\(existing\.dataDir\) !== srcCanon/);
+    const hookC = fs.readFileSync(path.join(process.cwd(), 'native/hook-probe/hook-json.c'), 'utf8');
+    assert.match(hookC, /if \(is_acp\) \{\s*src_product = NULL;/);
+    const officialQuotaSrc = fs.readFileSync(path.join(process.cwd(), 'packages/telemetry/src/official-quota.ts'), 'utf8');
+    assert.match(officialQuotaSrc, /seenBuckets\.has\(b\)/);
+    const quotaBurnSrc = fs.readFileSync(path.join(process.cwd(), 'packages/telemetry/src/quota-burn.ts'), 'utf8');
+    assert.match(quotaBurnSrc, /s\.id === sampleId && s\.active/);
+    assert.match(quotaBurnSrc, /if \(!s\.active\) continue;/);
+    const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
+    assert.match(stageSrc, /!hasActiveStageBottomReserve\(ctx\.doc\)/);
   });
 });

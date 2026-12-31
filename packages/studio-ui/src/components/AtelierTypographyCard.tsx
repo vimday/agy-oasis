@@ -47,7 +47,9 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
   useEffect(() => { setUiFontDraft(theme.fontFamily ?? ''); }, [theme.fontFamily]);
   useEffect(() => { setMonoDraft(theme.monoFontFamily ?? ''); }, [theme.monoFontFamily]);
   useEffect(() => { setItalicDraft(theme.italicFontFamily ?? ''); }, [theme.italicFontFamily]);
-  useEffect(() => { setCodeSizeDraft(theme.codeFontSizePx ?? 0); }, [theme.codeFontSizePx]);
+  const codeSizeRef = useRef(codeSizeDraft);
+  const codeSizeDirtyRef = useRef(false);
+  useEffect(() => { codeSizeDirtyRef.current = false; codeSizeRef.current = theme.codeFontSizePx ?? 0; setCodeSizeDraft(theme.codeFontSizePx ?? 0); }, [theme.codeFontSizePx]);
   useEffect(() => {
     let alive = true;
     if (typeof api.discoverFonts === 'function') {
@@ -152,9 +154,9 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
     [activePresetId, discovery],
   );
 
-  const codeSizeRef = useRef(codeSizeDraft);
-  codeSizeRef.current = codeSizeDraft;
   const codeSizeRange = useRangeCommit(() => {
+    if (!codeSizeDirtyRef.current) return;
+    codeSizeDirtyRef.current = false;
     if (codeSizeRef.current !== (theme.codeFontSizePx ?? 0)) onChange({ codeFontSizePx: codeSizeRef.current });
   });
   return (
@@ -231,7 +233,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
           <span class="oasis-field-label" style={{ margin: 0 }}>{t('oasis.typo.codeSize')}</span>
           <input type="range" min={9} max={24} step={1} value={codeSizeDraft >= 10 ? codeSizeDraft : 9}
             aria-valuetext={codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}
-            onInput={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; codeSizeRef.current = px; setCodeSizeDraft(px); }}
+            onInput={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; codeSizeDirtyRef.current = true; codeSizeRef.current = px; setCodeSizeDraft(px); }}
             {...codeSizeRange(0)} />
           <span class="oasis-mono">{codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}</span>
         </label>

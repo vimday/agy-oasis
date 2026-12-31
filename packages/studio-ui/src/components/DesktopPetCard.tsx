@@ -256,7 +256,7 @@ function DesktopPetCardImpl({ snapshot, isDark, onSensoryChange, onPetChange, t 
 
       {!available && <p class="oasis-pet-hint">{t('oasis.pet.macOnlyHint')}</p>}
 
-      <div class="oasis-pet-stage" style={{ '--pet-accent': VECTOR_COMPANION_META[character].accentHex, '--projection-size': walk.size + 'px' }}>
+      <div class="oasis-pet-stage" style={{ '--pet-accent': VECTOR_COMPANION_META[character].accentHex, '--projection-size': `calc(${walk.size}px * var(--pet-scale, 1))` }}>
         <button type="button" class="oasis-pet-quip" data-combo={isCombo ? '1' : '0'} aria-live="polite" onClick={resting ? wakeFirst : handleChat}>{quip}</button>
         <PetWalkStage walk={walk} enabled={stageEnabled} patrol={walkingLoop} hint={hint} locale={locale} onLoopChange={setWalkingLoop} onWalkDrag={() => {
           if (!microPlay.claimWalk()) return false;

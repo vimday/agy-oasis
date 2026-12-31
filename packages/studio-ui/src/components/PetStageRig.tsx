@@ -95,7 +95,6 @@ export function PetStageRig(props: Props) {
       if (renderer && !raf) raf = requestAnimationFrame(animate);
     };
     const wake = () => update(true);
-    const repaint = () => update(false);
     const resetMotion = () => {
       // Discard interrupted poses rather than replaying an old step or tap
       // when the user re-enables animation.

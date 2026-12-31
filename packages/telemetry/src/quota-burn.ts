@@ -243,14 +243,14 @@ export class QuotaBurnTracker {
     const candidates = (this.db
       ? this.db.listQuotaSamples(nowMs - SEVEN_DAYS_MS)
       : [...this.memorySamples.values()]
-    ).filter((s) => s.id === sampleId);
+    ).filter((s) => s.id === sampleId && s.active);
     // Match exact or jittered resetTime (±120s), or carry forward a recent 100%-full synthetic anchor once resetTime appears.
     const jitterMatch = candidates
       .filter((s) => Math.abs(s.resetTimeMs - resetMs) <= 120_000)
       .sort((a, b) => b.lastAtMs - a.lastAtMs)[0];
     const fullAnchor = !jitterMatch
       ? candidates
-        .filter((s) => nowMs - s.lastAtMs <= 3_600_000 && (Number(s.data.latestFraction) >= 0.999 || (!hasConcreteReset && s.resetTimeMs > nowMs)))
+        .filter((s) => s.resetTimeMs > nowMs && nowMs - s.lastAtMs <= 3_600_000 && (Number(s.data.latestFraction) >= 0.999 || !hasConcreteReset))
         .sort((a, b) => b.lastAtMs - a.lastAtMs)[0]
       : undefined;
     const matched = jitterMatch ?? fullAnchor;
@@ -266,9 +266,15 @@ export class QuotaBurnTracker {
     };
 
     if (this.db) {
+      if (fullAnchor && hasConcreteReset && fullAnchor.resetTimeMs !== resetMs) {
+        this.db.upsertQuotaSample({ ...fullAnchor, active: false, data: { ...fullAnchor.data, latestFraction: 0 } });
+      }
       this.db.upsertQuotaSample(sample);
       this.db.pruneQuotaSamplesBefore(nowMs - SEVEN_DAYS_MS);
     } else {
+      if (fullAnchor && hasConcreteReset && fullAnchor.resetTimeMs !== resetMs) {
+        this.memorySamples.delete(`${sampleId}#${fullAnchor.resetTimeMs}`);
+      }
       this.memorySamples.set(key, sample);
     }
     return nextCurve;
@@ -286,6 +292,7 @@ export class QuotaBurnTracker {
     const out: Record<string, { bucketId: string; window: '5h' | 'weekly'; resetTimeMs: number; points: BurnCurvePoint[] }> = {};
     const bestLastAt: Record<string, number> = {};
     for (const s of all) {
+      if (!s.active) continue;
       if (email && s.accountEmail && s.accountEmail !== email) continue;
       if (!out[s.bucketId] || s.lastAtMs >= (bestLastAt[s.bucketId] ?? -1)) {
         bestLastAt[s.bucketId] = s.lastAtMs;

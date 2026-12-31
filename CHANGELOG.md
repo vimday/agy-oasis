@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.40.4 (2027-01-01)
+
+## English
+
+### Post-Release Adversarial Verification: Zero-Regression Hardening & Craft Polish
+- **Stage UI, HUD, Scroll Reserve & Flat Mode Precision (`flat-shell-seam.ts`, `composer-stage*.ts*`, `footer-hud*.ts*`, `footer-market.tsx`, `anchor-registry.ts`, `preset-syntax.ts`, `perimeter-ring.ts`, `thought-cursive.ts`, `typography.ts`, `shiki-harmonizer.ts`):**
+  - Guarded `syncStageBottomReserve` against collapsed `0×0` `topAnchorRect` (preventing `+400px` phantom bottom spacers and scroll jumps), removed cross-pane global viewport fallback when `scope` is known, skipped multi-child row/grid containers, verified inner `spacer` attribute and inner-wrapper `paddingBottom`, resolved detached `topStack` in `commitCanvases`, and gated `syncEngines` reserve updates on actual reserve-px changes (zero per-token layout thrash).
+  - Restored `!cardVisible` check and review/question takeover selectors in `footer-hud-overlay.ts`, fixed bidirectional Context/Cache popover fallback before `render()`, excluded sibling footer buttons from `getAnchors` so outside clicks dismiss cleanly, checked `fallbackHost?.isConnected` in `footer-market.tsx`, stopped standalone Review/Diff bars from hijacking `findComposerCard()`, lifted Spotlight badge above piano/band (`z-index: 6`) with `--oasis-deck-lift` sync, and restored flat-mode form control borders across all `<input>`/`<select>`/`<textarea>` types.
+  - Scoped `characterData` cursive rescans away from large transcript containers, allowed spaces around `/` in Chinese `子代理 / 任务` progress labels, gated `font-synthesis-style: none` on emitted italic `@font-face`, and supported `--shiki-dark/light-font-style` in `shiki-harmonizer`.
+- **Telemetry, Quota, Store & Studio SPA (`aggregator.ts`, `UsageInsightsDeck.tsx`, `styles.ts`, `styles-full.ts`, `styles-pet-stage.ts`, `PetWalkStage.tsx`, `PetWake.tsx`, `DesktopPetCard.tsx`, `PianoOptions.tsx`, `AtelierTypographyCard.tsx`, `CacheAdvisorCard.tsx`, `official-quota.ts`, `quota-burn.ts`, `ai-external-preview-session-rpc.ts`, `runtime-actions.ts`, `zh-CN.ts`):**
+  - Scoped `TelemetryAggregator` eviction to `(source, dataDir)` (fixing multi-directory Orca/T3/ACP mutual wipe and infinite 15s reparses) and preserved DB watermarks for on-disk aged files so 180-day `inferredDates` retention stays intact.
+  - Fixed buffered-tail `avgTps` inflation by deriving vetted stream seconds from `outputTokens / tps` (`avgTps <= peakTps` guaranteed); preserved `source` on non-top-20 `CacheAdvisorCard` rows; fixed single-hub unreported-cascade `session.compact` fallback and returned truthful boolean from `runCompactAction()`; added `b.window` to weekly bucket aging and expired/orphan-anchor guards in `QuotaBurnTracker`; removed dead per-snapshot `account_timeline` query.
+  - Switched flat-mode `.oasis-select:not(:focus)` from `background:` shorthand to `background-color:` (restoring dropdown chevrons), fixed narrow-sidecar `.oasis-connection[data-online="true"]` specificity, unified `--pet-scale: 0.84` across portrait/walk/wake/greet/hologram layers, added `dirtyRef` guards to `PianoOptions`/`AtelierTypographyCard` sliders to prevent external config clobbering, and unified the last ZH `词元` label to `Token`.
+- **Daemon, Cross-Platform & Native C/Swift (`stage-sync.ts`, `relaunch.ts`, `hook-fallback.mjs`, `hook-json.c`, `update-rollback.ts`, `doctor.ts`, `worker-orchestrator.ts`, `credential-vault.ts`, `OasisAudioCompanion.swift`):**
+  - Prevented multi-hub `broadcastEvaluate` fast path from bypassing `sentPoseMap` / `lastExprMap` (eliminating repeated base64 pose broadcasts) and swept stale detached keys.
+  - Tightened Linux `restartExisting` to match only the executable token `$2` case-insensitively and upgraded Windows restart to graceful `CloseMainWindow()`, safe per-argument quoting, and env cleanup; recovered nested `toolCall`/`error` objects and `tool_name`/`tool_call_id` in truncated `hook-fallback.mjs` and aligned ACP-first source omission in `hook-json.c`; made `swapStagedPlugin` signal delay cancellable with `AbortController` and `dev === 0` drive-root safety; hardened `doctor.ts` Windows `.cmd` metacharacter checks and DB close on throw, `worker-orchestrator.ts` `onSpawn` try/catch, Linux `XDG_RUNTIME_DIR` D-Bus probe, and Swift `pid > 0` `SIGKILL` guard.
+
+## 简体中文
+
+### 发版后三路终极复核：零回归加固与细节收口
+- **宿主 Stage UI、底栏 HUD、滚动预留与扁平模式精修（`flat-shell-seam.ts`、`composer-stage*.ts*`、`footer-hud*.ts*`、`footer-market.tsx`、`anchor-registry.ts`、`preset-syntax.ts`、`perimeter-ring.ts`、`thought-cursive.ts`、`typography.ts`、`shiki-harmonizer.ts`）：**
+  - 为 `syncStageBottomReserve` 补齐 `0×0` 折叠锚点保护（根除 +400px 幽灵底空与跳滚）、移除已知分屏时的跨栏全局回退、跳过多子项横排容器并校验内层 `spacer` 与底边距；`syncEngines` 仅在留白高度变更时同步，彻底消除流式逐 token 布局读取。
+  - 修复 `footer-hud-overlay` 暂隐恢复漏判 `!cardVisible`、`footer-hud` 弹窗点击底栏其他按钮不关闭及双向回退滞后一帧问题、`footer-market` 断连回退锚点；禁止独立 Review/Diff 栏在无输入框页劫持舞台；将 Spotlight 徽章层级提至 `z-index: 6` 并随 `--oasis-deck-lift` 同步上抬；全面恢复扁平模式所有设置表单控件边框。
+  - 限制 `characterData` 连体字重扫避免波及整段大容器，支持中文 `子代理 / 任务` 带空格匹配，仅在真正生成斜体 `@font-face` 时关闭合成斜体，并补齐 Shiki 双主题 `--shiki-dark/light-font-style` 读取。
+- **遥测、额度、存储与 Studio 面板（`aggregator.ts`、`UsageInsightsDeck.tsx`、`styles.ts`、`styles-full.ts`、`styles-pet-stage.ts`、`PetWalkStage.tsx`、`PetWake.tsx`、`DesktopPetCard.tsx`、`PianoOptions.tsx`、`AtelierTypographyCard.tsx`、`CacheAdvisorCard.tsx`、`official-quota.ts`、`quota-burn.ts`、`ai-external-preview-session-rpc.ts`、`runtime-actions.ts`、`zh-CN.ts`）：**
+  - `TelemetryAggregator` 驱逐严格按 `(source, dataDir)` 隔离（根治多目录 Orca/T3/ACP 互相清空与 15 秒循环重解析），并在磁盘保留旧库时保留数据库水印守护 180 天 `inferredDates` 防复活。
+  - `UsageInsightsDeck` 加权 `avgTps` 改由已校验速度反推时长（`outputTokens / spd`），杜绝缓冲尾部刷出导致均值超过峰值；`CacheAdvisorCard` 保留非前 20 会话真实 `source`；`session.compact` 支持单窗口未上报路由时的安全回退并如实返回执行布尔值；修复 `official-quota` 周额度 `window` 老化与 `QuotaBurnTracker` 过期/孤儿锚点；移除无效 `account_timeline` 查询。
+  - 扁平模式 `.oasis-select:not(:focus)` 改用 `background-color` 恢复失焦下拉箭头，修复窄侧栏在线指示灯 `padding` 优先级冲突，通过 `--pet-scale: 0.84` 统一窄栏立绘/步行/挥手/全息缩放比例，为滑块增加 `dirtyRef` 杜绝外部配置被旧草稿回滚，并统一最后一处中文 `词元` 为 `Token`。
+- **守护进程、跨平台与原生 C/Swift（`stage-sync.ts`、`relaunch.ts`、`hook-fallback.mjs`、`hook-json.c`、`update-rollback.ts`、`doctor.ts`、`worker-orchestrator.ts`、`credential-vault.ts`、`OasisAudioCompanion.swift`）：**
+  - 禁止带桌宠姿态图的多 Hub 同步走无校验 `broadcastEvaluate` 快路径并补齐 `lastExprMap` 去重与陈旧键清理；收紧 Linux 重启进程匹配仅限可执行字段 `$2`，升级 Windows 重启为优雅关闭窗口 + 参数安全引号 + 清理临时环境变量；截断版 `hook-fallback.mjs` 恢复 `toolCall`/`error` 对象及 `tool_name`/`tool_call_id` 别名，`hook-json.c` 优先识别 ACP 省略来源；自更新换包升级为 `AbortController` 可取消延时与虚拟卷盘符判定；加固 `doctor.ts` Windows 元字符防护与异常关库、`worker-orchestrator.ts` `onSpawn` 防孤儿进程、Linux `XDG_RUNTIME_DIR` D-Bus 探测与 Swift `pid > 0` 防护。
+
 ## 2.40.3 (2027-01-01)
 
 ## English

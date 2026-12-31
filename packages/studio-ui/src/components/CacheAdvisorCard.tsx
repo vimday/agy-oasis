@@ -8,6 +8,7 @@ import { getV24Copy } from './v24-labels.js';
 export interface SessionEfficiencyAdvisory {
   readonly conversationId: string;
   readonly title: string;
+  readonly source: 'app' | 'cli' | 'acp';
   readonly severity: 'warn' | 'critical';
   readonly ctxPercent: number | null;
   readonly cacheDrops: number;
@@ -81,6 +82,7 @@ export function analyzeWorkspaceEfficiency(snapshot: StudioSnapshot): WorkspaceE
       advisories.push({
         conversationId: s.conversationId,
         title: s.title || s.conversationId.slice(0, 14),
+        source: s.source,
         severity,
         ctxPercent: ctxPct,
         cacheDrops,
@@ -98,6 +100,7 @@ export function analyzeWorkspaceEfficiency(snapshot: StudioSnapshot): WorkspaceE
       advisories.push({
         conversationId: cid,
         title: cid.slice(0, 14),
+        source: stats.source,
         severity: churnCount >= 4 ? 'critical' : 'warn',
         ctxPercent: null,
         cacheDrops: stats.cacheDrops,
@@ -199,7 +202,7 @@ export function CacheAdvisorBanner({ snapshot, onInspect, onStatus }: {
   if (!advisories.length) return null;
   const lead = advisories[0]!;
   const isFork = lead.actionHint === 'branch-session';
-  const leadIsApp = (snapshot.sessions.find((s) => s.conversationId === lead.conversationId)?.source ?? 'app') === 'app';
+  const leadIsApp = lead.source === 'app';
   return (
     <div class="oasis-advisor-banner" data-severity={lead.severity} role="status">
       <span class="oasis-advisor-dot" aria-hidden="true" />
@@ -235,7 +238,6 @@ export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostAct
   const { busyKey, runCompact, runFork } = useAdvisorActions(v24.isZh, v24.tx, onStatus);
   if (!advisories.length && !topSessions.length) return null;
   const maxTokens = Math.max(1, ...topSessions.map((s) => s.tokens));
-  const sessionSource = new Map(snapshot.sessions.map((s) => [s.conversationId, s.source]));
 
   return (
     <div class="oasis-efficiency-grid">
@@ -253,7 +255,7 @@ export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostAct
               if (item.cacheDrops > 0) tags.push(v24.tx(`缓存骤降 ×${item.cacheDrops}`, `cache-drop ×${item.cacheDrops}`));
               if (item.compactions > 0) tags.push(v24.tx(`压缩 ×${item.compactions}`, `compact ×${item.compactions}`));
               if (item.modelSwitches > 0) tags.push(v24.tx(`切模型 ×${item.modelSwitches}`, `switch ×${item.modelSwitches}`));
-              const isAppSession = (sessionSource.get(item.conversationId) ?? 'app') === 'app';
+              const isAppSession = item.source === 'app';
               const canFocus = Boolean(hostActions?.openConversation && isAppSession);
               return (
                 <div key={item.conversationId} class="oasis-advisor-row" data-severity={item.severity}>

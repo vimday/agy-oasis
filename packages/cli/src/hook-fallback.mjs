@@ -11,7 +11,7 @@ import { request as httpRequest } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const HOOK_VERSION = '2.40.3';
+const HOOK_VERSION = '2.40.4';
 const MAX_STDIN_BYTES = 512 * 1024;
 const VALID_EVENTS = new Set(['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'PostInvocation', 'Stop']);
 
@@ -32,8 +32,10 @@ function readTopLevelError(raw) {
     const trimmed = raw.trim();
     return trimmed ? trimmed.slice(0, 512) : undefined;
   }
-  if (typeof raw === 'object' && typeof raw.message === 'string' && raw.message.trim()) {
-    return raw.message.trim().slice(0, 512);
+  if (typeof raw === 'object') {
+    const msg = typeof raw.message === 'string' && raw.message.trim() ? raw.message
+      : typeof raw.error === 'string' && raw.error.trim() ? raw.error : '';
+    if (msg) return msg.trim().slice(0, 512);
   }
   return undefined;
 }
@@ -42,7 +44,7 @@ function parseTruncatedTopLevel(raw) {
   const s = String(raw || '').trimStart();
   if (!s.startsWith('{')) return null;
   const out = {};
-  let i = 1, depth = 0, inStr = false, esc = false;
+  let i = 1, depth = 0, inStr = false, esc = false, subKey = null;
   const readStr = () => {
     let j = i + 1, e = false;
     while (j < s.length) {
@@ -57,7 +59,7 @@ function parseTruncatedTopLevel(raw) {
   while (i < s.length) {
     const ch = s[i];
     if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; i++; continue; }
-    if (depth === 0 && ch === '"') {
+    if ((depth === 0 || (depth === 1 && subKey)) && ch === '"') {
       const [key, afterK] = readStr();
       i = afterK;
       while (i < s.length && /\s/.test(s[i])) i++;
@@ -66,26 +68,30 @@ function parseTruncatedTopLevel(raw) {
       while (i < s.length && /\s/.test(s[i])) i++;
       if (i >= s.length) break;
       const vch = s[i];
+      const target = depth === 1 && subKey ? out[subKey] : out;
       if (vch === '"') {
         const [val, afterV] = readStr();
-        if (val !== null) out[key] = val;
+        if (val !== null && (depth === 0 || key === 'name' || key === 'id' || key === 'message' || key === 'error')) target[key] = val;
         i = afterV;
       } else if (vch === '{' || vch === '[') {
+        if (depth === 0 && vch === '{' && (key === 'toolCall' || key === 'tool_call' || key === 'error')) { out[key] = {}; subKey = key; }
         depth++; i++;
       } else {
         let j = i;
         while (j < s.length && !/[,}\]\s]/.test(s[j])) j++;
         const tok = s.slice(i, j);
-        if (tok === 'true') out[key] = true;
-        else if (tok === 'false') out[key] = false;
-        else if (/^-?\d+(?:\.\d+)?$/.test(tok)) out[key] = Number(tok);
+        if (depth === 0) {
+          if (tok === 'true') out[key] = true;
+          else if (tok === 'false') out[key] = false;
+          else if (j < s.length && /^-?\d+(?:\.\d+)?$/.test(tok)) out[key] = Number(tok);
+        }
         i = j;
       }
       continue;
     }
     if (ch === '"') inStr = true;
     else if (ch === '{' || ch === '[') depth++;
-    else if ((ch === '}' || ch === ']') && depth > 0) depth--;
+    else if ((ch === '}' || ch === ']') && depth > 0) { depth--; if (depth === 0) subKey = null; }
     i++;
   }
   return Object.keys(out).length ? out : null;
@@ -109,8 +115,12 @@ function extractEnvelope(rawText, argEvent) {
   // Depth-safe extraction: read top-level fields + toolCall.name/id only (never scan nested tool payloads).
   const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const toolCall = isObj(parsed.toolCall) ? parsed.toolCall : isObj(parsed.tool_call) ? parsed.tool_call : null;
-  const toolName = (typeof toolCall?.name === 'string' && toolCall.name) || (typeof parsed.toolName === 'string' && parsed.toolName) || undefined;
-  const toolCallId = (typeof toolCall?.id === 'string' && toolCall.id) || (typeof parsed.toolCallId === 'string' && parsed.toolCallId) || undefined;
+  const toolName = (typeof toolCall?.name === 'string' && toolCall.name)
+    || (typeof parsed.toolName === 'string' && parsed.toolName)
+    || (typeof parsed.tool_name === 'string' && parsed.tool_name) || undefined;
+  const toolCallId = (typeof toolCall?.id === 'string' && toolCall.id)
+    || (typeof parsed.toolCallId === 'string' && parsed.toolCallId)
+    || (typeof parsed.tool_call_id === 'string' && parsed.tool_call_id) || undefined;
 
   const transcriptPath = (typeof parsed.transcriptPath === 'string' && parsed.transcriptPath)
     || (typeof parsed.transcript_path === 'string' && parsed.transcript_path) || '';

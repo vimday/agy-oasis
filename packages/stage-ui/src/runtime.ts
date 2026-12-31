@@ -86,7 +86,7 @@ export class StageRuntime {
     };
   }
 
-  triggerCompact(): void { runCompactAction(this.actionHost()); }
+  triggerCompact(): boolean { return runCompactAction(this.actionHost()); }
 
   async exportActiveMarkdown(): Promise<void> {
     await this.exportConversationMarkdown(this.state.activeConversation?.conversationId || resolveActiveConversationId(this.doc, this.win, this.anchors));

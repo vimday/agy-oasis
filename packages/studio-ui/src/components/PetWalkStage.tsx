@@ -294,7 +294,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       </button>}
       {children}
       {playable && sheet && <canvas ref={frames} class="oasis-pet-walk-sheet" aria-hidden="true"
-        style={{ width: walk.size + 'px', height: walk.size + 'px', transform: sheet.fit
+        style={{ width: `calc(${walk.size}px * var(--pet-scale, 1))`, height: `calc(${walk.size}px * var(--pet-scale, 1))`, transform: sheet.fit
           ? 'translate(' + sheet.fit.dx / 3.2 + '%, ' + sheet.fit.dy / 3.2 + '%) scale(' + sheet.fit.scale + ')' : undefined }} />}
     </div>
     <span class="oasis-pet-gesture-hint">

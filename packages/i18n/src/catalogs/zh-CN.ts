@@ -301,7 +301,7 @@ export const ZH_CN_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.stage.orbIdleHint': '待命中 · 准备就绪',
   'oasis.popover.contextWindow': '上下文窗口',
   'oasis.popover.usedPct': '已用 {pct}%',
-  'oasis.popover.tokensOf': '{used} / {max} 词元',
+  'oasis.popover.tokensOf': '{used} / {max} Token',
   'oasis.popover.instructionsTools': '指令与工具',
   'oasis.popover.conversation': '对话内容',
   'oasis.popover.free': '可用空间',

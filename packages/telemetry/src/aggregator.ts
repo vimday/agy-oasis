@@ -1,29 +1,20 @@
-import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
 import { telemetryCutoffMs, type OasisDb, type StoredRequestEvent, type StoredScanWatermark } from '@agy-oasis/store';
-import {
-  discoverAllUsageSources, extractRequestEvents,
-  type DiscoveredUsageSource, type DiscoverSourcesOptions, type InferredDates,
-} from './acp-sources.js';
-import {
-  applyConversationSummaryOverlay,
-  buildConversationSummary,
-  isEmptyPhantomSummary,
-  probeTranscriptMeta,
-  summaryToConversationMetrics,
-  type AggregatedConversationSummary,
-} from './aggregator-helpers.js';
-import {
-  isSummarySubagent,
-  readConversationSummaries,
-  type ConversationSummaryRow,
-} from './conversation-summaries.js';
-import {
-  readConversationDatabaseFile, type StageBudget,
-} from './ro-sqlite.js';
+import { discoverAllUsageSources, extractRequestEvents, type DiscoveredUsageSource, type DiscoverSourcesOptions, type InferredDates } from './acp-sources.js';
+import { applyConversationSummaryOverlay, buildConversationSummary, isEmptyPhantomSummary, probeTranscriptMeta, summaryToConversationMetrics, type AggregatedConversationSummary } from './aggregator-helpers.js';
+import { isSummarySubagent, readConversationSummaries, type ConversationSummaryRow } from './conversation-summaries.js';
+import { readConversationDatabaseFile, type StageBudget } from './ro-sqlite.js';
 import { isValidConversationId } from './transcript.js';
+
+function canonicalDirKey(dir: string | null | undefined): string {
+  if (!dir) return '';
+  let out: string;
+  try { out = realpathSync(dir); } catch { out = resolve(dir); }
+  return process.platform === 'win32' ? out.toLowerCase() : out;
+}
 
 export type { AggregatedConversationSummary };
 
@@ -225,6 +216,7 @@ export class TelemetryAggregator {
           fallbackTimestampMs: Math.floor(item.mtimeMs),
         });
         if (Object.keys(inferredDates).length) this.inferred.set(wmKey, inferredDates);
+        else this.inferred.delete(wmKey);
 
         const persisted = cutoffMs > 0 ? events.filter((ev) => ev.timestampMs >= cutoffMs) : events;
         if (this.db && persisted.length > 0) {
@@ -257,15 +249,17 @@ export class TelemetryAggregator {
           });
         }
       }
-      // Evict deleted or >retention-window conversations for this scanned source.
-      const prefix = `${src.source}:`;
+      // Evict deleted or >retention-window conversations strictly for this source directory.
+      const diskCids = new Set(dbFiles.map((f) => f.cid)), srcCanon = canonicalDirKey(src.canonPath || src.dataDir);
       for (const [idxKey, existing] of Array.from(this.conversationIndex.entries())) {
-        if (!idxKey.startsWith(prefix)) continue;
+        if (existing.source !== src.source || canonicalDirKey(existing.dataDir) !== srcCanon) continue;
         if (liveForSource.has(existing.conversationId)) continue;
-        if (dbFiles.length >= maxPerSource && existing.mtimeMs >= (cutoffMs || 0)) continue;
+        const onDisk = diskCids.has(existing.conversationId);
+        if (onDisk && dbFiles.length >= maxPerSource && existing.mtimeMs >= (cutoffMs || 0)) continue;
         this.conversationIndex.delete(idxKey);
         const wmKey = `${src.canonPath}::${existing.conversationId}`;
-        this.memoryWatermarks.delete(wmKey); this.hydratedWatermarks.delete(wmKey); this.db?.deleteScanWatermark(wmKey);
+        this.memoryWatermarks.delete(wmKey); this.hydratedWatermarks.delete(wmKey);
+        if (!onDisk) { this.inferred.delete(wmKey); this.db?.deleteScanWatermark(wmKey); }
         summariesChanged = true;
       }
     }

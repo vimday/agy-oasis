@@ -58,6 +58,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     db = new OasisDb({ dbPath: paths.dbPath });
     settings = new SettingsStore({ db, configPath: paths.configPath });
   } catch {
+    try { db?.close(); } catch {}
     db = null;
     settings = null;
   }
@@ -241,15 +242,17 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
   }
 
   try {
-    const agyBin = resolveAgyBinaryPath(undefined, io.env ?? process.env) ?? 'agy';
+    const cmdEnv = io.env ?? process.env;
+    const agyBin = resolveAgyBinaryPath(undefined, cmdEnv) ?? 'agy';
     const cmdArgs = ['plugin', 'validate', targetDir, '--strict', '--json'];
-    const execOpts = { encoding: 'utf8' as const, timeout: 10_000, env: io.env ?? process.env };
+    const execOpts = { encoding: 'utf8' as const, timeout: 10_000, env: cmdEnv };
     let agyOut: string;
     if (process.platform === 'win32' && /\.ps1$/i.test(agyBin)) {
-      const psExe = win32Path.join((io.env ?? process.env).SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const psExe = win32Path.join(cmdEnv.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
       agyOut = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-File', agyBin, ...cmdArgs], execOpts);
     } else if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
-      agyOut = execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...cmdArgs], execOpts);
+      if ([agyBin, ...cmdArgs].some((a) => /[&|<>^%!\r\n"]/.test(a))) throw new Error('Unsafe cmd.exe metacharacter in validate path');
+      agyOut = execFileSync(cmdEnv.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...cmdArgs], execOpts);
     } else {
       agyOut = execFileSync(agyBin, cmdArgs, execOpts);
     }

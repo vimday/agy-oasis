@@ -165,11 +165,11 @@ export function createFooterHostDock(): FooterHostDock {
         ovHost = typeof ctx.anchors.findUnclippedOverlayHost === 'function'
           ? ctx.anchors.findUnclippedOverlayHost(toolbar) : null;
       }
-      const hasTakeover = Boolean(ctx.doc?.querySelector?.('[data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"]'));
+      const hasTakeover = Boolean(ctx.doc?.querySelector?.('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar'));
       if (remountOnly && handle && handle.host.isConnected && observedToolbar === toolbar) {
         const expectedParent = isOverlay ? ovHost : toolbar;
         if (expectedParent && handle.host.parentElement === expectedParent) {
-          const needAlign = hasTakeover || lastHasTakeover || lastCard !== card;
+          const needAlign = !cardVisible || hasTakeover || lastHasTakeover || lastCard !== card;
           lastHasTakeover = hasTakeover; lastCard = card;
           return isOverlay && needAlign && align(ctx, cardVisible || Boolean(card)) ? 'aligned' : 'unchanged';
         }

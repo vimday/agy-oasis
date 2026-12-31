@@ -1,12 +1,6 @@
-const A_SHELL = 'data-oasis-flat-shell';
-const A_BG = 'data-oasis-flat-bg';
-const A_RIM = 'data-oasis-flat-rim';
-const A_FEATHER = 'data-oasis-scroll-feather';
-const A_AT_TOP = 'data-oasis-at-top';
-const A_AT_BOT = 'data-oasis-at-bottom';
-const A_STAGE_VP = 'data-oasis-stage-vp';
-const A_STAGE_SPACER = 'data-oasis-stage-spacer';
-const STAGE_RESERVE_STYLE = 'style[data-oasis-stage-reserve="1"]';
+const A_SHELL = 'data-oasis-flat-shell', A_BG = 'data-oasis-flat-bg', A_RIM = 'data-oasis-flat-rim';
+const A_FEATHER = 'data-oasis-scroll-feather', A_AT_TOP = 'data-oasis-at-top', A_AT_BOT = 'data-oasis-at-bottom';
+const A_STAGE_VP = 'data-oasis-stage-vp', A_STAGE_SPACER = 'data-oasis-stage-spacer', STAGE_RESERVE_STYLE = 'style[data-oasis-stage-reserve="1"]';
 interface FeatherHandle { cleanup: () => void; ro: ResizeObserver | null; child: Element | null; }
 const featherCleanupByEl = new WeakMap<Element, FeatherHandle>();
 const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; spacer: Element | null; px: number; rev: boolean }>();
@@ -168,54 +162,61 @@ export function clearStageBottomReserve(doc?: Document | null): void {
   for (const s of Array.from(doc.querySelectorAll(STAGE_RESERVE_STYLE))) s.parentNode?.removeChild(s);
 }
 
+export function hasActiveStageBottomReserve(doc?: Document | null): boolean {
+  const prev = doc ? stageReserveByDoc.get(doc) : undefined;
+  if (!prev?.vp || (prev.vp as { isConnected?: boolean }).isConnected === false) return false;
+  const vpAttr = prev.spacer !== prev.vp ? 'pad' : (prev.rev ? 'rev' : '1');
+  if (prev.vp.getAttribute(A_STAGE_VP) !== vpAttr) return false;
+  return prev.spacer === prev.vp || prev.spacer?.getAttribute(A_STAGE_SPACER) === (prev.rev ? 'rev' : '1');
+}
+
 /**
  * Reserves bottom scroll space via a flow `::after` (or `::before` on column-reverse) spacer
  * so the floating stage above the composer never overlaps the final message or Review bar.
  * Works identically in both Oasis-themed and native-theme (`applyToHost: false`) modes.
  */
 export function syncStageBottomReserve(
-  doc: Document | null | undefined,
-  win: Window | null | undefined,
-  rawPx: number,
-  topAnchorRect?: DOMRect | null,
-  anchorEl?: Element | null,
-): void {
-  if (!doc?.body) return;
-  if (!Number.isFinite(rawPx) || rawPx <= 0) { clearStageBottomReserve(doc); return; }
+  doc: Document | null | undefined, win: Window | null | undefined, rawPx: number,
+  topAnchorRect?: DOMRect | null, anchorEl?: Element | null,
+): boolean {
+  if (!doc?.body) return false;
+  if (!Number.isFinite(rawPx) || rawPx <= 0) { clearStageBottomReserve(doc); return false; }
+  if (topAnchorRect && (topAnchorRect.width <= 0 || topAnchorRect.height <= 0)) return false;
   const scope = anchorEl && typeof anchorEl.closest === 'function' ? anchorEl.closest('[data-testid="conversation-view"],.agy-sheet') : null;
-  const vp = (scope ? findConversationScrollViewports(doc, win, scope)[0] : null) ?? findConversationScrollViewports(doc, win)[0] ?? null;
-  if (!vp) { clearStageBottomReserve(doc); return; }
+  const vp = scope ? (findConversationScrollViewports(doc, win, scope)[0] ?? null) : (findConversationScrollViewports(doc, win)[0] ?? null);
+  if (!vp) { clearStageBottomReserve(doc); return false; }
   const vpRect = typeof vp.getBoundingClientRect === 'function' ? vp.getBoundingClientRect() : null;
   const rawGap = topAnchorRect && vpRect && vpRect.height > 0 ? Math.round(topAnchorRect.top - vpRect.bottom) : 0;
   const signedGap = vpRect && vpRect.height > 0 ? Math.max(-Math.round(vpRect.height * 0.5), rawGap) : Math.max(0, rawGap);
   const cs = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle(vp) : null;
-  const existingPad = parseFloat(cs?.paddingBottom || '') || 0;
+  const singleKid = vp.children?.length === 1 ? vp.firstElementChild : null;
+  const kidPad = rawGap < 0 && singleKid && typeof win?.getComputedStyle === 'function' ? parseFloat(win.getComputedStyle(singleKid)?.paddingBottom || '') || 0 : 0;
+  const existingPad = Math.max(parseFloat(cs?.paddingBottom || '') || 0, kidPad);
   const pad = Math.max(0, Math.round(rawPx - signedGap - existingPad));
-  if (pad <= 0) { clearStageBottomReserve(doc); return; }
-  const rev = cs?.flexDirection === 'column-reverse';
+  if (pad <= 0) { clearStageBottomReserve(doc); return false; }
   const rowOrGrid = Boolean(cs && ((cs.display?.includes('flex') && (!cs.flexDirection || cs.flexDirection === 'row' || cs.flexDirection === 'row-reverse')) || cs.display?.includes('grid')));
-  const spacer = rowOrGrid && vp.children?.length === 1 && vp.firstElementChild ? vp.firstElementChild : vp;
-  const vpAttr = spacer !== vp ? 'pad' : (rev ? 'rev' : '1');
+  if (rowOrGrid && !singleKid) { clearStageBottomReserve(doc); return false; }
+  const spacer = rowOrGrid && singleKid ? singleKid : vp;
+  const rev = (spacer === vp ? cs?.flexDirection : win?.getComputedStyle?.(spacer)?.flexDirection) === 'column-reverse';
+  const vpAttr = spacer !== vp ? 'pad' : (rev ? 'rev' : '1'), spacerAttr = rev ? 'rev' : '1';
   const prev = stageReserveByDoc.get(doc);
-  if (prev && prev.vp === vp && prev.spacer === spacer && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === vpAttr) return;
+  if (prev && prev.vp === vp && prev.spacer === spacer && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === vpAttr && (spacer === vp || spacer.getAttribute(A_STAGE_SPACER) === spacerAttr)) return true;
   if (prev?.vp && prev.vp !== vp) prev.vp.removeAttribute(A_STAGE_VP);
   if (prev?.spacer && prev.spacer !== spacer) prev.spacer.removeAttribute(A_STAGE_SPACER);
-  const h = vp as HTMLElement;
-  const sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
-  const wasPinnedBottom = !rev && sh > ch + 2 && sh - ch - st <= 6;
-  const prevPx = prev && prev.vp === vp ? prev.px : 0;
+  const h = vp as HTMLElement, sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
+  const wasPinnedBottom = !rev && sh > ch + 2 && sh - ch - st <= 6, prevPx = prev && prev.vp === vp ? prev.px : 0;
   vp.setAttribute(A_STAGE_VP, vpAttr);
-  if (spacer !== vp) spacer.setAttribute(A_STAGE_SPACER, '1'); else vp.removeAttribute(A_STAGE_SPACER);
+  if (spacer !== vp) spacer.setAttribute(A_STAGE_SPACER, spacerAttr); else vp.removeAttribute(A_STAGE_SPACER);
   let styleEl = typeof doc.querySelector === 'function' ? doc.querySelector(STAGE_RESERVE_STYLE) : null;
-  const css = `:root{--oasis-stage-pad:${pad}px}[${A_STAGE_VP}="1"]::after,[${A_STAGE_SPACER}="1"]::after{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}="rev"]::before{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}]{scroll-padding-bottom:var(--oasis-stage-pad,0px)}`;
+  const css = `:root{--oasis-stage-pad:${pad}px}[${A_STAGE_VP}="1"]::after,[${A_STAGE_SPACER}="1"]::after{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}="rev"]::before,[${A_STAGE_SPACER}="rev"]::before{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}]{scroll-padding-bottom:var(--oasis-stage-pad,0px)}`;
   if (!styleEl && typeof doc.createElement === 'function') {
-    styleEl = doc.createElement('style');
-    styleEl.setAttribute('data-oasis-stage-reserve', '1');
+    styleEl = doc.createElement('style'); styleEl.setAttribute('data-oasis-stage-reserve', '1');
     (doc.head ?? doc.documentElement ?? doc.body).appendChild(styleEl);
   }
   if (styleEl && styleEl.textContent !== css) styleEl.textContent = css;
   stageReserveByDoc.set(doc, { vp, spacer, px: pad, rev });
   if (wasPinnedBottom && pad > prevPx && typeof h.scrollTop === 'number') h.scrollTop += pad - prevPx;
+  return true;
 }
 
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {

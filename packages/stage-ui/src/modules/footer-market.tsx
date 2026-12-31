@@ -162,7 +162,8 @@ export function createFooterMarketController(): FooterMarketController {
     const updated = s.market?.updatedAt
       ? new Date(s.market.updatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       : '';
-    const anchorRect = ((anchorBtn?.isConnected ? anchorBtn : null) ?? fallbackHost)?.getBoundingClientRect() ?? null;
+    const anchorEl = (anchorBtn?.isConnected ? anchorBtn : null) ?? (fallbackHost?.isConnected ? fallbackHost : null);
+    const anchorRect = anchorEl?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 320, estimatedHeight: 310, align: 'right', preferAbove: true, win: ctx.win });
     const style = { left: `${pos.left}px`, ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : { top: `${pos.top ?? 12}px` }), maxHeight: `${pos.maxHeight}px` };
 

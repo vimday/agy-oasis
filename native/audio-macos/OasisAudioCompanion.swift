@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.40.3"
+private let companionVersion = "2.40.4"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -341,7 +341,8 @@ private func dispatchNativeNotification(title: String, body: String, sound: Stri
             if done.wait(timeout: .now() + .seconds(2)) == .timedOut, proc.isRunning {
                 proc.terminate()
                 if done.wait(timeout: .now() + .milliseconds(250)) == .timedOut, proc.isRunning {
-                    kill(proc.processIdentifier, SIGKILL)
+                    let pid = proc.processIdentifier
+                    if pid > 0 { kill(pid, SIGKILL) }
                     _ = done.wait(timeout: .now() + .milliseconds(250))
                 }
             }

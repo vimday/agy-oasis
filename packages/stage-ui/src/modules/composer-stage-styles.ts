@@ -13,6 +13,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-stage-shell{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible}
 .oasis-beam-canvas{position:absolute;pointer-events:none;z-index:1}
 .oasis-ring-wrap{position:absolute;inset:-2px;z-index:1;pointer-events:none;overflow:visible;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease)}
+.oasis-ring-wrap:has([data-spotlight="1"]){z-index:6}
 .oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap{opacity:0}
 .oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap:has([data-spotlight="1"]){opacity:1}
 .oasis-piano-wrap{position:absolute;left:0;top:calc(var(--oasis-deck-lift,0px) * -1);width:100%;height:0;overflow:visible;z-index:2;pointer-events:none;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease),transform var(--oasis-motion-press) var(--oasis-motion-ease),top var(--oasis-motion-press) var(--oasis-motion-ease)}

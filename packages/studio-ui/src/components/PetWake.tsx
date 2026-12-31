@@ -101,7 +101,7 @@ export function PetActionClip({ sequence, done, size, greeting = false }: Props)
   }, [sequence, done, greeting]);
   return (
     <span class={greeting ? 'oasis-pet-greet' : 'oasis-pet-wake'} data-phase={phase} data-sleep-art={sequence.sleep ? '1' : '0'} aria-hidden="true"
-      style={{ width: size + 'px', height: size + 'px' }}>
+      style={{ width: `calc(${size}px * var(--pet-scale, 1))`, height: `calc(${size}px * var(--pet-scale, 1))` }}>
       {sequence.sleep && phase !== 'playing' && <img src={sequence.sleep} alt="" draggable={false} />}
       {sequence.clip && <canvas ref={canvas} width={side} height={side} />}
     </span>

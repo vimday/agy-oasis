@@ -257,8 +257,10 @@ export class OfficialQuotaService {
     const snapshot = structuredClone(this.latest);
     const now = Date.now();
     const elapsedMin = Math.max(0, (now - snapshot.fetchedAt) / 60_000);
+    const seenBuckets = new Set<QuotaBucket>();
     const ageBurn = (b: QuotaBucket | null | undefined, is7d: boolean) => {
-      if (!b || (b.etaMinutes == null && b.burnPctPerHour == null)) return;
+      if (!b || seenBuckets.has(b) || (b.etaMinutes == null && b.burnPctPerHour == null)) return;
+      seenBuckets.add(b);
       if (elapsedMin > (is7d ? 120 : 15)) { b.etaMinutes = null; b.burnPctPerHour = null; b.willLastUntilReset = null; return; }
       if (b.etaMinutes != null) b.etaMinutes = Math.max(0, Math.round(b.etaMinutes - elapsedMin));
     };
@@ -268,7 +270,7 @@ export class OfficialQuotaService {
     else ageBurn(snapshot.primary7d, true);
     for (const group of snapshot.groups) {
       group.buckets = group.buckets.filter((bucket) => !bucketExpired(bucket, now));
-      for (const b of group.buckets) ageBurn(b, /weekly|7d/i.test(b.id) || /weekly|7d/i.test(b.label));
+      for (const b of group.buckets) ageBurn(b, /weekly|7d/i.test(`${b.id} ${b.label} ${b.window}`));
     }
     snapshot.groups = snapshot.groups.filter((group) => group.buckets.length);
     return hasQuotaData(snapshot) ? snapshot : null;

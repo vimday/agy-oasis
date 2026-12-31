@@ -1,6 +1,6 @@
 {
   "name": "@agy-oasis/sensory-engine",
-  "version": "2.40.3",
+  "version": "2.40.4",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",

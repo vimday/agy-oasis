@@ -279,7 +279,7 @@ export class AnchorRegistry {
 
   private findActiveTakeoverCard(rawCard: HTMLElement | null): HTMLElement | null {
     const scope: ParentNode = rawCard?.closest?.('[data-testid="conversation-view"]') ?? this.doc;
-    const explicit = scope.querySelectorAll(`${COMPOSER_STACK_SEL},${REVIEW_BAR_SEL}`);
+    const explicit = scope.querySelectorAll(rawCard ? `${COMPOSER_STACK_SEL},${REVIEW_BAR_SEL}` : COMPOSER_STACK_SEL);
     const rawRect = rawCard?.getBoundingClientRect() ?? null;
     let best: HTMLElement | null = null;
     let bestTop = Infinity;
@@ -289,13 +289,14 @@ export class AnchorRegistry {
       const isReview = typeof c.matches === 'function' && c.matches(REVIEW_BAR_SEL);
       if (isReview) {
         // Only lift standalone/sticky review bars, never normal-flow scroll items (theme-independent anti-oscillation).
-        const cs = this.win.getComputedStyle(c);
-        let insideScroll = false;
-        for (let p = c.parentElement, d = 0; p && d < 12 && p !== scope && p !== this.doc.body; p = p.parentElement, d++) {
-          const ov = this.win.getComputedStyle(p).overflowY;
-          if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { insideScroll = true; break; }
+        let isSticky = this.win.getComputedStyle(c).position === 'sticky', insideScroll = false;
+        for (let p = c.parentElement, d = 0; p && d < 24 && p !== this.doc.body; p = p.parentElement, d++) {
+          const pcs = this.win.getComputedStyle(p);
+          if (pcs.position === 'sticky') isSticky = true;
+          if (pcs.overflowY === 'auto' || pcs.overflowY === 'scroll' || pcs.overflowY === 'overlay') { insideScroll = true; break; }
+          if (p === scope) break;
         }
-        if (insideScroll && cs.position !== 'sticky') continue;
+        if (insideScroll && !isSticky) continue;
       }
       const cr = c.getBoundingClientRect();
       if (rawRect && rawRect.width > 0) {

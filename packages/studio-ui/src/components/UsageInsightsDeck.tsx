@@ -42,9 +42,9 @@ function addSpeedSample(r: RequestLogItem, acc: { tpsSum: number; tpsCount: numb
   const spd = measurement(r.tps);
   if (spd === null) return null;
   acc.tpsSum += spd; acc.tpsCount += 1;
-  if (r.outputTokens > 0) {
-    const sec = r.streamingMs && r.streamingMs > 0 ? r.streamingMs / 1000 : r.durationMs && r.durationMs > 0 ? r.durationMs / 1000 : r.outputTokens / spd;
-    if (sec > 0) { acc.spdOut += r.outputTokens; acc.spdSec += sec; }
+  if (r.outputTokens > 0 && spd > 0) {
+    acc.spdOut += r.outputTokens;
+    acc.spdSec += r.outputTokens / spd;
   }
   return spd;
 }

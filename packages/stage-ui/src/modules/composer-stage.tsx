@@ -8,7 +8,7 @@ import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { resolveComposerLiveActivity } from './composer-dom-running.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
 import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual, resolveStageBottomReservePx } from './composer-stage-styles.js';
-import { clearStageBottomReserve, syncStageBottomReserve } from './flat-shell-seam.js';
+import { clearStageBottomReserve, hasActiveStageBottomReserve, syncStageBottomReserve } from './flat-shell-seam.js';
 import { resolveQuotaTone } from './sidebar-row-state.js';
 
 export { isStageVisualSuppressed };
@@ -21,16 +21,22 @@ export function createComposerStageModule(
   let pianoCanvas: HTMLCanvasElement | null = null, pianoEngine: PianoVisualizerEngine | null = null, unbindPianoPointer: (() => void) | null = null;
   let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
-  let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '', lastLiftPx = 0;
+  let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '', lastLiftPx = 0, lastReservePx = -1;
   let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0, composerFocused = false;
   let canvasResizeTimer: ReturnType<typeof setTimeout> | null = null;
   const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
 
-  const syncStageReserve = (ctx: StageRuntimeContext, topAnchor?: HTMLElement | null) => {
+  const computeReservePx = (ctx: StageRuntimeContext) => {
     const s = ctx.getState(), parked = !mountHandle?.host.isConnected || mountHandle.host.style.display === 'none';
-    const px = resolveStageBottomReservePx(s, parked || isStageVisualSuppressed(s), shellEl?.getAttribute('data-yielded') === '1');
+    return resolveStageBottomReservePx(s, parked || isStageVisualSuppressed(s), shellEl?.getAttribute('data-yielded') === '1');
+  };
+  const syncStageReserve = (ctx: StageRuntimeContext, topAnchor?: HTMLElement | null) => {
+    const px = computeReservePx(ctx);
+    if (px <= 0) { lastReservePx = 0; clearStageBottomReserve(ctx.doc); return; }
     const anchor = topAnchor ?? (observedCard && ctx.anchors.findComposerTopStackCard?.(observedCard)) ?? observedCard;
-    syncStageBottomReserve(ctx.doc, ctx.win, px, anchor?.getBoundingClientRect?.() ?? null, anchor);
+    const rect = anchor?.getBoundingClientRect?.() ?? null;
+    if (!rect || rect.width <= 0 || rect.height <= 0) { lastReservePx = -1; return; }
+    lastReservePx = syncStageBottomReserve(ctx.doc, ctx.win, px, rect, anchor) ? px : -1;
   };
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
@@ -62,7 +68,7 @@ export function createComposerStageModule(
     if (lastCtx) clearStageBottomReserve(lastCtx.doc);
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
-    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; lastLiftPx = 0; mountHandle?.dispose(); mountHandle = null;
+    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; lastLiftPx = 0; lastReservePx = -1; mountHandle?.dispose(); mountHandle = null;
   };
 
   const syncBeamCanvasGeometry = () => {
@@ -114,7 +120,7 @@ export function createComposerStageModule(
       const commitCanvases = () => {
         canvasResizeTimer = null;
         if (!mountHandle?.host.isConnected || !card.isConnected) return;
-        if (!initial && !checkYield) syncYieldState(topStack ?? card, ctx);
+        if (!initial && !checkYield) syncYieldState(topStack?.isConnected ? topStack : card, ctx);
         // syncSize checks the backing store itself. A height-only event can follow an uncommitted width change.
         pianoEngine?.syncSize(w, padX); pianoEngine?.drawIfDirty();
         syncBeamCanvasGeometry();
@@ -219,7 +225,8 @@ export function createComposerStageModule(
     });
 
     inputCtrl.sync(ctx, s, visSuppressed, audioMuted, isWorking);
-    syncStageReserve(ctx);
+    const nextReservePx = computeReservePx(ctx);
+    if (nextReservePx !== lastReservePx || (nextReservePx > 0 && !hasActiveStageBottomReserve(ctx.doc))) syncStageReserve(ctx);
   };
 
   const mountDom = (ctx: StageRuntimeContext, card = ctx.anchors.findComposerCard()) => {
