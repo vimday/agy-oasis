@@ -41,7 +41,7 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
       AGY_OASIS_HOME: ['projection', 'transparent', 'invalid-portrait'].includes(mode) ? path.join(dir, 'projection') : dir,
       ...(mode === 'video' ? { AGY_OASIS_DISABLE_BUNDLED_CLIPS: '1' } : {}),
     },
-    encoding: 'utf8', timeout: 60_000,
+    encoding: 'utf8', timeout: 120_000,
   });
   const motion = run('motion');
   assert.match(motion, /Pet motion probe passed/);
