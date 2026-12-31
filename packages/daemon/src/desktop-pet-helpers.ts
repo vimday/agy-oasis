@@ -42,6 +42,25 @@ export function petWalkIssue(
   }
 }
 
+export function resolvePetEventDispatch(opts: {
+  kind: string; character: OasisConfig['desktopPet']['character']; finalQuip: string;
+  baseDir?: string; paths: Pick<OasisPaths, 'oasisHome'>; locale: string; hostLang?: string | null;
+}): { ok: true; dispatchKind: string; effectiveQuip: string; frontFacingChase: boolean; note?: string } | { ok: false; error: string } {
+  const frontFacingChase = opts.kind === 'chase' && opts.character !== 'rocky' && !opts.character.startsWith('custom:');
+  const dispatchKind = frontFacingChase ? 'stroll' : opts.kind;
+  const issue = petWalkIssue(dispatchKind, opts.character, opts.baseDir, opts.paths);
+  if (issue) return { ok: false, error: issue };
+  if (!frontFacingChase) return { ok: true, dispatchKind, effectiveQuip: opts.finalQuip, frontFacingChase: false };
+  const loc = resolveEffectiveLocale(opts.locale as Parameters<typeof resolveEffectiveLocale>[0], opts.hostLang ?? null);
+  const zhLine = '正面伴侣不支持侧向追光标，已为你切换互动漫步！✦';
+  const effectiveQuip = opts.finalQuip || (loc.startsWith('zh') ? (loc === 'zh-TW' ? toZhTw(zhLine) : zhLine)
+    : 'Front-facing stride active — strolling with you instead of cursor chase! ✦');
+  return {
+    ok: true, dispatchKind, effectiveQuip, frontFacingChase: true,
+    note: `Front-facing companion (${opts.character}) does not chase sideways; switched to interactive stroll.`,
+  };
+}
+
 export const TERMINAL_STALE_MS = 15_000;
 export const MAX_TRACKED_CONVS = 256;
 export const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;

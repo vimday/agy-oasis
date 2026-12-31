@@ -302,6 +302,7 @@ export function createCdpTargetManager(opts: {
     wslRelay: createWslRelayAdapter(opts.power),
     buildHubInjectionSource: ({ target }) => {
       const cfg = opts.settings.getConfig();
+      opts.diagnostics?.setStageYielded(target.id, false);
       const desktopPetPoses = loadActiveVectorPoses(cfg, opts.baseDir, opts.paths);
       const sentMap = getSentPoseMap(tm);
       lastStageExprByTm.get(tm)?.delete(target.id);

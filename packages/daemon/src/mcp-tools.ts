@@ -165,6 +165,7 @@ export class OasisToolExecutor {
       title: 'Oasis Scene Updated',
       scene: cfg.scene,
       muted: cfg.sensory.muted,
+      locale: cfg.locale.locale,
       packCount: packs.length,
       focusEnabled, focusMinutes,
       activeSessions: cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0,

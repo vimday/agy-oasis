@@ -1,6 +1,17 @@
-import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { isAiCompanionId, type VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { buildStageMesh, JOINTS, PORTRAIT_SIZE, RIG_MARGIN, stageTransforms } from './pet-stage-rig.js';
 import type { StageMotion, StageVariant } from './pet-stage-motion.js';
+
+export function eyeSplitRatio(id: VectorCompanionId, variant?: StageVariant): number {
+  if (id === 'joi') return 0.112;
+  if (id === 'whale') return variant === 'chibi' ? 0.391 : 0.203;
+  if (id === 'claude') return 0.194;
+  if (id === 'gemini' || id === 'chatgpt') return 0.203;
+  if (id === 'grok') return 0.175;
+  if (id === 'golden') return 0.425;
+  if (id === 'pup') return 0.405;
+  return 0.46;
+}
 
 const EDGE = PORTRAIT_SIZE + RIG_MARGIN * 2;
 const VERTEX = `#version 300 es\nlayout(location=0) in vec2 position;layout(location=1) in vec4 upper;layout(location=2) in vec4 lower;layout(location=3) in vec4 legs;layout(location=4) in vec4 arms;uniform vec3 delta[${JOINTS * 2}];out vec2 uv;out float motion;void main(){uv=position/${PORTRAIT_SIZE}.0;vec3 p=vec3(position,1.);vec2 v=position;for(int i=0;i<${JOINTS};i++){float w=i<4?upper[i]:i<8?lower[i-4]:i<12?legs[i-8]:arms[i-12];v+=vec2(dot(delta[2*i],p),dot(delta[2*i+1],p))*w;}motion=float(any(notEqual(v,position)));gl_Position=vec4((v-${PORTRAIT_SIZE / 2}.0)*vec2(1.,-1.)/${EDGE / 2}.0,0.,1.);}`;
@@ -32,7 +43,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
   };
   syncSize(true);
   gl.disable(gl.DITHER);
-  if (id === 'joi' || id === 'whale' || id === 'tars') {
+  if (id === 'joi' || id === 'whale' || id === 'tars' || isAiCompanionId(id)) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   } else gl.disable(gl.BLEND);
@@ -74,11 +85,13 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
     gl.vertexAttribPointer(location, n, gl.FLOAT, false, (JOINTS + 2) * 4, offset * 4);
   }
   const rows = new Float32Array(JOINTS * 6);
-  const paint = (image: HTMLImageElement, motion: StageMotion) => {
+  const paint = (image: HTMLImageElement, motion: StageMotion, blinkOverlay?: HTMLImageElement | null) => {
     if (gl.isContextLost()) return false;
     syncSize();
-    const srcKey = image.currentSrc || image.src;
-    if (!srcKey) return false;
+    const baseSrc = image.currentSrc || image.src;
+    if (!baseSrc) return false;
+    const blinkSrc = blinkOverlay && blinkOverlay !== image ? (blinkOverlay.currentSrc || blinkOverlay.src) : '';
+    const srcKey = blinkSrc ? `${baseSrc}|blink:${blinkSrc}` : baseSrc;
     let texture = textures.get(srcKey);
     if (!texture) {
       const candidate = gl.createTexture();
@@ -89,14 +102,41 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      // Decode once at native resolution per expression, then release staging backing store.
+      // Decode once at native resolution per expression (and optional blink+talk composite), then release staging backing store.
       const staging = document.createElement('canvas');
       staging.width = staging.height = PORTRAIT_SIZE;
       const ctx = staging.getContext('2d');
+      let eyeCanvas: HTMLCanvasElement | null = null;
       let uploaded = false;
       try {
         if (ctx) {
           ctx.drawImage(image, 0, 0);
+          if (blinkOverlay && blinkSrc) {
+            const splitY = Math.max(16, Math.min(PORTRAIT_SIZE - 16, Math.round(PORTRAIT_SIZE * eyeSplitRatio(id, variant))));
+            const feather = 6, bandH = Math.min(PORTRAIT_SIZE, splitY + feather);
+            const makeMask = (c: CanvasRenderingContext2D) => {
+              const g = c.createLinearGradient(0, Math.max(0, splitY - feather), 0, bandH);
+              g.addColorStop(0, 'rgba(0,0,0,1)');
+              g.addColorStop(1, 'rgba(0,0,0,0)');
+              return g;
+            };
+            eyeCanvas = document.createElement('canvas');
+            eyeCanvas.width = PORTRAIT_SIZE;
+            eyeCanvas.height = bandH;
+            const ectx = eyeCanvas.getContext('2d');
+            if (ectx) {
+              ectx.drawImage(blinkOverlay, 0, 0);
+              ectx.globalCompositeOperation = 'destination-in';
+              ectx.fillStyle = makeMask(ectx);
+              ectx.fillRect(0, 0, PORTRAIT_SIZE, bandH);
+              ctx.globalCompositeOperation = 'destination-out';
+              ctx.fillStyle = makeMask(ctx);
+              ctx.fillRect(0, 0, PORTRAIT_SIZE, bandH);
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.drawImage(eyeCanvas, 0, 0);
+              ctx.globalCompositeOperation = 'source-over';
+            }
+          }
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, staging);
           gl.generateMipmap(gl.TEXTURE_2D);
           uploaded = gl.getError() === gl.NO_ERROR;
@@ -105,12 +145,13 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
         uploaded = false;
       } finally {
         staging.width = staging.height = 0;
+        if (eyeCanvas) eyeCanvas.width = eyeCanvas.height = 0;
       }
       if (!uploaded) {
         gl.deleteTexture(candidate);
         return false;
       }
-      if (textures.size >= 4) {
+      if (textures.size >= 6) {
         const oldest = textures.keys().next().value;
         if (oldest !== undefined) {
           const oldTex = textures.get(oldest);

@@ -13,10 +13,20 @@ export class DiagnosticsRing {
   private readonly capacity: number;
   private readonly buffer: Array<DiagnosticEvent | undefined>;
   private readonly counters = new Map<string, number>();
+  private readonly yieldedHubs = new Set<string>();
   private readonly startedAtMs: number;
   private head = 0;
   private count = 0;
   private totalRecorded = 0;
+
+  setStageYielded(targetId: string, yielded: boolean): void {
+    if (yielded) this.yieldedHubs.add(targetId);
+    else this.yieldedHubs.delete(targetId);
+  }
+
+  isStageYielded(): boolean {
+    return this.yieldedHubs.size > 0;
+  }
 
   constructor(capacity = DEFAULT_CAPACITY, startedAtMs = Date.now()) {
     this.capacity = Math.max(1, Math.floor(capacity));
@@ -115,6 +125,7 @@ export class DiagnosticsRing {
       if (typeof v === 'number' && Number.isFinite(v)) cleanGauges[k] = v;
     }
 
+    cleanGauges.stageYielded = this.yieldedHubs.size > 0 ? 1 : 0;
     return {
       tsMs: Date.now(),
       uptimeSec: Math.max(0, Math.round((Date.now() - this.startedAtMs) / 1000)),

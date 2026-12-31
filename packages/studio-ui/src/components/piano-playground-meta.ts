@@ -1,6 +1,7 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import { parseHexColor, type GeneratedThemeTokens } from '@agy-oasis/theme-engine';
-import { MELODY_TRACK_IDS, MELODY_TRACKS, midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
+import { MELODY_TRACK_IDS, MELODY_TRACKS, hasVisualizerBundle, midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
+import { resolveSidecarUrl } from '../sidecar-url.js';
 import type { AcousticVoice, HarmonicScaleId, PianoMelodyTrack, PianoMode } from '../types.js';
 
 export const PIANO_VOICES: ReadonlyArray<{ id: AcousticVoice; key: OasisMessageKey }> = [
@@ -81,18 +82,25 @@ export function buildPlaygroundPianoPalette(tokens: GeneratedThemeTokens, isDark
 }
 
 export function ensureStudioVisualizersScript(onReady: () => void): (() => void) | undefined {
-  if (typeof document === 'undefined' || typeof window === 'undefined' || !/^https?:$/i.test(window.location?.protocol ?? '')) return undefined;
+  if (typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+  if (hasVisualizerBundle()) { onReady(); return undefined; }
+  const resolved = resolveSidecarUrl('/studio-visualizers.js');
+  const proto = window.location?.protocol ?? '';
+  if (!/^https?:\/\//i.test(resolved) && !/^https?:$/i.test(proto)) return undefined;
   let alive = true;
   const fire = () => { if (alive) onReady(); };
   const existing = document.querySelector<HTMLScriptElement>('script[data-oasis-viz="1"]');
   if (existing) {
+    if (existing.dataset.oasisLoaded === '1') { fire(); return undefined; }
     existing.addEventListener('load', fire, { once: true });
     return () => { alive = false; existing.removeEventListener('load', fire); };
   }
   const el = document.createElement('script');
   el.dataset.oasisViz = '1';
-  el.src = '/studio-visualizers.js';
+  el.src = resolved;
   el.async = true;
+  el.addEventListener('load', () => { el.dataset.oasisLoaded = '1'; }, { once: true });
+  el.addEventListener('error', () => { el.remove(); }, { once: true });
   el.addEventListener('load', fire, { once: true });
   document.head?.appendChild(el);
   return () => { alive = false; el.removeEventListener('load', fire); };

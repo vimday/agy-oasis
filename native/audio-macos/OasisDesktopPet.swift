@@ -744,7 +744,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         let defPose = DesktopPetState.defaultPose(for: state.character)
         let blinkPose = (basePose == defPose || basePose == "talk" || basePose == "blink") ? "blink" : "blink_\(basePose)"
         let talkPose = (basePose == defPose || basePose == "talk" || basePose == "blink") ? "talk" : "talk_\(basePose)"
-        let hasBlinkSprite = (state.character == "pup" || state.character == "golden" || state.character == "whale" || state.character == "joi")
+        let hasBlinkSprite = (state.character == "pup" || state.character == "golden" || state.character == "whale" || state.character == "joi" || DesktopPetState.isAiPersona(state.character))
             && PetArtCache.image(for: state.character, pose: blinkPose, allowFallback: false) != nil
         let hasTalkSprite = (state.character != "tars")
             && PetArtCache.image(for: state.character, pose: talkPose, allowFallback: false) != nil

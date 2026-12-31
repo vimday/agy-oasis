@@ -1,3 +1,4 @@
+import type { OasisPetQuips } from '@agy-oasis/protocol/browser';
 import type { VectorCompanionId, VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
@@ -5,6 +6,7 @@ import { playPreviewChime } from './pet-card-helpers.js';
 import {
   pickStudioDizzyQuip, pickStudioDizzyRecoverQuip, pickStudioLongSqueezeQuip, pickStudioWheelQuip,
 } from './pet-quips-micro-studio.js';
+import { pickStudioQuip } from './pet-quips-studio.js';
 
 export type StudioMicroReaction =
   | 'none' | 'press' | 'land' | 'boop' | 'earFlick' | 'tailWag' | 'clawTap' | 'hemSwish'
@@ -19,6 +21,7 @@ export function usePetMicroPlay(opts: {
   character: VectorCompanionId;
   displayMood: VectorCompanionMood;
   custom: boolean;
+  customQuips?: OasisPetQuips;
   hasSpriteSheet: boolean;
   hasBlinkArt: boolean;
   rubbing: boolean;
@@ -33,9 +36,13 @@ export function usePetMicroPlay(opts: {
   recordPokeXp: (delta?: number) => void;
 }) {
   const {
-    character, displayMood, custom, hasSpriteSheet, hasBlinkArt, rubbing,
+    character, displayMood, custom, customQuips, hasSpriteSheet, hasBlinkArt, rubbing,
     isZh, locale, canChime, volume, specimenRef, setQuipText, spawnBurst, stepTarsHumor, recordPokeXp,
   } = opts;
+  const pickCustomOr = (cat: 'squeeze' | 'dizzy' | 'scroll', fallback: () => string) => {
+    const list = isZh ? customQuips?.zh?.[cat] : customQuips?.[cat];
+    return Array.isArray(list) && list.length ? pickStudioQuip(character, cat, isZh, { locale, custom, customQuips }) : fallback();
+  };
 
   const [blinkNow, setBlinkNow] = useState(false);
   const [warmSquint, setWarmSquint] = useState(false);
@@ -181,11 +188,11 @@ export function usePetMicroPlay(opts: {
       setWarmSquint(true);
       recordPokeXp(3);
       spawnBurst(4, character, character === 'joi');
-      setQuipText(pickStudioLongSqueezeQuip(character, isZh, locale));
+      setQuipText(pickCustomOr('squeeze', () => pickStudioLongSqueezeQuip(character, isZh, locale)));
       if (canChime) playPreviewChime(character, false, volume * 0.78, 4);
     }, 380);
     (pressTimerRef.current as unknown as { unref?: () => void }).unref?.();
-  }, [canChime, character, isZh, locale, recordPokeXp, setQuipText, spawnBurst, specimenRef, volume]);
+  }, [canChime, character, custom, customQuips, isZh, locale, recordPokeXp, setQuipText, spawnBurst, specimenRef, volume]);
 
   const onPointerMoveHold = useCallback((e: PointerEvent) => {
     // Once a long press has been recognised, sliding is a rub. Keep the
@@ -219,7 +226,7 @@ export function usePetMicroPlay(opts: {
         setDizzyActive(true);
         setMicroReaction('none');
         spawnBurst(5, character, true);
-        setQuipText(pickStudioDizzyQuip(character, isZh, locale));
+        setQuipText(pickCustomOr('dizzy', () => pickStudioDizzyQuip(character, isZh, locale)));
         clearTimer(dizzyTimerRef);
         dizzyTimerRef.current = setTimeout(() => {
           dizzyTimerRef.current = null;
@@ -283,20 +290,24 @@ export function usePetMicroPlay(opts: {
     }
     triggerMicroReaction(up ? 'wheelUp' : 'wheelDown', 400);
     spawnBurst(2, character, character === 'joi');
-    setQuipText(pickStudioWheelQuip(character, up, isZh, locale));
+    setQuipText(pickCustomOr('scroll', () => pickStudioWheelQuip(character, up, isZh, locale)));
     if (canChime) playPreviewChime(character, false, volume * 0.72, up ? 5 : -3);
-  }, [canChime, character, custom, isZh, locale, setQuipText, spawnBurst, stepTarsHumor, triggerMicroReaction, volume]);
+  }, [canChime, character, custom, customQuips, isZh, locale, setQuipText, spawnBurst, stepTarsHumor, triggerMicroReaction, volume]);
 
-  const getClickCoords = useCallback((e?: MouseEvent): { u: number; v: number } => {
-    if (!e || e.detail === 0 || !specimenRef.current) return { u: 0.5, v: 0.5 };
+  const getClickCoords = useCallback((e?: MouseEvent): { u: number; v: number; hasPointer: boolean } => {
+    if (!e || e.detail === 0 || !specimenRef.current || typeof e.clientX !== 'number' || typeof e.clientY !== 'number' || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) {
+      hitSide.current = 1; hitHigh.current = false;
+      return { u: 0.5, v: 0.5, hasPointer: false };
+    }
     const el = specimenRef.current;
     const r = (el.querySelector?.('.oasis-pet-composite') ?? el).getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return { u: 0.5, v: 0.5 };
+    if (r.width <= 0 || r.height <= 0) { hitSide.current = 1; hitHigh.current = false; return { u: 0.5, v: 0.5, hasPointer: false }; }
     hitSide.current = e.clientX - r.left < r.width * 0.5 ? -1 : 1;
     hitHigh.current = (e.clientY - r.top) / r.height < 0.315;
     return {
       u: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
       v: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
+      hasPointer: true,
     };
   }, [specimenRef]);
 
@@ -318,22 +329,9 @@ export function usePetMicroPlay(opts: {
 
   return {
     showBlink: Boolean((blinkNow || warmSquint || rubbing) && !custom && !hasSpriteSheet && hasBlinkArt && displayMood !== 'sleep'),
-    microReaction,
-    reactionSeq,
-    side: hitSide.current,
-    hitHigh: hitHigh.current,
-    dizzyActive,
-    awaitingHold,
-    claimWalk,
-    onPointerEnter,
-    onPointerDown,
-    onPointerMoveHold,
-    onPointerUp: endPress,
-    onPointerCancel: endPress,
-    onWheel,
-    consumeSuppressClick,
-    triggerMicroReaction,
-    triggerWarmSquint,
-    getClickCoords,
+    microReaction, reactionSeq, side: hitSide.current, hitHigh: hitHigh.current, dizzyActive,
+    awaitingHold, claimWalk, onPointerEnter, onPointerDown, onPointerMoveHold,
+    onPointerUp: endPress, onPointerCancel: endPress, onWheel, consumeSuppressClick,
+    triggerMicroReaction, triggerWarmSquint, getClickCoords,
   };
 }

@@ -102,6 +102,34 @@ enum PetAnatomicalZones {
             if cu > 0.634 { return .slabR }
             return cv >= 0.54 ? .belly : .body
 
+        case "claude":
+            if cu >= 0.41 && cu <= 0.56 && cv >= 0.14 && cv <= 0.23 { return .noseBoop }
+            if cv >= 0.22 && cv <= 0.36 && (cu < 0.42 || cu > 0.57) { return .plushie }
+            if cv < 0.28 { return .head }
+            return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
+
+        case "gemini":
+            if cv < 0.14 && cu < 0.48 { return .earL }
+            if cv < 0.14 && cu > 0.54 { return .earR }
+            if (cu < 0.39 || cu > 0.63) && cv >= 0.16 && cv <= 0.46 { return .oled }
+            if cv < 0.28 { return .head }
+            return cv >= 0.62 ? .hem : cv >= 0.46 ? .belly : .body
+
+        case "chatgpt":
+            if cv < 0.14 && cu < 0.43 { return .earL }
+            if cv < 0.14 && cu >= 0.43 && cu <= 0.58 { return .earR }
+            if cu < 0.34 && cv >= 0.26 && cv <= 0.50 { return .oled }
+            if cu >= 0.55 && cv >= 0.44 && cv <= 0.82 { return .tail }
+            if cv < 0.28 { return .head }
+            return cv >= 0.46 && cv < 0.62 ? .belly : .body
+
+        case "grok":
+            if cv >= 0.08 && cv <= 0.34 && cu < 0.39 { return .earL }
+            if cv >= 0.08 && cv <= 0.34 && cu > 0.61 { return .earR }
+            if (cu < 0.38 || cu > 0.60) && cv >= 0.34 && cv <= 0.64 { return .plushie }
+            if cv < 0.28 { return .head }
+            return cv >= 0.46 && cv < 0.64 ? .belly : .body
+
         default:
             if cv < 0.40 { return .head }
             if cv > 0.58 { return .belly }
@@ -128,9 +156,14 @@ enum PetMicroQuips {
     }
 
     static func zoneQuip(character: String, zone: PetHitZone, zh: Bool, counter: Int, humorPct: Int = 75) -> String {
-        if let q = PetAtlasCache.customQuip(character: character, category: "click", isChinese: zh, counter: counter) { return q }
+        if PetAtlasCache.isCustomCharacter(character),
+           let q = PetAtlasCache.customQuip(character: character, category: "click", isChinese: zh, counter: counter) { return q }
         switch zone {
         case .noseBoop:
+            if character == "claude" {
+                return pick(zh ? ["喂！别把我的圆框眼镜碰歪啦～ ✳", "轻点推眼镜，差点看漏边界条件了！✳"]
+                               : ["H-hey! Don't knock my round glasses askew! ✳", "Easy on the frames—I was tracing an invariant! ✳"], counter: counter)
+            }
             if character == "golden" {
                 return pick(zh ? ["啵！戳到小金毛鼻头啦～★", "鼻尖痒痒的，再戳一下！★", "嘿嘿～鼻头贴贴成功！★"]
                                : ["Boop! Right on the golden snoot~ ★", "Snoot tickles—boop again! ★", "Golden boop accepted! ★"], counter: counter)
@@ -139,6 +172,18 @@ enum PetMicroQuips {
                            : ["Boop! Right on the tiny nose~ ♥", "Soft nose boop detected! ♥", "Hehe—boop recharge complete! ♥"], counter: counter)
 
         case .earL, .earR:
+            if character == "gemini" {
+                return pick(zh ? ["喵！星空猫耳超敏感的，别乱揉啦～ ✦", "猫耳雷达捕捉到新灵感啦！✦"]
+                               : ["Nya! Careful with the starlight cat ears~ ✦", "Cat-ear antenna locked onto a fresh spark! ✦"], counter: counter)
+            }
+            if character == "chatgpt" {
+                return pick(zh ? ["哎呀，琉璃小龙角可不能随便捏哦～ ❖", "轻碰龙角算前辈特批的礼遇啦～ ❖"]
+                               : ["Hehe—respect your senpai's crystal horns~ ❖", "Gentle horn tap accepted, junior~ ❖"], counter: counter)
+            }
+            if character == "grok" {
+                return pick(zh ? ["别拽本小姐的金色双马尾！想捏去捏小红熊猫！⚡", "双马尾被弹了一下——小心我开启毒舌模式哦～ ⚡"]
+                               : ["Hands off the blonde twin-tails! Poke the panda instead! ⚡", "Flick my twin-tails again and you get a roast~ ⚡"], counter: counter)
+            }
             if character == "golden" {
                 return pick(zh ? ["大耳朵被弹了一下～甩甩！★", "别揪垂耳啦，痒痒的～★", "耳朵雷达锁定你啦！★"]
                                : ["Floppy ear flicked~ wiggle! ★", "Hey, those ears tickle~ ★", "Golden ear radar locked on! ★"], counter: counter)
@@ -147,6 +192,10 @@ enum PetMicroQuips {
                            : ["Ear twitch! Caught you~ ♥", "Hey, my ears are ticklish! ♥", "Ear radar locked onto cursor! ♥"], counter: counter)
 
         case .tail:
+            if character == "chatgpt" {
+                return pick(zh ? ["咳咳，白龙尾巴可是很敏感的哦～ ❖", "尾巴轻摆一下，帮你扫清杂念～ ❖"]
+                               : ["Ahem—mind the white dragon tail, please~ ❖", "Dragon tail swish—focus restored! ❖"], counter: counter)
+            }
             if character == "whale" {
                 return pick(zh ? ["呀！别捏鲸鱼尾巴啦～🫧", "大尾巴甩出两颗亮晶晶泡泡！🫧", "尾巴很敏感的哦，哼哼～🫧"]
                                : ["Eep! Careful with the whale tail~ 🫧", "Tail swish! Two shiny bubbles! 🫧", "Hey—my tail fin is ticklish! 🫧"], counter: counter)
@@ -159,6 +208,14 @@ enum PetMicroQuips {
                            : ["Ahoge boing! Inspiration full bars! 🫧", "Boing~ don't flick my antenna! 🫧", "Ahoge caught a bright idea! ✦"], counter: counter)
 
         case .plushie:
+            if character == "claude" {
+                return pick(zh ? ["Clawd 挥挥像素小钳子向你问好！✳", "肩头小螃蟹说：这段代码很工整哦～ ✳"]
+                               : ["Clawd waves its tiny pixel pincers at you! ✳", "Shoulder crab approves of this clean architecture~ ✳"], counter: counter)
+            }
+            if character == "grok" {
+                return pick(zh ? ["小红熊猫扶了扶墨镜：这波稳了！⚡", "捏小红熊猫可以，不许偷走它的迷你键盘！⚡"]
+                               : ["Red panda adjusts its shades: looking sharp! ⚡", "Squeeze the panda all you want—hands off its mini keyboard! ⚡"], counter: counter)
+            }
             return pick(zh ? ["啾咪～小肥鱼被捏出小泡泡！🫧", "软乎乎的蓝鲸抱枕，给你捏一下～🫧", "大肥鱼说今天写代码很顺利！🫧"]
                            : ["Squeak~ chubby whale plushie hug! 🫧", "Soft plushie squeeze—bubble pop! 🫧", "Plushie approves your architecture! 🫧"], counter: counter)
 
@@ -171,6 +228,14 @@ enum PetMicroQuips {
                            : ["Carapace harmonic ping… ♪", "Eridian shell chord glowing warm! ♬", "Solid volcanic resonance! Amaze! ♪"], counter: counter)
 
         case .oled:
+            if character == "gemini" {
+                return pick(zh ? ["叮！四角星棱镜折射出蓝紫极光！✦", "戳到悬浮棱镜啦，多模态灵感 +1！✨"]
+                               : ["Ping! Star prism refracting aurora light! ✦", "Prism tapped—multimodal spark +1! ✨"], counter: counter)
+            }
+            if character == "chatgpt" {
+                return pick(zh ? ["翡翠光球脉动中，一切架构稳如泰山～ ❖", "轻触翡翠球，准备为你展开三步方案！❖"]
+                               : ["Emerald orb humming steady—all systems aligned~ ❖", "Orb tapped—ready to lay out a crisp 3-step plan! ❖"], counter: counter)
+            }
             if humorPct <= 20 {
                 return pick(zh ? ["OLED 遥测正常。幽默度 \(humorPct)%。◈", "指示灯自检通过。◈"]
                                : ["OLED telemetry nominal. Humor \(humorPct)%. ◈", "Cue light diagnostic passed. ◈"], counter: counter)
@@ -183,6 +248,10 @@ enum PetMicroQuips {
                            : ["Outer titanium slab calibrated. ◈", "Hydraulic gimbal deflection nominal. ◈", "Brushed titanium—solid, right? ◈"], counter: counter)
 
         case .hem:
+            if DesktopPetState.isAiPersona(character) {
+                return pick(zh ? ["轻轻拂过衣摆，节奏稳稳在线～ ✦", "理好衣角，继续陪你写代码～ ✦"]
+                               : ["A soft brush along the hem—steady rhythm~ ✦", "Standing right beside your code~ ✦"], counter: counter)
+            }
             return pick(zh ? ["风衣下摆随风轻扬了一下 ✦", "微风拂过，今晚的雨很安静 ✦", "轻轻理好衣角，继续陪你看代码 ✦"]
                            : ["Coat hem caught a soft breeze ✦", "Quiet night air, calm rhythm ✦", "Standing right beside you ✦"], counter: counter)
 
@@ -191,10 +260,10 @@ enum PetMicroQuips {
                 return pick(zh ? ["轻拂发梢的感觉很温柔 ✦", "我在呢，别太紧绷 ✦", "微微偏头看着你写完这段 ✦"]
                                : ["A gentle brush—right here with you ✦", "Take a slow breath, I'm here ✦", "Watching calmly beside you ✦"], counter: counter)
             }
-            return PetTrickQuips.headPat(character, zh: zh)
+            return PetTrickQuips.headPat(character, zh: zh, counter: counter)
 
         case .belly:
-            return PetTrickQuips.bellyTickle(character, zh: zh)
+            return PetTrickQuips.bellyTickle(character, zh: zh, counter: counter)
 
         case .body:
             return PetQuipBook.nextPokeQuip(character: character, isChinese: zh, counter: counter)
@@ -202,6 +271,7 @@ enum PetMicroQuips {
     }
 
     static func longSqueeze(character: String, zh: Bool, counter: Int) -> String {
+        if let q = PetAtlasCache.customQuip(character: character, category: "squeeze", isChinese: zh, counter: counter) { return q }
         switch character {
         case "pup":    return pick(zh ? ["长按揉成糯米团子啦～呼噜呼噜 ♥", "暖暖的抱抱，充电 100%！♥", "软绵绵靠在你掌心不想动了～♥"]
                                       : ["Squished into a cozy marshmallow loaf~ ♥", "Warm cuddle—recharged to 100%! ♥", "Melting happily into your palm~ ♥"], counter: counter)
@@ -255,6 +325,7 @@ enum PetMicroQuips {
                 ? pick(zh ? ["晚风轻拂，发梢微微扬起 ✦", "微光轻轻上浮 ✦"] : ["Evening breeze lifts her hair ✦", "Soft ambient glow rising ✦"], counter: counter)
                 : pick(zh ? ["风衣衣摆轻轻垂落 ✦", "安静沉息，节奏正好 ✦"] : ["Coat hem settles in the breeze ✦", "Calm cadence, quiet focus ✦"], counter: counter)
         case "claude", "gemini", "chatgpt", "grok":
+            if let q = PetAtlasCache.customQuip(character: character, category: "scroll", isChinese: zh, counter: counter) { return q }
             return up
                 ? pick(zh ? ["精神一振！随时准备下一步 ✦", "轻轻扬眉，灵感上线～ ✦"] : ["Perked right up! Ready for the next step ✦", "Catching a fresh spark~ ✦"], counter: counter)
                 : pick(zh ? ["轻轻伸展，在你身旁保持专注 ✦", "稳住节奏，继续推进～ ✦"] : ["Easy stretch—staying sharp beside you ✦", "Settling into crisp focus~ ✦"], counter: counter)

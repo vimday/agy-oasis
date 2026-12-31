@@ -25,7 +25,7 @@
 
 #include "hook-common.h"
 
-#define OASIS_HOOK_VERSION "2.37.0"
+#define OASIS_HOOK_VERSION "2.38.0"
 
 static char g_input[MAX_STDIN_BYTES + 1];
 static char g_payload[MAX_PAYLOAD_BYTES + 2];
@@ -68,12 +68,13 @@ void hook_set_fd_nonblock(int fd) {
 }
 
 bool hook_wait_pollout_ms(int fd, int64_t deadline_ms) {
-    for (int r = 0; r < 8; r++) {
+    for (int r = 0; r < 16; r++) {
         int64_t rem = deadline_ms - hook_now_monotonic_ms();
         if (rem <= 0) return false;
         struct pollfd pfd = {fd, POLLOUT, 0};
         int rc = poll(&pfd, 1, (int)(rem > 5 ? 5 : rem));
         if (rc < 0 && errno == EINTR) continue;
+        if (rc == 0) continue;
         return rc > 0 && !(pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) && (pfd.revents & POLLOUT);
     }
     return false;
@@ -110,6 +111,7 @@ static size_t read_all_stdin(char *buf, size_t cap) {
     HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
     if (h == INVALID_HANDLE_VALUE || h == NULL) return 0;
     DWORD ftype = GetFileType(h);
+    if (ftype == FILE_TYPE_CHAR) return 0;
     ULONGLONG deadline = GetTickCount64() + 1500;
     while (total < cap) {
         if (ftype == FILE_TYPE_PIPE) {

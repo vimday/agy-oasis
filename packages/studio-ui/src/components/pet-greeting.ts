@@ -38,17 +38,17 @@ export function joiSleepBlink(sleepPose: string, hasOrigCoat: boolean, art?: Rec
   return sleepPose === 'coat' ? (hasOrigCoat ? art?.blink : undefined) : art?.['blink_' + sleepPose];
 }
 
-// Only the selected look can answer. Keep the same sequence object across
-// renders so a second tap or telemetry update can't rewind the film.
+// Only the selected look can answer on an initial body tap; anatomical zone clicks and
+// 2nd+ combo taps immediately interrupt greeting into live bone reactions.
 export function useGreeting(walk: StageWalk, preview: ReturnType<typeof usePetPreview>, clip?: string) {
   const { greeting: take, setGreeting: setTake } = preview;
   const stop = useCallback(() => setTake(undefined), [setTake]);
   useLayoutEffect(() => {
     if (take && (take.clip !== clip || walk.moving)) stop();
   }, [clip, walk, walk.moving, take, stop]);
-  const tryStart = (zone: string) => {
-    if (!clip || walk.moving || !['head', 'body', 'carapace', 'plushie'].includes(zone)) return false;
-    setTake(prev => prev?.clip === clip ? prev : { clip });
+  const tryStart = (zone: string, streak = 1) => {
+    if (!clip || walk.moving || zone !== 'body' || streak !== 1 || take?.clip === clip) return false;
+    setTake({ clip });
     return true;
   };
   return { stop, tryStart, take: take?.clip === clip ? take : undefined };

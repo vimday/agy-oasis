@@ -1,6 +1,8 @@
+import dns from 'node:dns/promises';
 import type http from 'node:http';
 import net from 'node:net';
 import { createCodedError, createScopedSignal } from '../shared/security.js';
+import { parseIpv6Bytes } from './protocol-codecs.js';
 import { DEFAULT_PROXY_BYPASS, normalizeProxyBypass, normalizeProxyUrl, shouldBypassProxy } from './proxy-url.js';
 
 export const DEFAULT_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
@@ -9,10 +11,7 @@ export const MAX_PROXY_REDIRECT_HOPS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
-const BODY_HEADERS = new Set([
-  'content-length', 'content-type', 'content-encoding',
-  'content-language', 'content-location', 'transfer-encoding',
-]);
+const BODY_HEADERS = new Set(['content-length', 'content-type', 'content-encoding', 'content-language', 'content-location', 'transfer-encoding']);
 
 export type ProxyHeadersInput = Record<string, string> | Headers | Array<[string, string]>;
 
@@ -56,12 +55,38 @@ export function readLocationHeader(headers: http.IncomingHttpHeaders | Headers):
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
+function isPrivateIpv4Bytes(a: number, b: number, _c: number, _d: number): boolean {
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127)
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+}
+
 function isPrivateIpv4Host(ip: string): boolean {
   const parts = ip.split('.').map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
-  const [a, b] = parts as [number, number, number, number];
-  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127)
-    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  return isPrivateIpv4Bytes(parts[0]!, parts[1]!, parts[2]!, parts[3]!);
+}
+
+function isPrivateIpv6Bytes(buf: Buffer): boolean {
+  const allZero12 = buf.subarray(0, 12).every((b) => b === 0);
+  if (allZero12) {
+    // :: (unspecified), ::1 (loopback), or IPv4-compatible ::a.b.c.d
+    if (buf[12] === 0 && buf[13] === 0 && buf[14] === 0 && (buf[15] === 0 || buf[15] === 1)) return true;
+    return isPrivateIpv4Bytes(buf[12]!, buf[13]!, buf[14]!, buf[15]!);
+  }
+  const isMapped = buf.subarray(0, 10).every((b) => b === 0) && buf[10] === 0xff && buf[11] === 0xff;
+  if (isMapped) return isPrivateIpv4Bytes(buf[12]!, buf[13]!, buf[14]!, buf[15]!);
+  const isSiit = buf.subarray(0, 8).every((b) => b === 0) && buf[8] === 0xff && buf[9] === 0xff && buf[10] === 0 && buf[11] === 0;
+  if (isSiit) return isPrivateIpv4Bytes(buf[12]!, buf[13]!, buf[14]!, buf[15]!);
+  const b0 = buf[0]!, b1 = buf[1]!, b2 = buf[2]!, b3 = buf[3]!;
+  if ((b0 & 0xfe) === 0xfc) return true; // fc00::/7 ULA
+  if (b0 === 0xfe && (b1 & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if (b0 === 0xff) return true; // ff00::/8 multicast
+  if (b0 === 0x01 && b1 === 0x00 && buf.subarray(2, 8).every((b) => b === 0)) return true; // 100::/64 discard
+  if (b0 === 0x00 && b1 === 0x64 && b2 === 0xff && b3 === 0x9b) return true; // 64:ff9b::/96 & 64:ff9b:1::/48 NAT64
+  if (b0 === 0x20 && b1 === 0x02) return true; // 2002::/16 6to4
+  if (b0 === 0x20 && b1 === 0x01 && b2 === 0x00 && b3 === 0x00) return true; // 2001:0000::/32 Teredo
+  if (b0 === 0x20 && b1 === 0x01 && b2 === 0x0d && b3 === 0xb8) return true; // 2001:db8::/32 documentation
+  return false;
 }
 
 export function isLocalOrPrivateHost(rawHost: string): boolean {
@@ -71,18 +96,36 @@ export function isLocalOrPrivateHost(rawHost: string): boolean {
   if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
   const fam = net.isIP(host);
   if (fam === 4) return isPrivateIpv4Host(host);
-  if (fam === 6) {
-    if (host === '::' || host === '::1') return true;
-    const v4 = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(host);
-    if (v4) return isPrivateIpv4Host(v4[1]!);
-    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-    if (hex) {
-      const hi = Number.parseInt(hex[1]!, 16), lo = Number.parseInt(hex[2]!, 16);
-      return isPrivateIpv4Host(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
-    }
-    return /^(?:fc|fd|fe[89ab]|ff|64:ff9b(?::1)?:|2002:|2001:(?:0{0,4}:|db8:)|100::)/i.test(host);
-  }
+  if (fam === 6) { const bytes = parseIpv6Bytes(host); return bytes ? isPrivateIpv6Bytes(bytes) : true; }
   return false;
+}
+
+async function assertResolvedRedirectPublic(currentUrl: URL, nextUrl: URL, signal?: AbortSignal): Promise<void> {
+  if (isLocalOrPrivateHost(currentUrl.hostname)) return;
+  const cleanHost = nextUrl.hostname.trim().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (!cleanHost || net.isIP(cleanHost) !== 0) return;
+  let records: Array<{ address: string }>;
+  try {
+    const lookup = dns.lookup(cleanHost, { all: true, verbatim: true });
+    if (!signal) records = await lookup;
+    else {
+      let onAbort: (() => void) | undefined;
+      const err = () => signal.reason ?? createCodedError('PROXY_TIMEOUT', 'DNS lookup timed out');
+      try {
+        records = await Promise.race([
+          lookup,
+          new Promise<never>((_, rej) => {
+            if (signal.aborted) return rej(err());
+            onAbort = () => rej(err());
+            signal.addEventListener('abort', onAbort, { once: true });
+          }),
+        ]);
+      } finally { if (onAbort) signal.removeEventListener('abort', onAbort); }
+    }
+  } catch (err) { if (signal?.aborted) throw err; return; }
+  for (const rec of records) {
+    if (isLocalOrPrivateHost(rec.address)) throw createCodedError('PROXY_REDIRECT_PRIVATE_TARGET', `Blocked redirect host resolving to private IP: ${cleanHost}`);
+  }
 }
 
 export function prepareRedirectRequest(params: {
@@ -93,15 +136,9 @@ export function prepareRedirectRequest(params: {
   try { nextUrl = new URL(params.location, params.currentUrl); } catch {
     throw createCodedError('PROXY_INVALID_REDIRECT', `Invalid redirect location: ${params.location}`);
   }
-  if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
-    throw createCodedError('PROXY_REDIRECT_PROTOCOL', `Unsupported redirect protocol: ${nextUrl.protocol}`);
-  }
-  if (params.currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
-    throw createCodedError('PROXY_REDIRECT_DOWNGRADE', `Blocked HTTPS-to-HTTP redirect to ${nextUrl.origin}`);
-  }
-  if (!isLocalOrPrivateHost(params.currentUrl.hostname) && isLocalOrPrivateHost(nextUrl.hostname)) {
-    throw createCodedError('PROXY_REDIRECT_PRIVATE_TARGET', `Blocked redirect to local/private host: ${nextUrl.hostname}`);
-  }
+  if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') throw createCodedError('PROXY_REDIRECT_PROTOCOL', `Unsupported redirect protocol: ${nextUrl.protocol}`);
+  if (params.currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') throw createCodedError('PROXY_REDIRECT_DOWNGRADE', `Blocked HTTPS-to-HTTP redirect to ${nextUrl.origin}`);
+  if (!isLocalOrPrivateHost(params.currentUrl.hostname) && isLocalOrPrivateHost(nextUrl.hostname)) throw createCodedError('PROXY_REDIRECT_PRIVATE_TARGET', `Blocked redirect to local/private host: ${nextUrl.hostname}`);
   const crossOrigin = nextUrl.origin !== params.currentUrl.origin;
   const upperMethod = params.method.toUpperCase();
   const convertToGet =
@@ -118,9 +155,7 @@ export function prepareRedirectRequest(params: {
   return { nextUrl, method: convertToGet ? 'GET' : upperMethod, headers: nextHeaders, body: convertToGet ? undefined : params.body };
 }
 
-function bodyTooLargeError(maxBytes: number): Error {
-  return createCodedError('PROXY_BODY_TOO_LARGE', `Proxied response exceeded ${maxBytes} byte limit`);
-}
+function bodyTooLargeError(maxBytes: number): Error { return createCodedError('PROXY_BODY_TOO_LARGE', `Proxied response exceeded ${maxBytes} byte limit`); }
 
 export function wrapIncomingMessage(
   res: http.IncomingMessage, onDone: () => void, finalUrl: string, maxBytes: number,
@@ -286,12 +321,12 @@ export async function runProxyFetchWithRedirects(params: {
           if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
           if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);
           const next = prepareRedirectRequest({ status, location, currentUrl, method, headers, body });
+          await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal);
           currentUrl = next.nextUrl; method = next.method; headers = next.headers; body = next.body;
           continue;
         }
         return wrapDirectResponse(directRes, scoped.cleanup, method, maxBytes, currentUrl.href);
       }
-
       const res = await params.sendProxiedHop(currentUrl, activeProxy, method, headers, body, timeoutMs, scoped.signal);
       const status = res.statusCode ?? 0;
       const location = isRedirectStatus(status) ? readLocationHeader(res.headers) : '';
@@ -300,6 +335,7 @@ export async function runProxyFetchWithRedirects(params: {
       if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
       if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);
       const next = prepareRedirectRequest({ status, location, currentUrl, method, headers, body });
+      await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal);
       currentUrl = next.nextUrl; method = next.method; headers = next.headers; body = next.body;
     }
   } catch (err) {

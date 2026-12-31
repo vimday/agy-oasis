@@ -328,15 +328,16 @@ final class PetMetalRenderer {
         return tex
     }
 
-    private func profile(for character: String) -> (mode: Float, breathAmp: Float, persp: Float, secondary: Float, splitV: Float) {
+    private func profile(for character: String, poseKey: String = "") -> (mode: Float, breathAmp: Float, persp: Float, secondary: Float, splitV: Float) {
         switch character {
         case "golden": return (1.0, 0.85, 0.044, 0.85, 0.425)
-        case "whale":  return (2.0, 0.80, 0.052, 0.88, 0.280)
-        case "joi":    return (3.0, 0.52, 0.055, 0.72, 0.165)
+        case "whale":  return (2.0, 0.80, 0.052, 0.88, poseKey.hasSuffix("/chibi") ? 0.391 : 0.203)
+        case "joi":    return (3.0, 0.52, 0.055, 0.72, 0.112)
         case "rocky":  return (4.0, 0.65, 0.036, 0.75, 0.500)
         case "tars":   return (5.0, 0.60, 0.042, 0.00, 0.500)
-        case "claude", "gemini", "chatgpt", "grok":
-            return (6.0, 0.78, 0.048, 0.82, 0.280)
+        case "claude": return (6.0, 0.78, 0.048, 0.82, 0.194)
+        case "gemini", "chatgpt": return (6.0, 0.78, 0.048, 0.82, 0.203)
+        case "grok":   return (6.0, 0.78, 0.048, 0.82, 0.175)
         default:       return (0.0, 0.88, 0.046, 0.90, 0.405)
         }
     }
@@ -421,7 +422,7 @@ final class PetMetalRenderer {
             return true
         }
 
-        let prof = profile(for: params.character)
+        let prof = profile(for: params.character, poseKey: params.primaryKey)
         let effMode: Float = params.physicsModeOverride.map { Float($0) } ?? prof.mode
         let effBreath = prof.breathAmp * params.breathEnv
         let effSecondary = prof.secondary * params.breathEnv

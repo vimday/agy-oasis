@@ -251,18 +251,16 @@ struct PetPresentation {
 }
 
 extension OasisDesktopPetPanel {
-    // Keep hand, ear and tail controls on the direct manipulation path.
-    func beginGreeting(_ zone: PetHitZone, now: Double) -> Bool {
+    // Keep anatomical zone reactions (head, plushie, carapace, ear, tail) and combo taps on direct bone feedback.
+    func beginGreeting(_ zone: PetHitZone, streak: Int, now: Double) -> Bool {
         let pose = bodyPoseForTouch
-        guard zone == .body || zone == .head || zone == .carapace || zone == .plushie,
+        guard zone == .body, streak == 1, !presentation.greetingActive(now),
               effectiveMoodNow(now) == "idle", !presentation.waking(now), now >= morphUntil,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               !physicsState.isWalking, !isDraggingPanel, !trickState.isActive(now: now),
               actionMachine.lastSlice == nil,
               let clip = PetWalkClip.greeting(state.character, pose: pose) else { return false }
-        if !presentation.greetingActive(now) {
-            presentation.greeting = (clip, pose, now)
-        }
+        presentation.greeting = (clip, pose, now)
         return true
     }
 

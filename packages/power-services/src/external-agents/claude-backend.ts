@@ -118,7 +118,7 @@ export class ClaudeCliBackend implements WorkerBackend {
     try {
       const env = buildSanitizedWorkerEnv(this.env);
       const launch = resolveWinCmdLaunch(this.binPath, ['--version'], this.platform, env);
-      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env });
+      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env: launch.env ?? env });
       const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
       if (version) this.cliVersion = version;
       return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
@@ -130,8 +130,15 @@ export class ClaudeCliBackend implements WorkerBackend {
   async run(request: WorkerRunRequest): Promise<WorkerRunResult> {
     if (!request.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
     const startedAt = Date.now();
-    if (request.permission === 'workspace-exec' && !this.cliVersion) {
-      await this.probe();
+    const effectivePermission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+    if (effectivePermission === 'workspace-exec') {
+      if (!this.cliVersion) await this.probe();
+      if (!this.cliVersion || !supportsClaudePermissionPromptsNone(this.cliVersion)) {
+        throw createCodedError(
+          'CLAUDE_VERSION_UNSUPPORTED',
+          `Claude CLI ${this.cliVersion || 'unknown'} does not support --permission-prompts none (requires >= ${CLAUDE_MIN_PERMISSION_PROMPTS_VERSION})`,
+        );
+      }
     }
     const args = buildClaudeExecArgs(request, this.cliVersion);
     const scoped = createScopedSignal(request.signal, request.timeoutMs ?? 600_000, 'Claude worker timed out');
@@ -143,7 +150,7 @@ export class ClaudeCliBackend implements WorkerBackend {
         const launch = resolveWinCmdLaunch(this.binPath, args, this.platform, env);
         const child = this.spawnFn(launch.file, launch.args, {
           cwd: request.cwd,
-          env,
+          env: launch.env ?? env,
           windowsHide: true,
           stdio: ['pipe', 'pipe', 'pipe'],
         });

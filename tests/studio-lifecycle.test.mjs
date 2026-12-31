@@ -245,7 +245,8 @@ test('Joi can finish a greeting started at idle +43s without an automatic 45s pr
   await advance(43_000);
   const pet = host.by('class', 'oasis-pet-specimen');
   pet.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
-  await pet.fire('click', { detail: 1, clientX: 50, clientY: 10 });
+  // Tap body zone (v=0.35) so greeting starts (head tap at v=0.10 runs direct headPat bones instead)
+  await pet.fire('click', { detail: 1, clientX: 50, clientY: 35 });
   await advance(0);
   assert.equal(host.by('class', 'oasis-pet-greet')?.getAttribute('data-phase'), 'playing');
   await advance(2_050);

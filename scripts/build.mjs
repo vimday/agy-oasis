@@ -106,8 +106,9 @@ function createWorkspaceAliasPlugin(platform, entryOverrides = {}) {
 }
 
 const NODE_COMMON = {
+  charset: 'utf8',
   bundle: true, platform: 'node', target: 'node22', format: 'esm',
-  sourcemap: false, minify: false, minifySyntax: true, keepNames: true,
+  sourcemap: false, minify: false, minifyWhitespace: true, minifySyntax: true, keepNames: true,
   metafile: true, external: ['node:*'], logLevel: 'warning',
 };
 const BROWSER_COMMON = {

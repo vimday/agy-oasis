@@ -1,29 +1,23 @@
-import { randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import {
+  ColdStartCircuitBreaker,
+  DEBUG_FLAG,
+  injectDebugArg,
+  patchDesktopEntry,
+  removeDebugArg,
+  unpatchDesktopEntry,
+} from './launcher-breaker.js';
 
 export {
   atomicStageAndUpdate, verifySha256,
   type AtomicUpdateOptions, type AtomicUpdateResult, type StagedFileEntry,
 } from './atomic-updater.js';
-
-export const DEBUG_FLAG = '--remote-debugging-port=0';
-const HAS_DEBUG_RE = /(?:^|\s)--remote-debugging-port(?:=\S+|\s+\d+|\b)/;
-const STRIP_DEBUG_RE = /(?:^|\s+)--remote-debugging-port=0(?=\s|$)/g;
+export { ColdStartCircuitBreaker, DEBUG_FLAG, injectDebugArg, patchDesktopEntry, removeDebugArg, unpatchDesktopEntry };
 
 export interface RelaunchArgsOptions {
   proxyUrl?: string; proxyBypassList?: string; disableHttp2?: boolean; extraArgs?: string[];
-}
-
-export function injectDebugArg(args = ''): string {
-  const trimmed = args.trim();
-  if (HAS_DEBUG_RE.test(trimmed)) return trimmed;
-  return trimmed ? `${trimmed} ${DEBUG_FLAG}` : DEBUG_FLAG;
-}
-
-export function removeDebugArg(args = ''): string {
-  return args.replace(STRIP_DEBUG_RE, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
 function normalizeChromiumProxyServer(raw: string): string {
@@ -127,7 +121,7 @@ const MACOS_RESTART_SH = [
 const LINUX_RESTART_SH = [
   'sleep 0.25',
   'BIN="$1"; shift',
-  'PIDS=$(ps -u "$(id -u)" -o pid=,args= 2>/dev/null | awk \'tolower($0) ~ /(^|[ \\/])antigravity( |$)/ && $0 !~ /--type=/ {print $1}\')',
+  'PIDS=$(ps -u "$(id -u)" -o pid=,args= 2>/dev/null | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
   'if [ -n "$PIDS" ]; then kill -TERM $PIDS >/dev/null 2>&1 || true; i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done; for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done; sleep 0.4; fi',
   'exec "$BIN" "$@"',
 ].join('\n');
@@ -138,7 +132,7 @@ const WIN32_RESTART_PS = [
   'Remove-Item Env:AGY_OASIS_RELAUNCH_EXE,Env:AGY_OASIS_RELAUNCH_ARGS_JSON -ErrorAction SilentlyContinue;',
   '$p=Get-Process -Name Antigravity -ErrorAction SilentlyContinue;',
   'if($p){$p|Stop-Process -ErrorAction SilentlyContinue; $p|Wait-Process -Timeout 7 -ErrorAction SilentlyContinue; $p|Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400};',
-  '$a=@(); if($j){$a=@(ConvertFrom-Json $j)}; $q=($a|ForEach-Object{\'"\'+($_-replace\'"\',\'\\"\')+\'"\'})-join \' \'; if($e){if($q){Start-Process -FilePath $e -ArgumentList $q}else{Start-Process -FilePath $e}}',
+  '$a=@(); if($j){$a=@(ConvertFrom-Json $j)}; $q=($a|ForEach-Object{\'"\'+(($_ -replace \'(\\\\*)"\',\'$1$1\\"\') -replace \'(\\\\+)$\',\'$1$1\')+\'"\'})-join \' \'; if($e){if($q){Start-Process -FilePath $e -ArgumentList $q}else{Start-Process -FilePath $e}}',
 ].join(' ');
 
 export function buildRelaunchArgs(opts: RelaunchArgsOptions = {}): string[] {
@@ -168,7 +162,9 @@ function quotePosixArg(arg: string): string {
 }
 
 function quoteWin32Arg(arg: string): string {
-  return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`;
+  if (/^[A-Za-z0-9_./:=+-]+$/.test(arg)) return arg;
+  const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1').replace(/%/g, '%%');
+  return `"${escaped}"`;
 }
 
 export function manualLaunchCommand(opts: {
@@ -181,7 +177,8 @@ export function manualLaunchCommand(opts: {
   const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
   if (platform === 'win32') {
     const exe = opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe';
-    return `"${exe}" ${rawArgs.map(quoteWin32Arg).join(' ')}`;
+    const quotedExe = opts.appPath ? quoteWin32Arg(exe) : `"${exe}"`;
+    return `${quotedExe} ${rawArgs.map(quoteWin32Arg).join(' ')}`;
   }
   const args = rawArgs.map(quotePosixArg).join(' ');
   if (platform === 'darwin') {
@@ -192,97 +189,10 @@ export function manualLaunchCommand(opts: {
           ...(opts.disableHttp2 ? ['GODEBUG=http2client=0'] : []),
         ].map((pair) => `--env ${quotePosixArg(pair)}`).join(' ') + ' '
       : (opts.disableHttp2 ? '--env GODEBUG=http2client=0 ' : '');
-    return `open ${envPairs}-na ${JSON.stringify(opts.appPath ?? '/Applications/Antigravity.app')} --args ${args}`;
+    const appArg = `'${(opts.appPath ?? '/Applications/Antigravity.app').replace(/'/g, "'\\''")}'`;
+    return `open ${envPairs}-na ${appArg} --args ${args}`;
   }
   return `${quotePosixArg(opts.appPath ?? 'antigravity')} ${args}`;
-}
-
-export function patchDesktopEntry(content: string): { content: string; changed: boolean } {
-  let changed = false;
-  const lines = content.split(/\r?\n/).map((line) => {
-    if (!/^Exec\s*=/.test(line) || HAS_DEBUG_RE.test(line)) return line;
-    const eq = line.indexOf('=');
-    const prefix = line.slice(0, eq + 1);
-    const cmd = line.slice(eq + 1).trim();
-    if (!/antigravity/i.test(cmd)) return line;
-    const match = cmd.match(/^("[^"]+"|\S+)([\s\S]*)$/);
-    if (!match) return line;
-    changed = true;
-    const rest = match[2].trim();
-    return `${prefix}${match[1]} ${DEBUG_FLAG}${rest ? ` ${rest}` : ''}`;
-  });
-  return { content: lines.join('\n'), changed };
-}
-
-export function unpatchDesktopEntry(content: string): { content: string; changed: boolean } {
-  let changed = false;
-  const lines = content.split(/\r?\n/).map((line) => {
-    if (!/^Exec\s*=/.test(line) || !line.includes(DEBUG_FLAG)) return line;
-    const next = line.replace(STRIP_DEBUG_RE, ' ').replace(/\s{2,}/g, ' ').trimEnd();
-    if (next !== line) changed = true;
-    return next;
-  });
-  return { content: lines.join('\n'), changed };
-}
-
-interface BreakerState {
-  attempts: number[];
-  lastReadyAt: number;
-}
-
-/**
- * Cold-start relaunch circuit breaker preventing infinite restart loops.
- */
-export class ColdStartCircuitBreaker {
-  private readonly statePath: string;
-  private readonly maxAttempts: number;
-  private readonly windowMs: number;
-  private readonly cooldownMs: number;
-
-  constructor(dataDir: string, opts: { maxAttempts?: number; windowMs?: number; cooldownMs?: number } = {}) {
-    this.statePath = join(dataDir, 'relaunch-breaker.json');
-    this.maxAttempts = opts.maxAttempts ?? 3;
-    this.windowMs = opts.windowMs ?? 10 * 60 * 1000;
-    this.cooldownMs = opts.cooldownMs ?? 30 * 1000;
-  }
-
-  private readState(): BreakerState {
-    try {
-      const parsed = JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<BreakerState>;
-      return {
-        attempts: Array.isArray(parsed.attempts) ? parsed.attempts.filter((n) => typeof n === 'number') : [],
-        lastReadyAt: typeof parsed.lastReadyAt === 'number' ? parsed.lastReadyAt : 0,
-      };
-    } catch {
-      return { attempts: [], lastReadyAt: 0 };
-    }
-  }
-
-  private writeState(state: BreakerState): void {
-    mkdirSync(dirname(this.statePath), { recursive: true });
-    const tmp = `${this.statePath}.${randomUUID()}.tmp`;
-    let moved = false;
-    try { writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 }); renameSync(tmp, this.statePath); moved = true; }
-    finally { if (!moved) { try { unlinkSync(tmp); } catch {} } }
-    if (process.platform !== 'win32') { try { chmodSync(this.statePath, 0o600); } catch {} }
-  }
-
-  canAttempt(now = Date.now()): { allowed: boolean; reason?: string; remainingMs?: number } {
-    const recent = this.readState().attempts.filter((ts) => now - ts < this.windowMs);
-    if (recent.length >= this.maxAttempts) return { allowed: false, reason: 'circuit-open' };
-    const last = recent[recent.length - 1];
-    if (last !== undefined && now - last < this.cooldownMs) return { allowed: false, reason: 'cooldown', remainingMs: this.cooldownMs - (now - last) };
-    return { allowed: true };
-  }
-
-  recordAttempt(now = Date.now()): void {
-    const state = this.readState();
-    this.writeState({ ...state, attempts: [...state.attempts.filter((ts) => now - ts < this.windowMs), now] });
-  }
-
-  getLastReadyAt(): number { return this.readState().lastReadyAt; }
-
-  recordReady(now = Date.now()): void { this.writeState({ attempts: [], lastReadyAt: now }); }
 }
 
 export interface ScheduleRelaunchOptions extends RelaunchArgsOptions {
@@ -305,7 +215,6 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: bo
 
   const args = buildRelaunchArgs(opts);
   const childEnv = buildRelaunchProcessEnv(opts);
-  if (!opts.bypassBreaker) breaker.recordAttempt();
   const spawnFn = opts.spawnFn ?? spawn;
 
   const spawnDetached = (cmd: string, spawnArgs: string[], extra: Record<string, unknown> = {}) => {
@@ -314,37 +223,50 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: bo
     child.unref?.();
   };
 
-  if (platform === 'darwin') {
-    const app = opts.appPath ?? '/Applications/Antigravity.app';
-    const openArgs = [...buildMacosOpenEnvArgs(opts), '-n', '-a', app, '--args', ...args];
-    if (opts.restartExisting) {
-      spawnDetached('/bin/sh', ['-c', MACOS_RESTART_SH, '--', ...openArgs]);
-      return { scheduled: true, reason: 'restarted-macos', command };
+  try {
+    if (platform === 'darwin') {
+      const app = opts.appPath ?? '/Applications/Antigravity.app';
+      const openArgs = [...buildMacosOpenEnvArgs(opts), '-n', '-a', app, '--args', ...args];
+      if (opts.restartExisting) {
+        spawnDetached('/bin/sh', ['-c', MACOS_RESTART_SH, '--', ...openArgs]);
+        if (!opts.bypassBreaker) breaker.recordAttempt();
+        return { scheduled: true, reason: 'restarted-macos', command };
+      }
+      spawnDetached('/usr/bin/open', openArgs);
+      if (!opts.bypassBreaker) breaker.recordAttempt();
+      return { scheduled: true, reason: 'launched-macos', command };
     }
-    spawnDetached('/usr/bin/open', openArgs);
-    return { scheduled: true, reason: 'launched-macos', command };
-  }
-  if (platform === 'win32') {
-    const srcEnv = opts.env ?? process.env;
-    const localExe = join(srcEnv.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
-    const progExe = join(srcEnv.ProgramFiles ?? '', 'Antigravity', 'Antigravity.exe');
-    const exe = opts.appPath ?? (existsSync(localExe) || !srcEnv.ProgramFiles || !existsSync(progExe) ? localExe : progExe);
-    if (opts.restartExisting) {
-      const psEnv = { ...childEnv, AGY_OASIS_RELAUNCH_EXE: exe, AGY_OASIS_RELAUNCH_ARGS_JSON: JSON.stringify(args) };
-      const child = spawnFn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {
-        detached: true, stdio: 'ignore', env: psEnv, windowsHide: true,
-      });
-      child.on?.('error', () => {}); child.unref?.();
-      return { scheduled: true, reason: 'restarted-win32', command };
+    if (platform === 'win32') {
+      const srcEnv = opts.env ?? process.env;
+      const localExe = join(srcEnv.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
+      const progExe = join(srcEnv.ProgramFiles ?? '', 'Antigravity', 'Antigravity.exe');
+      const exe = opts.appPath ?? (existsSync(localExe) || !srcEnv.ProgramFiles || !existsSync(progExe) ? localExe : progExe);
+      if (opts.restartExisting) {
+        const psBin = srcEnv.SystemRoot
+          ? join(srcEnv.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+          : 'powershell.exe';
+        const psEnv = { ...childEnv, AGY_OASIS_RELAUNCH_EXE: exe, AGY_OASIS_RELAUNCH_ARGS_JSON: JSON.stringify(args) };
+        const child = spawnFn(psBin, ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {
+          detached: true, stdio: 'ignore', env: psEnv, windowsHide: true,
+        });
+        child.on?.('error', () => {}); child.unref?.();
+        if (!opts.bypassBreaker) breaker.recordAttempt();
+        return { scheduled: true, reason: 'restarted-win32', command };
+      }
+      spawnDetached(exe, args, { windowsHide: true });
+      if (!opts.bypassBreaker) breaker.recordAttempt();
+      return { scheduled: true, reason: 'launched-win32', command };
     }
-    spawnDetached(exe, args, { windowsHide: true });
-    return { scheduled: true, reason: 'launched-win32', command };
+    const bin = opts.appPath ?? 'antigravity';
+    if (opts.restartExisting) {
+      spawnDetached('/bin/sh', ['-c', LINUX_RESTART_SH, '--', bin, ...args]);
+      if (!opts.bypassBreaker) breaker.recordAttempt();
+      return { scheduled: true, reason: 'restarted-linux', command };
+    }
+    spawnDetached(bin, args);
+    if (!opts.bypassBreaker) breaker.recordAttempt();
+    return { scheduled: true, reason: 'launched-linux', command };
+  } catch {
+    return { scheduled: false, reason: 'spawn-failed', command };
   }
-  const bin = opts.appPath ?? 'antigravity';
-  if (opts.restartExisting) {
-    spawnDetached('/bin/sh', ['-c', LINUX_RESTART_SH, '--', bin, ...args]);
-    return { scheduled: true, reason: 'restarted-linux', command };
-  }
-  spawnDetached(bin, args);
-  return { scheduled: true, reason: 'launched-linux', command };
 }

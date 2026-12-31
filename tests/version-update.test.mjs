@@ -35,6 +35,7 @@ function createSyntheticPluginDir(rootDir, version = '1.0.1') {
   write('dist/mcp-server.mjs', '// mcp\n');
   write('dist/stage-ui.js', '// stage\n');
   write('dist/studio-ui.js', '// studio\n');
+  write('dist/studio-visualizers.js', '// viz\n');
   write('dist/ssh-remote-worker.mjs', '// ssh\n');
   write('hooks/hook-fallback.mjs', '// hook fallback\n');
   write('rules/AGENTS.md', '# Oasis\n');

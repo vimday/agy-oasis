@@ -317,16 +317,18 @@ static bool resolve_udp_port(const char *oasis_home, bool has_home, uint16_t *ou
     if (*sp == ' ' || *sp == '\t') {
         *sp++ = '\0';
         while (*sp == ' ' || *sp == '\t') sp++;
-        long pid = 0;
-        if (*sp >= '0' && *sp <= '9') {
+        if (*sp != '\0' && *sp != '\r' && *sp != '\n') {
+            long pid = 0;
+            if (*sp < '0' || *sp > '9') return false;
             while (*sp >= '0' && *sp <= '9') {
-                pid = pid * 10 + (*sp - '0');
-                if (pid > 2147483647L) { pid = 0; break; }
+                int digit = *sp - '0';
+                if (pid > (2147483647L - digit) / 10) return false;
+                pid = pid * 10 + digit;
                 sp++;
             }
-            if (pid > 1 && kill((pid_t)pid, 0) != 0) {
-                return false;
-            }
+            while (*sp == ' ' || *sp == '\t' || *sp == '\r' || *sp == '\n') sp++;
+            if (*sp != '\0' || pid <= 1) return false;
+            if (kill((pid_t)pid, 0) != 0) return false;
         }
     }
 

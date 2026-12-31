@@ -32,6 +32,7 @@ enum PetPhysicsQuips {
     }
 
     static func dizzy(_ char: String, zh: Bool, counter: Int = 0) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "dizzy", isChinese: zh, counter: counter) { return q }
         if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!" }
         switch char {
         case "whale":  return pick(zh ? ["漩涡里转晕啦～吐泡泡…", "呜哇！像被海浪卷起来啦…🫧"]
@@ -68,8 +69,8 @@ enum PetPhysicsQuips {
         }
     }
 
-    static func treat(_ char: String, zh: Bool) -> String {
-        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return PetAtlasCache.customQuip(character: char, category: "happy", isChinese: zh, counter: 0) ?? (zh ? "收到能量补给！✦" : "Energy boost received! ✦") }
+    static func treat(_ char: String, zh: Bool, counter: Int = 0) -> String {
+        if PetAtlasCache.isCustomCharacter(char) || DesktopPetState.isAiPersona(char) { return PetAtlasCache.customQuip(character: char, category: "happy", isChinese: zh, counter: counter) ?? (zh ? "收到能量补给！✦" : "Energy boost received! ✦") }
         switch char {
         case "whale":  return zh ? "啊呜！香喷喷白米饭！🍚" : "Yum! Steaming white rice! 🍚"
         case "tars":   return zh ? "幽默度 → 100%！*闪灯* ◈" : "Humor → 100%! *cue light* ◈"
@@ -267,9 +268,10 @@ extension OasisDesktopPetPanel {
             emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "motif": "recover"])
         }
         if step.caughtTreat {
+            quipCounter += 1
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 20.0, count: 5, prism: true, now: now)
             if !trickState.isActive(now: now) {
-                showInteractiveQuip(PetPhysicsQuips.treat(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
+                showInteractiveQuip(PetPhysicsQuips.treat(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.4, mood: "happy")
             }
             emitPetAction(["action": "poke", "combo": true, "streak": 3, "chimeOnly": true])
         }
@@ -331,7 +333,7 @@ extension OasisDesktopPetPanel {
         }
         let now = CFAbsoluteTimeGetCurrent()
         if wakeOnContact(now), presentation.waking(now) {
-            presentation.deferredPlay = (actionId, customQuip, durationSec)
+            presentation.deferredPlay = (requested, customQuip, durationSec)
             return
         }
         isAutoSleeping = false
@@ -384,11 +386,12 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "dance":
+            quipCounter += 1
             exitHologramToStandingLook("coat", until: now + 1.68)
             if state.character == "tars" { tarsWindmillStartedAt = now }
             physicsState.triggerDance(now: now)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
-            showInteractiveQuip(customQuip ?? PetTrickQuips.dance(state.character, zh: state.isChinese), duration: durationSec ?? 2.8, mood: "happy")
+            showInteractiveQuip(customQuip ?? PetTrickQuips.dance(state.character, zh: state.isChinese, counter: quipCounter), duration: durationSec ?? 2.8, mood: "happy")
             emitPetAction(["action": "poke", "combo": true, "streak": 4, "chimeOnly": true, "motif": "dance"])
             renderCurrentFrame()
             reconcileTimers()
@@ -405,8 +408,12 @@ extension OasisDesktopPetPanel {
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 exitHologramToStandingLook("coat", until: now)
                 physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: walkStartPose, continuous: true)
-                if !PetGaitClock.facesViewer(state.character) || customQuip != nil {
-                    showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
+                let chaseFallback = requested == "chase" && front
+                if !front || customQuip != nil || chaseFallback {
+                    let line = customQuip ?? (chaseFallback
+                        ? (state.isChinese ? "正面伴侣不支持侧向追光标，已为你切换互动漫步！✦" : "Front-facing stride active—strolling with you instead of cursor chase! ✦")
+                        : PetPhysicsQuips.stroll(state.character, zh: state.isChinese))
+                    showInteractiveQuip(line, duration: durationSec ?? 2.6)
                 }
                 renderCurrentFrame()
                 reconcileTimers()
@@ -951,7 +958,7 @@ extension OasisDesktopPetPanel {
         pokeStartedAt = now
         pokeDuration = isCombo ? 0.72 : (hitZone == .head ? 0.46 : 0.56)
 
-        let greeting = !isCombo && beginGreeting(hitZone, now: now)
+        let greeting = !isCombo && beginGreeting(hitZone, streak: pokeStreak, now: now)
         if !greeting { presentation.greeting = nil }
         if greeting {
             pokeDuration = 0
@@ -994,19 +1001,25 @@ extension OasisDesktopPetPanel {
                 choreographer.triggerReaction(.carapaceChime, now: now, energy: tierEnergy)
             case .oled:
                 physicsState.triggerPressImpulse()
-                tarsOledPing = 1.0
-                tarsSlabRig.impulseSlab(1, dPitch: -0.08)
-                tarsSlabRig.impulseSlab(2, dPitch: -0.08)
+                if state.character == "tars" {
+                    tarsOledPing = 1.0
+                    tarsSlabRig.impulseSlab(1, dPitch: -0.08)
+                    tarsSlabRig.impulseSlab(2, dPitch: -0.08)
+                }
                 choreographer.triggerReaction(.poke, now: now, duration: 1.1, energy: tierEnergy)
             case .slabL:
                 physicsState.triggerPressImpulse()
-                tarsSlabImpulseL = 1.0
-                tarsSlabRig.impulseSlab(0, dPitch: 0.22, dYaw: -0.16)
+                if state.character == "tars" {
+                    tarsSlabImpulseL = 1.0
+                    tarsSlabRig.impulseSlab(0, dPitch: 0.22, dYaw: -0.16)
+                }
                 choreographer.triggerReaction(.earFlickL, now: now, duration: 1.0, energy: tierEnergy)
             case .slabR:
                 physicsState.triggerPressImpulse()
-                tarsSlabImpulseR = 1.0
-                tarsSlabRig.impulseSlab(3, dPitch: 0.22, dYaw: 0.16)
+                if state.character == "tars" {
+                    tarsSlabImpulseR = 1.0
+                    tarsSlabRig.impulseSlab(3, dPitch: 0.22, dYaw: 0.16)
+                }
                 choreographer.triggerReaction(.earFlickR, now: now, duration: 1.0, energy: tierEnergy)
             case .hem:
                 physicsState.triggerPressImpulse()

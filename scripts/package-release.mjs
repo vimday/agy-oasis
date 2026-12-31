@@ -26,6 +26,7 @@ const REQUIRED_FILES = [
   'dist/mcp-server.mjs',
   'dist/stage-ui.js',
   'dist/studio-ui.js',
+  'dist/studio-visualizers.js',
   'dist/ssh-remote-worker.mjs',
   'hooks/hook-fallback.mjs',
   'rules/AGENTS.md',

@@ -81,16 +81,79 @@ export function renderOasisMcpAppHtml(): string {
   </div>
   <script>
   (function () {
+    const I18N = {
+      en: {
+        title: 'Oasis System', updated: 'Oasis Scene Updated', recapTitle: 'Oasis Focus Recap',
+        zen: 'Zen', studio: 'Studio', stage: 'Stage', refresh: 'Refresh', recap: '7d Recap', compact: 'Send /compact',
+        scene: 'Scene', sessions: 'Sessions', focus: 'Focus Today', packs: 'Packs', quota: 'Quota',
+        cache: 'Cache Hit', cost: 'Est. Cost', tokens: 'Tokens', terrarium: 'Terrarium', off: 'Off',
+        connecting: 'Connecting to Oasis host…', synced: 'Oasis state synchronized.', updating: 'Updating Oasis view…',
+        sentCompact: 'Sent /compact to conversation.', standalone: 'Standalone preview mode.', stagePrefix: 'Stage ',
+      },
+      'zh-CN': {
+        title: 'Oasis 系统', updated: '场景已切换', recapTitle: 'Oasis 专注复盘',
+        zen: '禅静', studio: '工作室', stage: '舞台', refresh: '刷新', recap: '7 日复盘', compact: '发送 /compact',
+        scene: '场景', sessions: '会话', focus: '今日专注', packs: '扩展包', quota: '额度',
+        cache: '缓存命中', cost: '预估费用', tokens: 'Token 用量', terrarium: '微景缸', off: '关闭',
+        connecting: '正在连接 Oasis 服务…', synced: 'Oasis 状态已同步。', updating: '正在刷新 Oasis 视图…',
+        sentCompact: '已向当前会话发送 /compact。', standalone: '独立预览模式。', stagePrefix: '第 ',
+      },
+      'zh-TW': {
+        title: 'Oasis 系統', updated: '場景已切換', recapTitle: 'Oasis 專注回顧',
+        zen: '禪靜', studio: '工作室', stage: '舞台', refresh: '重新整理', recap: '7 日回顧', compact: '傳送 /compact',
+        scene: '場景', sessions: '工作階段', focus: '今日專注', packs: '擴充包', quota: '額度',
+        cache: '快取命中', cost: '預估費用', tokens: 'Token 用量', terrarium: '微景缸', off: '關閉',
+        connecting: '正在連線至 Oasis 服務…', synced: 'Oasis 狀態已同步。', updating: '正在重新整理 Oasis 檢視…',
+        sentCompact: '已向目前對話傳送 /compact。', standalone: '獨立預覽模式。', stagePrefix: '第 ',
+      },
+    };
+    const TITLE_MAP = { 'Oasis System': 'title', 'Oasis Scene Updated': 'updated', 'Oasis Focus Recap': 'recapTitle' };
+    const hasOwn = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
     let nextId = 1;
     const pending = new Map();
     let hostCapabilities = {};
     let hostMaxHeight = 10000;
+    let hostLocale = '';
+    let currentLang = detectLang('');
+    let lastData = null;
 
+    function detectLang(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (!s || s === 'auto') {
+        const base = (hostLocale || (typeof navigator !== 'undefined' ? navigator.language : 'en')).toLowerCase();
+        if (base.startsWith('zh')) return /tw|hk|mo|hant/.test(base) ? 'zh-TW' : 'zh-CN';
+        return 'en';
+      }
+      if (s.startsWith('zh')) return /tw|hk|mo|hant/.test(s) ? 'zh-TW' : 'zh-CN';
+      return 'en';
+    }
+    function L() { return I18N[currentLang] || I18N.en; }
+    function applyChromeLocale() {
+      const t = L();
+      document.documentElement.lang = currentLang;
+      for (const btn of document.querySelectorAll('button[data-scene]')) {
+        const k = btn.getAttribute('data-scene');
+        if (k && hasOwn(t, k)) btn.textContent = t[k];
+      }
+      document.getElementById('btn-refresh').textContent = t.refresh;
+      document.getElementById('btn-recap').textContent = t.recap;
+      document.getElementById('btn-compact').textContent = t.compact;
+      if (!lastData) {
+        document.getElementById('heading').textContent = t.title;
+        document.getElementById('scene-badge').textContent = t.studio;
+        document.getElementById('summary').textContent = t.connecting;
+      }
+    }
+    function setLocale(raw) {
+      if (!raw || typeof raw !== 'string') return;
+      if (raw.trim().toLowerCase() !== 'auto') hostLocale = raw.trim();
+      const next = detectLang(lastData && typeof lastData.locale === 'string' && lastData.locale !== 'auto' ? lastData.locale : raw);
+      if (next !== currentLang) { currentLang = next; applyChromeLocale(); if (lastData) renderData(lastData); }
+    }
+    function isFiniteNum(v) { return typeof v === 'number' && Number.isFinite(v); }
     function syncHostMaxHeight(ctx) {
       const mh = ctx && ctx.containerDimensions && ctx.containerDimensions.maxHeight;
-      if (typeof mh === 'number' && Number.isFinite(mh) && mh >= 150) {
-        hostMaxHeight = Math.min(10000, Math.floor(mh));
-      }
+      if (isFiniteNum(mh) && mh >= 150) hostMaxHeight = Math.min(10000, Math.floor(mh));
     }
 
     function fmtTokens(n) {
@@ -116,28 +179,27 @@ export function renderOasisMcpAppHtml(): string {
     }
 
     function postRpc(payload) {
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage(payload, '*');
-      }
+      if (window.parent && window.parent !== window) window.parent.postMessage(payload, '*');
     }
 
     function request(method, params) {
       const id = nextId++;
       return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
+        const timer = setTimeout(() => {
+          if (pending.delete(id)) reject(new Error('MCP App RPC timeout'));
+        }, 15000);
+        pending.set(id, {
+          resolve: (v) => { clearTimeout(timer); resolve(v); },
+          reject: (e) => { clearTimeout(timer); reject(e); },
+        });
         postRpc({ jsonrpc: '2.0', id, method, params: params || {} });
       });
     }
 
     const app = {
-      async callServerTool(name, args) {
-        return request('tools/call', { name, arguments: args || {} });
-      },
+      async callServerTool(name, args) { return request('tools/call', { name, arguments: args || {} }); },
       async sendMessage(text) {
-        return request('ui/message', {
-          role: 'user',
-          content: [{ type: 'text', text: String(text || '') }]
-        });
+        return request('ui/message', { role: 'user', content: [{ type: 'text', text: String(text || '') }] });
       },
       notifySize() {
         const height = Math.min(hostMaxHeight, Math.max(150, Math.ceil(document.documentElement.scrollHeight)));
@@ -147,29 +209,38 @@ export function renderOasisMcpAppHtml(): string {
 
     function renderData(data) {
       const d = data && typeof data === 'object' ? data : {};
+      lastData = d;
+      if (typeof d.locale === 'string' && d.locale) currentLang = detectLang(d.locale);
+      applyChromeLocale();
+      const t = L();
       const scene = typeof d.scene === 'string' ? d.scene : 'studio';
-      document.getElementById('scene-badge').textContent = scene;
-      document.getElementById('heading').textContent = d.title || 'Oasis System';
-      document.getElementById('summary').textContent = d.summary || 'Oasis state synchronized.';
+      const sceneLabel = hasOwn(t, scene) ? t[scene] : scene;
+      document.getElementById('scene-badge').textContent = sceneLabel;
+      const mappedTitle = typeof d.title === 'string' && hasOwn(TITLE_MAP, d.title) ? t[TITLE_MAP[d.title]] : d.title;
+      document.getElementById('heading').textContent = mappedTitle || t.title;
+      document.getElementById('summary').textContent = d.summary || t.synced;
 
       const metricsEl = document.getElementById('metrics');
       while (metricsEl.firstChild) metricsEl.removeChild(metricsEl.firstChild);
       const items = [
-        { label: 'Scene', val: scene },
-        { label: 'Sessions', val: String(d.activeSessions ?? 0) },
-        { label: 'Focus Today', val: d.focusEnabled === false ? 'Off' : (d.focusMinutes ?? 0) + 'm' },
-        { label: 'Packs', val: String(d.packCount ?? 0) }
+        { label: t.scene, val: sceneLabel },
+        { label: t.sessions, val: String(isFiniteNum(d.activeSessions) ? d.activeSessions : 0) },
+        { label: t.focus, val: d.focusEnabled === false ? t.off : (isFiniteNum(d.focusMinutes) ? d.focusMinutes : 0) + 'm' },
+        { label: t.packs, val: String(isFiniteNum(d.packCount) ? d.packCount : 0) }
       ];
-      if (typeof d.quota5hRemainingPct === 'number' || typeof d.quota7dRemainingPct === 'number') {
+      if (isFiniteNum(d.quota5hRemainingPct) || isFiniteNum(d.quota7dRemainingPct)) {
         const parts = [];
-        if (typeof d.quota5hRemainingPct === 'number') parts.push('5h ' + d.quota5hRemainingPct + '%');
-        if (typeof d.quota7dRemainingPct === 'number') parts.push('7d ' + d.quota7dRemainingPct + '%');
-        items.push({ label: 'Quota', val: parts.join(' · ') });
+        if (isFiniteNum(d.quota5hRemainingPct)) parts.push('5h ' + d.quota5hRemainingPct + '%');
+        if (isFiniteNum(d.quota7dRemainingPct)) parts.push('7d ' + d.quota7dRemainingPct + '%');
+        items.push({ label: t.quota, val: parts.join(' · ') });
       }
-      if (typeof d.cacheHitPct === 'number') items.push({ label: 'Cache Hit', val: d.cacheHitPct + '%' });
-      if (typeof d.totalCostUsd === 'number') items.push({ label: 'Est. Cost', val: '$' + Number(d.totalCostUsd).toFixed(2) });
-      if (typeof d.totalTokens === 'number') items.push({ label: 'Tokens', val: fmtTokens(d.totalTokens) });
-      if (typeof d.terrariumStage === 'number') items.push({ label: 'Terrarium', val: 'Stage ' + d.terrariumStage });
+      if (isFiniteNum(d.cacheHitPct)) items.push({ label: t.cache, val: d.cacheHitPct + '%' });
+      if (isFiniteNum(d.totalCostUsd)) items.push({ label: t.cost, val: '$' + Number(d.totalCostUsd).toFixed(2) });
+      if (isFiniteNum(d.totalTokens)) items.push({ label: t.tokens, val: fmtTokens(d.totalTokens) });
+      if (isFiniteNum(d.terrariumStage)) {
+        const stageVal = currentLang === 'en' ? t.stagePrefix + d.terrariumStage : t.stagePrefix + d.terrariumStage + (currentLang === 'zh-TW' ? ' 階' : ' 阶');
+        items.push({ label: t.terrarium, val: stageVal });
+      }
       for (const item of items) {
         const box = document.createElement('div');
         box.className = 'metric';
@@ -190,14 +261,18 @@ export function renderOasisMcpAppHtml(): string {
       app.notifySize();
     }
 
+    function applyCapabilities() {
+      const noServerTools = hostCapabilities.serverTools === false;
+      for (const el of document.querySelectorAll('button[data-scene], #btn-refresh, #btn-recap')) el.disabled = noServerTools;
+      document.getElementById('btn-compact').hidden = !hostCapabilities.message;
+    }
+
     window.addEventListener('message', (event) => {
+      if (event.source !== window.parent) return;
       const msg = event.data;
       if (!msg || msg.jsonrpc !== '2.0') return;
-      if (msg.id !== undefined && msg.method === 'ping') {
-        postRpc({ jsonrpc: '2.0', id: msg.id, result: {} });
-        return;
-      }
-      if (msg.id !== undefined && pending.has(msg.id)) {
+      if (msg.id !== undefined && msg.method === 'ping') { postRpc({ jsonrpc: '2.0', id: msg.id, result: {} }); return; }
+      if (!msg.method && msg.id !== undefined && pending.has(msg.id)) {
         const entry = pending.get(msg.id);
         pending.delete(msg.id);
         if (msg.error) entry.reject(new Error(msg.error.message || 'MCP App error'));
@@ -207,6 +282,7 @@ export function renderOasisMcpAppHtml(): string {
       if (msg.method === 'ui/notifications/host-context-changed') {
         const ctx = msg.params || {};
         if (ctx.theme) applyDocumentTheme(ctx.theme);
+        if (ctx.locale) setLocale(ctx.locale);
         if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
         syncHostMaxHeight(ctx);
         app.notifySize();
@@ -214,7 +290,7 @@ export function renderOasisMcpAppHtml(): string {
         const sc = msg.params && msg.params.structuredContent ? msg.params.structuredContent : msg.params;
         renderData(sc);
       } else if (msg.method === 'ui/notifications/tool-input') {
-        document.getElementById('summary').textContent = 'Updating Oasis view…';
+        document.getElementById('summary').textContent = L().updating;
       }
     });
 
@@ -224,40 +300,29 @@ export function renderOasisMcpAppHtml(): string {
         try {
           const res = await app.callServerTool('oasis_set_scene', { scene });
           if (res && res.structuredContent) renderData(res.structuredContent);
-        } catch (err) {
-          document.getElementById('summary').textContent = String(err.message || err);
-        }
+        } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
       });
     }
-
     document.getElementById('btn-refresh').addEventListener('click', async () => {
       try {
         const res = await app.callServerTool('oasis_status', {});
         if (res && res.structuredContent) renderData(res.structuredContent);
-      } catch (err) {
-        document.getElementById('summary').textContent = String(err.message || err);
-      }
+      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
     });
-
     document.getElementById('btn-recap').addEventListener('click', async () => {
       try {
         const res = await app.callServerTool('oasis_focus_recap', { days: 7 });
         if (res && res.structuredContent) renderData(res.structuredContent);
-      } catch (err) {
-        document.getElementById('summary').textContent = String(err.message || err);
-      }
+      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
     });
-
-    const compactBtn = document.getElementById('btn-compact');
-    compactBtn.addEventListener('click', async () => {
+    document.getElementById('btn-compact').addEventListener('click', async () => {
       try {
         await app.sendMessage('/compact');
-        document.getElementById('summary').textContent = 'Sent /compact to conversation.';
-      } catch (err) {
-        document.getElementById('summary').textContent = String(err.message || err);
-      }
+        document.getElementById('summary').textContent = L().sentCompact;
+      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
     });
 
+    applyChromeLocale();
     request('ui/initialize', {
       appInfo: { name: 'Oasis', version: ${JSON.stringify(OASIS_PROTOCOL_VERSION)} },
       appCapabilities: {},
@@ -266,14 +331,13 @@ export function renderOasisMcpAppHtml(): string {
       hostCapabilities = (init && init.hostCapabilities) || {};
       const ctx = (init && init.hostContext) || {};
       if (ctx.theme) applyDocumentTheme(ctx.theme);
+      if (ctx.locale) setLocale(ctx.locale);
       if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
       syncHostMaxHeight(ctx);
-      if (hostCapabilities.message) compactBtn.hidden = false;
+      applyCapabilities();
       postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
       app.notifySize();
-    }).catch(() => {
-      document.getElementById('summary').textContent = 'Standalone preview mode.';
-    });
+    }).catch(() => { document.getElementById('summary').textContent = L().standalone; });
   })();
   </script>
 </body>

@@ -107,7 +107,7 @@ function prepare(stage) {
     throw new Error('Prebuilt plugin version mismatch. Rebuild dist/plugin or use a matching release bundle.');
   }
   for (const name of ['dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js',
-    'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
+    'dist/studio-visualizers.js', 'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
     const file = fs.statSync(join(stage, name));
     if (!file.isFile() || !file.size) throw new Error('Incomplete plugin build: ' + name);
   }

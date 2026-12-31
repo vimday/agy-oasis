@@ -141,7 +141,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     !customEntry && !activeSpriteSheet && !resting, tokens, charPoses, sheet);
   const poseBlink = poseExprArt(character, basePose, 'blink', charPoses), poseTalk = poseExprArt(character, basePose, 'talk', charPoses);
   const microPlay = usePetMicroPlay({
-    character, displayMood: resting ? 'sleep' : displayMood, custom: Boolean(customEntry), hasSpriteSheet: Boolean(activeSpriteSheet),
+    character, displayMood: resting ? 'sleep' : displayMood, custom: Boolean(customEntry), customQuips: bundledQuips, hasSpriteSheet: Boolean(activeSpriteSheet),
     hasBlinkArt: Boolean(poseBlink),
     rubbing: livingFx.rubbing, isZh, locale, canChime, volume: snapshot.sensory?.volume ?? 0.45,
     specimenRef: focusRef, setQuipText, spawnBurst: livingFx.spawnBurst,
@@ -210,13 +210,13 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     if (projection.play()) { setTapCount(nextTap); return; }
     if (nextTap >= 5) { setTapCount(0); tricks.triggerSignatureTrick(); return; }
     const combo = nextTap >= 3;
-    const { u, v } = microPlay.getClickCoords(e);
-    const hitZone = !customEntry && nextTap < 3 ? classifyStudioPetZone(character, u, v, rigEnabled, activePoseKey) : 'body';
+    const { u, v, hasPointer } = microPlay.getClickCoords(e);
+    const hitZone = !customEntry && nextTap < 3 && hasPointer ? classifyStudioPetZone(character, u, v, rigEnabled, activePoseKey) : 'body';
     const microQuip = !customEntry && nextTap < 3 ? pickStudioMicroZoneQuip(character, hitZone, isZh, locale, tricks.tarsHumorPct) : null;
     const zoneCat = nextTap >= 3 ? resolvePokeTierCategory(nextTap) : hitZone === 'head' ? 'headPat' : hitZone === 'belly' ? 'bellyTickle' : 'poke1';
     tricks.recordPokeXp(zoneCat === 'bellyTickle' ? 3 : 2);
     setTapCount(nextTap); setQuipText(microQuip ?? pickStudioQuip(character, zoneCat, isZh, quipOpts));
-    if (!combo && greet.tryStart(hitZone)) { clearPokeTimers(); if (canChime) playPreviewChime(character, false, snapshot.sensory?.volume ?? 0.45); return; }
+    if (!combo && greet.tryStart(hitZone, nextTap)) { clearPokeTimers(); if (canChime) playPreviewChime(character, false, snapshot.sensory?.volume ?? 0.45); return; }
     greet.stop(); livingFx.triggerPokeFx(nextTap, { u, v });
     let ranZoneMicro = false;
     if (!combo) {

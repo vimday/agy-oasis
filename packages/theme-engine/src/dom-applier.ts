@@ -148,6 +148,10 @@ export function applyThemeToDocument(
   const applySplit = (nextCss: string, nextOpts: ThemeMountOptions): void => {
     const { fontCss, bodyCss } = splitFontFaceCss(nextCss);
     const hoisted = fontCss ? syncFontFaceStyle(doc, fontCss, styleEl) : false;
+    if (!fontCss && typeof doc.querySelector === 'function' && !doc.querySelector(OASIS_TYPO_STYLE_SELECTOR)) {
+      const stale = doc.querySelector(OASIS_FONT_STYLE_SELECTOR);
+      if (stale && stale !== styleEl && stale.parentNode) stale.parentNode.removeChild(stale);
+    }
     const effectiveCss = hoisted ? bodyCss : nextCss;
     if (styleEl && styleEl.textContent !== effectiveCss) styleEl.textContent = effectiveCss;
     syncAttrs(nextOpts);
@@ -189,6 +193,10 @@ export function clearTypographyFromDocument(doc?: Document | null): void {
     if (el?.parentNode) el.parentNode.removeChild(el);
   }
   d.documentElement?.removeAttribute?.('data-oasis-typography');
+  if (typeof d.querySelector === 'function' && !d.querySelector(OASIS_STYLE_SELECTOR)) {
+    const fEl = d.querySelector(OASIS_FONT_STYLE_SELECTOR);
+    if (fEl?.parentNode) fEl.parentNode.removeChild(fEl);
+  }
 }
 
 export interface AppliedTypographyHandle {
@@ -206,10 +214,20 @@ export function applyTypographyToDocument(doc: Document, css: string): AppliedTy
     styleEl.setAttribute(OASIS_TYPO_STYLE_ATTR, '1');
     head.appendChild(styleEl);
   }
+  const writeTypo = (next: string): void => {
+    const { fontCss, bodyCss } = splitFontFaceCss(next);
+    const hoisted = fontCss ? syncFontFaceStyle(doc, fontCss, styleEl) : false;
+    if (!fontCss && typeof doc.querySelector === 'function' && !doc.querySelector(OASIS_STYLE_SELECTOR)) {
+      const stale = doc.querySelector(OASIS_FONT_STYLE_SELECTOR);
+      if (stale && stale !== styleEl && stale.parentNode) stale.parentNode.removeChild(stale);
+    }
+    const effective = hoisted ? bodyCss : next;
+    if (styleEl && styleEl.textContent !== effective) styleEl.textContent = effective;
+  };
+  writeTypo(css);
   if (typeof html.getAttribute !== 'function' || html.getAttribute('data-oasis-typography') !== '1') {
     html.setAttribute('data-oasis-typography', '1');
   }
-  if (styleEl.textContent !== css) styleEl.textContent = css;
   return {
     isAlive(): boolean {
       return Boolean(styleEl && styleEl.isConnected !== false)
@@ -218,10 +236,10 @@ export function applyTypographyToDocument(doc: Document, css: string): AppliedTy
     update(next: string): void {
       if (!styleEl) return;
       if (styleEl.isConnected === false) (doc.head ?? html).appendChild(styleEl);
+      writeTypo(next);
       if (typeof html.getAttribute !== 'function' || html.getAttribute('data-oasis-typography') !== '1') {
         html.setAttribute('data-oasis-typography', '1');
       }
-      if (styleEl.textContent !== next) styleEl.textContent = next;
     },
     dispose(): void {
       if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);

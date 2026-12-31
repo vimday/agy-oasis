@@ -148,6 +148,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       hooksSockReady,
       spoolBytes,
       cdpDebugPort: cdpPort,
+      stageYielded: diagnostics ? Boolean(diagnostics.gauges.stageYielded) : null,
       autoRelaunchHost: autoRelaunchEffective,
       autoRelaunchSource,
       recoveryHint,
@@ -183,6 +184,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
         : (hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent');
       io.stdout(`  Hooks IPC      : ${ipcLabel} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
+      if (report.stageYielded !== null) io.stdout(`  Stage Yielded  : ${report.stageYielded ? 'yes (composer top overlay active)' : 'no (stage visible)'}\n`);
       io.stdout(`  Auto-Relaunch  : ${autoRelaunchSource === 'vetoed' ? 'disabled (AGY_OASIS_NO_AUTO_RELAUNCH=1)' : autoRelaunchEffective ? `enabled (${autoRelaunchSource})` : 'disabled (opt-in — run "agy-oasis relaunch auto-on" to enable)'}\n`);
       if (recoveryHint) io.stdout(`  Recovery Hint  : ${recoveryHint}\n`);
       io.stdout(`  Quota Feed     : ${cachedQuota ? `${cachedQuota.source} (5h ${report.quota5hPct ?? '—'}% · 7d ${report.quota7dPct ?? '—'}%)` : lsEndpoint ? 'language-server ready (awaiting refresh)' : agyCliPath ? `agy CLI ready [${agyCliPath}]` : 'no cached snapshot (Sidecar LS or agy CLI needed)'}\n`);

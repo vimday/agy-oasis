@@ -59,7 +59,7 @@ export class PianoPhysicsEngine {
 
   syncRegisteredVisualizers(): boolean {
     const b = getVisualizerBundle();
-    if (!b || b === this.boundBundle) return Boolean(this.boundBundle);
+    if (!b || b === this.boundBundle) return false;
     this.boundBundle = b;
     this.vibes = b.createVibes(); this.melodyhop = b.createMelodyHop(); this.band = b.createBand();
     this.duel = b.createDuel(); this.cyberrun = b.createCyberRun(); this.extras = b.createExtras();

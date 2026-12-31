@@ -14,7 +14,7 @@ const SIDECAR_PLUGIN_HOST_RE = /^(?:agy-oasis|agy-oasis_oasis|oasis|[a-z0-9_-]+\
 
 function isPublicStudioPath(pathname: string): boolean {
   return pathname === '/' || pathname === '/index.html' || pathname === '/preload.js'
-    || pathname === '/studio-ui.js' || pathname.startsWith('/pet-art/');
+    || pathname === '/studio-ui.js' || pathname === '/studio-visualizers.js' || pathname.startsWith('/pet-art/');
 }
 
 export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPort?: number): boolean {

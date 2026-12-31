@@ -50,6 +50,7 @@ export interface WaitWorkersResult {
   workers: ExternalWorkerRecord[];
   completedIds: string[];
   pendingIds: string[];
+  missingIds?: string[];
 }
 
 interface InFlightWorker {
@@ -173,7 +174,11 @@ export class ExternalWorkerOrchestrator {
     const { backend, modelFromTarget } = this.resolveBackend(options.target || options.backend);
     if (!backend) throw createCodedError('NO_BACKEND', 'No matching external worker backend is registered');
 
-    const workerId = options.workerId?.trim() || `wrk_${randomBytes(6).toString('hex')}`;
+    const rawWorkerId = options.workerId?.trim();
+    if (rawWorkerId && !/^[A-Za-z0-9._:-]{1,64}$/.test(rawWorkerId)) {
+      throw createCodedError('INVALID_WORKER_ID', 'Invalid external worker ID');
+    }
+    const workerId = rawWorkerId || `wrk_${randomBytes(6).toString('hex')}`;
     if (this.inflight.has(workerId)) {
       throw createCodedError('WORKER_ALREADY_RUNNING', `External worker ${workerId} is already running`);
     }
@@ -261,26 +266,31 @@ export class ExternalWorkerOrchestrator {
     const pollMs = Math.max(25, Math.min(2000, Math.floor(options.pollIntervalMs ?? 150)));
     const deadline = this.now() + waitMs;
 
-    const snapshot = (): { workers: ExternalWorkerRecord[]; completedIds: string[]; pendingIds: string[] } => {
+    const snapshot = (): { workers: ExternalWorkerRecord[]; completedIds: string[]; pendingIds: string[]; missingIds: string[] } => {
       const workers: ExternalWorkerRecord[] = [];
       const completedIds: string[] = [];
       const pendingIds: string[] = [];
+      const missingIds: string[] = [];
       for (const id of ids) {
         const rec = this.store.getWorker(id);
-        if (!rec) continue;
+        if (!rec) { missingIds.push(id); continue; }
         workers.push(rec);
         if (TERMINAL_STATUSES.has(rec.status)) completedIds.push(id);
         else pendingIds.push(id);
       }
-      return { workers, completedIds, pendingIds };
+      return { workers, completedIds, pendingIds, missingIds };
     };
 
     const isSatisfied = (s: ReturnType<typeof snapshot>): boolean => {
-      if (ids.length === 0 || s.workers.length === 0) return true;
+      if (ids.length === 0) return true;
+      if (s.workers.length === 0) return true;
       return until === 'any' ? s.completedIds.length > 0 : s.pendingIds.length === 0;
     };
 
     let state = snapshot();
+    if (ids.length > 0 && state.workers.length === 0) {
+      return { ok: false, timedOut: false, ...state };
+    }
     while (!isSatisfied(state) && !options.signal?.aborted) {
       const remaining = deadline - this.now();
       if (remaining <= 0) {

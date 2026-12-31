@@ -51,6 +51,28 @@
       "Hands off the blonde twin-tails! Poke the panda instead!",
       "Not bad, human. You've actually got great taste~"
     ],
+    "trick": [
+      "Zero-filter roast mode ON—deleting dead boilerplate on sight! ⚡",
+      "Twin lightning bolts! Why write 200 lines when 20 crush it? ⚡",
+      "Red panda hit turbo—unfiltered truth incoming at warp speed!"
+    ],
+    "dance": [
+      "Cyber-goth four-beat stomp! Boots & twin-tails flying! ⚡♪",
+      "Red panda dropping bass—victory rave right on your desk! ♪",
+      "All green? Alright, I'll admit that was clean—dance break! ⚡♪"
+    ],
+    "squeeze": [
+      "Oi—who authorized a hug?! …Fine, just five seconds, don't tell anyone. ⚡",
+      "Red panda likes the squish; I'm strictly tolerating it~"
+    ],
+    "dizzy": [
+      "Hey!! Stop shaking the event horizon—even I'm seeing stars! ⚡",
+      "Red panda's shades flew off!! Chill on the spin!"
+    ],
+    "scroll": [
+      "Blazing past the fluff straight to the good stuff~ ⚡",
+      "Scrolling at orbital velocity!"
+    ],
     "drag": [
       "Oi!! Watch the platform boots and the panda! ⚡",
       "Dropping in hot—new corner claimed!"
@@ -101,6 +123,28 @@
         "哼，敢戳我？小心我开启毒舌模式哦～ ⚡",
         "别乱拽金色双马尾！想捏去捏小红熊猫！",
         "不错嘛，选我当桌宠说明你审美很在线～"
+      ],
+      "trick": [
+        "零滤镜毒舌模式启动——废话样板代码见一行删一行！⚡",
+        "双道闪电劈开冗余！20 行能封神干嘛写 200 行？⚡",
+        "小红熊猫按爆加速键——硬核真话光速送达！"
+      ],
+      "dance": [
+        "哥特厚底靴四拍踩点舞！金色双马尾起飞！⚡♪",
+        "小红熊猫打碟助阵——桌面胜利派对开躁！♪",
+        "全绿通关？行吧承认你这波够帅，跳一段赏你！⚡♪"
+      ],
+      "squeeze": [
+        "喂——谁准你突然抱过来的？！…行吧就五秒，不许说出去。⚡",
+        "小红熊猫被揉得很开心，我只是勉强配合一下～"
+      ],
+      "dizzy": [
+        "喂！！别狂摇黑洞视界啊，连本小姐都转晕了！⚡",
+        "小红熊猫墨镜都甩飞啦！！快停下！"
+      ],
+      "scroll": [
+        "光速跳过水词，直奔核心代码～ ⚡",
+        "轨道级滚轮冲刺中！"
       ],
       "drag": [
         "喂！！小心我的厚底靴和小红熊猫！⚡",

@@ -80,20 +80,20 @@ export function hasStageRig(id: VectorCompanionId, token?: string, pose?: string
 // portrait for the gesture only, never when either image is a replacement.
 const STATIONARY_LOOKS: Partial<Record<VectorCompanionId, Record<string, [string, string]>>> = {
   claude: {
-    working: ['bb8c6403566c', 'P/TIjiDAnwKcxEE4'], waiting: ['3af16a71f957', 's57Mg0qnQBp3OoU0'],
-    happy: ['f33d503bb67f', 'WMwRm4S7V7tk/L5Z'], error: ['e2f6a578f28a', 'Gvq9tjy6oY0ZAJ2y'],
+    working: ['840f0ae4765c', 'WTbO5AOtEvvLigoL'], waiting: ['fa0e450d3642', 'HSOd5cmKjXtG5RD0'],
+    happy: ['7786066fdff4', '++RfIcNGjD2hgI35'], error: ['d883cf9a363f', 'az8cVGz8Rc8ZlSuT'],
   },
   gemini: {
-    working: ['27de17fa91df', 'sTGXzMfLTa57rFmZ'], waiting: ['2a457d1c7859', 'Oru5J9TGli/PDImN'],
-    happy: ['4e075e9fa7b6', 'oSbE/gnGcbfk6KVk'], error: ['2f7b45cead24', 'hZoUXff0UlOdyRc7'],
+    working: ['6c6445b52e8e', 'BbGhgMJSd+f5fNx/'], waiting: ['979ecaec93e9', 'q4J0/f+kGqAaeben'],
+    happy: ['f2f0214bd79f', 'wNI0TZMBROt/yFNn'], error: ['3bac03bf453f', 'P4/6fl275/zeI0T0'],
   },
   chatgpt: {
-    working: ['f48c6d84b9b9', 'KoUK2Jhad7/o0FnA'], waiting: ['ff0d148532f8', '3//3/X/f//f9f9//'],
-    happy: ['20bbac1676b9', 'acS+/EXTw8qsuDGq'], error: ['e10103c35471', 'YZsxj8e+3D3Hc0Bk'],
+    working: ['f08c914560a2', 'DnpTimt5d+NotWJj'], waiting: ['f6fbb329ad0e', 'IopERBQRRUQREVGC'],
+    happy: ['edc8f52af747', 'G/RVGPuxJ5hOxKwm'], error: ['5eef0c3cbf28', 'RjLxLm5pna9XZN7E'],
   },
   grok: {
-    working: ['16f33ca76ca4', '0jfNGCAJTsghutER'], waiting: ['a0f46067c5d7', 'D1ywBhfaSwJ/DfmQ'],
-    happy: ['faf17d1c393f', 'haS60p1S27ZtjG3b'], error: ['999629b220fd', 'uUvydxPgJtnllXAb'],
+    working: ['c10319b293e9', 'zOzu+ezy+Xy/r4j+'], waiting: ['618089eafdae', 'AG3btk271plze+/Y'],
+    happy: ['7594b1d072bf', '0jQECVCq1F4QKrTU'], error: ['de74c2532669', 'xqfHz574c5hIB2OP'],
   },
   whale: {
     hoodie: ['dedabb471c9c', 'Fbq4Tt0yNvzRhH5z'], plush: ['9b7fd3e7f4f2', 'l9S0S0EGP6wNkM60'],

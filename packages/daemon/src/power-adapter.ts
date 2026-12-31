@@ -87,13 +87,15 @@ export function createExternalAgentAdapter(
       const cfg = settings.getConfig();
       orch.syncApiProviders(cfg.ai.providers);
       const sessionId = typeof args.sessionId === 'string' && args.sessionId.trim() ? args.sessionId.trim() : undefined;
-      if (args.waitOnly && sessionId) {
+      if (args.waitOnly) {
+        if (!sessionId) return { ok: false, code: 'SESSION_ID_REQUIRED', error: 'waitOnly requires sessionId' };
         const waited = await orch.waitWorkers({
           workerIds: [sessionId],
           until: 'all',
           waitMs: typeof args.waitMs === 'number' ? args.waitMs : 30_000,
         });
-        return { ok: true, timedOut: waited.timedOut, worker: waited.workers[0] ?? orch.getWorker(sessionId) };
+        const worker = waited.workers[0] ?? orch.getWorker(sessionId);
+        return { ok: waited.ok && Boolean(worker), timedOut: waited.timedOut, worker, missingIds: waited.missingIds };
       }
       const target = typeof args.target === 'string' && args.target ? args.target : undefined;
       const resolved = orch.resolveBackend(target).backend;
@@ -116,10 +118,11 @@ export function createExternalAgentAdapter(
       const ids = members.length ? members : orch.listWorkers({ status: 'running' }).map((w) => w.workerId);
       const res = await orch.waitWorkers({ workerIds: ids, until, waitMs });
       return {
-        ok: true,
+        ok: res.ok,
         timedOut: res.timedOut,
         completedIds: res.completedIds,
         pendingIds: res.pendingIds,
+        ...(res.missingIds?.length ? { missingIds: res.missingIds } : {}),
         workers: res.workers,
       };
     },

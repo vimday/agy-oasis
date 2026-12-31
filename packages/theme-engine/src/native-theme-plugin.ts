@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { clamp, contrastRatio, generateThemeTokens, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
+import { clamp, contrastRatio, generateThemeTokens, hexToOklch, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
 import { resolvePresetSyntax } from './preset-syntax.js';
 import { getThemePreset, resolvePresetSeedForMode, resolveSeedFromPreset } from './presets.js';
 import type { OklchThemeSeed, ThemeMode, ThemePresetId } from './types.js';
@@ -152,9 +152,15 @@ function ensureAaAgainst(bgA: string, bgB: string, hex: string, isDark: boolean,
   const clean = opaqueHex(hex);
   if (contrastRatio(clean, bgA) >= minRatio && contrastRatio(clean, bgB) >= minRatio) return clean;
   const pref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
+  const orig = hexToOklch(clean);
+  const seed = { l: orig.l, c: clamp(orig.c, 0.02, 0.16), h: orig.h };
   const worstBg = contrastRatio(clean, bgA) <= contrastRatio(clean, bgB) ? bgA : bgB;
-  const solved = solveDualContrastOklch(worstBg, { l: isDark ? 0.78 : 0.42, c: 0.08, h: 240 }, minRatio, isDark ? 55 : 60, pref);
-  return opaqueHex(solved);
+  const otherBg = worstBg === bgA ? bgB : bgA;
+  let solved = opaqueHex(solveDualContrastOklch(worstBg, seed, minRatio, isDark ? 55 : 60, pref));
+  if (contrastRatio(solved, otherBg) < minRatio) {
+    solved = opaqueHex(solveDualContrastOklch(otherBg, hexToOklch(solved), minRatio, isDark ? 55 : 60, pref));
+  }
+  return solved;
 }
 
 export function nativeThemeLabel(presetId: ThemePresetId): string {

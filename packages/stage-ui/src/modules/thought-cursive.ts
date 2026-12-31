@@ -261,19 +261,21 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
     if (active.get(doc)?.observer !== observer || pendingRoots.size === 0) { pendingRoots.clear(); return; }
     const roots = pendingRoots;
     pendingRoots = new Set<Element>();
-    const deduped = roots.size > 1
-      ? Array.from(roots).filter(r => {
-          for (let p = r.parentElement; p && p !== view; p = p.parentElement) if (roots.has(p)) return false;
-          return true;
-        })
-      : roots;
+    const deduped = roots.has(view)
+      ? [view]
+      : roots.size > 1
+        ? Array.from(roots).filter(r => {
+            for (let p = r.parentElement; p && p !== view; p = p.parentElement) if (roots.has(p)) return false;
+            return true;
+          })
+        : roots;
     for (const root of deduped) if (view.contains(root)) reconcile(root, view);
   };
 
   // Telemetry and sidebar updates must not rescan the entire transcript. A reused
   // control can change just its text node, without adding or removing any elements.
   const observer = new MutationObserver(records => {
-    if (active.get(doc)?.observer !== observer) return;
+    if (active.get(doc)?.observer !== observer || pendingRoots.has(view)) return;
     for (const r of records) {
       const target = r.target.nodeType === 1 ? r.target as Element : r.target.parentElement;
       if (!target || !view.contains(target)) continue;
@@ -291,6 +293,7 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targe
       else for (const node of r.addedNodes) {
         if (node.nodeType === 1 && !(node as Element).matches(EXCLUDED)) pendingRoots.add(node as Element);
       }
+      if (pendingRoots.size > 64) { pendingRoots.clear(); pendingRoots.add(view); break; }
     }
     if (pendingRoots.size === 0) return;
     if (typeof requestAnimationFrame === 'function') {

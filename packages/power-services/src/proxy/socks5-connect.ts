@@ -233,14 +233,17 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
     // instead of CONNECT :80, which many HTTP proxies (Clash/Squid/corporate) reject.
     const endpoint = parseProxyEndpoint(activeProxy);
     if (endpoint.protocol === 'http:' || endpoint.protocol === 'https:') {
-      const fwdHeaders: Record<string, string> = { ...headers, Host: target.host };
+      const fwdHeaders: Record<string, string> = {};
+      for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== 'host') fwdHeaders[k] = v;
+      fwdHeaders.Host = target.host;
       if ((endpoint.username || endpoint.password) && !fwdHeaders['Proxy-Authorization'] && !fwdHeaders['proxy-authorization']) {
         fwdHeaders['Proxy-Authorization'] = `Basic ${Buffer.from(`${endpoint.username}:${endpoint.password}`, 'utf8').toString('base64')}`;
       }
+      const reqTarget = `${target.origin}${target.pathname}${target.search}`;
       const transport = endpoint.protocol === 'https:' ? https : http;
       return await new Promise<http.IncomingMessage>((resolve, reject) => {
         const req = transport.request(
-          { hostname: endpoint.host, port: endpoint.port, path: target.href, method, headers: fwdHeaders, signal },
+          { hostname: endpoint.host, port: endpoint.port, path: reqTarget, method, headers: fwdHeaders, signal },
           resolve,
         );
         req.once('error', reject);

@@ -10,6 +10,19 @@ export const APPEARANCE_STYLES = `
   color: var(--oasis-fg3); background: var(--oasis-s0); border: 1px solid var(--oasis-b1);
 }
 .oasis-preview-hint .oasis-led { color: var(--oasis-fg3); opacity: .7; }
+.oasis-quick-combos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.oasis-quick-combos-label { font-size: 11px; font-weight: 500; color: var(--oasis-fg3); margin-inline-end: 2px; }
+.oasis-quick-combo-chip {
+  appearance: none; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font: 500 11.5px/1.3 var(--oasis-font);
+  border: 1px solid var(--oasis-b1); background: var(--oasis-s0); color: var(--oasis-fg2);
+  cursor: pointer; transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
+}
+.oasis-quick-combo-chip:hover { border-color: var(--oasis-b2); color: var(--oasis-fg); background: var(--oasis-s2); }
+.oasis-quick-combo-chip[aria-pressed="true"] {
+  border-color: var(--oasis-accent); background: var(--oasis-accent-soft); color: var(--oasis-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 24%, transparent);
+}
 .oasis-tuning { border-top: 1px solid var(--oasis-b1); padding-top: 12px; }
 .oasis-workbench {
   margin: 0; display: grid; grid-template-columns: 24% minmax(0,1fr);

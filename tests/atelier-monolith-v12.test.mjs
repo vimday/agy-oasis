@@ -79,6 +79,7 @@ function createSyntheticPluginDir(rootDir, version = '1.2.0') {
   write('dist/mcp-server.mjs', '// mcp\n');
   write('dist/stage-ui.js', '// stage\n');
   write('dist/studio-ui.js', '// studio\n');
+  write('dist/studio-visualizers.js', '// viz\n');
   write('dist/ssh-remote-worker.mjs', '// ssh\n');
   write('hooks/hook-fallback.mjs', '// hook\n');
   write('rules/AGENTS.md', '# Oasis\n');
@@ -102,7 +103,7 @@ describe('Atelier Monolith v1.2.0 regression suite', () => {
     assert.equal(protocolBrowser.ScenePresetSchema, undefined);
 
     const zodMarkers = ['ZodError', 'invalid_type', 'ZodFirstPartyTypeKind'];
-    for (const rel of ['dist/plugin/dist/stage-ui.js', 'dist/plugin/dist/studio-ui.js']) {
+    for (const rel of ['dist/plugin/dist/stage-ui.js', 'dist/plugin/dist/studio-ui.js', 'dist/plugin/dist/studio-visualizers.js']) {
       const full = path.join(ROOT, rel);
       assert.equal(fs.existsSync(full), true, `Expected built bundle at ${rel}`);
       const bundle = fs.readFileSync(full, 'utf8');

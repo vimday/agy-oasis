@@ -24,6 +24,29 @@ function hasVisibleSurface(el: Element, win: Window): boolean {
   return false;
 }
 
+const POPUP_ROLES = new Set(['menu', 'listbox', 'dialog', 'alertdialog', 'tooltip']);
+
+function isFloatingOverlayElement(el: Element, card: HTMLElement, doc: Document, win: Window): boolean {
+  if (el.matches?.(COMPOSER_OBSTRUCTION_SELECTOR) || el.closest?.(COMPOSER_OBSTRUCTION_SELECTOR)) return true;
+  let cur: Element | null = el;
+  for (let depth = 0; cur && depth < 8; cur = cur.parentElement, depth++) {
+    if (cur === card || cur === doc.body || cur === doc.documentElement || cur.contains(card)) break;
+    if (cur.hasAttribute?.('popover') || cur.getAttribute?.('aria-modal') === 'true'
+      || cur.hasAttribute?.('data-floating-ui-portal') || cur.hasAttribute?.('data-radix-popper-content-wrapper')) {
+      return true;
+    }
+    const role = (cur.getAttribute?.('role') || '').trim().toLowerCase();
+    if (role && POPUP_ROLES.has(role)) return true;
+    if (typeof win.getComputedStyle === 'function') {
+      const cs = win.getComputedStyle(cur);
+      const pos = (cs.position || '').trim().toLowerCase();
+      if (pos === 'fixed') return true;
+      if (pos === 'absolute' && Number(cs.zIndex) > 0) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Fast (<0.2ms) semantic + geometric probe checking whether Antigravity has rendered
  * a slash/mention/autocomplete popover or floating bar immediately above or overlapping
@@ -94,6 +117,7 @@ export function detectComposerTopObstruction(
           r.height <= 320 &&
           r.bottom >= cr.top - 64 &&
           r.top <= cr.top + 4 &&
+          isFloatingOverlayElement(hit, card, doc, win) &&
           hasVisibleSurface(hit, win)
         ) {
           return true;

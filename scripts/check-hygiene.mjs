@@ -19,6 +19,7 @@ const MAX_AGENTS_BYTES = 2048;
 const BROWSER_BUDGETS = [
   { rel: 'dist/plugin/dist/stage-ui.js', maxKb: 1280 },
   { rel: 'dist/plugin/dist/studio-ui.js', maxKb: 960 },
+  { rel: 'dist/plugin/dist/studio-visualizers.js', maxKb: 256 },
 ];
 
 const violations = [];

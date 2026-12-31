@@ -166,9 +166,11 @@ export function buildProxyProcessEnv(
   for (const k of SIDECAR_LEAK_KEYS) delete env[k];
   if (!spec.enabled || !spec.url) {
     if (opts.clearWhenDisabled) {
-      for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG']) {
-        delete env[k];
-      }
+      const clearLower = new Set([
+        'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy',
+        'no_proxy', 'agy_oasis_proxy_spec', 'node_use_env_proxy', 'godebug',
+      ]);
+      for (const k of Object.keys(env)) if (clearLower.has(k.toLowerCase())) delete env[k];
     }
     return env;
   }

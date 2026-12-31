@@ -174,6 +174,9 @@ export function parseSocks5Reply(buf: Buffer): Socks5Reply | null {
 
 export function buildHttpConnectRequest(targetHost: string, targetPort: number, username = '', password = ''): string {
   const clean = targetHost.replace(/^\[|\]$/g, '');
+  if (!clean || /[\x00-\x20\x7f]/.test(clean) || !Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
+    throw createCodedError('PROXY_INVALID_TARGET', 'Invalid HTTP CONNECT target host or port');
+  }
   const authority = `${clean.includes(':') ? `[${clean}]` : clean}:${targetPort}`;
   const lines = [`CONNECT ${authority} HTTP/1.1`, `Host: ${authority}`, 'Proxy-Connection: Keep-Alive'];
   if (username || password) {

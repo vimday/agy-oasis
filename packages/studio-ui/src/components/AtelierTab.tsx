@@ -11,6 +11,7 @@ import type { StudioTransport } from '../transport.js';
 import type { StudioSnapshot, ThemeParams } from '../types.js';
 import { AtelierCraftDrawer } from './AtelierCraftDrawer.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
+import { AtelierQuickCombos } from './AtelierQuickCombos.js';
 import { AtelierTypographyCard } from './AtelierTypographyCard.js';
 import { resolveLocalizedThemeDescription } from './theme-descriptions.js';
 import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
@@ -205,6 +206,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
             <span>{t('oasis.recap.preview')} · {t('oasis.theme.applyToHostHint')}</span>
           </div>
         )}
+        <AtelierQuickCombos theme={theme} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang} disabled={applying}
+          onSelect={(patch) => updateColors(patch, 'choose')} />
         <div class="oasis-theme-grid">
           <div class="oasis-theme-choices">
             {comparison ? (

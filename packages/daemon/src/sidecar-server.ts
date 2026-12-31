@@ -225,7 +225,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
     onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood,
-    onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onTypingCadence: (n) => { desktopPetSync?.recordTypingCadence(n); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
+    onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onTypingCadence: (n) => { desktopPetSync?.recordTypingCadence(n); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '', getHostLang: () => hostAppearance?.lang ?? null,
     hubActiveCascades, setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
@@ -280,7 +280,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
-      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
+      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '', getHostLang: () => hostAppearance?.lang ?? null,
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
       close, proxyProbe,
     },
@@ -313,7 +313,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
         scheduleBroadcastStage('attach');
       },
       onTargetDetached: (id) => {
-        hubActiveCascades.delete(id);
+        hubActiveCascades.delete(id); diagnostics.setStageYielded(id, false);
         if (targetManager && targetManager.getAttachedHubIds().length === 0) { hostAppearance = null; hostAppearanceKey = ''; }
       },
     });

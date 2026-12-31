@@ -43,7 +43,7 @@ function mapPermissionToSandbox(permission: WorkerPermission): string {
 }
 
 export const VALID_EFFORT_RE = /^(?:minimal|none|low|medium|high|xhigh)$/;
-const WIN_CMD_META_RE = /[&|<>^%\r\n\0]/;
+const WIN_CMD_META_RE = /[&|<>^%!"()\r\n\0]/;
 
 function tryResolveNpmShimJs(cmdPath: string): string | null {
   try {
@@ -62,7 +62,7 @@ export function resolveWinCmdLaunch(
   args: string[],
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
-): { file: string; args: string[] } {
+): { file: string; args: string[]; env?: NodeJS.ProcessEnv } {
   if (platform !== 'win32') return { file: binPath, args };
   let resolved = binPath;
   if (!/[\\/]/.test(binPath) && !/\.(?:exe|cmd|bat|com)$/i.test(binPath)) {
@@ -77,7 +77,13 @@ export function resolveWinCmdLaunch(
   }
   if (/\.(?:cmd|bat)$/i.test(resolved)) {
     const shimJs = tryResolveNpmShimJs(resolved);
-    if (shimJs) return { file: process.execPath, args: [shimJs, ...args] };
+    if (shimJs) {
+      return {
+        file: process.execPath,
+        args: [shimJs, ...args],
+        ...(process.versions.electron ? { env: { ...env, ELECTRON_RUN_AS_NODE: '1' } } : {}),
+      };
+    }
     if (WIN_CMD_META_RE.test(resolved) || args.some((a) => WIN_CMD_META_RE.test(a))) {
       throw createCodedError('INVALID_WORKER_ARG', 'Refused unsafe shell metacharacters in Windows command shim arguments');
     }
@@ -89,7 +95,7 @@ export function resolveWinCmdLaunch(
 export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.Platform = process.platform): string[] {
   const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
   const sandbox = mapPermissionToSandbox(permission);
-  const winArgs = platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : [];
+  const winArgs = platform === 'win32' ? ['-c', "windows.sandbox='unelevated'"] : [];
   const ephemeralArgs = request.ephemeral ? ['--ephemeral'] : [];
   const model = request.model?.trim() ?? '';
   if (model && !isValidWorkerModel(model)) throw createCodedError('INVALID_MODEL', `Invalid Codex model: ${model}`);
@@ -102,10 +108,10 @@ export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.P
     return [
       'exec', 'resume', '--json', '--skip-git-repo-check',
       ...ephemeralArgs,
-      '-c', `sandbox_mode="${sandbox}"`,
+      '-c', `sandbox_mode='${sandbox}'`,
       ...winArgs,
       ...(model ? ['-m', model] : []),
-      ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+      ...(effort ? ['-c', `model_reasoning_effort='${effort}'`] : []),
       sessionId,
       '-',
     ];
@@ -117,7 +123,7 @@ export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.P
     '-s', sandbox,
     ...winArgs,
     ...(model ? ['-m', model] : []),
-    ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+    ...(effort ? ['-c', `model_reasoning_effort='${effort}'`] : []),
     '-',
   ];
 }
@@ -150,7 +156,7 @@ export class CodexCliBackend implements WorkerBackend {
     try {
       const env = buildSanitizedWorkerEnv(this.env);
       const launch = resolveWinCmdLaunch(this.binPath, ['--version'], this.platform, env);
-      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env });
+      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env: launch.env ?? env });
       const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
       return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
     } catch (err) {
@@ -171,7 +177,7 @@ export class CodexCliBackend implements WorkerBackend {
         const launch = resolveWinCmdLaunch(this.binPath, args, this.platform, env);
         const child = this.spawnFn(launch.file, launch.args, {
           cwd: request.cwd,
-          env,
+          env: launch.env ?? env,
           windowsHide: true,
           stdio: ['pipe', 'pipe', 'pipe'],
         });

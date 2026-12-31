@@ -62,6 +62,11 @@ export const OasisPetQuipsSchema = z.object({
   drag: QuipListSchema.optional(),
   dragging: QuipListSchema.optional(),
   click: QuipListSchema.optional(),
+  trick: QuipListSchema.optional(),
+  dance: QuipListSchema.optional(),
+  squeeze: QuipListSchema.optional(),
+  dizzy: QuipListSchema.optional(),
+  scroll: QuipListSchema.optional(),
   spontaneous: QuipListSchema.optional(),
   zh: z.record(z.string().max(24), QuipListSchema).optional(),
 }).strict();

@@ -1654,9 +1654,12 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         card.previousElementSibling = floatingBar;
         assert.equal(stageUi.detectComposerTopObstruction(card, doc, win), true);
 
-        // 5. Geometric hit-test via elementsFromPoint above card -> yields
+        // 5. Geometric hit-test via elementsFromPoint ignores normal flow blocks, yields only to floating overlays
         card.previousElementSibling = null;
-        const pointBanner = new FakeEl('div', {}, { left: 340, right: 900, top: 602, bottom: 634, width: 560, height: 32 });
+        const flowMessage = new FakeEl('div', {}, { left: 340, right: 900, top: 602, bottom: 634, width: 560, height: 32 }, { position: 'static' });
+        pointHits = [flowMessage, col];
+        assert.equal(stageUi.detectComposerTopObstruction(card, doc, win), false);
+        const pointBanner = new FakeEl('div', {}, { left: 340, right: 900, top: 602, bottom: 634, width: 560, height: 32 }, { position: 'fixed' });
         pointHits = [pointBanner, col];
         assert.equal(stageUi.detectComposerTopObstruction(card, doc, win), true);
       } finally {

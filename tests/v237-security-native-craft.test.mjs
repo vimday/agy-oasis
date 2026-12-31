@@ -403,10 +403,10 @@ describe('v2.37.0 security, cross-platform, aesthetic & native Antigravity upgra
 
     const statusTool = mcpDefs.OASIS_MCP_TOOLS.find((t) => t.name === 'oasis_status');
     const eps = statusTool._meta['com.google.antigravity/ui'].entrypoints;
+    assert.equal(eps.length, 1);
     assert.equal(eps[0].type, 'aux_pane');
     assert.equal(eps[0].hideFloatingComposer, true);
-    assert.equal(eps[1].type, 'global');
-    assert.equal(eps[1].title, 'Oasis Cockpit');
+    assert.equal(eps.some((e) => e.type === 'global'), false, 'must not duplicate left-sidebar global entrypoint');
 
     const cardHtml = mcpCard.renderOasisMcpAppHtml();
     assert.match(cardHtml, /containerDimensions/);
@@ -414,6 +414,8 @@ describe('v2.37.0 security, cross-platform, aesthetic & native Antigravity upgra
     assert.match(cardHtml, /cacheHitPct/);
     assert.match(cardHtml, /terrariumStage/);
     assert.match(cardHtml, /btn-recap/);
+    assert.match(cardHtml, /Oasis 系统/);
+    assert.match(cardHtml, /event\.source !== window\.parent/);
     assert.doesNotMatch(cardHtml, /Math\.min\(800,/);
   });
 });

@@ -157,7 +157,7 @@ describe('v2.27.4 Full-Stack Engineering, Aesthetic & Cross-Platform Hardening A
       (e) => e?.code === 'INVALID_REASONING_EFFORT',
     );
     const okArgs = codexMod.buildCodexExecArgs({ prompt: 'hi', cwd: ROOT, permission: 'read-only', reasoningEffort: 'xhigh' });
-    assert.ok(okArgs.includes('model_reasoning_effort="xhigh"'));
+    assert.ok(okArgs.includes("model_reasoning_effort='xhigh'"));
 
     // 2. Windows .cmd launcher wraps with ComSpec
     const winLaunch = codexMod.resolveWinCmdLaunch('C:\\npm\\codex.cmd', ['--version'], 'win32', { ComSpec: 'C:\\Windows\\System32\\cmd.exe' });

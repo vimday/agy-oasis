@@ -10,7 +10,7 @@ import {
   loadThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
-import { petWalkIssue } from '../desktop-pet-helpers.js';
+import { resolvePetEventDispatch } from '../desktop-pet-helpers.js';
 import { executeHostRelaunch } from '../daemon-relaunch.js';
 import {
   clearDesktopPetArtCache, isDesktopPetCharacterId, loadCustomDesktopPetFile,
@@ -125,6 +125,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       deps.diagnostics?.record('error', 'cdp', 'STAGE_MOUNT_ERROR', errText, { meta: { targetId: ctx.targetId } });
       return { ok: false, error: errText };
     }
+    if (event === 'stageYield') { deps.diagnostics?.setStageYielded(ctx.targetId, Boolean(payload?.yielded)); return { ok: true }; }
     if (event === 'loadNativeStudio') {
       const res = await deps.onLoadNativeStudio?.(ctx.targetId);
       return res ?? { ok: false, loaded: false, targetId: null, reason: 'no_handler' };
@@ -283,37 +284,30 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     if (kind === 'speech' && !finalQuip) return { ok: false, handled: false, error: 'quip text is required' };
     const cfg = deps.settings.getConfig();
     if (!deps.audioBridge.isAvailable() || !cfg.desktopPet.enabled) {
-      return {
-        ok: false,
-        handled: false,
-        error: !deps.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled',
-      };
+      return { ok: false, handled: false, error: !deps.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled' };
     }
-    const issue = petWalkIssue(kind, cfg.desktopPet.character, deps.baseDir, deps.paths);
-    if (issue) return { ok: false, handled: false, error: issue };
-    const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? (kind === 'chat' ? 4800 : 2800))));
-    deps.onPetPlayEvent?.(kind, humorPct);
-    const handled = await deps.audioBridge.sendPetEvent({
-      kind,
-      ...(finalQuip ? { quip: finalQuip } : {}),
-      ...(typeof humorPct === 'number' ? { humorPct } : {}),
-      durationMs: dur,
+    const dispatch = resolvePetEventDispatch({
+      kind, character: cfg.desktopPet.character, finalQuip, baseDir: deps.baseDir, paths: deps.paths,
+      locale: cfg.locale.locale, hostLang: deps.getHostLang?.() ?? (process.env.LC_ALL || process.env.LANG || null),
     });
-    return { ok: true, handled, kind, ...(finalQuip ? { quip: finalQuip } : {}) };
+    if (!dispatch.ok) return { ok: false, handled: false, error: dispatch.error };
+    const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? (kind === 'chat' ? 4800 : 2800))));
+    deps.onPetPlayEvent?.(dispatch.dispatchKind, humorPct);
+    const handled = await deps.audioBridge.sendPetEvent({
+      kind: dispatch.dispatchKind, ...(dispatch.effectiveQuip ? { quip: dispatch.effectiveQuip } : {}),
+      ...(typeof humorPct === 'number' ? { humorPct } : {}), durationMs: dur,
+    });
+    return {
+      ok: true, handled, kind: dispatch.dispatchKind,
+      ...(dispatch.frontFacingChase ? { requestedKind: 'chase', convertedTo: 'stroll', note: dispatch.note } : {}),
+      ...(dispatch.effectiveQuip ? { quip: dispatch.effectiveQuip } : {}),
+    };
   });
   registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.packs) }));
-  registerTypedRpc(registry, 'rules.save', ({ rules }) => {
-    const res = saveStudioRules(deps.packs, deps.rulesEngine, rules);
-    deps.onStateChanged();
-    return res;
-  });
+  registerTypedRpc(registry, 'rules.save', ({ rules }) => { const res = saveStudioRules(deps.packs, deps.rulesEngine, rules); deps.onStateChanged(); return res; });
   registerTypedRpc(registry, 'system.relaunch', async ({ withProxy }) => {
     const { result } = await executeHostRelaunch(deps, { withProxy: withProxy !== false });
-    return {
-      ok: result.scheduled,
-      message: result.scheduled ? `Relaunch scheduled (${result.reason})` : undefined,
-      error: result.scheduled ? undefined : result.reason,
-    };
+    return { ok: result.scheduled, message: result.scheduled ? `Relaunch scheduled (${result.reason})` : undefined, error: result.scheduled ? undefined : result.reason };
   });
   registerTypedRpc(registry, 'system.getVersionInfo', async ({ force, channel }) => {
     const cfg = deps.settings.getConfig();

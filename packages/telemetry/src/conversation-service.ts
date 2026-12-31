@@ -1,6 +1,7 @@
 import { resolveLanguageServerEndpoint, type LanguageServerEndpoint } from './ls-quota.js';
 
 const CONVERSATION_SERVICE_PREFIX = '/product.v1.ConversationService/';
+const MAX_CONVERSATION_RPC_BYTES = 2 * 1024 * 1024;
 
 export type ConversationRunState = 'RUN_STATE_IDLE' | 'RUN_STATE_RUNNING' | 'RUN_STATE_CANCELLING' | string;
 
@@ -86,7 +87,27 @@ async function callConversationRpc(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
-    const text = await res.text();
+    const cl = Number(res.headers?.get?.('content-length') ?? '');
+    if (Number.isFinite(cl) && cl > MAX_CONVERSATION_RPC_BYTES) { await res.body?.cancel?.().catch(() => {}); return null; }
+    let text: string;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          total += value.byteLength;
+          if (total > MAX_CONVERSATION_RPC_BYTES) { await reader.cancel().catch(() => {}); return null; }
+          chunks.push(value);
+        }
+      }
+      text = Buffer.concat(chunks).toString('utf8');
+    } else {
+      text = await res.text();
+      if (Buffer.byteLength(text, 'utf8') > MAX_CONVERSATION_RPC_BYTES) return null;
+    }
     return text ? (JSON.parse(text) as unknown) : {};
   } catch {
     return null;
@@ -142,7 +163,7 @@ export async function getConversation(
   conversationId: string,
   opts?: ConversationServiceOptions,
 ): Promise<AntigravityConversation | null> {
-  const id = conversationId.trim();
+  const id = typeof conversationId === 'string' ? conversationId.trim() : '';
   const { endpoint, timeoutMs, fetchImpl } = resolveOpts(opts);
   if (!endpoint || !id) return null;
   const raw = await callConversationRpc(endpoint, 'GetConversation', { conversationId: id }, timeoutMs, fetchImpl);
@@ -174,7 +195,7 @@ export async function updateConversation(
   annotations: AntigravityConversationAnnotations,
   opts?: ConversationServiceOptions,
 ): Promise<AntigravityConversation | null> {
-  const id = conversationId.trim();
+  const id = typeof conversationId === 'string' ? conversationId.trim() : '';
   const { endpoint, timeoutMs, fetchImpl } = resolveOpts(opts);
   if (!endpoint || !id) return null;
   const raw = await callConversationRpc(
@@ -192,7 +213,7 @@ export async function deleteConversation(
   conversationId: string,
   opts?: ConversationServiceOptions,
 ): Promise<boolean> {
-  const id = conversationId.trim();
+  const id = typeof conversationId === 'string' ? conversationId.trim() : '';
   const { endpoint, timeoutMs, fetchImpl } = resolveOpts(opts);
   if (!endpoint || !id) return false;
   const raw = await callConversationRpc(endpoint, 'DeleteConversation', { conversationId: id }, timeoutMs, fetchImpl);

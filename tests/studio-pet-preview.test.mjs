@@ -343,6 +343,7 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
   for (const pose of ['rain', 'noir', 'sync']) {
     assert.equal(greetingArt('joi', pose, { ...art, ['greet_' + pose]: pose }), pose);
   }
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10_000 });
   const { snapshot, render, byClass, pet, choose, step, frames } = await greetingFixture(t);
   const poses = { ...snapshot.desktopPetPoses.pup, greet: 'data:image/webp;base64,' + original('pup', 'greet').toString('base64') };
   render({ desktopPetPoses: { pup: poses } });
@@ -352,6 +353,8 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
   for (let i = 0; i <= 185; i++) await step(i * 1000 / 60);
   assert.deepEqual(frames, Array.from({ length: 72 }, (_, i) => i));
   assert.ok(!byClass('greet'));
+  // Wait past the 3.5s combo window so the next tap starts a fresh streak=1 body greeting
+  t.mock.timers.tick(4000);
   await pet().fire('click', { detail: 1 });
   assert.ok(byClass('greet'));
   await choose('sleep');
@@ -360,7 +363,7 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
   assert.equal(frames.length, 72);
 });
 
-test('AI greetings keep their frame across re-taps and ordinary updates, and yield to urgent signals', async t => {
+test('AI greetings stay smooth across ordinary updates, interrupt on 2nd tap into combo feedback, and yield to urgent signals', async t => {
   const { greetingArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
   const greet = 'data:image/webp;base64,' + original('pup', 'greet').toString('base64');
   const actors = {};
@@ -378,25 +381,32 @@ test('AI greetings keep their frame across re-taps and ordinary updates, and yie
   const { snapshot, render, byClass, pet, step, frames, mood } = await greetingFixture(t);
   render({ desktopPet: { ...snapshot.desktopPet, character: 'claude' }, desktopPetPoses: actors, desktopPetMood: 'idle' });
   await byClass('follow').fire('click', {});
-  await pet().fire('click', { detail: 1 });
+  pet().getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+  // Head tap must NOT hijack into greet.webp
+  await pet().fire('click', { detail: 1, clientX: 50, clientY: 12 });
+  assert.ok(!byClass('greet'), 'head tap stays on direct bone micro-reaction');
+  t.mock.timers.tick(4000);
+  // First body tap starts greeting and ordinary telemetry updates do not rewind it
+  await pet().fire('click', { detail: 1, clientX: 50, clientY: 36 });
   await step(0);
   assert.equal(byClass('greet')?.getAttribute('data-phase'), 'playing');
   render({ desktopPetMood: 'working' });
   t.mock.timers.tick(900);
   await step(900);
   assert.equal(mood(), 'idle');
-  await pet().fire('click', { detail: 1 });
+  assert.deepEqual(frames, [0, 21]);
+  // 2nd tap during greeting immediately cancels greet into live combo feedback
+  await pet().fire('click', { detail: 1, clientX: 50, clientY: 36 });
+  assert.ok(!byClass('greet'), '2nd tap during greet immediately cancels greet into combo feedback');
   render({ desktopPetMood: 'reading' });
-  t.mock.timers.tick(1300);
-  await step(2200);
-  assert.deepEqual(frames, [0, 21, 52]);
-  t.mock.timers.tick(800);
-  await step(3000);
+  t.mock.timers.tick(2500);
+  await step(3400);
   assert.equal(mood(), 'reading');
-  assert.ok(!byClass('greet'));
   render({ desktopPet: { ...snapshot.desktopPet, character: 'gemini' }, desktopPetMood: 'idle' });
+  t.mock.timers.tick(4000);
   await step(3100);
-  await pet().fire('click', { detail: 1 });
+  pet().getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+  await pet().fire('click', { detail: 1, clientX: 50, clientY: 36 });
   await step(3200);
   assert.ok(byClass('greet'));
   render({ desktopPetMood: 'error' });

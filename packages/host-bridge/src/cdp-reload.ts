@@ -124,8 +124,8 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
       if (opts.kind === 'hub' && name === opts.bindingName && typeof payloadStr === 'string') {
         const mainId = opts.getMainFrameId?.() ?? null;
         const mainCtx = mainId ? defaultCtxByFrame.get(mainId) : undefined;
-        if (mainCtx !== undefined && contextId !== mainCtx) return;
-        if (contextId !== undefined && nonMainContexts.has(contextId)) return;
+        // Strictly fail-closed: only accept calls from the verified main-frame default execution context.
+        if (contextId === undefined || mainCtx === undefined || contextId !== mainCtx || nonMainContexts.has(contextId)) return;
         opts.onBindingCall(contextId, payloadStr);
       }
       return;
@@ -152,13 +152,17 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
       }
       return;
     }
-    if (!reloader || !opts.isCurrentAttached()) return;
     if (evt.method === 'Page.frameNavigated') {
       const frame = evt.params?.frame as { id?: string; parentId?: string } | undefined;
       if (frame?.id && !frame.parentId) {
-        defaultCtxByFrame.delete(frame.id);
+        const prevMain = opts.getMainFrameId?.() ?? null;
+        if (prevMain && prevMain !== frame.id) defaultCtxByFrame.delete(prevMain);
         opts.onMainFrameId?.(frame.id);
-        reloader.trigger();
+        for (const [fid, cid] of defaultCtxByFrame) {
+          if (fid !== frame.id) nonMainContexts.add(cid);
+          else nonMainContexts.delete(cid);
+        }
+        if (reloader && opts.isCurrentAttached()) reloader.trigger();
       }
     }
   });

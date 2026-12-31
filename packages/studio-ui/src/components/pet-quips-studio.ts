@@ -9,7 +9,7 @@ import {
 import type { StudioSnapshot } from '../types.js';
 import { STUDIO_PET_QUIPS_EXTRA as EXTRA, type StudioExtraQuipKey } from './pet-quips-data.js';
 
-export type StudioQuipCategory = VectorCompanionMood | 'poke1' | StudioExtraQuipKey;
+export type StudioQuipCategory = VectorCompanionMood | 'poke1' | 'trick' | 'squeeze' | 'dizzy' | 'scroll' | StudioExtraQuipKey;
 
 const bags = new Map<string, { order: number[]; cursor: number; last: number }>();
 function shuffle(n: number, avoid: number): number[] {
@@ -31,11 +31,11 @@ const CUSTOM_STUDIO_FALLBACK: Readonly<Record<'idle' | 'working' | 'waiting' | '
 
 function customStudioPool(category: StudioQuipCategory, isZh: boolean, quips?: OasisPetQuips): readonly string[] {
   const bucket: keyof typeof CUSTOM_STUDIO_FALLBACK = category === 'dance' ? 'dance'
-    : (category === 'complete' || category === 'fastSpeed' || category === 'treat') ? 'happy'
+    : (category === 'trick' || category === 'complete' || category === 'fastSpeed' || category === 'treat') ? 'happy'
     : category === 'waiting' ? 'waiting'
     : category === 'error' ? 'error'
     : (category === 'working' || category === 'reading' || category === 'multiAgent') ? 'working'
-    : (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle' || category === 'rub') ? 'click'
+    : (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle' || category === 'rub' || category === 'squeeze') ? 'click'
     : 'idle';
   if (quips) {
     const mapped = bucket === 'dance' ? 'happy' : bucket;
@@ -44,7 +44,10 @@ function customStudioPool(category: StudioQuipCategory, isZh: boolean, quips?: O
       if (zhList?.length) return zhList;
     } else {
       const direct = (quips as Record<string, unknown>)[category];
-      const enList = Array.isArray(direct) && direct.length ? direct : quips[mapped as keyof Omit<OasisPetQuips, 'zh'>];
+      const bucketList = (quips as Record<string, unknown>)[bucket];
+      const enList = Array.isArray(direct) && direct.length ? direct
+        : Array.isArray(bucketList) && bucketList.length ? bucketList
+        : quips[mapped as keyof Omit<OasisPetQuips, 'zh'>];
       if (Array.isArray(enList) && enList.length) return enList as readonly string[];
     }
   }

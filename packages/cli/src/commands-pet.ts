@@ -99,20 +99,17 @@ const emitError = (io: CliIo, flags: Set<string>, message: string): number => {
 async function dispatchLivePetEvent(
   env: NodeJS.ProcessEnv,
   body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance' | 'chat'; quip?: string; durationMs?: number },
-): Promise<{ ok: boolean; handled?: boolean; quip?: string; error?: string }> {
+): Promise<{ ok: boolean; handled?: boolean; quip?: string; convertedTo?: string; note?: string; error?: string }> {
   const live = readLiveServerInfo(env);
   if (!live) return { ok: false, error: 'Oasis Sidecar is not running. Start Antigravity first.' };
   try {
     const res = await fetch(`http://${live.host}:${live.port}/api/pet/event`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(2000),
-      redirect: 'error',
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(2000), redirect: 'error',
     });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; handled?: boolean; quip?: string; error?: string };
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; handled?: boolean; quip?: string; convertedTo?: string; note?: string; error?: string };
     if (!res.ok || data.ok !== true) return { ok: false, error: data.error || `HTTP ${res.status}` };
-    return { ok: true, handled: Boolean(data.handled), ...(typeof data.quip === 'string' ? { quip: data.quip } : {}) };
+    return { ok: true, handled: Boolean(data.handled), ...(typeof data.quip === 'string' ? { quip: data.quip } : {}), ...(typeof data.convertedTo === 'string' ? { convertedTo: data.convertedTo } : {}), ...(typeof data.note === 'string' ? { note: data.note } : {}) };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -163,14 +160,14 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     if (!sent.ok) return emitError(io, flags, sent.error || 'Failed to send desktop pet event.');
     const spoken = sent.quip || quip;
     if (flags.has('--json')) {
-      io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(spoken ? { quip: spoken } : {}) }) + '\n');
+      io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(spoken ? { quip: spoken } : {}), ...(sent.convertedTo ? { convertedTo: sent.convertedTo } : {}), ...(sent.note ? { note: sent.note } : {}) }) + '\n');
     } else {
       const actionLabels: Record<string, string> = {
         say: `Oasis desktop pet says: "${spoken}"`,
         chat: spoken ? `Oasis desktop pet says: "${spoken}"` : 'Oasis desktop pet shared a random thought!',
         poke: 'Poked Oasis desktop pet!',
         stroll: 'Oasis desktop pet started strolling!',
-        chase: 'Oasis desktop pet is chasing your cursor!',
+        chase: sent.note ?? 'Oasis desktop pet is chasing your cursor!',
         trick: 'Triggered Oasis desktop pet signature trick!',
         dance: 'Oasis desktop pet started a celebration dance!',
         spin: 'Oasis desktop pet did a happy spin!',

@@ -142,7 +142,7 @@ final class PetLifeState {
         talkBlendSpring.target = wantTalkSprite ? 1.0 : 0.0
         talkBlendSpring.step(dt: fdt)
 
-        let organicEyes = (character == "pup" || character == "golden" || character == "whale" || character == "joi")
+        let organicEyes = (character == "pup" || character == "golden" || character == "whale" || character == "joi" || DesktopPetState.isAiPersona(character))
         let targetSquint: Float = (organicEyes && warmth > 0.30 && mood != "sleep" && !reduceMotion)
             ? Float(min(1.0, (warmth - 0.30) / 0.45))
             : 0.0
@@ -432,7 +432,7 @@ extension OasisDesktopPetPanel {
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
         let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
         if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
-            || skeletonRig.isSettling() || (tarsSlabRig.isSettling() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            || skeletonRig.isSettling() || (state.character == "tars" && tarsSlabRig.isSettling() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             || recentProx || awakeAtlas {
             // Calm 30Hz for steady breathing/working across all companions; 60-120Hz immediately on hover or direct interaction.
             return (true, isHovered)

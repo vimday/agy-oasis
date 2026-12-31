@@ -16,6 +16,10 @@ export type StudioPetTrickKind =
   | 'joi-rain'
   | 'pup-fetch'
   | 'golden-catch'
+  | 'ai-claude-audit'
+  | 'ai-gemini-prism'
+  | 'ai-chatgpt-plan'
+  | 'ai-grok-roast'
   | 'dance';
 
 const TARS_HUMOR_STEPS = [0, 60, 75, 90, 100] as const;
@@ -151,8 +155,11 @@ export function usePetSignatureTricks(opts: {
       setQuipText(isZh ? fmtZh('稳稳接住网球！双狗贴贴！🎾★') : 'Tennis catch! Besties huddle! 🎾★');
       burst = 6;
     } else if (character === 'claude' || character === 'gemini' || character === 'chatgpt' || character === 'grok') {
-      setTimedTrick('dance', 1850); triggerTreat();
-      setQuipText(pickStudioQuip(character, 'complete', isZh, { locale, customQuips }));
+      const aiTrick: StudioPetTrickKind = character === 'claude' ? 'ai-claude-audit'
+        : character === 'gemini' ? 'ai-gemini-prism'
+        : character === 'chatgpt' ? 'ai-chatgpt-plan' : 'ai-grok-roast';
+      setTimedTrick(aiTrick, 1900);
+      setQuipText(pickStudioQuip(character, 'trick', isZh, { locale, customQuips }));
       burst = 6;
     } else {
       pupCountRef.current += 1;

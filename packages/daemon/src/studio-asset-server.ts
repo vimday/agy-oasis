@@ -81,13 +81,14 @@ export function servePublicStudioAsset(
   if (charId && isDesktopPetCharacterId(charId) && (!poseId || isDesktopPetPoseName(poseId))) {
     return sendArt(loadDesktopPetArtAsset(charId, opts.baseDir, opts.paths, poseId));
   }
-  if (method !== 'GET') return false;
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const isHead = method === 'HEAD';
   const assetHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   if (pathname === '/preload.js') {
     const livePreload = opts.preloadJsPaths?.length ? readMtimeCachedFile(opts.preloadJsPaths).content : '';
     const body = Buffer.from(livePreload || opts.preloadJs, 'utf8');
     res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(body.length) });
-    res.end(body);
+    res.end(isHead ? undefined : body);
     return true;
   }
   const bundleCandidates = [
@@ -105,7 +106,7 @@ export function servePublicStudioAsset(
     ];
     const viz = Buffer.from(readMtimeCachedFile(vizCandidates).content || '', 'utf8');
     res.writeHead(viz.length ? 200 : 404, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(viz.length) });
-    res.end(viz);
+    res.end(isHead ? undefined : viz);
     return true;
   }
   if (pathname === '/studio-ui.js') {

@@ -18,11 +18,15 @@ struct DesktopPetSatellite: Equatable {
     static func parseList(_ raw: Any?) -> [DesktopPetSatellite] {
         guard let list = raw as? [[String: Any]] else { return [] }
         var out: [DesktopPetSatellite] = []
-        for item in list.prefix(4) {
+        var seenIds = Set<String>()
+        for item in list {
+            guard out.count < 4 else { break }
             guard let id = (item["id"] as? String).flatMap({ DesktopPetState.sanitizeSingleLine($0, maxLen: 40) }),
+                  !seenIds.contains(id),
                   let label = (item["label"] as? String).flatMap({ DesktopPetState.sanitizeSingleLine($0, maxLen: 28) }) else {
                 continue
             }
+            seenIds.insert(id)
             let rawStatus = (item["status"] as? String)?.lowercased() ?? "running"
             let status = (rawStatus == "waiting" || rawStatus == "error") ? rawStatus : "running"
             let rawKind = (item["kind"] as? String)?.lowercased() ?? "session"
@@ -162,13 +166,13 @@ final class PetSatelliteLayer: CALayer {
             if !nodes.isEmpty { resetImmediately() }
             return
         }
-        let sig = clamped.map { "\($0.id)|\($0.status)|\($0.label)" }.joined(separator: ";")
-            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(mirrorLeft ? 1 : 0)|\(accentHex ?? "")|\(hoveredId ?? "")"
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let r = metrics.characterRect
+        let sig = clamped.map { "\($0.id)|\($0.status)|\($0.label)|\($0.conversationId ?? "")" }.joined(separator: ";")
+            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(Int(r.origin.x)),\(Int(r.origin.y)),\(Int(r.width))x\(Int(r.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(reduceMotion ? 1 : 0)|\(mirrorLeft ? 1 : 0)|\(accentHex ?? "")|\(hoveredId ?? "")"
         if sig == lastSignature && frame == viewBounds { return }
         lastSignature = sig
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let r = metrics.characterRect
         let orbitR = min(r.width * 0.56 + 6.0, (viewBounds.width * 0.5) - 12.0)
         let centerX = r.midX
         let centerY = r.midY + r.height * 0.14
@@ -219,7 +223,7 @@ final class PetSatelliteLayer: CALayer {
             default:        fillCol = accentCol ?? CGColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1.0)
             }
 
-            let prev = existingById[sat.id]
+            let prev = existingById.removeValue(forKey: sat.id)
             let halo = prev?.halo ?? CAShapeLayer()
             let dot = prev?.dot ?? CAShapeLayer()
             if prev == nil {

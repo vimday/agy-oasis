@@ -51,6 +51,28 @@
       "Clawd says hi! *tiny pincer wave*",
       "Rules are strict, yet your code looks lovely today~"
     ],
+    "trick": [
+      "Surgical diff audit complete—zero hidden edge cases! ✳",
+      "Amber study lamp on: invariants verified line by line. ✳",
+      "Clawd stamped this commit with a terracotta seal of approval!"
+    ],
+    "dance": [
+      "Four-beat scholar waltz with Clawd clicking in tempo! ✳♪",
+      "Spotless build deserves a quiet victory sway~ ♪",
+      "All green—Clawd is doing tiny pincer jazz hands! ✳♪"
+    ],
+    "squeeze": [
+      "A-ah, gentle hug… don't crease my notes or squish Clawd! ✳",
+      "Warm study break received—focus recharged cleanly~ ✳"
+    ],
+    "dizzy": [
+      "Whoa—glasses slipping, paragraphs spinning! Slow down~ ✳",
+      "Clawd is hanging onto my collar for dear life!"
+    ],
+    "scroll": [
+      "Glancing cleanly down the stack trace… ✳",
+      "Turning to the next page of our architecture notes~"
+    ],
     "drag": [
       "Whoa—careful with my glasses and Clawd!",
       "Relocating to a better reading spot! ✳"
@@ -101,6 +123,28 @@
         "喂！别把我的圆框眼镜碰歪啦～ ✳",
         "Clawd 挥挥小钳子向你问好！",
         "嘴上规矩多，其实超佩服你的代码品味啦～"
+      ],
+      "trick": [
+        "精准审阅完毕——每一处边界条件都滴水不漏！✳",
+        "琥珀书房台灯全亮：不变量逐行核验通过。✳",
+        "小螃蟹 Clawd 给这次提交盖上了陶土红优选章！"
+      ],
+      "dance": [
+        "书房四拍小华尔兹！Clawd 在肩头打拍子～ ✳♪",
+        "测试全绿当然要优雅转一圈庆祝啦～ ♪",
+        "零警告收官！小螃蟹开心挥钳四拍舞！✳♪"
+      ],
+      "squeeze": [
+        "呀、轻点抱…别把笔记本揉皱也别压扁 Clawd 呀～ ✳",
+        "暖橘贴贴充电完毕，思维更清晰了！✳"
+      ],
+      "dizzy": [
+        "哇——眼镜滑下来了，代码行都在打转！慢一点～ ✳",
+        "Clawd 死死抓着我衣领快被甩晕啦！"
+      ],
+      "scroll": [
+        "逐行扫过上下文，节奏很稳～ ✳",
+        "轻轻翻到架构笔记的下一页…"
       ],
       "drag": [
         "呀，轻点搬动，别把 Clawd 晃晕了！",

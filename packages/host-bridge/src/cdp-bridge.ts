@@ -263,19 +263,16 @@ export class TargetManager {
         },
       });
 
-      // Only the trusted Antigravity hub receives the RPC binding; swarm renderers are theme-only.
-      const [, , frameTreeRes] = await Promise.all([
-        activeSession.send('Runtime.enable'),
-        activeSession.send('Page.enable'),
-        ...(kind === 'hub'
-          ? [
-              activeSession.send('Page.getFrameTree', {}, 2000).catch(() => null),
-              activeSession.send('Runtime.addBinding', { name: this.bindingName }),
-            ]
-          : []),
-      ]);
-      const rootFrameId = (frameTreeRes as { frameTree?: { frame?: { id?: string } } } | null)?.frameTree?.frame?.id;
-      if (typeof rootFrameId === 'string' && rootFrameId) mainFrameId = rootFrameId;
+      // Resolve the main frame ID BEFORE Runtime.enable / Runtime.addBinding so initial iframe
+      // executionContextCreated events are immediately classified as non-main (zero startup race).
+      await activeSession.send('Page.enable');
+      if (kind === 'hub') {
+        const frameTreeRes = await activeSession.send('Page.getFrameTree', {}, 2500).catch(() => null);
+        const rootFrameId = (frameTreeRes as { frameTree?: { frame?: { id?: string } } } | null)?.frameTree?.frame?.id;
+        if (typeof rootFrameId === 'string' && rootFrameId) mainFrameId = rootFrameId;
+      }
+      await activeSession.send('Runtime.enable');
+      if (kind === 'hub') await activeSession.send('Runtime.addBinding', { name: this.bindingName });
       if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
 
       let scopeStatus: ScopeBridgeResult | null = null;

@@ -37,13 +37,19 @@ export async function cmdThemeNativeExport(args: string[], flags: Set<string>, i
       return 1;
     }
     const outDir = path.resolve(dirArg || path.join(ctx.paths.oasisHome, 'native-themes-export'));
-    const seedOverrides = useLiveParams && mode === cfg.params.mode
-      ? {
-          surfaceHue: cfg.params.surfaceHue, surfaceChroma: cfg.params.surfaceChroma,
-          baseL: cfg.params.baseL, stepDeltaL: cfg.params.stepDeltaL,
-          accentHue: cfg.params.accentHue, accentChroma: cfg.params.accentChroma,
-          warmth: cfg.params.warmth, contrast: cfg.params.contrast,
-        }
+    const seedOverrides = useLiveParams
+      ? (mode === cfg.params.mode
+          ? {
+              surfaceHue: cfg.params.surfaceHue, surfaceChroma: cfg.params.surfaceChroma,
+              baseL: cfg.params.baseL, stepDeltaL: cfg.params.stepDeltaL,
+              accentHue: cfg.params.accentHue, accentChroma: cfg.params.accentChroma,
+              warmth: cfg.params.warmth, contrast: cfg.params.contrast,
+            }
+          : {
+              surfaceHue: cfg.params.surfaceHue, surfaceChroma: cfg.params.surfaceChroma,
+              accentHue: cfg.params.accentHue, accentChroma: cfg.params.accentChroma,
+              warmth: cfg.params.warmth, contrast: cfg.params.contrast,
+            })
       : undefined;
     const res = exportCustomNativeThemePlugin({
       outDir,

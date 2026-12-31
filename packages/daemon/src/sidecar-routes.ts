@@ -61,6 +61,7 @@ export interface SidecarRouteContext {
   onPetPlayEvent?: (kind: string, humorPct?: number) => void;
   onCustomPetDeleted?: (character: string) => void;
   pickPetChatQuip?: () => string;
+  getHostLang?: () => string | null;
   setClientWorkspaces: (uris: string[]) => void;
   close: () => Promise<void>;
   proxyProbe?: (url: string) => Promise<{ ok: boolean; latencyMs?: number; error?: string }>;

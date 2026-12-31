@@ -36,9 +36,12 @@ export class PianoVisualizerEngine {
   constructor(clock: OasisMotionClock, id = 'oasis-piano-visualizer') { this.clock = clock; this.subId = id; }
 
   syncRegisteredVisualizers(): boolean {
-    const ok = this.physics.syncRegisteredVisualizers();
-    if (ok && this.canvas) { this.lastStaticSig = ''; this.updateConfig({}); }
-    return ok;
+    const newlyBound = this.physics.syncRegisteredVisualizers();
+    if (newlyBound && this.canvas) {
+      this.lastStaticSig = '';
+      this.applyCurrentState(true);
+    }
+    return newlyBound;
   }
 
   attach(canvas: HTMLCanvasElement, observeTarget?: Element | null, pointerOpts?: PianoPointerOptions): void {
@@ -123,23 +126,34 @@ export class PianoVisualizerEngine {
   }
 
   updateConfig(next: Partial<PianoRenderConfig>): void {
-    this.physics.syncRegisteredVisualizers();
     const prev = this.config, prevHeight = this.activeCanvasHeight();
+    const newlyBound = this.physics.syncRegisteredVisualizers();
     this.config = { ...prev, ...next };
-    const { mode, muted, aiWorking, orbMode } = this.config;
-    if (next.locale !== undefined) this.physics.band.setLocale(next.locale);
-    if (this.activeCanvasHeight() !== prevHeight && this.canvas) this.syncSize(this.widthCss, this.padX);
+    const { mode, muted } = this.config;
+    if (next.locale !== undefined || (newlyBound && this.config.locale !== undefined)) this.physics.band.setLocale(this.config.locale);
+    if ((this.activeCanvasHeight() !== prevHeight || newlyBound) && this.canvas) this.syncSize(this.widthCss, this.padX);
     if (mode !== prev.mode || (muted && !prev.muted)) this.stopMotion();
     if (mode === 'off' || muted) return this.drawIfDirty();
-    if (mode === 'band' && (mode !== prev.mode || next.activeWorkers !== undefined || next.tokensPerSec !== undefined)) {
-      const animatedChange = this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec, mode !== prev.mode);
+    if (mode === 'band' && (newlyBound || mode !== prev.mode || next.activeWorkers !== undefined || next.tokensPerSec !== undefined)) {
+      const animatedChange = this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec, newlyBound || mode !== prev.mode);
       if (animatedChange && !this.animating) this.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now());
+    }
+    this.applyCurrentState(newlyBound, prev.orbMode);
+  }
+
+  private applyCurrentState(forceSync = false, prevOrbMode = this.config.orbMode): void {
+    const { mode, muted, aiWorking, orbMode } = this.config;
+    if (mode === 'off' || muted) return this.drawIfDirty();
+    if (forceSync) {
+      if (this.config.locale !== undefined) this.physics.band.setLocale(this.config.locale);
+      if (this.canvas) this.syncSize(this.widthCss, this.padX);
+      if (mode === 'band') this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec, true);
     }
     if (mode === 'cyberrun' || mode === 'melodyhop' || mode === 'band' || mode === 'duel' || isExtraStageMode(mode)) {
       const active = Boolean(aiWorking) || (mode === 'band' && (this.config.activeWorkers ?? 0) > 0);
       const game = isExtraStageMode(mode) ? this.physics.extras[mode] : this.physics[mode];
       const wasWorking = game.aiWorking;
-      if (wasWorking !== active || prev.orbMode !== orbMode) game.setAiWorking(active, orbMode);
+      if (forceSync || wasWorking !== active || prevOrbMode !== orbMode) game.setAiWorking(active, orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (active && (!this.animating || !this.clock.isSubscriberActive(this.subId))) {
         this.animating = false; this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return;
@@ -147,7 +161,7 @@ export class PianoVisualizerEngine {
       if (active && !this.clock.isRunning()) this.clock.wake(this.subId);
       if (!active && wasWorking) this.physics.lastPulseAt = nowMs;
     }
-    if (!this.animating) this.drawIfDirty(false);
+    if (!this.animating) this.drawIfDirty(forceSync);
   }
 
   syncSize(cssWidth: number, padX?: number): void {
@@ -241,6 +255,6 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted) return 'blank';
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const palKey = `${this.config.themeSlug}:${this.config.paletteOverride?.chassis ?? ''}:${this.config.paletteOverride?.hammerCore ?? ''}`;
-    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}`;
+    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${getVisualizerBundle() ? 1 : 0}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}`;
   }
 }

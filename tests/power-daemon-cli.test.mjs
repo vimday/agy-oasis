@@ -1627,7 +1627,6 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
           statusTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
           [
             { type: 'aux_pane', title: 'Oasis Quick Card', hideFloatingComposer: true },
-            { type: 'global', title: 'Oasis Cockpit' },
           ],
         );
         assert.equal(

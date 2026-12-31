@@ -69,9 +69,11 @@ export function PetStageRig(props: Props) {
         advanceStageMotion(motion, input, elapsed);
         const blinkImg = (!typing && blinking) ? host.querySelector<HTMLImageElement>('img.blink') : null;
         const talkImg = (!typing && talking) ? host.querySelector<HTMLImageElement>('img.talk') : null;
-        const expression = talkImg ?? blinkImg;
-        const source = expression?.complete && expression.naturalWidth === 640 && expression.naturalHeight === 640 ? expression : idle;
-        if (!renderer?.paint(source, motion)) { pause(true); return; }
+        const blinkReady = blinkImg?.complete && blinkImg.naturalWidth === 640 && blinkImg.naturalHeight === 640 ? blinkImg : null;
+        const talkReady = talkImg?.complete && talkImg.naturalWidth === 640 && talkImg.naturalHeight === 640 ? talkImg : null;
+        const source = talkReady ?? blinkReady ?? idle;
+        const blinkOverlay = talkReady && blinkReady ? blinkReady : null;
+        if (!renderer?.paint(source, motion, blinkOverlay)) { pause(true); return; }
         if (!painted) { host.dataset.rig = '1'; painted = true; }
         if (settled && now >= awakeUntil) {
           stopLoop();

@@ -70,6 +70,7 @@ export interface DaemonRpcDeps {
   onTypingCadence?: (keystrokes: number) => void;
   onCustomPetDeleted?: (character: string) => void;
   pickPetChatQuip?: () => string;
+  getHostLang?: () => string | null;
   hubActiveCascades?: ReadonlyMap<string, string | null>;
   setHubActiveCascade?: (targetId: string, cascadeId: string | null) => void;
   setHostAppearance?: (appearance: HostAppearanceReport) => void;

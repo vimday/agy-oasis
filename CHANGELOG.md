@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.38.0 (2026-12-31)
+
+## English
+
+### P0–P2 Polish, 4-AI Companion Parity, WebGL2 Dual Blink+Talk, Zero-Clip Asset Guards & Deep Security Hardening
+- **P0 Fixes — Public Visualizer Bundle & Clean Bilingual MCP App (`sidecar-http.ts`, `piano-playground-meta.ts`, `mcp-tool-defs.ts`, `mcp-app-card.ts`, `mcp-tools.ts`, `mcp-focus-recap.ts`):**
+  - Added `/studio-visualizers.js` to `isPublicStudioPath()` (fixing `401 Unauthorized` when lazy-loading the 16 non-piano stage previews), added `<script>` error cleanup for retryability, and required `dist/studio-visualizers.js` in release/transaction manifests & hygiene budgets (`maxKb: 256`).
+  - Removed the duplicate left-sidebar `global` (`Oasis Cockpit`) entrypoint from `STATUS_CARD_META` (keeping the inline chat card & `aux_pane`) and upgraded `mcp-app-card.ts` with full **English / 简体中文 / 繁體中文** localization, `event.source === window.parent` validation, `Number.isFinite` guards, 15s RPC timeout, and `serverTools` capability checks.
+- **P1 Companion Parity — Greet/Combo Decoupling, 4-AI Zones/Tricks/Expressions, WebGL2 Blend & Dual Blink+Talk (`OasisDesktopPet*.swift`, `pet-greeting.ts`, `pet-quips-micro-studio.ts`, `pet-tricks-studio.ts`, `PetSpecimenVisual.tsx`, `pet-stage-webgl.ts`, `PetStageRig.tsx`, `plugin/assets/pet/{claude,gemini,chatgpt,grok,rocky}/`):**
+  - Strictly scoped `greet.webp` to initial `body` taps (`streak === 1`, not already playing); restored dedicated bone reactions + particles for `head`/`plushie`/`carapace`, and made any 2nd tap during `greet` cancel immediately into continuous `1→2→3→5` combo feedback on both macOS and Studio.
+  - Added calibrated tall-portrait anatomical hit zones (`head` `< 0.28` + dedicated glasses/crab, cat-ears/prism, crystal-horns/orb/dragon-tail, twin-tails/red-panda zones), dual-end Studio + macOS signature trick VFX (`ai-claude-audit`, `ai-gemini-prism`, `ai-chatgpt-plan`, `ai-grok-roast`), rotating trick/interaction counters, and bilingual `trick`/`dance`/`squeeze`/`dizzy`/`scroll` pools in all 4 AI `companion.json` manifests (validated via expanded `OasisPetQuipsSchema`).
+  - Enabled premultiplied WebGL2 alpha blending (`gl.ONE, gl.ONE_MINUS_SRC_ALPHA`) for AI companions to eliminate leg-seam cutouts, and implemented true dual-expression **blink-while-talking** compositing in `pet-stage-webgl.ts` + `PetStageRig.tsx` calibrated with macOS Metal `splitV`.
+  - Added pixel-aligned `blink.webp` & `talk.webp` for all 4 AI personas (enabling macOS Metal blinking for AI personas too), normalized all 16 AI `working`/`happy`/`waiting`/`error` sprites from `0.853` to `idle.webp`'s `~0.90` height (`bot = 0.934`, synced `STATIONARY_LOOKS` digests), and reframed `rocky/greet.webp` (`0` clipped frames across all 72 cells, `bot ≈ 0.90`) backed by an automated 72-frame zero-clipping regression audit.
+- **P2 Stability & Craft (`composer-obstruction.ts`, `composer-stage.tsx`, `diagnostics-ring.ts`, `doctor.ts`, `sidecar-config-routes.ts`, `commands-pet.ts`, `AtelierQuickCombos.tsx`, `AtelierTab.tsx`):**
+  - Restricted Step 3 `elementsFromPoint` obstruction probing to true floating overlays (`fixed`/`absolute`/`sticky` or popup roles/attributes) so normal conversation messages above the composer never hide the Vibe Band, and surfaced live `stageYielded` status in `DiagnosticsRing` and `agy-oasis doctor`.
+  - Converted front-facing `agy-oasis pet chase` calls cleanly into bubble-accompanied interactive strolls with explicit CLI/JSON notes (`convertedTo: "stroll"`), and added one-click **Velvet Standard** vs **✦ Editorial Craft** (`editorial` prose accents + display headings + 0-FPS micro-grain) quick preset chips at the top of Studio Appearance.
+- **Deep Security & Reliability Hardening (`cdp-bridge.ts`, `cdp-reload.ts`, `launcher-updater.ts`, `launcher-breaker.ts`, `proxy-redirect.ts`, `protocol-codecs.ts`, `socks5-connect.ts`, `ssh-discovery.ts`, `claude-backend.ts`, `codex-backend.ts`, `worker-orchestrator.ts`, `agy-oasis-hook.c`, `hook-transport.c`):**
+  - Enforced fail-closed CDP main-frame binding checks before `mainCtx` exists (ordering `Page.getFrameTree` ahead of `Runtime.enable`), full 16-byte IPv6/SIIT/NAT64/6to4/Teredo SSRF + redirect DNS resolution guards, HTTP CONNECT CRLF validation, OpenSSH `-F` dangerous-directive pre-scans, Claude `workspace-exec` fail-closed version checks, `waitWorkers` unknown-ID rejection (`ok: false`), `CommandLineToArgvW` & POSIX relaunch quoting, full 15ms C hook pollout budget + strict PID parsing, and Node ESM whitespace minification (`-634 KB` across Node bundles).
+
+## 简体中文
+
+### P0–P2 全量修复、4 位 AI 伴侣完全体、WebGL2 说话眨眼解耦、素材零裁边门禁与深度安全加固
+- **P0 修复 — 放行舞台动效分包与中英双语 MCP App（`sidecar-http.ts`、`piano-playground-meta.ts`、`mcp-tool-defs.ts`、`mcp-app-card.ts`、`mcp-tools.ts`、`mcp-focus-recap.ts`）：**
+  - 将 `/studio-visualizers.js` 加入 `isPublicStudioPath()` 彻底修复 16 款舞台动效预览的 `401` 拦截，为脚本加载补充错误清理重试，并将 `dist/studio-visualizers.js` 纳入发布清单、原子安装事务与构建体积门禁（`256 KB`）。
+  - 移除 `STATUS_CARD_META` 中与侧栏完整 Oasis 重复的 `global`（`Oasis Cockpit`）全局入口，仅保留聊天内嵌卡与按需 `aux_pane`；为 `mcp-app-card.ts` 补齐 **简中 / 繁中 / 英文** 动态适配、`event.source === window.parent` 来源校验、`Number.isFinite` 数值守卫、15 秒 RPC 超时与 `serverTools` 能力检测。
+- **P1 桌面伴侣体验、素材与双端一致性（`OasisDesktopPet*.swift`、`pet-greeting.ts`、`pet-quips-micro-studio.ts`、`pet-tricks-studio.ts`、`PetSpecimenVisual.tsx`、`pet-stage-webgl.ts`、`PetStageRig.tsx`、`plugin/assets/pet/{claude,gemini,chatgpt,grok,rocky}/`）：**
+  - 将 `greet.webp` 挥手严格限定为 `body` 首击（`streak === 1` 且未在播放），让 `head` / `plushie` / `carapace` 回归各自骨骼微反应与粒子；播放 `greet` 期间再次点击立即打断进入实时连击反馈，双端 `1→2→3→5` 手感连续。
+  - 为 4 位 AI 伴侣（`claude`、`gemini`、`chatgpt`、`grok`）新增高挑立绘校准热区（`head < 0.28` + 眼镜/小蟹、猫耳/星棱镜、龙角/翡翠球/龙尾、双马尾/小红熊猫）、双端招牌技专属特效（`ai-claude-audit` / `ai-gemini-prism` / `ai-chatgpt-plan` / `ai-grok-roast`）、轮换计数器与全量 `trick` / `dance` / `squeeze` / `dizzy` / `scroll` 双语台词池（同步扩展 `OasisPetQuipsSchema`）。
+  - 为 Studio WebGL2 AI 伴侣开启预乘 Alpha 混合（消除腿部切缝挖洞），并在 `pet-stage-webgl.ts` 与 `PetStageRig.tsx` 实现与 macOS Metal `splitV` 对齐的双表情离屏合成（说话与眨眼完全解耦）。
+  - 补齐 4 位 AI 伴侣像素级对齐的 `blink.webp` 与 `talk.webp`（同步在 macOS Metal 放开 AI 伴侣眨眼），将 16 张 `working` / `happy` / `waiting` / `error` 立绘等高归一化至 `idle.webp` 的 `~0.90`（脚底统一 `0.934` 并同步 `STATIONARY_LOOKS` 摘要），重框修复 `rocky/greet.webp` 顶部 14 帧削顶（72 帧 0 裁边、脚底保持 `~0.90`）并新增全量 72 帧零裁边自动化测试。
+- **P2 稳定性与外观体验（`composer-obstruction.ts`、`composer-stage.tsx`、`diagnostics-ring.ts`、`doctor.ts`、`sidecar-config-routes.ts`、`commands-pet.ts`、`AtelierQuickCombos.tsx`、`AtelierTab.tsx`）：**
+  - 收紧 Vibe Band 第 3 步 `elementsFromPoint` 遮挡探针至真正的浮层元素（`fixed` / `absolute` / `sticky` 或明确弹出层语义），避免普通消息区误触发 `data-yielded="1"`，并在 `DiagnosticsRing` 与 `agy-oasis doctor` 中暴露 `stageYielded` 实时状态。
+  - 正面伴侣执行 `agy-oasis pet chase` 时自动转为带气泡的互动漫步并返回清晰提示（`convertedTo: "stroll"`）；在 Studio「外观」页顶部新增一键 **丝绒标准** / **✦ 杂志精排**（杂志微彩 + 展示体大标题 + 0-FPS 微颗粒）组合胶囊。
+- **深度安全与可靠性加固（`cdp-bridge.ts`、`cdp-reload.ts`、`launcher-updater.ts`、`launcher-breaker.ts`、`proxy-redirect.ts`、`protocol-codecs.ts`、`socks5-connect.ts`、`ssh-discovery.ts`、`claude-backend.ts`、`codex-backend.ts`、`worker-orchestrator.ts`、`agy-oasis-hook.c`、`hook-transport.c`）：**
+  - 实现主上下文就绪前的 CDP 绑定默认拒绝（`Page.getFrameTree` 先于 `Runtime.enable`）、完整 16 字节 IPv6/SIIT/NAT64/6to4/Teredo 及跳转 DNS SSRF 防护、HTTP CONNECT 头注入拦截、OpenSSH `-F` 危险指令预检、Claude `workspace-exec` 缺失版本默认拒绝、`waitWorkers` 未知 ID 返回 `ok: false`、Windows/POSIX 重启参数安全转义、C11 Hook 完整 15ms 写等待与严格 PID 解析，以及 Node ESM 空白压缩（产物净省 `634 KB`）。
+
 ## 2.37.0 (2026-12-31)
 
 ## English

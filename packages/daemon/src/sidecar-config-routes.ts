@@ -8,7 +8,7 @@ import {
 import { buildThemeConfigPatch } from '@agy-oasis/theme-engine';
 import { discoverLocalTypography, loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
-import { petWalkIssue } from './desktop-pet-helpers.js';
+import { resolvePetEventDispatch } from './desktop-pet-helpers.js';
 import { clearDesktopPetArtCache } from './pet-assets.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
@@ -258,24 +258,28 @@ export async function handleConfigAndThemeRoutes(
       sendJson(res, 409, { ok: false, error: !ctx.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled' });
       return true;
     }
-    const issue = petWalkIssue(kind, cfg.desktopPet.character, ctx.baseDir, ctx.paths);
-    if (issue) {
-      sendJson(res, 409, { ok: false, handled: false, error: issue });
-      return true;
-    }
+    const dispatch = resolvePetEventDispatch({
+      kind, character: cfg.desktopPet.character, finalQuip, baseDir: ctx.baseDir, paths: ctx.paths,
+      locale: cfg.locale.locale, hostLang: ctx.getHostLang?.() ?? null,
+    });
+    if (!dispatch.ok) { sendJson(res, 409, { ok: false, handled: false, error: dispatch.error }); return true; }
     const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : (kind === 'chat' ? 4800 : 2800);
     const durationMs = Math.max(600, Math.min(6000, Math.round(rawDur)));
     const humorPct = typeof body.humorPct === 'number' && Number.isFinite(body.humorPct)
       ? Math.max(0, Math.min(100, Math.round(body.humorPct)))
       : undefined;
-    ctx.onPetPlayEvent?.(kind, humorPct);
+    ctx.onPetPlayEvent?.(dispatch.dispatchKind, humorPct);
     const handled = await ctx.audioBridge.sendPetEvent({
-      kind,
-      ...(finalQuip ? { quip: finalQuip } : {}),
+      kind: dispatch.dispatchKind,
+      ...(dispatch.effectiveQuip ? { quip: dispatch.effectiveQuip } : {}),
       ...(humorPct !== undefined ? { humorPct } : {}),
       durationMs,
     });
-    sendJson(res, 200, { ok: true, handled, kind, ...(finalQuip ? { quip: finalQuip } : {}) });
+    sendJson(res, 200, {
+      ok: true, handled, kind: dispatch.dispatchKind,
+      ...(dispatch.frontFacingChase ? { requestedKind: 'chase', convertedTo: 'stroll', note: dispatch.note } : {}),
+      ...(dispatch.effectiveQuip ? { quip: dispatch.effectiveQuip } : {}),
+    });
     return true;
   }
 

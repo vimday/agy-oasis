@@ -10,6 +10,7 @@ import { lookSector, visibleCells, type PreviewSheet } from './pet-atlas-preview
 import type { PetFxParticle } from './pet-living-fx.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 import { stageVariant, type StageMotionInput } from './pet-stage-motion.js';
+import { eyeSplitRatio } from './pet-stage-webgl.js';
 import { PetStageRig } from './PetStageRig.js';
 
 const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = {
@@ -35,6 +36,7 @@ function SpriteSheetLayer({ sheet: source, frozen, onBroken }: { sheet: PreviewS
     if (typeof Image === 'undefined' || !source.url) return;
     let alive = true;
     const probe = new Image();
+    probe.crossOrigin = 'anonymous';
     probe.onerror = () => { if (alive) onBroken(source.url); };
     if (source.optionalRows && !frozen) probe.onload = () => {
       if (alive) setCoverage({ url: source.url, has: visibleCells(probe, source) });
@@ -215,7 +217,7 @@ export function PetSpecimenVisual({
               <img class="oasis-pet-layer photo blink"
                 crossOrigin={blinkArtUri.startsWith('data:') ? undefined : 'anonymous'}
                 src={blinkArtUri} alt="" width={size} height={size} draggable={false}
-                style={{ opacity: blinkReady ? 1 : 0, ...(blinkReady && talkReady ? { clipPath: 'inset(0 0 54% 0)', zIndex: 2 } : {}) }} />
+                style={{ opacity: blinkReady ? 1 : 0, ...(blinkReady && talkReady ? { clipPath: `inset(0 0 ${((1 - eyeSplitRatio(id, variant)) * 100).toFixed(1)}% 0)`, zIndex: 2 } : {}) }} />
             )}
             {!rosterClean && talkArtUri && morph === 'none' && (
               <img class="oasis-pet-layer photo talk"
@@ -251,6 +253,10 @@ export function PetSpecimenVisual({
           <span class={`oasis-pet-rocky-ring${activeTrick === 'rocky-bump' ? ' success' : ''}`} aria-hidden="true" />
         )}
         {!rosterClean && activeTrick === 'joi-rain' && <span class="oasis-pet-rain-curtain" aria-hidden="true" />}
+        {!rosterClean && activeTrick === 'ai-claude-audit' && <span class="oasis-pet-ai-fx claude" aria-hidden="true" />}
+        {!rosterClean && activeTrick === 'ai-gemini-prism' && <span class="oasis-pet-ai-fx gemini" aria-hidden="true" />}
+        {!rosterClean && activeTrick === 'ai-chatgpt-plan' && <span class="oasis-pet-ai-fx chatgpt" aria-hidden="true" />}
+        {!rosterClean && activeTrick === 'ai-grok-roast' && <span class="oasis-pet-ai-fx grok" aria-hidden="true" />}
         {particles && particles.length > 0 && (
           <span class="oasis-pet-fx-layer" aria-hidden="true">
             {particles.map((p) => (

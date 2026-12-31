@@ -450,6 +450,7 @@ final class PetCanvasView: NSView {
                     tarsExtraWidth: 0
                 )
                 if fallbackCtx == nil { fallbackCtx = makeBitmapContext(pxW: pxW, pxH: pxH) }
+                busyPresenceAlpha = 1.0
                 if let ctx = fallbackCtx {
                     ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
                     ctx.saveGState()
@@ -615,7 +616,7 @@ final class PetCanvasView: NSView {
             // P2 Slot 3: Natural eye blink & head-pet warm squint (`texBlink`) — supports per-outfit blink_<pose>!
             let blinkPoseName = isHeroPose ? "blink" : "blink_\(activePose)"
             if bundled && !isMorphing && snap.lifePose.blinkBlend > 0.004
-                && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi"),
+                && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi" || DesktopPetState.isAiPersona(ch)),
                let bi = PetArtCache.image(for: ch, pose: blinkPoseName, allowFallback: false) {
                 blinkImg = bi
                 blinkKey = "\(ch)/\(blinkPoseName)"

@@ -28,7 +28,7 @@ export function createComposerStageModule(
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
     const yielded = card && ctx.anchors.detectComposerTopObstruction(card) ? '1' : '0';
-    if (shellEl.getAttribute('data-yielded') !== yielded) shellEl.setAttribute('data-yielded', yielded);
+    if (shellEl.getAttribute('data-yielded') !== yielded) { shellEl.setAttribute('data-yielded', yielded); ctx.bridge.emit?.({ event: 'stageYield', yielded: yielded === '1' }); }
   };
 
   const inputCtrl = createComposerStageInputController({
@@ -46,6 +46,7 @@ export function createComposerStageModule(
   };
 
   const teardownStageDom = () => {
+    if (shellEl?.getAttribute('data-yielded') === '1') lastCtx?.bridge.emit?.({ event: 'stageYield', yielded: false });
     clearCanvasResizeTimer();
     inputCtrl.dispose();
     unbindPianoPointer?.(); unbindPianoPointer = null;
@@ -298,6 +299,7 @@ export function createComposerStageModule(
       if (!observedCard?.isConnected || !mountHandle?.host.isConnected) teardownStageDom();
       else if (mountHandle.host.style.display !== 'none') {
         clearCanvasResizeTimer(); lastCardW = 0; lastSizeKey = '';
+        if (shellEl?.getAttribute('data-yielded') === '1') { shellEl.setAttribute('data-yielded', '0'); ctx.bridge.emit?.({ event: 'stageYield', yielded: false }); }
         mountHandle.host.style.display = 'none'; syncEngines(ctx);
       }
       return;
@@ -305,12 +307,8 @@ export function createComposerStageModule(
     if (!mountHandle?.host.isConnected) { teardownStageDom(); mountDom(ctx, card); return; }
     if (mountHandle.host.style.display === 'none') { mountHandle.host.style.display = ''; syncAll = true; }
     if (card !== observedCard || !observedCard?.isConnected) {
-      observedCard = card;
-      pianoEngine?.setObserveTarget(card);
-      beamEngine?.setObserveTarget(card);
-      lastPosKey = ''; lastSizeKey = '';
-      alignOverlayToCard(card, ctx, true);
-      syncEngines(ctx);
+      observedCard = card; pianoEngine?.setObserveTarget(card); beamEngine?.setObserveTarget(card);
+      lastPosKey = ''; lastSizeKey = ''; alignOverlayToCard(card, ctx, true); syncEngines(ctx);
       return;
     }
     alignOverlayToCard(card, ctx, checkYield);

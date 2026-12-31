@@ -418,8 +418,8 @@ enum PetAtlasCache {
         }
         guard DesktopPetState.isAiPersona(character), let q = loadBundledCompanionQuips(for: character) else { return nil }
         let raw = category.lowercased()
-        let mapped = raw == "done" || raw == "dance" ? "happy" : raw == "poke" ? "click" : raw == "reading" ? "working" : raw
-        let order = [raw, mapped, mapped == "drag" ? "click" : "idle", "idle"]
+        let mapped = raw == "done" || raw == "dance" || raw == "trick" ? "happy" : raw == "poke" ? "click" : raw == "reading" ? "working" : raw
+        let order = [raw, mapped, mapped == "drag" || raw == "squeeze" ? "click" : "idle", "idle"]
         let primary = isChinese ? q.zh : q.en
         let fallback = isChinese ? q.en : q.zh
         for key in order {

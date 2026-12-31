@@ -5,11 +5,11 @@
 **A calm, high-craft sensory workspace, telemetry cockpit & power suite for Antigravity Desktop and `agy` CLI.**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.37.0-1B5DAF?style=flat-square" alt="Release v2.37.0" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.38.0-1B5DAF?style=flat-square" alt="Release v2.38.0" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/themes-42%20OKLCH%20%2B%2056%20Native-2B3648?style=flat-square" alt="42 OKLCH + 56 Native Themes" />
   <img src="https://img.shields.io/badge/companions-10%20Built--In%20%2B%20Import-10A37F?style=flat-square" alt="10 Companions" />
-  <img src="https://img.shields.io/badge/tests-813%20passing-10A37F?style=flat-square" alt="813 tests passing" />
+  <img src="https://img.shields.io/badge/tests-820%20passing-10A37F?style=flat-square" alt="820 tests passing" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-334155?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -124,13 +124,13 @@ Supports 4 surface materials (`Layered`/`Hairline`/`Framed`/`Flat`), 3 overlay g
 | Area | Highlights |
 | :--- | :--- |
 | **Composer & Workspace** | Native Git branch/worktree pill, large-file & folder drop, safe Turbo Auto-Allow guard (`once`/`session` only), clipped split-track Studio layout, Fork, Edit & Resend, Markdown export, `/compact`, `/` search. |
-| **Accounts, Proxy & Workers** | OS-vaulted multi-account + quota auto-switch, Non-TUN Proxy probe (`CONNECT` / `socks5` / `socks5h` + HTTP/2 fix), free/LLM Thinking Translator, Codex / Claude Code / Custom API workers, zero-CDP `ConversationService`, **10 MCP tools** (incl. **Oasis Cockpit** MCP App) & **97 RPCs**. |
+| **Accounts, Proxy & Workers** | OS-vaulted multi-account + quota auto-switch, Non-TUN Proxy probe (`CONNECT` / `socks5` / `socks5h` + HTTP/2 fix), free/LLM Thinking Translator, Codex / Claude Code / Custom API workers, zero-CDP `ConversationService`, **10 MCP tools** (incl. **Oasis Quick Card** MCP App) & **97 RPCs**. |
 | **Previews, Sync & Updates** | Workspace-jailed `.xlsx`/`.csv`/`.docx`/HTML previews, WebDAV atomic sync, SemVer 2.0 SHA-256 self-updater (`Stable`/`Beta` + rollback), upgrade-resilient auto-relaunch, open packs & **13 locales**. |
 
-| Engineering Gate | Verified Baseline (`v2.37.0`) |
+| Engineering Gate | Verified Baseline (`v2.38.0`) |
 | :--- | :--- |
-| **TypeScript & Native** | **553** TS/TSX modules (`0 any`, **≤ 350 LOC**) · **36** Swift modules (`≤ 1,200 LOC`) · C11 hook (`0` heap symbols, `1.2 ms` spawn) |
-| **Bundle & Validation** | Zero Zod / `eval` / `innerHTML` · `stage-ui.js 929 / 1280 KB` · `studio-ui.js 808 / 960 KB` · **813 passing tests** (4 CI matrices + 3-plugin strict validation) |
+| **TypeScript & Native** | **555** TS/TSX modules (`0 any`, **≤ 350 LOC**) · **36** Swift modules (`≤ 1,200 LOC`) · C11 hook (`0` heap symbols, `1.2 ms` spawn) |
+| **Bundle & Validation** | Zero Zod / `eval` / `innerHTML` · `stage-ui.js 931 / 1280 KB` · `studio-ui.js 816 / 960 KB` · **821 passing tests** (4 CI matrices + 3-plugin strict validation) |
 | **Privacy & Host Safety** | Never patches `app.asar` or `~/.gemini/config/config.json` · local `~/.gemini/oasis/` (`0o600`/`0o700`) · remote sync/AI off by default · [SECURITY.md](./SECURITY.md) |
 
 ---
