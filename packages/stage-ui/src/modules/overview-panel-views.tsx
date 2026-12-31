@@ -8,9 +8,10 @@ export const OVERVIEW_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;width:100%;min-width:0;contain:inline-size;font-family:var(--oasis-font)}
 .oasis-ov{display:flex;flex-direction:column;color:var(--foreground,var(--oasis-fg));font-size:12px}
-.oasis-ov-sec{min-width:0;overflow-wrap:anywhere;border-bottom:1px solid var(--border,var(--oasis-border-soft));padding:10px 12px}
+.oasis-ov-sec{min-width:0;overflow-wrap:anywhere;border-bottom:1px solid var(--oasis-border-soft);padding:10px 12px}
 .oasis-ov-sec:last-child{border-bottom:0}
-.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.oasis-ov-tog>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .oasis-ov-tog:hover{color:var(--foreground,var(--oasis-fg))}
 .oasis-ov-tog:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-ov-body{margin-top:8px;display:flex;flex-direction:column;gap:8px}
@@ -30,7 +31,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pill{padding:1.5px 6px;border-radius:5px;font-size:10.5px;background:color-mix(in srgb,var(--foreground,var(--oasis-fg)) 4.5%,transparent);color:var(--foreground,var(--oasis-fg))}
 .oasis-qrow{display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
 .oasis-qmeta{display:flex;justify-content:space-between;font-size:11px}
-.oasis-ov-chev{width:12px;height:12px;transition:transform 140ms cubic-bezier(.22,1,.36,1);opacity:.72}
+.oasis-ov-chev{width:12px;height:12px;flex-shrink:0;transition:transform 140ms cubic-bezier(.22,1,.36,1);opacity:.72}
 .oasis-ov-tog[aria-expanded="true"] .oasis-ov-chev{transform:rotate(90deg)}
 .oasis-step-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;border:1.4px solid var(--oasis-muted);box-sizing:border-box}
 .oasis-step[data-st="done"] .oasis-step-dot{background:var(--oasis-ok-fg);border-color:transparent}

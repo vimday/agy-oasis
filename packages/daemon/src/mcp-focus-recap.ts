@@ -40,7 +40,12 @@ export function buildMcpFocusRecapResult(opts: {
     const summary = cfg.telemetry.enabled ? 'Focus tracking is off.' : 'Telemetry is off.';
     return {
       content: [{ type: 'text', text: summary }],
-      structuredContent: { title: 'Oasis Focus Recap', locale: cfg.locale.locale, telemetryEnabled: cfg.telemetry.enabled, focusEnabled: false, summary },
+      structuredContent: {
+        title: 'Oasis Focus Recap', scene: cfg.scene, locale: cfg.locale.locale,
+        activeSessions: cfg.telemetry.enabled ? opts.getLiveSessionCount?.() ?? 0 : 0,
+        packCount: packs.listSummaries().length,
+        telemetryEnabled: cfg.telemetry.enabled, focusEnabled: false, summary,
+      },
     };
   }
   const days = typeof args.days === 'number' && args.days >= 1 ? Math.min(90, Math.floor(args.days)) : 1;

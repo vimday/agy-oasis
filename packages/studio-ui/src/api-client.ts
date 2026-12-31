@@ -146,7 +146,7 @@ export function createHttpStudioTransport(): StudioTransport {
     refreshQuota: () => postApi('/api/quota/refresh', {}),
     getVersionInfo: () => postApi<StudioVersionInfo>('/api/update/check', { force: false }),
     checkUpdate: (opts) => postApi<StudioVersionInfo>('/api/update/check', { force: true, ...(opts ?? {}) }),
-    applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}, 90_000),
+    applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}, 130_000),
     relaunch: () => postApi('/api/relaunch', {}),
     sendPetEvent: (payload) => postApi('/api/pet/event', payload),
     importCustomPet: (payload) => postApi('/api/pet/custom/import', payload),

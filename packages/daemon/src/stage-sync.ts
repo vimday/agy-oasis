@@ -137,10 +137,17 @@ function projectStage(
   deps: StagePayloadDeps, cfg: OasisConfig, convs: ReturnType<typeof buildConversations>, activeCascadeId?: string | null,
 ) {
   const enabled = cfg.telemetry.enabled;
+  const resolveConv = (cid: string): (typeof convs)[number] | null => {
+    const direct = convs.find((c) => c.conversationId === cid);
+    if (direct) return direct;
+    if (!deps.aggregator.isSubagent(cid)) return null;
+    const subWs = deps.aggregator.listConversations({ includeSubagents: true }).find((s) => s.conversationId === cid)?.workspacePath;
+    return (subWs ? convs.find((c) => c.workspacePath === subWs) : undefined) ?? convs.find((c) => c.isActive) ?? convs[0] ?? null;
+  };
   const activeConv = activeCascadeId === null ? null : activeCascadeId
-    ? convs.find((c) => c.conversationId === activeCascadeId) ?? null
+    ? resolveConv(activeCascadeId)
     : convs.find((c) => c.isActive) ?? convs[0] ?? null;
-  const activeId = enabled ? activeCascadeId === null ? null : activeCascadeId || activeConv?.conversationId || null : null;
+  const activeId = enabled ? activeCascadeId === null ? null : activeConv?.conversationId || activeCascadeId || null : null;
   const wsRoot = enabled && (activeConv?.workspacePath || deps.getWorkspaceRoots()[0]);
   const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
   const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
@@ -280,7 +287,8 @@ async function dispatchStageSyncOnce(
     const results = await Promise.allSettled(staleIds.map((id) => targetManager.evaluateTarget(id, expr)));
     for (let i = 0; i < staleIds.length; i++) {
       const id = staleIds[i]!;
-      if (results[i]?.status === 'fulfilled') {
+      const r = results[i];
+      if (r && r.status === 'fulfilled' && r.value !== false && r.value !== null) {
         lastExprMap.set(id, expr);
         if (groupNeedsPoses && validVecChar) sentPoseMap.set(id, validVecChar);
       }
@@ -291,16 +299,16 @@ async function dispatchStageSyncOnce(
 export function createCdpTargetManager(opts: {
   baseDir: string; paths: OasisPaths; rpcRegistry: RpcRegistry; power: PowerServices; settings: SettingsStore;
   diagnostics?: DiagnosticsRing; onHubAttached?: () => void; onTargetDetached?: (targetId: string) => void;
-  getHostSystemMode?: () => 'dark' | 'light';
+  getHostSystemMode?: () => 'dark' | 'light'; getInitialPayload?: () => Partial<StageSyncPayload>;
 }): TargetManager {
   const stageCandidates = [
     join(opts.baseDir, '../../dist/stage-ui.js'),
     join(opts.baseDir, '../../../dist/plugin/dist/stage-ui.js'),
   ];
-  const tm = new TargetManager({
+  const tm: TargetManager = new TargetManager({
     rpcRegistry: opts.rpcRegistry,
     wslRelay: createWslRelayAdapter(opts.power),
-    buildHubInjectionSource: ({ target }) => {
+    buildHubInjectionSource: ({ target }): string => {
       const cfg = opts.settings.getConfig();
       opts.diagnostics?.setStageYielded(target.id, false);
       const desktopPetPoses = loadActiveVectorPoses(cfg, opts.baseDir, opts.paths);
@@ -308,11 +316,13 @@ export function createCdpTargetManager(opts: {
       lastStageExprByTm.get(tm)?.delete(target.id);
       if (desktopPetPoses) sentMap.set(target.id, Object.keys(desktopPetPoses)[0]!);
       else sentMap.delete(target.id);
+      const initial = cfg.telemetry.enabled ? (opts.getInitialPayload?.() ?? {}) : {};
       return buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
+        ...initial,
         config: cfg,
         desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
         ...(desktopPetPoses ? { desktopPetPoses } : {}),
-      });
+      }, tm.getStageToken());
     },
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();

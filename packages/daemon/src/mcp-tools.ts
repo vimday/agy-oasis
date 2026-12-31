@@ -161,6 +161,9 @@ export class OasisToolExecutor {
     const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
     const today = focusEnabled ? this.deps.db.getFocusDaily(this.todayDateKey()) : null;
     const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
+    const quota = cfg.telemetry.enabled ? this.deps.getQuotaSnapshot?.() ?? null : null;
+    const quota5hRemainingPct = quota?.primary5h ? Math.round(quota.primary5h.remainingFraction * 100) : undefined;
+    const quota7dRemainingPct = quota?.primary7d ? Math.round(quota.primary7d.remainingFraction * 100) : undefined;
     const payload = {
       title: 'Oasis Scene Updated',
       scene: cfg.scene,
@@ -168,6 +171,7 @@ export class OasisToolExecutor {
       locale: cfg.locale.locale,
       packCount: packs.length,
       focusEnabled, focusMinutes,
+      quota5hRemainingPct, quota7dRemainingPct,
       activeSessions: cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0,
       summary: `Switched Oasis scene to "${cfg.scene}" (muted: ${cfg.sensory.muted}).`,
     };

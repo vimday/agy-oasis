@@ -472,7 +472,8 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
         return { id, host, shadow: host, container, styleEl: new MockEl('style'), setCss() {}, dispose: () => host.remove() };
       };
 
-      assert.equal(anchors.findComposerCard(), queued);
+      assert.equal(anchors.findComposerCard(), box, 'Perimeter ring must stay anchored to the real composer card, never hijack onto queued-messages-card');
+      assert.equal(anchors.findComposerTopStackCard(box), queued, 'Top stack helper locates queued-messages-card above the composer for Vibe Band lift');
       assert.equal(anchors.findOuterComposerCard(), box);
       assert.equal(anchors.findComposerBottomToolbar(), toolbar);
 

@@ -27,6 +27,7 @@ export function resolveStageRpcTimeoutMs(method: string): number {
   if (method.startsWith('external.')) return 620_000;
   if (method === 'runtime.applyUpdate') return 130_000;
   if (method.startsWith('ai.')) return 95_000;
+  if (method.startsWith('sync.')) return 65_000;
   if (method === 'runtime.ping') return 20_000;
   return 25_000;
 }
@@ -37,15 +38,17 @@ export function resolveStageRpcTimeoutMs(method: string): number {
  * method-aware RPC timeout, chunk-abort rejection, restart-safe teardown-before-mount, and callable
  * `bridge.nativeAudioRelay`, then mounts `AgyOasisStage.mountOasisStage`.
  */
-export function buildStageInjectionSource(stageBundleCode: string, initialState: StageSyncPayload): string {
+export function buildStageInjectionSource(stageBundleCode: string, initialState: StageSyncPayload, stageToken?: string): string {
   if (!stageBundleCode.trim()) return '';
   const stateJson = JSON.stringify(initialState);
+  const tokenStmt = stageToken ? `globalThis.__OasisStageToken = ${JSON.stringify(stageToken)};` : '';
   return `(function(){
   try { globalThis.__agyOasisDisposeRpc?.(); } catch {}
   if (globalThis.__OasisStage) {
     try { globalThis.__OasisStage.teardownAll && globalThis.__OasisStage.teardownAll(); } catch {}
     try { delete globalThis.__OasisStage; } catch {}
   }
+  ${tokenStmt}
   const pending = new Map();
   const chunkBufs = new Map();
   // The renderer may survive reinjection, including delayed replies from the old bridge.
@@ -101,6 +104,7 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
     if (s.startsWith('external.')) return 620000;
     if (s === 'runtime.applyUpdate') return 130000;
     if (s.startsWith('ai.')) return 95000;
+    if (s.startsWith('sync.')) return 65000;
     if (s === 'runtime.ping') return 20000;
     return 25000;
   };
@@ -239,7 +243,7 @@ export function buildSwarmInjectionSource(
 }
 
 export function buildStageSyncExpression(partialState: Partial<StageSyncPayload>): string {
-  return `(() => { try { globalThis.__OasisStage?.sync?.(${JSON.stringify(partialState)}); } catch {} })()`;
+  return `(() => { try { if (!globalThis.__OasisStage?.sync) return false; globalThis.__OasisStage?.sync?.(${JSON.stringify(partialState)}); return true; } catch { return false; } })()`;
 }
 
 export function buildHookMoodExpression(mood: string, caption?: string): string {

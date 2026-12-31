@@ -148,6 +148,11 @@ export function resolveActiveConversationId(
   if (fromStep) return fromStep;
   const pathMatch = win.location?.pathname?.match(/^\/c\/([^/?#]+)/);
   if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+  const fromOverview = findHostOverviewProvider(doc)?.cascadeId;
+  if (typeof fromOverview === 'string' && fromOverview.trim()) return fromOverview.trim();
+  const userStep = doc.querySelector?.('[data-testid="user-input-step"]');
+  const fromUserStep = userStep ? readUserStepFiber(userStep)?.cascadeId : '';
+  if (fromUserStep) return fromUserStep;
   return anchors.detectActiveCascadeId();
 }
 

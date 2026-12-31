@@ -83,7 +83,7 @@ const LIVING_STAGE_BASE_CSS = `
 .oasis-ls-visual::after{content:'';position:absolute;left:50%;bottom:-1px;width:62%;height:4px;transform:translateX(-50%);border-radius:999px;background:radial-gradient(ellipse at center,rgba(0,0,0,.22) 0%,transparent 72%);pointer-events:none}
 .oasis-ls-sprite{display:block;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18));transition:transform .16s ease}
 .oasis-ls-stage[data-pixelated="1"] .oasis-ls-sprite{image-rendering:pixelated;image-rendering:crisp-edges}
-.oasis-ls-actor[data-vector] .oasis-ls-facing{transform:none}
+.oasis-ls-actor[data-vector] .oasis-ls-facing{transform:none}.oasis-ls-actor[data-instrument] .oasis-ls-facing{transform:none}
 .oasis-ls-actor[data-vector] .oasis-ls-visual::after{display:none}
 .oasis-ls-actor[data-vector] .oasis-ls-sprite{image-rendering:auto;filter:none}
 .oasis-ls-actor:hover .oasis-ls-sprite{transform:scale(1.06,0.96) translateY(-1px)}
@@ -197,6 +197,7 @@ export function renderActorContents(
     }
     miniOrb.engine.setMode(statusToOrbMode(s), { isDark: s.isDark, accentRgb: s.accentRgb });
     actor.removeAttribute('data-vector');
+    actor.setAttribute('data-instrument', '1');
     actor.setAttribute('aria-label', 'Oasis Progress Orb');
     actor.setAttribute('data-render-sig', renderSig);
   } else {
@@ -206,6 +207,7 @@ export function renderActorContents(
     if (idx === 0 && miniOrb?.attached) { miniOrb.engine.detach(); miniOrb.attached = false; }
     visualHost.replaceChildren();
     if (vectorId) {
+      actor.removeAttribute('data-instrument');
       actor.setAttribute('data-vector', vectorId);
       const vm = VECTOR_COMPANION_META[vectorId];
       actor.setAttribute('aria-label', typeof s.locale === 'string' && /^zh\b/i.test(s.locale) ? vm.zhName : vm.name);
@@ -214,6 +216,8 @@ export function renderActorContents(
       visualHost.appendChild(svg);
     } else {
       actor.removeAttribute('data-vector');
+      if (s.entityMode === 'instrument' && !wantCompanion) actor.setAttribute('data-instrument', '1');
+      else actor.removeAttribute('data-instrument');
       actor.setAttribute('aria-label', id);
       if (usePackSprite && spriteUri) {
         const img = doc.createElement('img');

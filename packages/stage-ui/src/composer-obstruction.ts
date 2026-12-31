@@ -14,6 +14,9 @@ export const COMPOSER_OBSTRUCTION_SELECTOR = [
   '[data-testid="command-palette"]',
 ].join(', ');
 
+const COMPOSER_STACK_SELECTOR = '[data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"], [data-testid="side-question-panel"]';
+const MUTATION_WATCH_SELECTOR = `${COMPOSER_OBSTRUCTION_SELECTOR}, ${COMPOSER_STACK_SELECTOR}`;
+
 function hasVisibleSurface(el: Element, win: Window): boolean {
   if (typeof win.getComputedStyle !== 'function') return true;
   const cs = win.getComputedStyle(el);
@@ -75,14 +78,16 @@ export function detectComposerTopObstruction(
   }
 
   // 2. Geometric sibling probe inside composer column (floating agent/context/review bars)
-  let prev = card.previousElementSibling;
-  for (let steps = 0; prev && steps < 4; prev = prev.previousElementSibling, steps++) {
-    if (!isVisibleHostElement(prev, win)) continue;
-    const r = prev.getBoundingClientRect();
-    if (r.height < 24 || r.bottom < cr.top - 16 || r.bottom > cr.top + 8) continue;
-    const overlapX = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
-    if (overlapX >= cr.width * 0.35 && hasVisibleSurface(prev, win)) {
-      return true;
+  for (const anchor of [card, card.parentElement]) {
+    let prev = anchor?.previousElementSibling ?? null;
+    for (let steps = 0; prev && steps < 4; prev = prev.previousElementSibling, steps++) {
+      if (!isVisibleHostElement(prev, win)) continue;
+      const r = prev.getBoundingClientRect();
+      if (r.height < 24 || r.bottom < cr.top - 16 || r.bottom > cr.top + 8) continue;
+      const overlapX = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
+      if (overlapX >= cr.width * 0.35 && hasVisibleSurface(prev, win)) {
+        return true;
+      }
     }
   }
 
@@ -133,8 +138,8 @@ function isObstructionElement(node: Node | null | undefined): boolean {
   if (!node || node.nodeType !== 1) return false;
   const el = node as Element;
   if (isOasisInternalNode(el)) return false;
-  if (el.matches?.(COMPOSER_OBSTRUCTION_SELECTOR)) return true;
-  return Boolean(el.querySelector?.(COMPOSER_OBSTRUCTION_SELECTOR));
+  if (el.matches?.(MUTATION_WATCH_SELECTOR)) return true;
+  return Boolean(el.querySelector?.(MUTATION_WATCH_SELECTOR));
 }
 
 /** Fast mutation filter so composer obstruction probes run only on menu/popper/overlay DOM changes. */
@@ -144,7 +149,7 @@ export function hasComposerObstructionMutation(records: readonly MutationRecord[
     if (isOasisInternalNode(r.target)) continue;
     if (r.type === 'attributes') {
       const el = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
-      if (el?.matches?.(COMPOSER_OBSTRUCTION_SELECTOR) || el?.closest?.(COMPOSER_OBSTRUCTION_SELECTOR)) return true;
+      if (el?.matches?.(MUTATION_WATCH_SELECTOR) || el?.closest?.(MUTATION_WATCH_SELECTOR)) return true;
     } else if (r.type === 'childList') {
       for (let j = 0; j < r.addedNodes.length; j++) if (isObstructionElement(r.addedNodes[j])) return true;
       for (let j = 0; j < r.removedNodes.length; j++) if (isObstructionElement(r.removedNodes[j])) return true;

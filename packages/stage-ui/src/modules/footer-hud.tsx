@@ -149,9 +149,11 @@ export function createFooterHudModule(): StageHostModule {
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
     const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
       ? (s.market?.items?.[0] ?? null) : null;
+    const hasCtxData = Boolean(conv && conv.context.totalTokens > 0);
+    const hasCacheChipData = Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier);
+    const showCtxChip = Boolean(s.config.telemetry.hudShowCtx && (hasCtxData || !(s.config.telemetry.hudShowQuota || leadQuote || s.config.telemetry.hudShowExportMd || activeSubs.length > 0 || hasCacheChipData || hasSpeed)));
     const options = {
-      hasCtx: Boolean(s.config.telemetry.hudShowCtx), hasSpeed,
-      hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
+      hasCtx: showCtxChip, hasSpeed, hasCache: hasCacheChipData,
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
       hasQuota7d: Boolean(s.config.telemetry.hudShowQuota && f7 !== null),
       hasMarket: Boolean(leadQuote),
@@ -185,7 +187,7 @@ export function createFooterHudModule(): StageHostModule {
     const showSubGroup = layout.showSubagent && activeSubs.length > 0;
     const showCacheChip = layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null && Boolean(cacheTier);
     const showCompactChip = ctxWarn && s.config.telemetry.hudShowCompactButton;
-    const showCtxGroup = Boolean(s.config.telemetry.hudShowCtx || showCacheChip || showCompactChip);
+    const showCtxGroup = Boolean(showCtxChip || showCacheChip || showCompactChip);
     const showRateGroup = Boolean(s.config.telemetry.hudShowQuota || (layout.showSpeed && speed));
     const showMktGroup = Boolean(layout.showMarket && leadQuote);
     const showExpGroup = Boolean(s.config.telemetry.hudShowExportMd);
@@ -210,16 +212,16 @@ export function createFooterHudModule(): StageHostModule {
         )}
         {showSubGroup && (showCtxGroup || showRateGroup || showMktGroup || showExpGroup) && <span class="oasis-hud-sep" aria-hidden="true" />}
 
-        {s.config.telemetry.hudShowCtx && (
+        {showCtxChip && (
           <button
             type="button" class="oasis-pill-btn" ref={(el) => { ctxBtnEl = el; }}
             data-warn={ctxWarn ? '1' : '0'} data-open={breakdownOpen ? '1' : '0'}
             aria-expanded={breakdownOpen} aria-haspopup="dialog" title={ctxTooltip}
-            aria-label={`${ctx.t('oasis.telemetry.context')} · ${conv ? `${pct}%` : ctx.t('oasis.hud.ctxEmpty')}`}
+            aria-label={`${ctx.t('oasis.telemetry.context')} · ${hasCtxData ? `${pct}%` : ctx.t('oasis.hud.ctxEmpty')}`}
             onMouseEnter={() => ctx.setRingSpotlight(true)} onMouseLeave={() => ctx.setRingSpotlight(false)}
             onClick={toggleBreakdown}
           >
-            <CtxLayersIcon /><span class="oasis-pct">{conv ? `${pct}%` : '—'}</span>
+            <CtxLayersIcon /><span class="oasis-pct">{hasCtxData ? `${pct}%` : '—'}</span>
           </button>
         )}
 

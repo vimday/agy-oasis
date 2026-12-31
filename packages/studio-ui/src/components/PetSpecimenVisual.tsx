@@ -223,7 +223,7 @@ export function PetSpecimenVisual({
               <img class="oasis-pet-layer photo talk"
                 crossOrigin={talkArtUri.startsWith('data:') ? undefined : 'anonymous'}
                 src={talkArtUri} alt="" width={size} height={size} draggable={false}
-                style={{ opacity: talkReady ? 1 : 0 }} />
+                style={{ opacity: talkReady ? 1 : 0, ...(blinkReady && talkReady ? { clipPath: `inset(${(eyeSplitRatio(id, variant) * 100).toFixed(1)}% 0 0 0)` } : {}) }} />
             )}
             {!rosterClean && artUri && motion && mood !== 'sleep' && (
               <PetStageRig id={id} size={size} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} variant={variant} />

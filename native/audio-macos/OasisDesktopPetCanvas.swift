@@ -498,7 +498,16 @@ final class PetCanvasView: NSView {
                         return min(spriteRect.maxY, visTop + 6.0)
                     }
                 }
-                return spriteRect.maxY
+                let ch = snap.state.character
+                let vMin: CGFloat = ch == "rocky" ? 0.192
+                    : (ch == "joi" ? 0.025 : (ch == "whale" || ch == "tars" ? 0.027
+                    : (DesktopPetState.isAiPersona(ch) ? 0.033 : 0.037)))
+                // Greet/walk sheets frame 1.125x around v=0.95 (projecting tall ears/horns ~0.06h above spriteRect.maxY).
+                let clipLift: CGFloat = snap.atlasSlice != nil && ch != "rocky" ? spriteRect.height * 0.055 : 0.0
+                let hopLift: CGFloat = max(0.0, -snap.physicsPose.dy) * (spriteRect.height / 64.0)
+                    + (snap.pokeProgress > 0.001 && snap.pokeProgress < 0.999 ? sin(CGFloat(snap.pokeProgress) * .pi) * spriteRect.height * 0.07 : 0.0)
+                let baseTop = spriteRect.minY + (1.0 - vMin) * spriteRect.height + clipLift + hopLift
+                return ch == "rocky" ? baseTop + 4.0 : max(spriteRect.maxY + 4.0, baseTop + 6.0)
             }()
             pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark, spriteTopY: pillAnchorTopY)
             syncHoverZoneFrame()

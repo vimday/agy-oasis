@@ -118,7 +118,7 @@ async function fetchSnapshot(live: ServerInfo | null): Promise<StudioSnapshot | 
   try {
     const res = await fetch(`http://${live.host}:${live.port}/api/snapshot`, {
       headers: { 'X-Sidecar-Token': live.token },
-      signal: AbortSignal.timeout(1200),
+      signal: AbortSignal.timeout(3500),
       redirect: 'error',
     });
     if (!res.ok) return null;

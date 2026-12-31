@@ -20,10 +20,11 @@ function drawMatrixRain(
     const cx = padX + d.x * uw, headY = d.y * (h - 2);
     for (let k = 0; k < d.len; k++) {
       const cy = headY - k * stepY;
-      if (cy < 2 || cy > h - 5) continue;
-      const edgeFade = cy > h - 18 ? Math.max(0.18, (h - 4 - cy) / 14) : 1;
+      if (cy < 16 || cy > h - 4) continue;
+      const topFade = cy < 24 ? Math.max(0.16, (cy - 15) / 9) : 1;
+      const edgeFade = cy > h - 16 ? Math.max(0.18, (h - 3 - cy) / 13) : 1;
       const falloff = k === 0 ? 1.0 : k === 1 ? 0.72 : Math.pow(1 - k / d.len, 1.15) * 0.54;
-      const alpha = falloff * d.bright * boost * pol * edgeFade;
+      const alpha = falloff * d.bright * boost * pol * topFade * edgeFade;
       if (alpha < 0.035) continue;
       const chIdx = (d.seed + k * 7 + (k === 0 ? tick * 2 : tick)) % MATRIX_CHARS.length;
       const col = k === 0 ? ink : k === 1 ? accent : blossom;
@@ -224,27 +225,29 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
+  const inset = Math.max(pad, Math.ceil((width + pad * 2) * 0.045));
+  const innerW = Math.max(120, width + (pad - inset) * 2);
   let showStatus = s.beats > 0 || Boolean(s.aiTag) || s.activeCount > 4 || Boolean(hoverRole);
   if (s.bubbles.length) {
     const statusWidth = measure(status);
     ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
     const widths = s.bubbles.map((b) => measure(b.text));
     const total = widths.reduce((sum, w) => sum + w, 0) + (widths.length > 1 ? gap : 0);
-    showStatus = showStatus && total + statusWidth + gap <= width;
-    const free = width - (showStatus ? statusWidth + gap : 0);
+    showStatus = showStatus && total + statusWidth + gap <= innerW;
+    const free = innerW - (showStatus ? statusWidth + gap : 0);
     const anchor = s.bubbles.reduce((sum, b) => sum + s.members[b.memberIdx]!.x, 0) / Math.max(1, widths.length);
-    let left = pad + Math.max(0, Math.min(free - total, anchor * width - total / 2));
+    let left = inset + Math.max(0, Math.min(free - total, anchor * innerW - total / 2));
     ctx.textAlign = 'left';
-    ctx.shadowColor = isDark ? 'rgba(8,12,18,0.82)' : 'rgba(255,255,255,0.85)';
-    ctx.shadowBlur = 4;
+    ctx.shadowColor = isDark ? 'rgba(8,12,18,0.88)' : 'rgba(255,255,255,0.9)';
+    ctx.shadowBlur = 5;
     for (let i = 0; i < s.bubbles.length; i++) {
       const b = s.bubbles[i]!;
       if (b.delayMs > 0) continue;
       if (total > free && s.bubbles[i + 1]?.delayMs === 0) continue;
       const p = b.ageMs / b.maxMs;
-      const alpha = Math.min(1, p / 0.1, (1 - p) / 0.18);
-      ctx.fillStyle = rgba(b.gold ? highlight : ink, Math.min(1, alpha * 0.96));
-      ctx.fillText(b.text, left, 9, free);
+      const alpha = Math.min(1, p / 0.09, (1 - p) / 0.12);
+      ctx.fillStyle = rgba(b.gold ? highlight : ink, Math.min(1, alpha * 0.98));
+      ctx.fillText(b.text, left, 11, free);
       left += widths[i]! + gap;
     }
     ctx.shadowBlur = 0;
@@ -252,8 +255,8 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   if (showStatus) {
     ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
     ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(s.encoreFlash > 0.25 || hoverRole ? highlight : ink, 0.8 + s.energy * 0.16);
-    ctx.fillText(status, pad + width, 9);
+    ctx.fillStyle = rgba(s.encoreFlash > 0.25 || hoverRole ? highlight : ink, 0.84 + s.energy * 0.14);
+    ctx.fillText(status, inset + innerW, 11);
   }
   ctx.restore();
 }
@@ -261,7 +264,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
 export function drawBandStage(
   ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, accentHex?: string,
 ): void {
-  const uw = Math.max(40, w - padX * 2), floorY = h - 3.5;
+  const uw = Math.max(40, w - padX * 2), floorY = h - 1.5;
   const pal: MelodyHopPalette = resolveMelodyHopPalette(isDark, accentHex);
   const cyan = pal.accent;
   const azure = pal.harmony;

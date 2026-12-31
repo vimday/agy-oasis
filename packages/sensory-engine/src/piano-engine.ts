@@ -119,8 +119,8 @@ export class PianoVisualizerEngine {
     const m = this.config.mode;
     const bundle = getVisualizerBundle();
     if (isExtraStageMode(m)) return this.physics.extras[m]?.height ?? EXTRA_STAGE_HEIGHT;
-    if (m === 'melodyhop') return bundle?.heights.melodyhop ?? 56;
-    if (m === 'band') return bundle?.heights.band ?? 68;
+    if (m === 'melodyhop') return bundle?.heights.melodyhop ?? 42;
+    if (m === 'band') return bundle?.heights.band ?? 56;
     if (m === 'duel') return bundle?.heights.duel ?? 56;
     return PIANO_CANVAS_HEIGHT;
   }

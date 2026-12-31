@@ -70,19 +70,24 @@ async function trySidecarCheck(live: ServerInfo | null, channel: UpdateChannel):
   }
 }
 
-async function trySidecarApply(live: ServerInfo | null, version?: string | null): Promise<ApplyUpdateResult | null> {
-  if (!live) return null;
+async function trySidecarApply(
+  live: ServerInfo | null,
+  version?: string | null,
+): Promise<{ kind: 'result'; result: ApplyUpdateResult } | { kind: 'fallback' } | { kind: 'dispatched' }> {
+  if (!live) return { kind: 'fallback' };
   try {
     const res = await fetch(`http://${live.host}:${live.port}/api/update/apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
       body: JSON.stringify(version ? { version } : {}),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(130_000),
     });
-    if (res.status === 404 || res.status === 501) return null;
-    return (await res.json()) as ApplyUpdateResult;
-  } catch {
-    return null;
+    if (res.status === 404 || res.status === 501) return { kind: 'fallback' };
+    return { kind: 'result', result: (await res.json()) as ApplyUpdateResult };
+  } catch (err) {
+    const code = (err as { cause?: { code?: string }; code?: string } | null)?.cause?.code ?? (err as { code?: string } | null)?.code;
+    if (code === 'ECONNREFUSED') return { kind: 'fallback' };
+    return { kind: 'dispatched' };
   }
 }
 
@@ -152,12 +157,18 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
     }
 
     const live = readLiveServerInfo(env);
-    const offlineProxy = live ? null : await createOfflineProxyUpdateFetch({ db, paths, settings, env });
+    const offlineRef: { proxy: Awaited<ReturnType<typeof createOfflineProxyUpdateFetch>> | null } = { proxy: null };
+    let updateServiceCache: OasisUpdateService | null = null;
+    const getOfflineService = async (): Promise<OasisUpdateService> => {
+      if (updateServiceCache) return updateServiceCache;
+      offlineRef.proxy = await createOfflineProxyUpdateFetch({ db, paths, settings, env });
+      updateServiceCache = new OasisUpdateService({ db, env, ...(offlineRef.proxy ? { fetchFn: offlineRef.proxy.fetchFn } : {}) });
+      return updateServiceCache;
+    };
     try {
-    const updateService = new OasisUpdateService({ db, env, ...(offlineProxy ? { fetchFn: offlineProxy.fetchFn } : {}) });
     const remoteCheck = await trySidecarCheck(live, channel);
     const effectiveLang = cfg.locale.locale === 'auto' ? (env.LC_ALL || env.LANG || 'en') : cfg.locale.locale;
-    const checked = remoteCheck ?? (await updateService.check({ force: true, channel, language: effectiveLang }));
+    const checked = remoteCheck ?? (await (await getOfflineService()).check({ force: true, channel, language: effectiveLang }));
 
     if (checkOnly || !checked.updateAvailable || checked.error) {
       if (jsonMode) {
@@ -192,18 +203,21 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
     }
 
     let restartRequested = false;
-    const applied =
-      (remoteCheck ? await trySidecarApply(live, checked.latestVersion) : null) ??
-      (await applyPluginUpdate({
-        paths,
-        env,
-        updateService,
-        channel,
-        expectedVersion: checked.latestVersion ?? undefined,
-        bundleUrl: checked.bundleUrl,
-        sha256Url: checked.sha256Url,
-        scheduleRestart: live ? () => { restartRequested = true; } : undefined,
-      }));
+    const sidecarOutcome = remoteCheck ? await trySidecarApply(live, checked.latestVersion) : { kind: 'fallback' as const };
+    const applied: ApplyUpdateResult = sidecarOutcome.kind === 'result'
+      ? sidecarOutcome.result
+      : sidecarOutcome.kind === 'dispatched'
+        ? { ok: true, status: 'restarting', targetVersion: checked.latestVersion ?? checked.currentVersion, message: 'Update dispatched to Sidecar; Sidecar is restarting.' }
+        : await applyPluginUpdate({
+            paths,
+            env,
+            updateService: await getOfflineService(),
+            channel,
+            expectedVersion: checked.latestVersion ?? undefined,
+            bundleUrl: checked.bundleUrl,
+            sha256Url: checked.sha256Url,
+            scheduleRestart: live ? () => { restartRequested = true; } : undefined,
+          });
     if (applied.ok && restartRequested && live) {
       await shutdownSidecar(live);
     }
@@ -224,7 +238,7 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
     }
     return applied.ok ? 0 : 1;
     } finally {
-      await offlineProxy?.close();
+      await offlineRef.proxy?.close();
     }
   } finally {
     db.close();

@@ -120,10 +120,16 @@ export class AnchorRegistry {
 
   findComposerCard(): HTMLElement | null {
     const raw = this.findRawComposerCard();
-    const takeover = this.findActiveTakeoverCard(raw);
-    const resolved = takeover ?? this.findComposerOuterShell(raw) ?? raw;
+    const resolved = this.findComposerOuterShell(raw) ?? raw ?? this.findActiveTakeoverCard(null);
     this.reportSlotStatus('composerCard', Boolean(resolved));
     return resolved;
+  }
+
+  findComposerTopStackCard(composerCard?: HTMLElement | null): HTMLElement | null {
+    const base = composerCard ?? this.findOuterComposerCard();
+    if (!base) return null;
+    const stack = this.findActiveTakeoverCard(base);
+    return stack && stack !== base && !base.contains(stack) && !stack.contains(base) ? stack : null;
   }
 
   detectComposerTopObstruction(card?: HTMLElement | null): boolean {
@@ -237,13 +243,6 @@ export class AnchorRegistry {
     if (view && !isOasisInternalNode(view)) {
       const own = (view.getAttribute('data-cascade-id') || '').trim();
       if (own) return own;
-      const inner = view.querySelectorAll('[data-cascade-id]');
-      for (let i = 0; i < inner.length; i++) {
-        const el = inner[i];
-        if (!isVisibleHostElement(el, this.win)) continue;
-        const c = (el.getAttribute('data-cascade-id') || '').trim();
-        if (c) return c;
-      }
     }
     return '';
   }

@@ -5,6 +5,7 @@ import {
   type GeneratedThemeTokens, type ProseAccent, type SyntaxTokens, type TypographyPreset,
 } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
+import { copyStudioText } from '../clipboard.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
 import type { FontDiscoverySnapshot, ThemeParams } from '../types.js';
@@ -110,11 +111,11 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
 
   const importGhosttyNvim = () => {
     if (!rec) return;
-    setMonoDraft(rec.monoFontFamily);
-    setItalicDraft(rec.italicFontFamily);
+    if (rec.monoFontFamily) setMonoDraft(rec.monoFontFamily);
+    if (rec.italicFontFamily) setItalicDraft(rec.italicFontFamily);
     onChange({
-      monoFontFamily: rec.monoFontFamily,
-      italicFontFamily: rec.italicFontFamily,
+      ...(rec.monoFontFamily ? { monoFontFamily: rec.monoFontFamily } : {}),
+      ...(rec.italicFontFamily ? { italicFontFamily: rec.italicFontFamily } : {}),
       fontFeatures: rec.fontFeatures,
       ligatures: rec.ligatures,
       italicComments: rec.italicComments,
@@ -122,7 +123,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
       fontThicken: rec.fontThicken,
       applyTypographyToHost: true,
     });
-    onStatus(t('oasis.typo.imported', undefined, { source: rec.source.toUpperCase(), font: rec.monoFontFamily }));
+    onStatus(t('oasis.typo.imported', undefined, { source: rec.source.toUpperCase(), font: rec.monoFontFamily || rec.fontFeatures }));
   };
 
   const toggleFeatureChip = (tag: string) => {
@@ -168,7 +169,12 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
           <div class="oasis-col" style={{ gap: '2px', flex: '1 1 200px' }}>
             <strong>{t('oasis.typo.detected', undefined, { source: rec.source.toUpperCase() })}</strong>
             <span class="oasis-muted oasis-mono" style={{ fontSize: '11px' }}>
-              {rec.monoFontFamily}{rec.italicFontFamily && rec.italicFontFamily !== rec.monoFontFamily ? ` + ${rec.italicFontFamily} (italic)` : ''} · {rec.fontFeatures}
+              {[
+                rec.monoFontFamily
+                  ? `${rec.monoFontFamily}${rec.italicFontFamily && rec.italicFontFamily !== rec.monoFontFamily ? ` + ${rec.italicFontFamily} (italic)` : ''}`
+                  : '',
+                rec.fontFeatures,
+              ].filter(Boolean).join(' · ')}
             </span>
           </div>
           <button type="button" class="oasis-btn sm primary" onClick={importGhosttyNvim}>
@@ -294,8 +300,7 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
           {activeFontStatus.brewCmd && <>
             <code class="oasis-mono">{activeFontStatus.brewCmd}</code>
             <button type="button" class="oasis-btn sm" onClick={() => {
-              try { void navigator.clipboard?.writeText?.(activeFontStatus.brewCmd!); } catch {}
-              onStatus(t('oasis.typo.installCopied'));
+              void copyStudioText(activeFontStatus.brewCmd!).then((ok) => { if (ok) onStatus(t('oasis.typo.installCopied')); });
             }}>{t('oasis.typo.copyInstall')}</button>
           </>}
         </div>

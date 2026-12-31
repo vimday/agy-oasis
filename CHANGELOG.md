@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.39.0 (2026-12-31)
+
+## English
+
+### Deep Self-Audit Polish — Queued-Message Ring & Vibe Band Fix, APFS CoW Large-DB Telemetry, 0% Idle Studio GPU & Full-Stack Hardening
+- **Composer Ring, Vibe Band & Living Stage Alignment (`anchor-registry.ts`, `composer-stage.tsx`, `composer-stage-styles.ts`, `composer-obstruction.ts`, `band-renderer.ts`, `living-stage-dom.ts`):**
+  - Fixed the Perimeter Ring & Border Beam being hijacked onto `Queued Messages` (`[data-testid="queued-messages-card"]`) while leaving the actual `Ask anything` composer box bare: `findComposerCard()` now stays anchored to the real composer whenever visible, while `findComposerTopStackCard()` lifts ONLY the Vibe Band / top deck (`--oasis-deck-lift`) cleanly above stacked queue banners.
+  - Added `.oasis-shadow-root { width: 100%; height: 100%; }` so `.oasis-stage-shell` and `.oasis-ring-wrap` never collapse to `0px`, fixed flat-mode `borderTopLeftRadius: 0` falling back to `16px` (`Math.max(tl, tr)`), stopped yielding from dimming `.oasis-ring-wrap`, and gated `data-oasis-ring="1"` strictly on real composer attachment.
+  - Eliminated the stray floating cyan `ProgressOrb` artifact stacked at `-52px..-92px` above 56px full-stage visualizers (`band` & extra stages), exempted `[data-instrument]` actors from `scaleX(-1)` mirroring, constrained Vibe Band Matrix rain below the caption lane (`cy >= 16`), grounded musicians (`floorY = h - 1.5`), and kept captions inside borderless edge fades.
+- **Large-DB Live Telemetry, 800× Faster Delta-Scan & Zero `≡ —` Recovery (`ro-sqlite-open.ts`, `ro-sqlite.ts`, `aggregator.ts`, `host-fiber.ts`, `stage-sync.ts`, `stage-injector.ts`, `footer-hud.tsx`, `cdp-bridge.ts`, `cdp-reload.ts`, `scope-bridge.ts`):**
+  - Added zero-byte O(1) APFS/CoW reflink staging (native `/bin/cp -c --` on macOS — bypassing libuv's `ENOSYS` on `COPYFILE_FICLONE_FORCE` to clone a 700 MB DB in ~2ms — plus Linux `COPYFILE_FICLONE_FORCE` and consistency-checked `immutable=1` fallback) and indexed SQLite delta-scanning (`WHERE idx >= ?` for `>512`-step sessions, cutting repeat 700 MB WAL rescans from ~2.9s to `<4ms` — an 800× speedup).
+  - Removed the blind `[data-cascade-id]` descendant scan that let subagent step cards hijack the active conversation ID, prioritized `findHostOverviewProvider()?.cascadeId` + user-step fibers in `resolveActiveConversationId()`, mapped subagent IDs to their parent conversation in `stage-sync.ts`, required `conversationIndex.has(idxKey)` on watermark fast-paths, pre-hydrated cached `quota`/`market` on cold Hub attach, refused to poison `lastExprMap` on failed CDP evals, and hid dead `≡ —` context pills when other HUD telemetry is visible and token counts are empty.
+  - Added per-instance `stageToken` fencing across `buildStageInjectionSource`, `disposeAttachedTarget`, and `teardownScopeBridge` so a shutting-down daemon can never tear down its successor's `__OasisStage` or scope hooks.
+- **Studio GPU Efficiency, Sidecar Layout, macOS Pet Headroom & CLI/MCP Hardening (`PetStageRig.tsx`, `PetSpecimenVisual.tsx`, `styles-full.ts`, `overview-panel-views.tsx`, `shiki-harmonizer.ts`, `OasisDesktopPet*.swift`, `pet-quips-micro-studio.ts`, `mcp-*.ts`, `update.ts`, `commands-theme.ts`, `AtelierTypographyCard.tsx`):**
+  - Fixed a continuous 60fps WebGL2 `requestAnimationFrame` idle leak in Studio `PetStageRig` (separating blink/talk repaints from `IDLE_AWAKE_MS` extensions) + added late `blink`/`talk` image `load` repaints and `img.talk` CSS `clipPath` pairing in `PetSpecimenVisual.tsx`.
+  - Hid `.oasis-nav-group` in wide Sidecar layouts (`>=750px`), fixed right-sidebar `.oasis-ov-tog` ellipsis truncation & flat-mode hairline divider, and fixed `shiki-harmonizer.ts` reading live `isDark` on polarity switches.
+  - Calibrated macOS Desktop Pet pill headroom (`OasisDesktopPetCanvas.swift`) with resting `vMin`, `greet`/`walk` clip lift, and hop lift so Gemini's cat ears and tall portraits never collide behind the market pill while keeping Rocky's pill snug; gated HEVC `needsHighRate` on `lastIdleBuffer != nil`; gave all 4 AI companions distinct `dizzyRecover` recovery lines & per-character `hem` / directional `scroll` quips.
+  - Hardened `/api/compact` & `/_sidecar/send-message` (`ok: dispatched`), `HEAD` empty bodies, MCP App card quota/focus/unpriced-cost states, Studio `applyUpdate` (130s) & `sync.*` (65s) RPC timeouts, CLI `update` single-flight fallback + lazy proxy, and `AtelierTypographyCard` / CLI font-import & `headings on` behavior.
+
+## 简体中文
+
+### 深度自查与全栈精修 — 排队外环错位、超大对话库 APFS 瞬时快照、Studio 零空闲 GPU 消耗与视觉加固
+- **排队外环错位、Vibe Band 与浮动光球根治（`anchor-registry.ts`、`composer-stage.tsx`、`composer-stage-styles.ts`、`composer-obstruction.ts`、`band-renderer.ts`、`living-stage-dom.ts`）：**
+  - 修复消息排队时发光外环（Perimeter Ring）与流光错误套在 `Queued Messages` 卡片上、导致下方 `Ask anything` 输入框裸露的问题：`findComposerCard()` 始终锁定真实输入框，新增 `findComposerTopStackCard()` 仅将 Vibe Band 顶栏按 `--oasis-deck-lift` 优雅抬升至排队卡片上方。
+  - 补齐 `.oasis-shadow-root { width: 100%; height: 100%; }` 防止舞台壳体高度塌陷为 `0px`，修复扁平模式 `borderTopLeftRadius: 0` 回退成 `16px` 大圆角的问题，取消顶栏避让时对输入框外环的压暗，并仅在真实输入框挂环时写入 `data-oasis-ring="1"`。
+  - 消除默认 `studio` 模式下 `ProgressOrb` 悬浮在 56px Vibe Band 上方 `-52px..-92px` 造成的孤立青色竖条伪影，豁免 `[data-instrument]` 的 `scaleX(-1)` 水平翻转，限制矩阵雨在字幕下方（`cy >= 16`）下落、让小人稳稳踩在边框上（`floorY = h - 1.5`）并收窄边缘羽化防字幕裁切。
+- **超大对话库实时遥测、800× 索引增量扫描与消除 `≡ —` 断档（`ro-sqlite-open.ts`、`ro-sqlite.ts`、`aggregator.ts`、`host-fiber.ts`、`stage-sync.ts`、`stage-injector.ts`、`footer-hud.tsx`、`cdp-bridge.ts`、`cdp-reload.ts`、`scope-bridge.ts`）：**
+  - 在 `openStrictZeroWriteDb` 引入原生零字节瞬时快照（macOS 采用 `/bin/cp -c --` 绕过 libuv `COPYFILE_FICLONE_FORCE` 的 `ENOSYS`，2 ms 克隆 700 MB 活跃库；Linux 采用 `COPYFILE_FICLONE_FORCE`，并配一致性校验的 `immutable=1` 兜底），并在 `ro-sqlite.ts` 对超过 512 步的长会话启用 `WHERE idx >= ?` 主键增量扫描，将 700 MB 会话每轮 WAL 重扫从 ~2.9 秒降至 `<4 ms`（**800× 加速**），彻底消除事件循环卡顿与 `STAGE_BUDGET_EXCEEDED` 断档。
+  - 移除盲目扫描后代 `[data-cascade-id]` 的逻辑防止子代理卡片劫持主会话 ID，优先读取 `findHostOverviewProvider()?.cascadeId` 与用户步骤 Fiber，在 `stage-sync.ts` 自动将子代理回溯至父会话、冷挂载预填缓存配额/行情、仅在 CDP 求值真正成功时更新 `lastExprMap`，并在已有其他遥测且无真实 Token 时收起空洞的 `≡ —` 占位胶囊。
+  - 为 `buildStageInjectionSource`、`disposeAttachedTarget` 与 `teardownScopeBridge` 全链路加入 `stageToken` 隔离令牌，彻底杜绝旧守护进程退出时误拆新进程 Stage UI 或 scope hooks 的竞态。
+- **Studio 零空闲 GPU、宽屏 Sidecar、桌面伴侣防遮挡与全链路细节（`PetStageRig.tsx`、`PetSpecimenVisual.tsx`、`styles-full.ts`、`overview-panel-views.tsx`、`shiki-harmonizer.ts`、`OasisDesktopPet*.swift`、`pet-quips-micro-studio.ts`、`mcp-*.ts`、`update.ts`、`commands-theme.ts`、`AtelierTypographyCard.tsx`）：**
+  - 修复 Studio `PetStageRig` 空闲时因自然眨眼重置计时器导致的常驻 60fps WebGL2 泄漏，补齐 `blink`/`talk` 晚加载重绘与非 WebGL2 降级 `img.talk` 反向 `clipPath` 裁剪。
+  - 修复宽屏 Sidecar（`>=750px`）顶栏泄漏 `.oasis-nav-group`、右侧栏 `5h Quota / 7d Q...` 截断与扁平模式分割线消失，以及 `shiki-harmonizer.ts` 明暗切换后 `isDark` 闭包过期问题。
+  - 按立绘实际头顶高度（`vMin`）及 `greet`/`walk` 缩放和跳跃抬升校准 macOS 桌面伴侣顶部胶囊锚点，彻底避免 Gemini 猫耳等高挑立绘撞上 `● 1,648` 行情胶囊且让 Rocky 胶囊更贴合；阻断 HEVC 加载期 120Hz 空转；为 4 位 AI 伴侣补齐专属 `dizzyRecover` 恢复台词、独立衣摆与双向滚轮台词。
+  - 统一修复 `/api/compact` 与 `/_sidecar/send-message` 误报 `ok: true`、`HEAD` 响应体冗余、MCP App 切场景丢配额与未计费成本显示、热更新/WebDAV 超时对齐、CLI `update` 防重入并发与延迟代理初始化，以及字体导入清空与 `headings on` 自动生效。
+
 ## 2.38.1 (2026-12-31)
 
 ## English

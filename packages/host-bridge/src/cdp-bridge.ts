@@ -24,6 +24,7 @@ export class TargetManager {
   private readonly inflightSessions = new Set<CdpSession>();
   private readonly inflightAttaches = new Set<Promise<void>>();
   private readonly bindingName: string;
+  private readonly stageToken = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   private timer: ReturnType<typeof setInterval> | null = null;
   private generation = 0;
   private polling = false;
@@ -71,6 +72,8 @@ export class TargetManager {
       degradedTargets: degraded, scopeMode, usingWslRelay: this.usingWslRelay, lastError: this.lastError,
     };
   }
+
+  getStageToken(): string { return this.stageToken; }
 
   getAttachedHubIds(): string[] {
     return [...this.attached.values()].filter((e) => e.kind === 'hub' && e.session.isOpen()).map((e) => e.target.id);
@@ -328,7 +331,7 @@ export class TargetManager {
     const entries = [...this.attached.values()];
     this.attached.clear();
 
-    const cleanupTasks = entries.map((entry) => disposeAttachedTarget(entry, options, this.opts.onTargetDetached));
+    const cleanupTasks = entries.map((entry) => disposeAttachedTarget(entry, { ...options, stageToken: this.stageToken }, this.opts.onTargetDetached));
 
     await Promise.race([
       Promise.allSettled([...cleanupTasks, ...this.inflightAttaches]),

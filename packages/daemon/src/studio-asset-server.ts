@@ -115,7 +115,7 @@ export function servePublicStudioAsset(
       'utf8',
     );
     res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(bundle.length) });
-    res.end(bundle);
+    res.end(isHead ? undefined : bundle);
     return true;
   }
   if (pathname === '/' || pathname === '/index.html') {
@@ -148,7 +148,7 @@ export function servePublicStudioAsset(
       Vary: 'Accept-Encoding',
       ...(useGzip ? { 'Content-Encoding': 'gzip' } : {}),
     });
-    res.end(body);
+    res.end(isHead ? undefined : body);
     return true;
   }
   return false;

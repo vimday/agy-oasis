@@ -235,7 +235,10 @@ export function renderOasisMcpAppHtml(): string {
         items.push({ label: t.quota, val: parts.join(' · ') });
       }
       if (isFiniteNum(d.cacheHitPct)) items.push({ label: t.cache, val: d.cacheHitPct + '%' });
-      if (isFiniteNum(d.totalCostUsd)) items.push({ label: t.cost, val: '$' + Number(d.totalCostUsd).toFixed(2) });
+      if (isFiniteNum(d.totalCostUsd)) {
+        const allUnpriced = isFiniteNum(d.totalRequests) && d.totalRequests > 0 && isFiniteNum(d.unpricedRequests) && d.unpricedRequests >= d.totalRequests;
+        items.push({ label: t.cost, val: allUnpriced ? '—' : '$' + Number(d.totalCostUsd).toFixed(2) });
+      }
       if (isFiniteNum(d.totalTokens)) items.push({ label: t.tokens, val: fmtTokens(d.totalTokens) });
       if (isFiniteNum(d.terrariumStage)) {
         const stageVal = currentLang === 'en' ? t.stagePrefix + d.terrariumStage : t.stagePrefix + d.terrariumStage + (currentLang === 'zh-TW' ? ' 階' : ' 阶');

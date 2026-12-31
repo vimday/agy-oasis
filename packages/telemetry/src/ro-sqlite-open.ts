@@ -1,5 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import {
   closeSync,
+  constants as fsConstants,
+  copyFileSync,
   lstatSync,
   mkdtempSync,
   openSync,
@@ -137,6 +140,24 @@ function supportsImmutableUri(): boolean {
   return uriSupport;
 }
 
+function tryReflinkClone(src: string, dest: string): boolean {
+  if (process.platform === 'darwin') {
+    const res = spawnSync('/bin/cp', ['-c', '--', src, dest], { stdio: 'ignore', timeout: 3000 });
+    return res.status === 0;
+  }
+  if (typeof fsConstants.COPYFILE_FICLONE_FORCE === 'number') {
+    try {
+      copyFileSync(src, dest, fsConstants.COPYFILE_FICLONE_FORCE);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+const REFLINK_THRESHOLD_BYTES = 4 * 1024 * 1024;
+
 // Read clean databases in place only with immutable URI support. Otherwise
 // use the same bounded, consistency-checked snapshot as a live WAL source.
 export function openStrictZeroWriteDb(
@@ -191,22 +212,59 @@ export function openStrictZeroWriteDb(
       const walSize = wBefore === 'missing' ? 0 : wBefore.size;
       const sharedCap = stageBudget && Number.isFinite(stageBudget.remainingBytes) ? stageBudget.remainingBytes : Infinity;
       const effectiveCap = Math.min(perDbCap, sharedCap);
-      if (dBefore.size + walSize > effectiveCap) {
-        throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });
+      let cloned = false;
+      if (dBefore.size + walSize > effectiveCap || dBefore.size >= REFLINK_THRESHOLD_BYTES) {
+        if (tryReflinkClone(dbPath, stagedPath)) {
+          if (wBefore === 'missing') {
+            rmSync(stagedWalPath, { force: true });
+            cloned = true;
+          } else if (tryReflinkClone(walPath, stagedWalPath)) {
+            cloned = true;
+          } else if (walSize <= effectiveCap) {
+            try {
+              copyFileBounded(walPath, stagedWalPath, effectiveCap);
+              cloned = true;
+            } catch {
+              cloned = false;
+            }
+          }
+          if (!cloned) {
+            rmSync(stagedPath, { force: true });
+            rmSync(stagedWalPath, { force: true });
+          }
+        }
       }
       let attemptBytes = 0;
-      try {
-        attemptBytes += copyFileBounded(dbPath, stagedPath, effectiveCap);
-        if (wBefore !== 'missing') attemptBytes += copyFileBounded(walPath, stagedWalPath, effectiveCap - attemptBytes);
-        else rmSync(stagedWalPath, { force: true });
-      } catch (err) {
-        rmSync(stagedPath, { force: true });
-        rmSync(stagedWalPath, { force: true });
-        if (stageBudget && Number.isFinite(stageBudget.remainingBytes)) {
-          stageBudget.remainingBytes = Math.max(0, stageBudget.remainingBytes - attemptBytes);
+      if (!cloned) {
+        if (dBefore.size + walSize > effectiveCap) {
+          if (supportsImmutableUri()) {
+            const uri = `${pathToFileURL(dbPath).href}?mode=ro&immutable=1`;
+            try { rmSync(stageDir, { recursive: true, force: true }); } catch {}
+            return {
+              db: openSqliteDatabase(uri, { readOnly: true }),
+              cleanup: null,
+              verifyConsistent: () => {
+                const dAfter = sourceFileState(dbPath);
+                return Boolean(dAfter && dAfter !== 'missing' && dAfter.sig === dBefore.sig);
+              },
+              snapshotStamp: null,
+            };
+          }
+          throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });
         }
-        if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') continue;
-        throw err;
+        try {
+          attemptBytes += copyFileBounded(dbPath, stagedPath, effectiveCap);
+          if (wBefore !== 'missing') attemptBytes += copyFileBounded(walPath, stagedWalPath, effectiveCap - attemptBytes);
+          else rmSync(stagedWalPath, { force: true });
+        } catch (err) {
+          rmSync(stagedPath, { force: true });
+          rmSync(stagedWalPath, { force: true });
+          if (stageBudget && Number.isFinite(stageBudget.remainingBytes)) {
+            stageBudget.remainingBytes = Math.max(0, stageBudget.remainingBytes - attemptBytes);
+          }
+          if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') continue;
+          throw err;
+        }
       }
       if (stageBudget && Number.isFinite(stageBudget.remainingBytes)) {
         stageBudget.remainingBytes = Math.max(0, stageBudget.remainingBytes - attemptBytes);

@@ -106,8 +106,9 @@ export async function cmdThemeOptics(
     }
     const enabled = val === 'on';
     const patch = kind === 'grain' ? { surfaceGrain: enabled } : { editorialHeadings: enabled };
-    ctx.settings.updateConfig({ theme: { params: patch } });
-    await notifySettingsChange(io, '/api/theme', patch);
+    const extraTop = kind === 'headings' && enabled ? { applyTypographyToHost: true } : {};
+    ctx.settings.updateConfig({ theme: { ...extraTop, params: patch } });
+    await notifySettingsChange(io, '/api/theme', { ...patch, ...extraTop });
     io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, ...patch }) + '\n'
       : `Oasis ${kind === 'grain' ? 'matte micro-grain' : 'editorial display headings'} ${enabled ? 'enabled' : 'disabled'}\n`);
     return 0;
@@ -149,7 +150,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
           `Monospace   ${p.monoFontFamily || '(host default)'}`,
           `Italic      ${p.italicFontFamily || '(inherit)'} · comments=${p.italicComments ? 'on' : 'off'} keywords=${p.italicKeywords ? 'on' : 'off'}`,
           `Features    ${p.fontFeatures || 'calt, liga'} · ligatures=${p.ligatures ? 'on' : 'off'} thicken=${p.fontThicken ? 'on' : 'off'}`,
-          ...(disc.recommended ? [`Detected    ${disc.recommended.source}: ${disc.recommended.monoFontFamily}`] : []),
+          ...(disc.recommended ? [`Detected    ${disc.recommended.source}${disc.recommended.monoFontFamily ? `: ${disc.recommended.monoFontFamily}` : ` (${disc.recommended.fontFeatures || 'italics'})`}`] : []),
         ];
         io.stdout(fitHelp(lines.join('\n'), io.terminal?.columns || 80) + '\n');
       }
@@ -164,8 +165,8 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
       }
       const patch = {
         applyTypographyToHost: true,
-        monoFontFamily: rec.monoFontFamily,
-        italicFontFamily: rec.italicFontFamily,
+        ...(rec.monoFontFamily ? { monoFontFamily: rec.monoFontFamily } : {}),
+        ...(rec.italicFontFamily ? { italicFontFamily: rec.italicFontFamily } : {}),
         fontFeatures: rec.fontFeatures,
         ligatures: rec.ligatures,
         italicComments: rec.italicComments,

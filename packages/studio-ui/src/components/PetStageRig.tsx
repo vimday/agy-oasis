@@ -21,7 +21,7 @@ export function PetStageRig(props: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const current = useRef(props);
   current.current = props;
-  const wakeRef = useRef<(() => void) | null>(null);
+  const wakeRef = useRef<((extendAwake?: boolean) => void) | null>(null);
   const { id, size, input: { typing, walk }, active = true, variant } = props;
 
   useLayoutEffect(() => {
@@ -62,7 +62,7 @@ export function PetStageRig(props: Props) {
         return;
       }
       const elapsed = previous ? (now - previous) / 1000 : 0;
-      const settled = isStageMotionSettled(motion, input) && !blinking && !talking;
+      const settled = isStageMotionSettled(motion, input) && !talking;
       const minInterval = typing ? 1 / 30 : settled ? 1 / 60 : 0;
       if (!previous || elapsed >= minInterval) {
         previous = now;
@@ -95,13 +95,14 @@ export function PetStageRig(props: Props) {
       if (renderer && !raf) raf = requestAnimationFrame(animate);
     };
     const wake = () => update(true);
+    const repaint = () => update(false);
     const resetMotion = () => {
       // Discard interrupted poses rather than replaying an old step or tap
       // when the user re-enables animation.
       Object.assign(motion, initialStageMotion(), { time: Math.max(2, motion.time) });
       wake();
     };
-    wakeRef.current = wake;
+    wakeRef.current = (extend = true) => update(extend);
     if (walk) walk.wake = wake;
     const lost = (event: Event) => {
       event.preventDefault();
@@ -113,9 +114,13 @@ export function PetStageRig(props: Props) {
     });
     observer?.observe(host);
     const idleImg = getIdleImg();
+    const blinkEl = host.querySelector<HTMLImageElement>('img.blink');
+    const talkEl = host.querySelector<HTMLImageElement>('img.talk');
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', wake);
     idleImg?.addEventListener('load', wake);
+    blinkEl?.addEventListener('load', repaint);
+    talkEl?.addEventListener('load', repaint);
     const target = host.parentElement ?? host;
     target.addEventListener('pointerenter', wake);
     target.addEventListener('pointermove', wake);
@@ -131,6 +136,8 @@ export function PetStageRig(props: Props) {
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', wake);
       idleImg?.removeEventListener('load', wake);
+      blinkEl?.removeEventListener('load', repaint);
+      talkEl?.removeEventListener('load', repaint);
       target.removeEventListener('pointerenter', wake);
       target.removeEventListener('pointermove', wake);
       target.removeEventListener('pointerdown', wake);
@@ -141,8 +148,12 @@ export function PetStageRig(props: Props) {
   }, [id, size, typing, walk, variant]);
 
   useEffect(() => {
-    wakeRef.current?.();
-  }, [active, props.blink, props.talk, props.input.reaction, props.input.reactionSeq, props.input.trick, props.input.strolling, props.input.speechAmp]);
+    wakeRef.current?.(true);
+  }, [active, props.input.reaction, props.input.reactionSeq, props.input.trick, props.input.strolling, props.input.speechAmp]);
+
+  useEffect(() => {
+    wakeRef.current?.(props.talk);
+  }, [props.blink, props.talk]);
 
   return <canvas class="oasis-pet-rig" ref={ref} aria-hidden="true" />;
 }

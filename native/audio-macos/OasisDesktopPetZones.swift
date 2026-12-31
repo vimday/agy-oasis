@@ -248,9 +248,21 @@ enum PetMicroQuips {
                            : ["Outer titanium slab calibrated. ◈", "Hydraulic gimbal deflection nominal. ◈", "Brushed titanium—solid, right? ◈"], counter: counter)
 
         case .hem:
-            if DesktopPetState.isAiPersona(character) {
-                return pick(zh ? ["轻轻拂过衣摆，节奏稳稳在线～ ✦", "理好衣角，继续陪你写代码～ ✦"]
-                               : ["A soft brush along the hem—steady rhythm~ ✦", "Standing right beside your code~ ✦"], counter: counter)
+            if character == "claude" {
+                return pick(zh ? ["轻轻拂过衣摆，节奏稳稳在线～ ✳", "理好衣角，继续陪你写代码～ ✳"]
+                               : ["A soft brush along the hem—steady rhythm~ ✳", "Standing right beside your code~ ✳"], counter: counter)
+            }
+            if character == "gemini" {
+                return pick(zh ? ["星光裙摆随风轻扬了一下～ ✦", "理好衣角，继续陪你写代码～ ✦"]
+                               : ["Starlight hem catching a soft breeze~ ✦", "Standing right beside your code~ ✦"], counter: counter)
+            }
+            if character == "chatgpt" {
+                return pick(zh ? ["轻轻拂过白西装衣摆，节奏很稳～ ❖", "理好衣角，继续陪你写代码～ ❖"]
+                               : ["A soft brush along the blazer hem~ ❖", "Standing right beside your code~ ❖"], counter: counter)
+            }
+            if character == "grok" {
+                return pick(zh ? ["轻点碰黑夹克衣摆——咱们全速前进～ ⚡", "理好衣角，继续陪你写代码～ ⚡"]
+                               : ["Easy on the jacket hem—we're moving fast~ ⚡", "Standing right beside your code~ ⚡"], counter: counter)
             }
             return pick(zh ? ["风衣下摆随风轻扬了一下 ✦", "微风拂过，今晚的雨很安静 ✦", "轻轻理好衣角，继续陪你看代码 ✦"]
                            : ["Coat hem caught a soft breeze ✦", "Quiet night air, calm rhythm ✦", "Standing right beside you ✦"], counter: counter)
@@ -290,8 +302,17 @@ enum PetMicroQuips {
     }
 
     static func dizzyRecover(character: String, zh: Bool, counter: Int) -> String {
-        if let q = PetAtlasCache.customQuip(character: character, category: "dizzy", isChinese: zh, counter: counter) { return q }
+        if PetAtlasCache.isCustomCharacter(character),
+           let q = PetAtlasCache.customQuip(character: character, category: "dizzy", isChinese: zh, counter: counter) { return q }
         switch character {
+        case "claude": return pick(zh ? ["推正圆框眼镜——思路重新清晰啦！✳", "呼，Clawd 也稳住钳子了，继续审 Diff～ ✳"]
+                                      : ["Glasses back straight—invariants back in focus! ✳", "Phew, Clawd held on—back to clean code~ ✳"], counter: counter)
+        case "gemini": return pick(zh ? ["星环归位！猫耳重新锁定灵感信号啦～ ✦", "呼——极光稳住啦，继续冲！✨"]
+                                      : ["Orbit stabilized! Cat-ear radar back online~ ✦", "Phew—aurora steady again, let's roll! ✨"], counter: counter)
+        case "chatgpt": return pick(zh ? ["轻理白西装——前辈又稳如泰山啦～ ❖", "翡翠球重新平稳脉动，随时继续推进！❖"]
+                                       : ["Blazer straightened—senior dragon steady again~ ❖", "Emerald orb calm and aligned—ready to plan! ❖"], counter: counter)
+        case "grok":   return pick(zh ? ["甩甩双马尾！小红熊猫把墨镜戴回去了！⚡", "稳住稳住——这点震荡还吓不倒本小姐！⚡"]
+                                      : ["Twin-tails settled! Red panda's shades are back on! ⚡", "All steady—takes way more than that to rattle me! ⚡"], counter: counter)
         case "pup":    return pick(zh ? ["甩甩耳朵！小白满血复活啦！♥", "呼——晃回神了，毛都蓬松啦！♥"]
                                       : ["Shake-shake! Ears back online! ♥", "Phew—all fluffy and steady again! ♥"], counter: counter)
         case "golden": return pick(zh ? ["甩甩毛毛！又稳稳站好啦～★", "嘿嘿，转晕之后清醒多啦！★"]

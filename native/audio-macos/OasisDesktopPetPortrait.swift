@@ -79,7 +79,7 @@ final class PetPortraitPlayback {
     /// High-rate (60-120Hz) only during active cursor tilt, crossfade, reveal, ripple, glitch, or flourish;
     /// calm 30Hz (exact match to 30fps HEVC video) while quietly idling or speaking.
     var needsHighRate: Bool {
-        guard available && visible else { return false }
+        guard available && visible && lastIdleBuffer != nil else { return false }
         if revealAlpha < 0.99 && revealTarget > 0.5 { return true }
         if sleepFading && revealAlpha > 0.01 { return true }
         if crossfadeT > 0.005 && crossfadeT < 0.995 { return true }

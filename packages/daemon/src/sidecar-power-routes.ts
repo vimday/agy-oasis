@@ -175,7 +175,8 @@ export async function handlePowerRoutes(
       { conversationId: typeof body.conversationId === 'string' ? body.conversationId : undefined },
       { targetId: 'studio-http', origin: '' },
     );
-    sendJson(res, 200, { ok: true, message: msg, dispatched: reply.ok && Boolean((reply.data as { ok?: boolean })?.ok) });
+    const dispatched = reply.ok && Boolean((reply.data as { ok?: boolean })?.ok);
+    sendJson(res, 200, { ok: dispatched, message: msg, dispatched });
     return true;
   }
 

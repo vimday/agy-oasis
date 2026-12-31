@@ -307,7 +307,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   // Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
   if (opts.enableCdp) {
     targetManager = createCdpTargetManager({
-      baseDir, paths, rpcRegistry, power, settings, diagnostics, getHostSystemMode: () => (hostAppearance?.isDark ? 'dark' : 'light'),
+      baseDir, paths, rpcRegistry, power, settings, diagnostics, getHostSystemMode: () => (hostAppearance?.isDark ? 'dark' : 'light'), getInitialPayload: () => ({ quota: quotaService.getLatest(), market: marketBridge.getLatest(settings.getConfig().telemetry) }),
       onHubAttached: () => {
         markHostBootstrapReady({ paths, settings, env, cdpReady: true });
         scheduleBroadcastStage('attach');

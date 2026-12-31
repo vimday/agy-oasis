@@ -172,8 +172,8 @@ export class TelemetryAggregator {
         const prevStamp = this.getWatermark(wmKey);
         if (prevStamp !== null && prevStamp !== localStamp) summariesChanged = true;
 
-        if (!options.force && currentStamp !== null && prevStamp === currentStamp) {
-          const idxKey = `${src.source}:${item.cid}`;
+        const idxKey = `${src.source}:${item.cid}`;
+        if (!options.force && currentStamp !== null && prevStamp === currentStamp && this.conversationIndex.has(idxKey)) {
           const existing = this.conversationIndex.get(idxKey);
           const sumRow = this.summaryRows.get(item.cid);
           if (existing && sumRow) {

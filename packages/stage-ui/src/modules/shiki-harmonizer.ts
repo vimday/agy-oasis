@@ -117,8 +117,8 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
   }
   const target = rootEl ?? doc.querySelector('[data-testid="conversation-view"]') ?? doc.body;
   if (!target) return;
-  const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
   const scanAll = (main: Element) => {
+    const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
     scanContainer(main, isDark);
     const art = doc.querySelector('[data-testid="artifact-view"]');
     if (art && art !== main && !main.contains(art)) scanContainer(art, isDark);

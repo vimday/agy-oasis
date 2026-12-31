@@ -132,11 +132,12 @@ export async function handleSidecarSdkRoutes(
         { conversationId: conversationId || undefined },
         { targetId: 'studio-http', origin: '' },
       );
+      const dispatched = reply.ok && Boolean((reply.data as { ok?: boolean })?.ok);
       sendJson(res, 200, {
-        ok: true,
+        ok: dispatched,
         via: 'cdp-fallback',
         message,
-        dispatched: reply.ok && Boolean((reply.data as { ok?: boolean })?.ok),
+        dispatched,
       });
       return true;
     }

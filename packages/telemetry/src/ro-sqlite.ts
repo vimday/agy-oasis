@@ -73,7 +73,20 @@ export interface DecodedConversationDb {
   snapshotStamp?: string | null;
 }
 
-const dbCache = new Map<string, { stamp: string; value: DecodedConversationDb }>();
+interface CachedDbEntry {
+  stamp: string;
+  value: DecodedConversationDb;
+  genCount: number;
+  maxGenIdx: number;
+  stepCount: number;
+  maxStepIdx: number;
+}
+
+const DELTA_SCAN_MIN_STEPS = 512;
+const DELTA_SCAN_MIN_GENS = 128;
+const DELTA_GEN_OVERLAP = 4;
+const DELTA_STEP_OVERLAP = 64;
+const dbCache = new Map<string, CachedDbEntry>();
 
 export function clearConversationDbCache(): void {
   dbCache.clear();
@@ -89,14 +102,51 @@ interface CheckpointRowRecord {
   startedMs: number | null;
 }
 
-function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonly number[]): DecodedConversationDb {
+interface ParseResult {
+  value: DecodedConversationDb;
+  genCount: number;
+  maxGenIdx: number;
+  stepCount: number;
+  maxStepIdx: number;
+}
+
+function queryTableBounds(db: SqliteDatabase, table: 'gen_metadata' | 'steps'): { count: number; maxIdx: number } {
+  try {
+    const r = db.prepare(`SELECT COUNT(*) AS cnt, MAX(idx) AS maxIdx FROM ${table}`).get();
+    return { count: Number(r?.cnt ?? 0), maxIdx: r?.maxIdx != null ? Number(r.maxIdx) : -1 };
+  } catch {
+    return { count: 0, maxIdx: -1 };
+  }
+}
+
+function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonly number[], prev?: CachedDbEntry): ParseResult {
   db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=1000;');
-  const generations: DecodedGeneration[] = [];
+  const genBounds = queryTableBounds(db, 'gen_metadata');
+  const stepBounds = queryTableBounds(db, 'steps');
+  const canDelta = Boolean(
+    prev &&
+    (stepBounds.count > DELTA_SCAN_MIN_STEPS || genBounds.count > DELTA_SCAN_MIN_GENS) &&
+    genBounds.count >= prev.genCount && genBounds.maxIdx >= prev.maxGenIdx &&
+    stepBounds.count >= prev.stepCount && stepBounds.maxIdx >= prev.maxStepIdx,
+  );
+  const genFloor = canDelta && prev ? Math.max(0, prev.maxGenIdx - DELTA_GEN_OVERLAP) : -1;
+  const stepFloor = canDelta && prev ? Math.max(0, prev.maxStepIdx - DELTA_STEP_OVERLAP) : -1;
+
+  const generations: DecodedGeneration[] = canDelta && prev
+    ? prev.value.generations.filter((g) => (g.index ?? -1) < genFloor)
+    : [];
   const coveredSteps = new Set<number>();
   const coveredRequestIds = new Set<string>();
+  for (const g of generations) {
+    for (const si of g.stepIndices) coveredSteps.add(si);
+    if (g.requestId) coveredRequestIds.add(g.requestId);
+  }
 
   try {
-    for (const row of db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx').all()) {
+    const genRows = canDelta
+      ? db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx').all(genFloor)
+      : db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx').all();
+    for (const row of genRows) {
       try {
         const g: DecodedGeneration = { index: Number(row.idx), ...decodeGeneration(row.data as Uint8Array | Buffer) };
         generations.push(g);
@@ -126,9 +176,10 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
     return matching?.modelName || (modelEnum != null ? (KNOWN_MODEL_ENUMS.get(modelEnum) ?? '') : '') || best?.modelName || '';
   };
 
-  const times = new Map<number, StepTiming>();
-  const checkpointSteps: number[] = [];
-  const checkpointRequests: CheckpointRequest[] = [];
+  const times = canDelta && prev ? new Map(prev.value.times) : new Map<number, StepTiming>();
+  const checkpointSteps = canDelta && prev ? prev.value.checkpointSteps.filter((si) => si < stepFloor) : [];
+  const checkpointRequests = canDelta && prev ? prev.value.checkpointRequests.filter((cr) => cr.stepIndex < stepFloor) : [];
+  for (const cr of checkpointRequests) { if (cr.requestId) coveredRequestIds.add(cr.requestId); }
   const checkpointRows: CheckpointRowRecord[] = [];
   const cols = db.prepare('PRAGMA table_info(steps)').all().map((c) => String(c.name));
   const hasStepType = cols.includes('step_type');
@@ -136,10 +187,12 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
   const hasPayload = cols.includes('step_payload');
 
   if (cols.length > 0) {
+    const where = canDelta ? ' WHERE idx >= ?' : '';
     const query = hasStepType
-      ? `SELECT idx, step_type${hasStatus ? ', status' : ''}, metadata FROM steps ORDER BY idx`
-      : 'SELECT idx, metadata FROM steps ORDER BY idx';
-    for (const row of db.prepare(query).all()) {
+      ? `SELECT idx, step_type${hasStatus ? ', status' : ''}, metadata FROM steps${where} ORDER BY idx`
+      : `SELECT idx, metadata FROM steps${where} ORDER BY idx`;
+    const stepRows = canDelta ? db.prepare(query).all(stepFloor) : db.prepare(query).all();
+    for (const row of stepRows) {
       const idx = Number(row.idx);
       const stepType = hasStepType ? Number(row.step_type) : null;
       const status = hasStatus && row.status != null ? Number(row.status) : null;
@@ -160,7 +213,8 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
     }
   }
 
-  let latestCheckpoint: CheckpointSummary | null = null;
+  let latestCheckpoint: CheckpointSummary | null = canDelta && prev?.value.latestCheckpoint && prev.value.latestCheckpoint.stepIndex < stepFloor
+    ? prev.value.latestCheckpoint : null;
   const payloadStmt = hasPayload && checkpointRows.length ? db.prepare('SELECT step_payload FROM steps WHERE idx = ?') : null;
   for (const row of checkpointRows) {
     let stepPayload: Uint8Array | Buffer | null = null;
@@ -207,10 +261,11 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
     }
   } catch { /* optional table */ }
 
-  const plannerToolCallIds = new Map<number, string[]>();
-  if (toolCallOwnerStepIndices.length > 0) {
+  const plannerToolCallIds = canDelta && prev ? new Map(prev.value.plannerToolCallIds) : new Map<number, string[]>();
+  const missingToolOwners = toolCallOwnerStepIndices.filter((index) => !plannerToolCallIds.has(index) || (canDelta && index >= stepFloor));
+  if (missingToolOwners.length > 0) {
     const plannerStmt = hasStepType && hasPayload ? db.prepare('SELECT step_payload FROM steps WHERE idx = ? AND step_type = 15') : null;
-    for (const index of toolCallOwnerStepIndices) {
+    for (const index of missingToolOwners) {
       let ids: string[] = [];
       try {
         const row = plannerStmt?.get(index);
@@ -223,7 +278,10 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
     }
   }
 
-  return { generations, times, checkpointSteps, latestCheckpoint, checkpointRequests, workspace, workspaceDetails, plannerToolCallIds };
+  return {
+    value: { generations, times, checkpointSteps, latestCheckpoint, checkpointRequests, workspace, workspaceDetails, plannerToolCallIds },
+    genCount: genBounds.count, maxGenIdx: genBounds.maxIdx, stepCount: stepBounds.count, maxStepIdx: stepBounds.maxIdx,
+  };
 }
 
 export interface ReadConversationDbOptions {
@@ -254,18 +312,18 @@ export function readConversationDatabaseFile(dbPath: string, options: ReadConver
     try {
       const attemptWalStamp = attempt === 0 ? walStamp : walFileStamp(`${dbPath}-wal`);
       handle = openStrictZeroWriteDb(dbPath, attemptWalStamp, maxStageBytes, stageBudget);
-      const value = parseOpenDatabase(handle.db, toolCallOwnerStepIndices);
+      const parsed = parseOpenDatabase(handle.db, toolCallOwnerStepIndices, force ? undefined : cached);
       if (handle.verifyConsistent && !handle.verifyConsistent()) continue;
-      value.snapshotStamp = handle.snapshotStamp;
+      parsed.value.snapshotStamp = handle.snapshotStamp;
       if (handle.snapshotStamp !== null) {
         dbCache.delete(dbPath);
         if (dbCache.size >= DATABASE_CACHE_LIMIT) {
           const oldestKey = dbCache.keys().next().value;
           if (oldestKey !== undefined) dbCache.delete(oldestKey);
         }
-        dbCache.set(dbPath, { stamp: handle.snapshotStamp, value });
+        dbCache.set(dbPath, { stamp: handle.snapshotStamp, ...parsed });
       }
-      return value;
+      return parsed.value;
     } catch {
       if (attempt < MAX_STAGE_ATTEMPTS - 1) continue;
       return cached?.value ?? null;

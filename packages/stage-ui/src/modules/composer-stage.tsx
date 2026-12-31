@@ -47,18 +47,14 @@ export function createComposerStageModule(
 
   const teardownStageDom = () => {
     if (shellEl?.getAttribute('data-yielded') === '1') lastCtx?.bridge.emit?.({ event: 'stageYield', yielded: false });
-    clearCanvasResizeTimer();
-    inputCtrl.dispose();
-    unbindPianoPointer?.(); unbindPianoPointer = null;
-    pianoEngine?.detach(); pianoEngine = null;
-    audioEngine?.dispose(); audioEngine = null;
-    beamEngine?.detach(); beamEngine = null; beamAttached = false;
-    livingStage?.dispose(); livingStage = null;
-    ringCtrl?.dispose(); ringCtrl = null; lastCtx?.doc?.documentElement?.removeAttribute?.('data-oasis-ring'); composerFocused = false;
+    clearCanvasResizeTimer(); inputCtrl.dispose();
+    unbindPianoPointer?.(); unbindPianoPointer = null; pianoEngine?.detach(); pianoEngine = null;
+    audioEngine?.dispose(); audioEngine = null; beamEngine?.detach(); beamEngine = null; beamAttached = false;
+    livingStage?.dispose(); livingStage = null; ringCtrl?.dispose(); ringCtrl = null;
+    lastCtx?.doc?.documentElement?.removeAttribute?.('data-oasis-ring'); composerFocused = false;
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
-    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0;
-    mountHandle?.dispose(); mountHandle = null;
+    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; mountHandle?.dispose(); mountHandle = null;
   };
 
   const syncBeamCanvasGeometry = () => {
@@ -89,14 +85,17 @@ export function createComposerStageModule(
     const left = Math.round(cr.left - cbr.left - (parseFloat(cbcs.borderLeftWidth) || 0) + (cb.scrollLeft || 0));
     const w = Math.max(160, Math.round(cr.width || card.offsetWidth || 600));
     const h = Math.max(40, Math.round(cr.height || card.offsetHeight || 96));
-    const r = Math.max(8, parseFloat(ctx.win.getComputedStyle(card).borderTopLeftRadius) || 16);
+    const cardCs = ctx.win.getComputedStyle(card), tl = parseFloat(cardCs.borderTopLeftRadius), tr = parseFloat(cardCs.borderTopRightRadius);
+    const r = Math.max(4, Number.isFinite(tl) && Number.isFinite(tr) ? Math.max(tl, tr) : Number.isFinite(tl) ? tl : Number.isFinite(tr) ? tr : 16);
+    const topStack = ctx.anchors.findComposerTopStackCard?.(card) ?? null;
+    const liftPx = topStack ? Math.max(0, Math.round(cr.top - topStack.getBoundingClientRect().top)) : 0;
     leftMarginPx = Math.max(0, Math.round(cr.left)); rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
     const initial = !lastCardW; lastCardW = w; lastCardH = h; lastCardR = r;
     const dpr = Math.min(3, ctx.win.devicePixelRatio || 1);
-    const posKey = `${top}|${left}`, sizeKey = `${w}|${h}|${r}|${dpr}`;
+    const posKey = `${top}|${left}|${liftPx}`, sizeKey = `${w}|${h}|${r}|${dpr}`;
     const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
-    if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(card, ctx);
-    if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; }
+    if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(topStack ?? card, ctx);
+    if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; mountHandle.host.style.setProperty('--oasis-deck-lift', `${liftPx}px`); }
     if (sizeChanged) {
       lastSizeKey = sizeKey;
       const padX = Math.max(18, Math.round(r + 4));
@@ -106,12 +105,11 @@ export function createComposerStageModule(
       const commitCanvases = () => {
         canvasResizeTimer = null;
         if (!mountHandle?.host.isConnected || !card.isConnected) return;
-        if (!initial && !checkYield) syncYieldState(card, ctx);
+        if (!initial && !checkYield) syncYieldState(topStack ?? card, ctx);
         // syncSize checks the backing store itself. A height-only event can follow an uncommitted width change.
         pianoEngine?.syncSize(w, padX); pianoEngine?.drawIfDirty();
         syncBeamCanvasGeometry();
       };
-      // Follow the card in CSS during a slide and allocate only the settled backing stores.
       clearCanvasResizeTimer();
       if (initial || typeof setTimeout !== 'function') commitCanvases();
       else {
@@ -185,7 +183,7 @@ export function createComposerStageModule(
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
     const cf = s.config.theme.params.composerFocusStyle ?? 'auto', showRing = Boolean(ringCtrl && !visSuppressed && mountHandle?.host.style.display !== 'none' && (cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled)));
-    if (s.config.theme.applyToHost && (showRing || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
+    if (s.config.theme.applyToHost && ((showRing && observedCard === focusCard) || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
     if (ringCtrl) {
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
@@ -199,8 +197,9 @@ export function createComposerStageModule(
       }
     }
 
+    const tallStage = s.config.sensory.pianoMode === 'band' || isExtraStageMode(s.config.sensory.pianoMode);
     livingStage?.update({
-      entityMode: visSuppressed ? 'off' : s.config.sensory.entityMode, instrumentArchetype: s.config.sensory.instrumentArchetype,
+      entityMode: visSuppressed || (s.config.sensory.entityMode === 'instrument' && tallStage) ? 'off' : s.config.sensory.entityMode, instrumentArchetype: s.config.sensory.instrumentArchetype,
       origamiForm: s.config.sensory.origamiForm, species: resolveCompanionSpeciesId(s.config.sensory.activeEntityPackId, s.species ?? 'nyx'),
       companions: s.companions ?? [], spriteTier: s.config.sensory.spriteTier, petScale: s.petScale ?? 2,
       formation: s.formation ?? 'topPlayground', visualizerMode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
