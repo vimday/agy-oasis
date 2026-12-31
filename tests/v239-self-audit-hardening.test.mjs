@@ -183,7 +183,7 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
     assert.match(stageSrc, /rawR >= 1 \? Math\.max\(8, rawR\) : 14/);
     assert.match(stageSrc, /hideComet: !visSuppressed && s\.config\.sensory\.pianoMode !== 'off'/);
-    assert.match(stageSrc, /ringActive: showRing/);
+    assert.match(stageSrc, /ringActive: showRing && lastLiftPx === 0/);
 
     // 3. AnchorRegistry: findComposerOuterShell refuses to climb into a shared parent containing queued-messages-card even when topExtra <= 68px
     const prevHTMLElement = globalThis.HTMLElement;
@@ -267,5 +267,88 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     floorGradients = 0;
     bandRend.drawBandStage(fakeCtx, 620, bandRend.BAND_HEIGHT, 18, band, true, '#83C2E8', true);
     assert.equal(gradsWithoutRing - floorGradients, 1, 'skips exactly the duplicate floor gradient when ringActive=true');
+  });
+
+  it('v2.39.2: unwraps queued-messages-card nested inside agent-input-box, keeps lift-aware band floor, and adds 26s swap cooldown + single-beat token groove', async () => {
+    const bandPhys = await loadWorkspaceModule('sensory-engine', 'band-physics');
+
+    // 1. Real Antigravity DOM shape: [data-testid="agent-input-box"] encloses BOTH queued-messages-card and inner .surface-composer-card
+    const prevHTMLElement = globalThis.HTMLElement;
+    const rect = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h });
+    class MiniEl {
+      constructor(tag, attrs = {}) {
+        this.tagName = tag.toUpperCase(); this.attrs = new Map(Object.entries(attrs));
+        this.children = []; this.parentElement = null; this.isConnected = true; this._rect = rect(0, 0, 0, 0);
+      }
+      appendChild(c) { c.parentElement = this; this.children.push(c); return c; }
+      getAttribute(k) { return this.attrs.get(k) ?? null; }
+      getBoundingClientRect() { return this._rect; }
+      contains(o) { for (let c = o; c; c = c.parentElement) if (c === this) return true; return false; }
+      matches(sel) {
+        return sel.split(',').some((s) => {
+          const t = s.trim(), m = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(t);
+          if (m) return this.getAttribute(m[1]) === m[2];
+          if (t.startsWith('.')) return (this.getAttribute('class') || '').split(/\s+/).includes(t.slice(1));
+          return this.tagName.toLowerCase() === t.toLowerCase();
+        });
+      }
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; }
+      querySelectorAll(sel) { const out = []; const w = (n) => { for (const c of n.children) { if (c.matches(sel)) out.push(c); w(c); } }; w(this); return out; }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+    }
+    globalThis.HTMLElement = MiniEl;
+    try {
+      // Case A: agent-input-box wraps queued-messages-card + .surface-composer-card
+      const body = new MiniEl('body');
+      const outerBox = body.appendChild(new MiniEl('div', { 'data-testid': 'agent-input-box' }));
+      const queued = outerBox.appendChild(new MiniEl('div', { 'data-testid': 'queued-messages-card' }));
+      const innerCard = outerBox.appendChild(new MiniEl('div', { class: 'surface-composer-card' }));
+      const editor = innerCard.appendChild(new MiniEl('div', { contenteditable: 'true' }));
+      outerBox._rect = rect(100, 520, 680, 200);
+      queued._rect = rect(100, 520, 680, 64);
+      innerCard._rect = rect(100, 592, 680, 128);
+      editor._rect = rect(112, 604, 656, 56);
+      const makeAnchors = (root) => new stageUi.AnchorRegistry({
+        doc: { body: root, documentElement: new MiniEl('html'), querySelector: (s) => root.querySelector(s), querySelectorAll: (s) => root.querySelectorAll(s), getElementById: () => null },
+        win: { innerWidth: 1280, getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', borderTopLeftRadius: '8px', borderTopWidth: '0px', backgroundColor: 'rgb(18, 22, 30)' }) },
+      });
+      const anchorsA = makeAnchors(body);
+      assert.equal(anchorsA.findComposerCard(), innerCard, 'must unwrap inner .surface-composer-card from agent-input-box containing queued-messages-card');
+      assert.equal(anchorsA.findComposerTopStackCard(innerCard), queued, 'must lift Vibe Band above queued-messages-card once unwrapped');
+
+      // Case B: agent-input-box wraps queued-messages-card + plain div (no .surface-composer-card class)
+      const bodyB = new MiniEl('body');
+      const outerB = bodyB.appendChild(new MiniEl('div', { 'data-testid': 'agent-input-box' }));
+      const queuedB = outerB.appendChild(new MiniEl('div', { 'data-testid': 'queued-messages-card' }));
+      const plainInput = outerB.appendChild(new MiniEl('div'));
+      const editorB = plainInput.appendChild(new MiniEl('div', { contenteditable: 'true' }));
+      outerB._rect = rect(100, 520, 680, 200);
+      queuedB._rect = rect(100, 520, 680, 64);
+      plainInput._rect = rect(100, 592, 680, 128);
+      editorB._rect = rect(112, 604, 656, 56);
+      const anchorsB = makeAnchors(bodyB);
+      assert.equal(anchorsB.findComposerCard(), plainInput, 'must fall back to climbing from editor below lowest common ancestor with queued-messages-card');
+      assert.equal(anchorsB.findComposerTopStackCard(plainInput), queuedB);
+    } finally {
+      if (prevHTMLElement === undefined) delete globalThis.HTMLElement;
+      else globalThis.HTMLElement = prevHTMLElement;
+    }
+
+    // 2. BandPhysics: token pulses during aiWorking must not double-trigger groove hits/jumps, and rare swap obeys 26s cooldown
+    const band = new bandPhys.BandPhysics();
+    band.setAiWorking(true, 'working');
+    const noteBefore = band.lastNoteLabel;
+    for (let i = 0; i < 12; i++) band.onPulse({ kind: 'token' });
+    assert.equal(band.lastNoteLabel, noteBefore, 'token pulses while aiWorking must not fire redundant double-beat hits');
+    // First 20s stays seated; after >26s of streaming, occasional organic swap is permitted at most once per 26s
+    const startXs = band.members.slice(0, 4).map((m) => m.x);
+    for (let t = 0; t < 20_000; t += 40) band.step(40);
+    assert.deepEqual(band.members.slice(0, 4).map((m) => m.x), startXs, 'must stay seated during initial 26s swap cooldown');
+    let swapped = false;
+    for (let t = 0; t < 45_000 && !swapped; t += 40) {
+      band.step(40);
+      if (band.interaction.kind === 'swap') swapped = true;
+    }
+    assert.equal(swapped, true, 'should allow an occasional graceful swap once 26s cooldown elapses');
   });
 });

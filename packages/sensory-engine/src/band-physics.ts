@@ -31,7 +31,7 @@ export class BandPhysics implements BandState {
   readonly notes: BandNoteFx[] = [];
   readonly waves: BandWaveFx[] = [];
   private seq = 0; private grooveStep = 0; private quipSeq = 0; private banterGate = 0; private bubbleCooldownMs = 0; private zh = false; private zhTw = false;
-  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private smoothTps = 0;
+  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private swapCooldownMs = 26_000; private smoothTps = 0;
 
   setLocale(locale?: string): void {
     const nextZh = isBandZhLocale(locale), nextTw = isBandZhTwLocale(locale);
@@ -102,7 +102,7 @@ export class BandPhysics implements BandState {
     }
     if (evt.kind === 'token') {
       this.energy = Math.max(this.energy, 0.58);
-      if (q % 3 === 0) {
+      if (!this.aiWorking && q % 3 === 0) {
         const idx = q % n, role = this.members[idx]!.role;
         const groove = bandGrooveNote(this.grooveStep++, role, this.tempoTier);
         this.hit(idx, groove.midi, 0.74, bandRoleGlyph(role, q, false), false);
@@ -117,7 +117,7 @@ export class BandPhysics implements BandState {
     if (this.beats % 24 === 0) return this.encore(0.92, midi);
     const idx = n > 4 && q % 3 === 0 ? (4 + (q % (n - 4))) : (chord || midi >= 74 ? 1 : midi <= 58 ? 2 : q % 4 === 3 ? 3 : 0);
     this.hit(idx, midi, amp, bandRoleGlyph(this.members[idx]!.role, q, chord), chord);
-    if (this.beats % 8 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, false);
+    if (this.beats % 8 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, this.swapCooldownMs <= 0);
     else if (this.beats % 28 === 0 && this.bubbles.length === 0) this.saySolo(idx, false);
   }
 
@@ -180,6 +180,7 @@ export class BandPhysics implements BandState {
   step(dtMs: number): number {
     const dt = Number.isFinite(dtMs) ? Math.max(8, Math.min(64, dtMs)) : 28, ds = dt / 28, dtSec = dt / 1000, n = this.activeCount;
     if (this.interactCooldownMs > 0) this.interactCooldownMs = Math.max(0, this.interactCooldownMs - dt);
+    if (this.swapCooldownMs > 0) this.swapCooldownMs = Math.max(0, this.swapCooldownMs - dt);
     if (this.bubbleCooldownMs > 0) this.bubbleCooldownMs = Math.max(0, this.bubbleCooldownMs - dt);
     const tpsTarget = this.aiWorking ? this.liveTps : 0;
     this.smoothTps += (tpsTarget - this.smoothTps) * Math.min(1, dtSec * 3.0);
@@ -198,7 +199,7 @@ export class BandPhysics implements BandState {
         this.hit(idx, groove.midi, 0.68 + this.tempoTier * 0.08, bandRoleGlyph(m.role, q, Boolean(groove.bonusMidi)), Boolean(groove.bonusMidi));
         this.pendingBeat = { role: m.role, midi: groove.midi, bonusMidi: groove.bonusMidi, xRatio: m.x + m.dx, intensity: groove.intensity, durationMs: groove.durationMs, tier: this.tempoTier };
         if (this.tempoTier >= 3 && step % 12 === 0) pushCap(this.waves, 3, { x: m.x + m.dx, y: 18, maxR: 12, gold: true, age: 0, maxMs: 280 });
-        if (step % 20 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, false);
+        if (step % 20 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, this.swapCooldownMs <= 0);
       }
     } else if ((this.energy *= Math.pow(0.71, ds)) < 0.012) this.energy = 0;
     if ((this.encoreFlash *= Math.pow(0.68, ds)) < 0.014) this.encoreFlash = 0;
@@ -265,7 +266,7 @@ export class BandPhysics implements BandState {
   }
 
   reset(): void {
-    this.energy = this.encoreFlash = this.tagMs = this.interactCooldownMs = this.bubbleCooldownMs = 0;
+    this.energy = this.encoreFlash = this.tagMs = this.interactCooldownMs = this.bubbleCooldownMs = 0; this.swapCooldownMs = 26_000;
     this.lastNoteLabel = ''; this.hoverIdx = -1; this.pendingBeat = null;
     this.packet = null; this.interaction = { kind: 'none', a: 0, b: 1, ageMs: 0, maxMs: 0, tag: '' };
     this.bubbles.length = 0;
@@ -309,7 +310,7 @@ export class BandPhysics implements BandState {
     const res = applyBandChoreo(kind, this.members, this.activeCount, aIdx, bIdx, this.seq, this.waves, pushCap);
     this.interaction = res.interaction;
     if (res.packet) this.packet = res.packet;
-    this.interactCooldownMs = res.cooldownMs;
+    this.interactCooldownMs = res.cooldownMs; if (kind === 'swap') this.swapCooldownMs = 26_000;
     if (res.banter.length === 1) this.saySolo(res.banter[0], false, forceBanter);
     else this.sayBanter(res.banter[0], res.banter[1], res.banter[2], forceBanter);
   }

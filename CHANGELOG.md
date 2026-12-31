@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.39.2 (2026-12-31)
+
+## English
+
+### Nested Queued-Card Unwrapping, Lift-Aware Band Floor & Rare 26s Organic Band Swap
+- **Downward Unwrapping of Queued Messages inside `[data-testid="agent-input-box"]` (`anchor-registry.ts`, `composer-stage.tsx`):**
+  - Fixed the Perimeter Ring still boxing `Queued Messages` together with `Ask anything` in Antigravity's real DOM where `[data-testid="agent-input-box"]` wraps BOTH `[data-testid="queued-messages-card"]` and the inner `.surface-composer-card`: added `unwrapStackCard()` in `AnchorRegistry` so `findRawComposerCard()` peels down to the inner `.surface-composer-card` (or climbs cleanly from `[contenteditable="true"]` below the shared ancestor with `queued-messages-card`).
+  - Now the Perimeter Ring strictly wraps only the lower `Ask anything` composer card (never colliding with `Queued Messages`'s left blue vertical bar), while `findComposerTopStackCard()` lifts Vibe Band cleanly above `Queued Messages` and restores the subtle hairline stage floor (`ringActive: showRing && lastLiftPx === 0`) whenever lifted (`liftPx > 0`).
+- **Graceful Occasional Band Swap & Single-Beat AI Groove (`band-physics.ts`):**
+  - Added an independent `26s` `swapCooldownMs` so Vibe Band keeps calm, stable seating while still allowing a rare organic position swap once every `~26–30s` (with `triggerHookEvent` remaining swap-free and manual clicks unchanged).
+  - Suppressed redundant `onPulse('token')` `hit()` bounces while `aiWorking` is already driving the smooth `jamPeriodMs` groove, eliminating double-beat hopping during fast streaming.
+
+## 简体中文
+
+### 嵌套排队卡片向下剥离、抬升态舞台底线与 26 秒低频优雅换位
+- **彻底剥离嵌套在 `[data-testid="agent-input-box"]` 内的排队卡片（`anchor-registry.ts`、`composer-stage.tsx`）：**
+  - 根治 Antigravity 真实 DOM 中 `[data-testid="agent-input-box"]` 同时包裹 `[data-testid="queued-messages-card"]` 与内部 `.surface-composer-card` 导致外环仍将排队区和输入框框在一起的问题：在 `AnchorRegistry` 新增 `unwrapStackCard()`，自动向下剥离定位到纯正的内部输入子容器（优先匹配不含排队卡片且含编辑器的 `.surface-composer-card`，兜底从编辑器向上爬至排队卡片共同父节点之下）。
+  - 现在发光外环严格只包裹下半截 `Ask anything` 输入框（彻底消除与 `Queued Messages` 左侧蓝竖条的直角冲突），Vibe Band 经由 `findComposerTopStackCard()` 稳稳抬升至排队卡片顶边之上，并在抬升态（`lastLiftPx > 0`）自动恢复乐队脚底的细腻渐变舞台线（`ringActive: showRing && lastLiftPx === 0`）。
+- **低频优雅换位 & 单节拍流式演奏（`band-physics.ts`）：**
+  - 为 Vibe Band 新增独立的 `26s` `swapCooldownMs`，既保持大部分时间站位稳重，又允许每 `~26–30s` 偶发一次灵动换位（工具 Hook 依旧不触发换位，手动点击不受影响）。
+  - 在 `aiWorking` 期间不再由 `onPulse('token')` 额外叠加 `hit()` 弹跳，彻底消除高速流式输出时的双节拍叠加蹦跳。
+
 ## 2.39.1 (2026-12-31)
 
 ## English

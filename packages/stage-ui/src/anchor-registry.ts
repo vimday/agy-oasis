@@ -1,12 +1,10 @@
 import { detectComposerTopObstruction } from './composer-obstruction.js';
 
-export type AnchorSlot =
-  | 'composerCard'
-  | 'composerEditor'
-  | 'composerBottomToolbar'
-  | 'sidebar'
-  | 'overviewPanel'
-  | 'conversationView';
+export type AnchorSlot = 'composerCard' | 'composerEditor' | 'composerBottomToolbar' | 'sidebar' | 'overviewPanel' | 'conversationView';
+
+const COMPOSER_STACK_SEL = '[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]';
+const COMPOSER_CARD_SEL = '[data-testid="agent-input-box"], .surface-composer-card, [data-composer-card], .chat-input-v2-editor-part, .chat-input-v2-container';
+const COMPOSER_EDITOR_SEL = '[contenteditable="true"], [data-lexical-editor="true"], textarea';
 
 export interface ShadowMountHandle {
   readonly id: string;
@@ -61,15 +59,8 @@ export class AnchorRegistry {
   private readonly parkedSlots = new Map<AnchorSlot, string>();
   private readonly onParkToSidecar?: (slot: AnchorSlot, reason: string) => void;
 
-  constructor(opts: AnchorRegistryOptions = {}) {
-    this.doc = opts.doc ?? document;
-    this.win = opts.win ?? window;
-    this.onParkToSidecar = opts.onParkToSidecar;
-  }
-
-  getParkedSlots(): ReadonlyMap<AnchorSlot, string> {
-    return this.parkedSlots;
-  }
+  constructor(opts: AnchorRegistryOptions = {}) { this.doc = opts.doc ?? document; this.win = opts.win ?? window; this.onParkToSidecar = opts.onParkToSidecar; }
+  getParkedSlots(): ReadonlyMap<AnchorSlot, string> { return this.parkedSlots; }
 
   probeAll(): Record<AnchorSlot, boolean> {
     return {
@@ -83,33 +74,43 @@ export class AnchorRegistry {
   }
 
   reportSlotStatus(slot: AnchorSlot, found: boolean, reason = 'anchor-unavailable'): void {
-    if (found) {
-      this.parkedSlots.delete(slot);
-      return;
+    if (found) { this.parkedSlots.delete(slot); return; }
+    if (!this.parkedSlots.has(slot)) { this.parkedSlots.set(slot, reason); this.onParkToSidecar?.(slot, reason); }
+  }
+
+  private unwrapStackCard(card: HTMLElement): HTMLElement {
+    const stacks = Array.from(card.querySelectorAll(COMPOSER_STACK_SEL)).filter((s): s is HTMLElement => s !== card && isVisibleCardBox(s, this.win));
+    if (!stacks.length) return card;
+    const isClean = (el: Element): el is HTMLElement => el !== card && isVisibleCardBox(el, this.win) && !stacks.some((s) => el === s || el.contains(s) || s.contains(el));
+    const inner = Array.from(card.querySelectorAll(COMPOSER_CARD_SEL)).filter(isClean);
+    const withEd = inner.find((el) => Boolean(el.querySelector(COMPOSER_EDITOR_SEL)));
+    if (withEd) return withEd;
+    if (inner.length) return inner[0]!;
+    const ed = Array.from(card.querySelectorAll(COMPOSER_EDITOR_SEL)).find((el): el is HTMLElement => typeof HTMLElement !== 'undefined' && el instanceof HTMLElement && !stacks.some((s) => s.contains(el)));
+    if (ed) {
+      let cur: HTMLElement = ed;
+      while (cur.parentElement && cur.parentElement !== card && !stacks.some((s) => cur.parentElement!.contains(s))) cur = cur.parentElement;
+      if (cur !== card && isVisibleCardBox(cur, this.win)) return cur;
     }
-    if (!this.parkedSlots.has(slot)) {
-      this.parkedSlots.set(slot, reason);
-      this.onParkToSidecar?.(slot, reason);
-    }
+    return card;
   }
 
   findRawComposerCard(): HTMLElement | null {
     // 1. data-testid -> 2. class -> 3. ARIA textbox container fallback
-    const sel =
-      '[data-testid="agent-input-box"], .surface-composer-card, [data-composer-card], .chat-input-v2-editor-part, .chat-input-v2-container';
-    const matches = this.doc.querySelectorAll(sel);
+    const matches = this.doc.querySelectorAll(COMPOSER_CARD_SEL);
     for (let i = 0; i < matches.length; i++) {
       const m = matches[i];
       if (isVisibleCardBox(m, this.win)) {
-        const outer = m.closest('.surface-composer-card, [data-composer-card]') as HTMLElement | null;
-        const sc = outer && outer !== m ? outer.querySelector('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]') : null;
-        return outer && isVisibleCardBox(outer, this.win) && !(sc && !m.contains(sc) && isVisibleCardBox(sc, this.win)) ? outer : m;
+        const base = this.unwrapStackCard(m);
+        const outer = base.closest('.surface-composer-card, [data-composer-card]') as HTMLElement | null;
+        const sc = outer && outer !== base ? outer.querySelector(COMPOSER_STACK_SEL) : null;
+        return outer && isVisibleCardBox(outer, this.win) && !(sc && !base.contains(sc) && isVisibleCardBox(sc, this.win)) ? outer : base;
       }
     }
     const ariaBox = this.doc.querySelector('[aria-label="Message input"], [role="textbox"][contenteditable="true"]');
     if (ariaBox && typeof HTMLElement !== 'undefined' && ariaBox instanceof HTMLElement) {
       const card = ariaBox.closest('form, [data-testid*="input"], section, div') as HTMLElement | null;
-      if (card && isVisibleCardBox(card, this.win)) return card;
+      if (card && isVisibleCardBox(card, this.win)) return this.unwrapStackCard(card);
     }
     return null;
   }
@@ -301,7 +302,7 @@ export class AnchorRegistry {
   }
 
   private findActiveTakeoverCard(rawCard: HTMLElement | null): HTMLElement | null {
-    const explicit = this.doc.querySelectorAll('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="queued-messages-card"]');
+    const explicit = this.doc.querySelectorAll(COMPOSER_STACK_SEL);
     const rawRect = rawCard?.getBoundingClientRect() ?? null;
     let best: HTMLElement | null = null;
     let bestTop = Infinity;
@@ -326,7 +327,7 @@ export class AnchorRegistry {
     const toolbarVis = isVisibleHostElement(toolbar, this.win) ? toolbar : null;
     let cur = rawCard.parentElement, best: HTMLElement | null = null;
     for (let depth = 0; depth < 3 && cur && cur !== this.doc.body && cur !== this.doc.documentElement; depth++) {
-      const stackChild = cur.querySelector('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]');
+      const stackChild = cur.querySelector(COMPOSER_STACK_SEL);
       if (stackChild && !rawCard.contains(stackChild) && isVisibleCardBox(stackChild, this.win)) break;
       const pr = cur.getBoundingClientRect(), topExtra = rawRect.top - pr.top, botExtra = pr.bottom - rawRect.bottom, widthDiff = pr.width - rawRect.width;
       const wrapsToolbar = Boolean(toolbarVis && !rawCard.contains(toolbarVis) && cur.contains(toolbarVis));

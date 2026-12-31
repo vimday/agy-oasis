@@ -20,7 +20,7 @@ export function createComposerStageModule(
   let pianoCanvas: HTMLCanvasElement | null = null, pianoEngine: PianoVisualizerEngine | null = null, unbindPianoPointer: (() => void) | null = null;
   let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
-  let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '';
+  let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '', lastLiftPx = 0;
   let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0, composerFocused = false;
   let canvasResizeTimer: ReturnType<typeof setTimeout> | null = null;
   const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
@@ -54,7 +54,7 @@ export function createComposerStageModule(
     lastCtx?.doc?.documentElement?.removeAttribute?.('data-oasis-ring'); composerFocused = false;
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
-    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; mountHandle?.dispose(); mountHandle = null;
+    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; lastLiftPx = 0; mountHandle?.dispose(); mountHandle = null;
   };
 
   const syncBeamCanvasGeometry = () => {
@@ -90,13 +90,14 @@ export function createComposerStageModule(
     const rawR = Math.max(Number.isFinite(tl) ? tl : 0, Number.isFinite(tr) ? tr : 0), r = rawR >= 1 ? Math.max(8, rawR) : 14;
     const topStack = ctx.anchors.findComposerTopStackCard?.(card) ?? null;
     const liftPx = topStack ? Math.max(0, Math.round(cr.top - topStack.getBoundingClientRect().top)) : 0;
+    const liftToggled = (liftPx > 0) !== (lastLiftPx > 0); lastLiftPx = liftPx;
     leftMarginPx = Math.max(0, Math.round(cr.left)); rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
     const initial = !lastCardW; lastCardW = w; lastCardH = h; lastCardR = r;
     const dpr = Math.min(3, ctx.win.devicePixelRatio || 1);
     const posKey = `${top}|${left}|${liftPx}`, sizeKey = `${w}|${h}|${r}|${dpr}`;
     const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
     if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(topStack ?? card, ctx);
-    if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; mountHandle.host.style.setProperty('--oasis-deck-lift', `${liftPx}px`); }
+    if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; mountHandle.host.style.setProperty('--oasis-deck-lift', `${liftPx}px`); if (!initial && liftToggled) syncEngines(ctx); }
     if (sizeChanged) {
       lastSizeKey = sizeKey;
       const padX = Math.max(18, Math.round(r + 4));
@@ -156,7 +157,7 @@ export function createComposerStageModule(
       paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark, effectiveThemeSlug) : undefined,
       contextPct: pct, muted: visSuppressed, aiWorking: isWorking, orbMode,
       locale: ctx.getLocale?.() ?? s.config.locale.locale, activeWorkers: bandTel.activeWorkers, tokensPerSec: bandTel.tokensPerSec,
-      ringActive: showRing,
+      ringActive: showRing && lastLiftPx === 0,
     });
 
     const wantBeam = (lastWantBeam = s.config.theme.borderBeamEnabled && !visSuppressed);
