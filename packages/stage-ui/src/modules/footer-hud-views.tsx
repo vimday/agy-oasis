@@ -1,7 +1,6 @@
-import { useId } from 'preact/hooks';
-import { formatCompactTokens, formatLatencyMs, formatResetCountdown, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
-import type { ClampedPopoverRect } from '../floating-layer.js';
+import { formatCompactTokens, formatResetCountdown, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { StageRuntimeContext } from '../types.js';
+export { ContextBreakdownPopover, Sparkline, type ContextBreakdownPopoverProps } from './footer-hud-popover.js';
 
 export interface FooterHudLayoutInput {
   toolbarW: number; availW?: number; hasCtx: boolean; hasCache: boolean; hasQuota5h: boolean; hasQuota7d: boolean;
@@ -141,46 +140,6 @@ export function computePaceMarkerAngleRad(paceExpectedFraction: number): number 
   return clamped * 2 * Math.PI - Math.PI / 2;
 }
 
-export function Sparkline({ values, label, unit }: { values: readonly number[]; label: string; unit?: string }) {
-  const gradId = useId();
-  if (!values.length) return null;
-  const max = Math.max(1, ...values);
-  const coords = values.map((v, idx) => ({
-    x: values.length === 1 ? 100 : (idx / (values.length - 1)) * 100,
-    y: 24 - (Math.max(0, v) / max) * 20,
-  }));
-  const line = 'M' + coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L');
-  const first = coords[0];
-  const last = coords[coords.length - 1];
-  const latest = values[values.length - 1] ?? 0;
-  const formatted = unit === '%'
-    ? `${Math.round(latest)}%`
-    : unit
-      ? `${latest.toFixed(1)} ${unit}`
-      : latest.toFixed(1);
-  return (
-    <div>
-      <div class="oasis-meta">
-        <span>{label}</span>
-        <strong style={{ color: 'var(--oasis-fg)', fontWeight: 580 }}>{formatted}</strong>
-      </div>
-      <svg class="oasis-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-            <stop stop-color="currentColor" stop-opacity=".18" />
-            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <line x1="0" x2="100" y1="24" y2="24" stroke="var(--oasis-border-soft)" stroke-width="1" vector-effect="non-scaling-stroke" />
-        {coords.length > 1 && (
-          <path d={`${line} L${last.x.toFixed(1)},24 L${first.x.toFixed(1)},24 Z`} fill={`url(#${gradId})`} />
-        )}
-        <path d={line} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-      </svg>
-    </div>
-  );
-}
-
 /** Concentric 5h (outer) / 7d (inner) Dual-Ring Quota indicator with 7-day uniform pace marker tick. */
 export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
   const f5 = quota.primary5h ? Math.max(0, Math.min(100, Math.round(quota.primary5h.remainingFraction * 100))) : null;
@@ -228,98 +187,5 @@ export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
         />
       )}
     </svg>
-  );
-}
-
-export function ContextBreakdownPopover({
-  ctxData,
-  tps,
-  ttftMs = 0,
-  cacheRate,
-  speedHistory,
-  cacheHistory,
-  pos,
-  t,
-  onCompact,
-}: {
-  ctxData: ContextBreakdown | null;
-  tps: number;
-  ttftMs?: number;
-  cacheRate: number;
-  speedHistory: readonly number[];
-  cacheHistory: readonly number[];
-  pos: ClampedPopoverRect;
-  t: StageRuntimeContext['t'];
-  onCompact?: () => void;
-}) {
-  const style = {
-    left: `${pos.left}px`,
-    ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : { top: `${pos.top ?? 12}px` }),
-    maxHeight: `${pos.maxHeight}px`,
-  };
-
-  if (!ctxData || ctxData.totalTokens <= 0) {
-    return (
-      <div class="oasis-ctx-pop" style={style} role="dialog" tabIndex={-1} aria-label={t('oasis.telemetry.context')}>
-        <div class="oasis-ctx-row">
-          <strong>{t('oasis.telemetry.context')}</strong>
-        </div>
-        <div class="oasis-meta">
-          <span>{t('oasis.hud.ctxEmpty')}</span>
-        </div>
-      </div>
-    );
-  }
-
-  const total = Math.max(1, ctxData.totalTokens);
-  const rows: readonly [string, number][] = [
-    [t('oasis.ctx.system'), ctxData.systemTokens + ctxData.rulesTokens],
-    [t('oasis.ctx.skills'), ctxData.skillsTokens],
-    [t('oasis.ctx.history'), ctxData.historyTokens],
-    [t('oasis.ctx.tools'), ctxData.toolsTokens],
-    [t('oasis.ctx.attachments'), ctxData.attachmentsTokens],
-  ];
-
-  return (
-    <div class="oasis-ctx-pop" style={style} role="dialog" tabIndex={-1} aria-label={t('oasis.telemetry.context')}>
-      <div class="oasis-ctx-row">
-        <strong>{t('oasis.telemetry.context')} {Math.round(ctxData.usagePct)}%</strong>
-        <span class="oasis-ctx-val">{t('oasis.hud.ctxUsed')}: {formatTokenCount(ctxData.totalTokens)} / {formatTokenCount(ctxData.maxTokens)}</span>
-      </div>
-      <div class="oasis-meta">
-        <span>{t('oasis.hud.ctxAvailable')}: <span class="oasis-ctx-val">{formatTokenCount(Math.max(0, ctxData.maxTokens - ctxData.totalTokens))}</span></span>
-      </div>
-      <div class="oasis-ctx-sec">
-        {rows.map(([name, val]) => (
-          <div key={name} class="oasis-ctx-row">
-            <span class="oasis-ctx-lbl" title={name}>{name}</span>
-            <div class="oasis-bar-bg">
-              <div class="oasis-bar-fill" data-warn={ctxData.usagePct >= 80 ? '1' : '0'} style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
-            </div>
-            <span class="oasis-ctx-val" style={{ width: '48px', textAlign: 'right' }}>{formatTokenCount(val)}</span>
-          </div>
-        ))}
-      </div>
-      <div class="oasis-ctx-sec">
-        <div class="oasis-meta">
-          <span>{t('oasis.telemetry.cacheHit')}: <span class="oasis-ctx-val">{Math.round(cacheRate * 100)}%</span></span>
-          <span class="oasis-ctx-val">
-            {tps.toFixed(1)} {t('oasis.time.speedUnit')}
-            {ttftMs > 0 ? ` · ${t('oasis.dashboard.ttftPrefix')} ${formatLatencyMs(ttftMs)}` : ''}
-            {` · ×${ctxData.compactionCount}`}
-          </span>
-        </div>
-        {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} unit={t('oasis.time.speedUnit')} />}
-        {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} unit="%" />}
-      </div>
-      <div class="oasis-ctx-row oasis-ctx-sec" style={{ flexDirection: 'row' }}>
-        <span class="oasis-ctx-note">{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
-        {onCompact && (
-          <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>
-            {t('oasis.telemetry.compactNow')}
-          </button>
-        )}
-      </div>
-    </div>
   );
 }

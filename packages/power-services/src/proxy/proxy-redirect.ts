@@ -165,7 +165,7 @@ export function wrapIncomingMessage(
     if (Array.isArray(v)) headers.set(k, v.join(', '));
     else if (v !== undefined) headers.set(k, v);
   }
-  let finished = false, sawEnd = false;
+  let finished = false, sawEnd = Boolean(res.readableEnded && res.complete !== false);
   const done = () => { if (!finished) { finished = true; onDone(); } };
   let streamErr: Error | null = null;
   const onPassiveErr = (err: Error) => { streamErr = err; done(); };

@@ -20,7 +20,7 @@ export class BandPhysics implements BandState {
     role, x: bandSlotX(Math.min(i, 3), BAND_MIN_MEMBERS), dx: 0, targetDx: 0, facing: i < 2 ? 1 : -1,
     enter: i < BAND_MIN_MEMBERS ? 1 : 0, pose: 'play', poseMs: 0, bob: 0, play: 0, jump: 0, vy: 0, spot: role === 'keys' ? 0.28 : 0.1, waveDelayMs: 0,
   }));
-  activeCount = BAND_MIN_MEMBERS; liveTps = 0; tempoMul = 1; tempoTier: BandTempoTier = 0; hoverIdx = -1;
+  activeCount = BAND_MIN_MEMBERS; liveWorkers = 0; liveTps = 0; tempoMul = 1; tempoTier: BandTempoTier = 0; hoverIdx = -1;
   pendingBeat: BandBeatEvent | null = null;
   readonly rain: MatrixDrop[] = createBandRain(22);
   readonly eq = new Float32Array(16);
@@ -31,17 +31,17 @@ export class BandPhysics implements BandState {
   readonly notes: BandNoteFx[] = [];
   readonly waves: BandWaveFx[] = [];
   private seq = 0; private grooveStep = 0; private quipSeq = 0; private banterGate = 0; private bubbleCooldownMs = 0; private zh = false; private zhTw = false;
-  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private swapCooldownMs = 26_000; private smoothTps = 0; private stageWidthPx = 0; private lastWorkers = 0;
+  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private swapCooldownMs = 26_000; private smoothTps = 0; private stageWidthPx = 0;
 
   setLocale(locale?: string): void {
     const nextZh = isBandZhLocale(locale), nextTw = isBandZhTwLocale(locale);
     if (nextZh !== this.zh || nextTw !== this.zhTw) { this.zh = nextZh; this.zhTw = nextTw; this.bubbles.length = 0; this.bubbleCooldownMs = 0; }
   }
 
-  setStageWidth(widthPx: number): boolean { const w = Number.isFinite(widthPx) && widthPx > 0 ? Math.round(widthPx) : 0; if (w === this.stageWidthPx) return false; this.stageWidthPx = w; return this.setLiveTelemetry(this.lastWorkers, this.liveTps, false); }
+  setStageWidth(widthPx: number): boolean { const w = Number.isFinite(widthPx) && widthPx > 0 ? Math.round(widthPx) : 0; if (w === this.stageWidthPx) return false; this.stageWidthPx = w; return this.setLiveTelemetry(this.liveWorkers, this.liveTps, false); }
   setLiveTelemetry(activeWorkers?: number, tokensPerSec?: number, snap = false): boolean {
     const w = typeof activeWorkers === 'number' && Number.isFinite(activeWorkers) ? Math.max(0, Math.round(activeWorkers)) : 0;
-    this.lastWorkers = w;
+    this.liveWorkers = w;
     const target = Math.max(BAND_MIN_MEMBERS, Math.min(bandMaxMembersForWidth(this.stageWidthPx), BAND_MIN_MEMBERS + Math.max(0, w - 1)));
     const prev = this.activeCount;
     let changed = false;

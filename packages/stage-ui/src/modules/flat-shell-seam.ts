@@ -4,7 +4,11 @@ const A_RIM = 'data-oasis-flat-rim';
 const A_FEATHER = 'data-oasis-scroll-feather';
 const A_AT_TOP = 'data-oasis-at-top';
 const A_AT_BOT = 'data-oasis-at-bottom';
-const featherCleanupByEl = new WeakMap<Element, () => void>();
+const A_STAGE_VP = 'data-oasis-stage-vp';
+const STAGE_RESERVE_STYLE = 'style[data-oasis-stage-reserve="1"]';
+interface FeatherHandle { cleanup: () => void; ro: ResizeObserver | null; child: Element | null; }
+const featherCleanupByEl = new WeakMap<Element, FeatherHandle>();
+const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; px: number; rev: boolean }>();
 const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
 const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
 const MSG_SEL = '[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
@@ -80,7 +84,7 @@ const featherElsByDoc = new WeakMap<Document, Set<Element>>();
 
 function clearFeatherEl(el: Element | null | undefined, doc?: Document | null): void {
   if (!el) return;
-  featherCleanupByEl.get(el)?.();
+  featherCleanupByEl.get(el)?.cleanup();
   featherCleanupByEl.delete(el);
   if (doc) featherElsByDoc.get(doc)?.delete(el);
   el.removeAttribute(A_FEATHER);
@@ -90,6 +94,7 @@ function clearFeatherEl(el: Element | null | undefined, doc?: Document | null): 
 
 function bindFeatherEdges(el: Element, doc: Document): void {
   const syncEdges = () => {
+    if (el.isConnected === false) { clearFeatherEl(el, doc); return; }
     const h = el as HTMLElement;
     const sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
     const atTop = sh <= ch || st <= 4;
@@ -101,7 +106,16 @@ function bindFeatherEdges(el: Element, doc: Document): void {
   let tracked = featherElsByDoc.get(doc);
   if (!tracked) { tracked = new Set(); featherElsByDoc.set(doc, tracked); }
   tracked.add(el);
-  if (featherCleanupByEl.has(el) || typeof el.addEventListener !== 'function') return;
+  const existing = featherCleanupByEl.get(el);
+  if (existing) {
+    if (existing.ro && el.firstElementChild !== existing.child) {
+      if (existing.child) try { existing.ro.unobserve(existing.child); } catch {}
+      existing.child = el.firstElementChild;
+      if (existing.child) existing.ro.observe(existing.child);
+    }
+    return;
+  }
+  if (typeof el.addEventListener !== 'function') return;
   let rafId = 0;
   const scheduleSync = () => {
     if (typeof requestAnimationFrame !== 'function') { syncEdges(); return; }
@@ -110,16 +124,92 @@ function bindFeatherEdges(el: Element, doc: Document): void {
   };
   el.addEventListener('scroll', scheduleSync, { passive: true });
   let ro: ResizeObserver | null = null;
+  let child: Element | null = el.firstElementChild;
   if (typeof ResizeObserver === 'function') {
     ro = new ResizeObserver(scheduleSync);
     ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    if (child) ro.observe(child);
   }
-  featherCleanupByEl.set(el, () => {
-    if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = 0; }
-    el.removeEventListener('scroll', scheduleSync);
-    ro?.disconnect();
-  });
+  const handle: FeatherHandle = {
+    ro, child,
+    cleanup: () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = 0; }
+      el.removeEventListener('scroll', scheduleSync);
+      ro?.disconnect();
+    },
+  };
+  featherCleanupByEl.set(el, handle);
+}
+
+export function findConversationScrollViewports(doc: Document | null | undefined, win: Window | null | undefined): Element[] {
+  if (!doc?.body || typeof doc.querySelectorAll !== 'function') return [];
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  const found = new Set<Element>();
+  const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
+  for (const v of views) {
+    if (isSkipped(v, doc)) continue;
+    const sample = v.querySelector(MSG_SEL);
+    for (let cur = sample?.parentElement ?? null, h = 0; cur && h < 12 && cur !== v && cur !== doc.body; h++, cur = cur.parentElement) {
+      if (isSkipped(cur, doc) || cur.querySelector(BLOCK_FEATHER_SEL)) continue;
+      const ov = getCS?.(cur)?.overflowY || '';
+      if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { found.add(cur); break; }
+    }
+  }
+  return Array.from(found);
+}
+
+export function clearStageBottomReserve(doc?: Document | null): void {
+  if (!doc) return;
+  const prev = stageReserveByDoc.get(doc);
+  if (prev?.vp) prev.vp.removeAttribute(A_STAGE_VP);
+  stageReserveByDoc.delete(doc);
+  if (typeof doc.querySelectorAll === 'function') {
+    const tagged = doc.querySelectorAll(`[${A_STAGE_VP}]`);
+    for (let i = 0; i < tagged.length; i++) tagged[i]?.removeAttribute(A_STAGE_VP);
+    const styles = doc.querySelectorAll(STAGE_RESERVE_STYLE);
+    for (let i = 0; i < styles.length; i++) styles[i]?.parentNode?.removeChild(styles[i]!);
+  }
+}
+
+/**
+ * Reserves bottom scroll space via a flow `::after` (or `::before` on column-reverse) spacer
+ * so the floating stage above the composer never overlaps the final message or Review bar.
+ * Works identically in both Oasis-themed and native-theme (`applyToHost: false`) modes.
+ */
+export function syncStageBottomReserve(
+  doc: Document | null | undefined,
+  win: Window | null | undefined,
+  rawPx: number,
+  topAnchorRect?: DOMRect | null,
+): void {
+  if (!doc?.body) return;
+  if (!Number.isFinite(rawPx) || rawPx <= 0) { clearStageBottomReserve(doc); return; }
+  const vp = findConversationScrollViewports(doc, win)[0] ?? null;
+  if (!vp) { clearStageBottomReserve(doc); return; }
+  const vpRect = typeof vp.getBoundingClientRect === 'function' ? vp.getBoundingClientRect() : null;
+  const naturalGap = topAnchorRect && vpRect && vpRect.height > 0 ? Math.max(0, Math.round(topAnchorRect.top - vpRect.bottom)) : 0;
+  const cs = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle(vp) : null;
+  const existingPad = parseFloat(cs?.paddingBottom || '') || 0;
+  const pad = Math.max(0, Math.round(rawPx - naturalGap - existingPad));
+  if (pad <= 0) { clearStageBottomReserve(doc); return; }
+  const rev = cs?.flexDirection === 'column-reverse';
+  const prev = stageReserveByDoc.get(doc);
+  if (prev && prev.vp === vp && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === (rev ? 'rev' : '1')) return;
+  if (prev?.vp && prev.vp !== vp) prev.vp.removeAttribute(A_STAGE_VP);
+  const h = vp as HTMLElement;
+  const wasPinnedBottom = !rev && (Number(h.scrollHeight) || 0) - (Number(h.clientHeight) || 0) - (Number(h.scrollTop) || 0) <= 6;
+  const prevPx = prev && prev.vp === vp ? prev.px : 0;
+  vp.setAttribute(A_STAGE_VP, rev ? 'rev' : '1');
+  let styleEl = typeof doc.querySelector === 'function' ? doc.querySelector(STAGE_RESERVE_STYLE) : null;
+  const css = `:root{--oasis-stage-pad:${pad}px}[${A_STAGE_VP}="1"]::after{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}="rev"]::before{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}]{scroll-padding-bottom:var(--oasis-stage-pad,0px)}`;
+  if (!styleEl && typeof doc.createElement === 'function') {
+    styleEl = doc.createElement('style');
+    styleEl.setAttribute('data-oasis-stage-reserve', '1');
+    (doc.head ?? doc.documentElement ?? doc.body).appendChild(styleEl);
+  }
+  if (styleEl && styleEl.textContent !== css) styleEl.textContent = css;
+  stageReserveByDoc.set(doc, { vp, px: pad, rev });
+  if (wasPinnedBottom && pad > prevPx && typeof h.scrollTop === 'number') h.scrollTop += pad - prevPx;
 }
 
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {
@@ -148,18 +238,7 @@ export function syncScrollFeatherMarker(doc: Document | null | undefined, win: W
   const tracked = featherElsByDoc.get(doc);
   if (tracked) for (const el of tracked) prev.add(el);
   if (!enabled) { for (const el of prev) clearFeatherEl(el, doc); return; }
-  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
-  const next = new Set<Element>();
-  const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
-  for (const v of views) {
-    if (isSkipped(v, doc)) continue;
-    const sample = v.querySelector(MSG_SEL);
-    for (let cur = sample?.parentElement ?? null, h = 0; cur && h < 12 && cur !== v && cur !== doc.body; h++, cur = cur.parentElement) {
-      if (isSkipped(cur, doc) || cur.querySelector(BLOCK_FEATHER_SEL)) continue;
-      const ov = getCS?.(cur)?.overflowY || '';
-      if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { next.add(cur); break; }
-    }
-  }
+  const next = new Set<Element>(findConversationScrollViewports(doc, win));
   for (const el of prev) if (!next.has(el)) clearFeatherEl(el, doc);
   for (const el of next) {
     if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');

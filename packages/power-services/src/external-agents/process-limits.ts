@@ -124,25 +124,28 @@ export class BoundedLineReader {
   }
 }
 
-export function terminateChildProcess(
-  child: Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'> & { pid?: number },
-  graceMs = WORKER_SIGKILL_GRACE_MS,
-): () => void {
-  if (typeof child.exitCode === 'number') return () => {};
+type TerminableChild = Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'> & { pid?: number; signalCode?: NodeJS.Signals | null };
+
+function isChildExited(child: Pick<TerminableChild, 'exitCode' | 'signalCode'>): boolean {
+  return typeof child.exitCode === 'number' || Boolean(child.signalCode);
+}
+
+function terminateChildProcessWithStatus(child: TerminableChild, graceMs = WORKER_SIGKILL_GRACE_MS): { cancel: () => void; alreadyDead: boolean } {
+  if (isChildExited(child)) return { cancel: () => {}, alreadyDead: true };
   if (process.platform === 'win32' && typeof child.pid === 'number' && Number.isSafeInteger(child.pid) && child.pid > 0) {
     try {
       const taskkillBin = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
       const tk = execFile(taskkillBin, ['/PID', String(child.pid), '/T', '/F'], { timeout: 2000, windowsHide: true }, (err) => {
-        if (err && typeof child.exitCode !== 'number') { try { child.kill(); } catch {} }
+        if (err && !isChildExited(child)) { try { child.kill(); } catch {} }
       });
       tk.unref?.();
-      return () => {};
+      return { cancel: () => {}, alreadyDead: false };
     } catch { /* fall through to direct kill */ }
   }
   try {
-    child.kill('SIGTERM');
+    if (child.kill('SIGTERM') === false) return { cancel: () => {}, alreadyDead: true };
   } catch {
-    return () => {};
+    return { cancel: () => {}, alreadyDead: true };
   }
   let settled = false;
   const clear = () => {
@@ -153,7 +156,7 @@ export function terminateChildProcess(
     child.off?.('close', clear);
   };
   const killTimer = setTimeout(() => {
-    if (settled || typeof child.exitCode === 'number') return;
+    if (settled || isChildExited(child)) return;
     settled = true;
     child.off?.('exit', clear);
     child.off?.('close', clear);
@@ -162,17 +165,19 @@ export function terminateChildProcess(
   killTimer.unref?.();
   child.once?.('exit', clear);
   child.once?.('close', clear);
-  return clear;
+  return { cancel: clear, alreadyDead: false };
 }
 
-export function awaitChildTermination(
-  child: Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'> & { pid?: number },
-  graceMs = WORKER_SIGKILL_GRACE_MS,
-): Promise<void> {
-  if (typeof child.exitCode === 'number') return Promise.resolve();
+export function terminateChildProcess(child: TerminableChild, graceMs = WORKER_SIGKILL_GRACE_MS): () => void {
+  return terminateChildProcessWithStatus(child, graceMs).cancel;
+}
+
+export function awaitChildTermination(child: TerminableChild, graceMs = WORKER_SIGKILL_GRACE_MS): Promise<void> {
+  if (isChildExited(child)) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let done = false;
-    const cancel = terminateChildProcess(child, graceMs);
+    const { cancel, alreadyDead } = terminateChildProcessWithStatus(child, graceMs);
+    if (alreadyDead || isChildExited(child)) { cancel(); resolve(); return; }
     const finish = () => {
       if (done) return;
       done = true;

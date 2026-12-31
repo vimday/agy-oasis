@@ -3,7 +3,9 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
+import { pathToFileURL } from 'node:url';
+import { build as esbuild } from 'esbuild';
+import { loadWorkspaceModule, makeTempDir, rmTempDir, ROOT } from './_helpers.mjs';
 import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 
 const [
@@ -21,6 +23,9 @@ const [
   shikiMod,
   flatSeamMod,
   bandMod,
+  bandRendererMod,
+  procLimitsMod,
+  stageStylesMod,
 ] = await Promise.all([
   loadWorkspaceModule('daemon', 'os-notify'),
   loadWorkspaceModule('daemon', 'rpc/proxy-helper'),
@@ -36,6 +41,9 @@ const [
   loadWorkspaceModule('stage-ui', 'modules/shiki-harmonizer'),
   loadWorkspaceModule('stage-ui', 'modules/flat-shell-seam'),
   loadWorkspaceModule('sensory-engine', 'band-physics'),
+  loadWorkspaceModule('sensory-engine', 'band-renderer'),
+  loadWorkspaceModule('power-services', 'external-agents/process-limits'),
+  loadWorkspaceModule('stage-ui', 'modules/composer-stage-styles'),
 ]);
 
 describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aesthetic Upgrade', () => {
@@ -337,5 +345,175 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     const moreBtn = root.all((el) => el.getAttribute('class') === 'oasis-recovery-more')[0];
     assert.ok(moreBtn && moreBtn.tagName.toLowerCase() === 'button', '+N recovery badge must be an interactive button');
     assert.equal(moreBtn.textContent.trim(), '+1');
+  });
+
+  it('renders dedicated Cache popover, reserves floating-stage scroll clearance & closes second-round P1/P2 audit gaps (v2.40.2)', async (t) => {
+    // 1. Dedicated Cache Hit Rate popover mode, tab switcher & non-conflicting Latest sparklines
+    const popDir = makeTempDir('oasis-hud-pop-');
+    const popOut = path.join(popDir, 'pop.mjs');
+    t.after(() => rmTempDir(popDir));
+    await esbuild({
+      stdin: { resolveDir: ROOT, contents: "export { h, render } from 'preact'; export { ContextBreakdownPopover } from './packages/stage-ui/src/modules/footer-hud-popover.tsx';" },
+      bundle: true, platform: 'node', format: 'esm', outfile: popOut, tsconfig: path.join(ROOT, 'tsconfig.base.json'),
+    });
+    const { render, h, ContextBreakdownPopover } = await import(pathToFileURL(popOut).href);
+    const restoreDoc = installDocument();
+    const root = new TestElement('div');
+    t.after(() => { render(null, root); restoreDoc(); });
+    let switchedMode = '';
+    const dict = {
+      'oasis.hud.ctxShort': 'Ctx',
+      'oasis.dashboard.cachePrefix': 'Cache',
+      'oasis.dashboard.prefixReuse': 'Prefix reuse',
+      'oasis.dashboard.tokenIn': 'In',
+      'oasis.dashboard.tokenOut': 'Out',
+      'oasis.dashboard.cacheCurve': 'Cache Hit Curve',
+      'oasis.dashboard.latest': 'Latest',
+      'oasis.dashboard.reqsUnit': 'turns',
+      'oasis.dashboard.ttftPrefix': 'TTFT',
+      'oasis.telemetry.cacheHit': 'Cache Hit Rate',
+      'oasis.telemetry.context': 'Context Usage',
+      'oasis.telemetry.speed': 'Decode Speed',
+      'oasis.telemetry.compactNow': 'Compact Conversation',
+      'oasis.time.speedUnit': 't/s',
+      'oasis.ctx.reconciled': 'Provider-reconciled',
+      'oasis.hud.ctxUsed': 'Used',
+      'oasis.hud.ctxAvailable': 'Available',
+    };
+    const tf = (k) => dict[k] ?? k;
+    const baseProps = {
+      ctxData: { totalTokens: 456_000, maxTokens: 512_000, usagePct: 89, systemTokens: 4000, rulesTokens: 3400, skillsTokens: 18_000, historyTokens: 416_000, toolsTokens: 14_000, attachmentsTokens: 0, compactionCount: 81, reconciled: true },
+      tps: 186.7, ttftMs: 9600, cacheRate: 0.97, cacheReadTokens: 430_000, inputTokens: 13_300, outputTokens: 8_200, turnCount: 42,
+      speedHistory: [120, 186.7], cacheHistory: [95, 99], pos: { left: 20, bottom: 64, maxHeight: 360 }, t: tf,
+      onModeChange: (m) => { switchedMode = m; },
+    };
+    render(h(ContextBreakdownPopover, { ...baseProps, mode: 'cache' }), root);
+    const cacheText = root.textContent;
+    assert.ok(cacheText.includes('Cache Hit Rate 97%'), 'cache mode must headline Cache Hit Rate');
+    assert.ok(cacheText.includes('Prefix reuse'), 'cache mode must render prefix reuse breakdown');
+    assert.ok(cacheText.includes('Latest 99%'), 'sparkline must label latest point distinctly from session average');
+    const tabs = root.all((el) => el.getAttribute('role') === 'tab');
+    assert.equal(tabs.length, 2);
+    assert.equal(tabs[0].getAttribute('aria-selected'), 'false');
+    assert.equal(tabs[1].getAttribute('aria-selected'), 'true');
+    await tabs[0].fire('click');
+    assert.equal(switchedMode, 'context');
+    const hudSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/footer-hud.tsx'), 'utf8');
+    assert.match(hudSrc, /onClick=\{openBreakdown\('cache'\)\}/);
+    assert.match(hudSrc, /onClick=\{openBreakdown\('context'\)\}/);
+    assert.match(hudSrc, /data-open=\{breakdownOpen && breakdownMode === 'cache' \? '1' : '0'\}/);
+
+    // 2. Theme-independent floating-stage bottom scroll reserve (normal + column-reverse + gap/padding subtraction + teardown)
+    const mkScrollDoc = (flexDir, paddingBottom = 0) => {
+      const mk = (tag) => {
+        const el = new TestElement(tag);
+        Object.defineProperty(el, 'parentElement', { get() { return this.parentNode ?? null; } });
+        Object.defineProperty(el, 'textContent', {
+          get() { return this.data ?? this.childNodes.map((c) => c.textContent).join(''); },
+          set(v) { this.childNodes = []; this.data = String(v); },
+        });
+        el.querySelector = (sel) => {
+          if (sel.includes('planner-response-text')) return el.all((n) => n.getAttribute?.('data-testid') === 'planner-response-text')[0] ?? null;
+          return null;
+        };
+        return el;
+      };
+      const head = mk('head');
+      const body = mk('body');
+      const conv = mk('div'); conv.setAttribute('data-testid', 'conversation-view');
+      const vp = mk('div');
+      vp.scrollHeight = 1000; vp.clientHeight = 400; vp.scrollTop = 600;
+      vp.getBoundingClientRect = () => ({ left: 0, right: 800, top: 0, bottom: 700, width: 800, height: 700 });
+      const msg = mk('div'); msg.setAttribute('data-testid', 'planner-response-text');
+      vp.appendChild(msg); conv.appendChild(vp); body.appendChild(conv);
+      const doc = {
+        head, body, documentElement: body,
+        createElement: (tag) => mk(tag),
+        querySelector: (sel) => (sel.includes('data-oasis-stage-reserve') ? head.all((e) => e.getAttribute('data-oasis-stage-reserve') === '1')[0] ?? null : null),
+        querySelectorAll: (sel) => {
+          if (sel.includes('data-oasis-stage-reserve')) return head.all((e) => e.getAttribute('data-oasis-stage-reserve') === '1');
+          if (sel.includes('data-oasis-stage-vp')) return body.all((e) => e.getAttribute('data-oasis-stage-vp') != null);
+          if (sel.includes('conversation-view')) return [conv];
+          return [];
+        },
+      };
+      const win = { getComputedStyle: () => ({ overflowY: 'auto', flexDirection: flexDir, paddingBottom: `${paddingBottom}px` }) };
+      return { doc, win, vp, head };
+    };
+    const { doc: d1, win: w1, vp: vp1, head: h1 } = mkScrollDoc('column', 12);
+    flatSeamMod.syncStageBottomReserve(d1, w1, 60, { top: 704, bottom: 800, left: 0, right: 800, width: 800, height: 96 });
+    assert.equal(vp1.getAttribute('data-oasis-stage-vp'), '1');
+    assert.equal(vp1.scrollTop, 644, 'bottom-pinned viewport nudges scrollTop by net reserve (60 - 4 gap - 12 pad = 44px)');
+    assert.ok(h1.textContent.includes('--oasis-stage-pad:44px'));
+    flatSeamMod.clearFlatShellSeamMarkers(d1);
+    assert.equal(vp1.getAttribute('data-oasis-stage-vp'), '1', 'disabling host theme must not strip active stage bottom reserve');
+    flatSeamMod.clearStageBottomReserve(d1);
+    assert.equal(vp1.getAttribute('data-oasis-stage-vp'), null);
+
+    const { doc: d2, win: w2, vp: vp2 } = mkScrollDoc('column-reverse', 0);
+    flatSeamMod.syncStageBottomReserve(d2, w2, 60, { top: 700, bottom: 800, left: 0, right: 800, width: 800, height: 100 });
+    assert.equal(vp2.getAttribute('data-oasis-stage-vp'), 'rev');
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, false), 60);
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, true), 0);
+
+    // 3. Width-capped Vibe Band still reflects true concurrent crew count in captions
+    const band = new bandMod.BandPhysics();
+    band.setStageWidth(640);
+    band.setLiveTelemetry(6, 180, true);
+    assert.equal(band.activeCount, 6);
+    assert.equal(band.liveWorkers, 6);
+    const drawn = [];
+    const mockCtx = new Proxy({
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+      measureText: (s) => ({ width: s.length * 6 }),
+      fillText: (text) => drawn.push(text),
+    }, { get: (target, prop) => (prop in target ? target[prop] : () => {}) });
+    bandRendererMod.drawBandStage(mockCtx, 640, 56, 20, band, true, '#72c8ff', false);
+    assert.ok(drawn.some((line) => line.includes('9x')), `width-capped band caption must report true 9x workload (got: ${drawn.join(', ')})`);
+
+    // 4. Pre-ended 204 response resolves empty text instead of PROXY_PREMATURE_CLOSE; incomplete still rejects
+    const res204 = Object.assign(new EventEmitter(), { statusCode: 204, statusMessage: 'No Content', headers: {}, complete: true, readableEnded: true, destroyed: true, destroy() {} });
+    const w204 = proxyRedirect.wrapIncomingMessage(res204, () => {}, 'https://example.com', 1024);
+    assert.equal(await w204.text(), '');
+    const resTrunc = Object.assign(new EventEmitter(), { statusCode: 200, statusMessage: 'OK', headers: {}, complete: false, readableEnded: true, destroyed: true, destroy() {} });
+    const wTrunc = proxyRedirect.wrapIncomingMessage(resTrunc, () => {}, 'https://example.com', 1024);
+    await assert.rejects(wTrunc.text(), (e) => e?.code === 'PROXY_PREMATURE_CLOSE');
+
+    // 5. Stale .evict reaper uses atomic rename & nonce ownership; signalCode & dead kill resolve immediately
+    const tmp = makeTempDir('oasis-v2402-evict');
+    t.after(() => rmTempDir(tmp));
+    const lockPath = path.join(tmp, 'update.lock');
+    const evictPath = `${lockPath}.evict`;
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: -1, nonce: 'dead', tsMs: Date.now() }));
+    fs.writeFileSync(evictPath, 'stale-owner');
+    const old = new Date(Date.now() - 12_000);
+    fs.utimesSync(evictPath, old, old);
+    const release = updateRollback.acquireUpdateLock(lockPath);
+    assert.equal(fs.existsSync(evictPath), false);
+    release();
+
+    const sigChild = Object.assign(new EventEmitter(), { exitCode: null, signalCode: 'SIGTERM', kill: () => { throw new Error('should not kill signaled child'); } });
+    await procLimitsMod.awaitChildTermination(sigChild, 500);
+    const deadChild = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kill: () => { throw new Error('ESRCH'); } });
+    const t0 = Date.now();
+    await procLimitsMod.awaitChildTermination(deadChild, 2000);
+    assert.ok(Date.now() - t0 < 200, 'awaitChildTermination must resolve immediately when kill fails synchronously');
+
+    // 6. Editorial flat user bubble border:0, shiki body fallback omits attributes, Quick Controls Home/End & Swift fixes
+    const edFlatCss = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'dark'), {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'editorial',
+    }).css;
+    assert.match(edFlatCss, /:is\(\[data-testid="user-message-bubble"\],\.agy-user-bubble\)\{[^}]*border:0!important;/);
+    const shikiSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/shiki-harmonizer.ts'), 'utf8');
+    assert.match(shikiSrc, /target === doc\.body \? baseOpts : richOpts/);
+    const quickSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/scene-popover-quick.tsx'), 'utf8');
+    assert.match(quickSrc, /e\.key === 'Home'/);
+    assert.match(quickSrc, /querySelectorAll\('\[role="radio"\]'\)/);
+    const petSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPet.swift'), 'utf8');
+    assert.match(petSwift, /syncOcclusionState\(for: panel, forceRenderIfVisible: true\)/);
+    const audioSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisAudioCompanion.swift'), 'utf8');
+    assert.match(audioSwift, /self\.engine === eng else \{ return \}/);
+    assert.match(audioSwift, /let bankReady = !needsEngineRestart \|\| loadBank\(into: smp\)/);
   });
 });

@@ -7,7 +7,8 @@ import { awaitingSound, resolveStageBandTelemetry } from '../state-helpers.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { resolveComposerLiveActivity } from './composer-dom-running.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
-import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual } from './composer-stage-styles.js';
+import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual, resolveStageBottomReservePx } from './composer-stage-styles.js';
+import { clearStageBottomReserve, syncStageBottomReserve } from './flat-shell-seam.js';
 import { resolveQuotaTone } from './sidebar-row-state.js';
 
 export { isStageVisualSuppressed };
@@ -25,10 +26,16 @@ export function createComposerStageModule(
   let canvasResizeTimer: ReturnType<typeof setTimeout> | null = null;
   const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
 
+  const syncStageReserve = (ctx: StageRuntimeContext, topAnchor?: HTMLElement | null) => {
+    const s = ctx.getState(), parked = ctx.doc.hidden || !mountHandle?.host.isConnected || mountHandle.host.style.display === 'none';
+    const px = resolveStageBottomReservePx(s, parked || isStageVisualSuppressed(s), shellEl?.getAttribute('data-yielded') === '1');
+    const anchor = topAnchor ?? (observedCard && ctx.anchors.findComposerTopStackCard?.(observedCard)) ?? observedCard;
+    syncStageBottomReserve(ctx.doc, ctx.win, px, anchor?.getBoundingClientRect?.() ?? null);
+  };
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
     const yielded = card && ctx.anchors.detectComposerTopObstruction(card) ? '1' : '0';
-    if (shellEl.getAttribute('data-yielded') !== yielded) { shellEl.setAttribute('data-yielded', yielded); ctx.bridge.emit?.({ event: 'stageYield', yielded: yielded === '1' }); }
+    if (shellEl.getAttribute('data-yielded') !== yielded) { shellEl.setAttribute('data-yielded', yielded); ctx.bridge.emit?.({ event: 'stageYield', yielded: yielded === '1' }); syncStageReserve(ctx, card); }
   };
 
   const inputCtrl = createComposerStageInputController({
@@ -52,6 +59,7 @@ export function createComposerStageModule(
     audioEngine?.dispose(); audioEngine = null; beamEngine?.detach(); beamEngine = null; beamAttached = false;
     livingStage?.dispose(); livingStage = null; ringCtrl?.dispose(); ringCtrl = null;
     lastCtx?.doc?.documentElement?.removeAttribute?.('data-oasis-ring'); composerFocused = false;
+    if (lastCtx) clearStageBottomReserve(lastCtx.doc);
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
     lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0; lastLiftPx = 0; mountHandle?.dispose(); mountHandle = null;
@@ -74,9 +82,7 @@ export function createComposerStageModule(
         parent.style.position = 'relative';
       }
     }
-    if (mountHandle.host.parentElement !== parent) {
-      parent.appendChild(mountHandle.host); lastPosKey = ''; lastSizeKey = '';
-    }
+    if (mountHandle.host.parentElement !== parent) { parent.appendChild(mountHandle.host); lastPosKey = ''; lastSizeKey = ''; }
     const cr = card.getBoundingClientRect();
     if (cr.width <= 0 || cr.height <= 0) return;
     const cb = (mountHandle.host.offsetParent as HTMLElement | null) ?? parent;
@@ -98,6 +104,7 @@ export function createComposerStageModule(
     const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
     if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(topStack ?? card, ctx);
     if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; mountHandle.host.style.setProperty('--oasis-deck-lift', `${liftPx}px`); if (!initial && liftToggled) syncEngines(ctx); }
+    syncStageReserve(ctx, topStack ?? card);
     if (sizeChanged) {
       lastSizeKey = sizeKey;
       const padX = Math.max(18, Math.round(r + 4));
@@ -174,16 +181,12 @@ export function createComposerStageModule(
         });
         beamAttached = beamEngine.attach(beamCanvas, observedCard);
         syncBeamCanvasGeometry();
-      } else {
-        beamEngine.resume();
-      }
+      } else beamEngine.resume();
       beamEngine.update({
         active: isWorking, paletteKey: s.config.theme.borderBeamPalette, quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
         speedScale: s.config.theme.borderBeamSpeed, isDark, accentRgb: hexToRgbUnit(orbCoreHex), themeStops: beamThemeStops,
       });
-    } else if (beamEngine) {
-      beamEngine.suspend();
-    }
+    } else beamEngine?.suspend();
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
     if (s.config.theme.applyToHost && ((showRing && observedCard === focusCard) || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
@@ -191,10 +194,8 @@ export function createComposerStageModule(
     if (ringCtrl) {
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
-        const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0';
-        const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
-        const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
-        const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
+        const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0', max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
+        const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle', contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
         composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
         ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, hideComet: !visSuppressed && s.config.sensory.pianoMode !== 'off', flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
@@ -218,6 +219,7 @@ export function createComposerStageModule(
     });
 
     inputCtrl.sync(ctx, s, visSuppressed, audioMuted, isWorking);
+    syncStageReserve(ctx);
   };
 
   const mountDom = (ctx: StageRuntimeContext, card = ctx.anchors.findComposerCard()) => {
@@ -227,20 +229,12 @@ export function createComposerStageModule(
     mountHandle = ctx.anchors.mountShadowHost('composer-stage', parent, { css: STAGE_OVERLAY_CSS });
 
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => { const n = ctx.doc.createElement(tag); n.className = cls; return n; };
-    shellEl = el('div', 'oasis-stage-shell');
-    beamCanvas = null;
-    const pianoWrap = el('div', 'oasis-piano-wrap');
-    pianoCanvas = el('canvas', 'oasis-piano-canvas');
-    pianoCanvas.style.height = `${PIANO_CANVAS_HEIGHT}px`;
-    pianoWrap.appendChild(pianoCanvas);
-    const ringWrap = el('div', 'oasis-ring-wrap');
-    ringCtrl = new PerimeterRingController(ctx.doc, 'composer');
-    ringWrap.appendChild(ringCtrl.element);
-    const livingWrap = el('div', 'oasis-living-wrap');
-    livingStage = new LivingStageEngine(ctx.doc, { onPulse: (evt) => ctx.dispatchPulse(evt) }, ctx.clock);
-    livingWrap.appendChild(livingStage.element);
-    shellEl.append(ringWrap, pianoWrap, livingWrap);
-    mountHandle.container.appendChild(shellEl);
+    shellEl = el('div', 'oasis-stage-shell'); beamCanvas = null;
+    const pianoWrap = el('div', 'oasis-piano-wrap'), ringWrap = el('div', 'oasis-ring-wrap'), livingWrap = el('div', 'oasis-living-wrap');
+    pianoCanvas = el('canvas', 'oasis-piano-canvas'); pianoCanvas.style.height = `${PIANO_CANVAS_HEIGHT}px`; pianoWrap.appendChild(pianoCanvas);
+    ringCtrl = new PerimeterRingController(ctx.doc, 'composer'); ringWrap.appendChild(ringCtrl.element);
+    livingStage = new LivingStageEngine(ctx.doc, { onPulse: (evt) => ctx.dispatchPulse(evt) }, ctx.clock); livingWrap.appendChild(livingStage.element);
+    shellEl.append(ringWrap, pianoWrap, livingWrap); mountHandle.container.appendChild(shellEl);
 
     audioEngine = new OasisAudioEngine();
     registerDefaultVisualizers(); pianoEngine = new PianoVisualizerEngine(ctx.clock, 'stage-piano');
@@ -262,13 +256,10 @@ export function createComposerStageModule(
         const hopNotes = typeof bonusMidi === 'number'
           ? [{ midi: noteMidi, durationMs: 680, vel: 0.72 }, { midi: bonusMidi, durationMs: 740, vel: 0.62 }]
           : [{ midi: noteMidi, durationMs: action === 'glide' ? 460 : 620, vel: action === 'glide' ? 0.56 : 0.7 }];
-        audioEngine?.triggerPulse(
-          isMusicalAction
-            ? { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'catch' || action === 'clash' || action === 'solo' || action === 'encore' ? 0.84 : action === 'chime' || action === 'strike' ? 0.72 : action === 'glide' ? 0.52 : 0.62, bypassQuantize: true, notes: hopNotes }
-            : { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'dash' ? 0.56 : 0.44 },
-          st.config.sensory.pianoMode,
-          (st.activeConversation?.context.usagePct ?? 10) / 100,
-        );
+        const pulse = isMusicalAction
+          ? { kind: 'key' as const, xRatio, midi: noteMidi, intensity: action === 'catch' || action === 'clash' || action === 'solo' || action === 'encore' ? 0.84 : action === 'chime' || action === 'strike' ? 0.72 : action === 'glide' ? 0.52 : 0.62, bypassQuantize: true, notes: hopNotes }
+          : { kind: 'key' as const, xRatio, midi: noteMidi, intensity: action === 'dash' ? 0.56 : 0.44 };
+        audioEngine?.triggerPulse(pulse, st.config.sensory.pianoMode, (st.activeConversation?.context.usagePct ?? 10) / 100);
         livingStage?.setTypingGaze(xRatio);
       },
       onBandBeat: (beat) => {
@@ -289,10 +280,8 @@ export function createComposerStageModule(
   };
 
   const previewer: MelodyPreviewController = {
-    preview: (trackId) => inputCtrl.preview(trackId),
-    stop: () => inputCtrl.stopPreview(),
-    isPreviewing: () => inputCtrl.isPreviewing(),
-    getProgress: () => inputCtrl.getProgress(),
+    preview: (id) => inputCtrl.preview(id), stop: () => inputCtrl.stopPreview(),
+    isPreviewing: () => inputCtrl.isPreviewing(), getProgress: () => inputCtrl.getProgress(),
   };
 
   const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean, checkYield = false) => {

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.40.2 (2027-01-01)
+
+## English
+
+### Dedicated Cache Popover, Floating-Stage Anti-Overlap & Second-Round Engineering Polish
+- **Dedicated Cache Hit Rate Popover & HUD Layout (`footer-hud-popover.tsx`, `footer-hud-views.tsx`, `footer-hud.tsx`, `footer-hud-styles.ts`):**
+  - Clicking the `⚡` Cache Hit Rate button in the Footer HUD now opens a dedicated Cache breakdown panel (instead of opening Context Usage and highlighting the Context button), with an inline `Context | Cache` tab switcher (`role="tablist"`) and independent `data-open` / `aria-expanded` button states.
+  - Displays session-average `cacheRead / (cacheRead + freshInput)`, prefix-reuse vs fresh input/output token bars, single-line non-wrapping speed & TTFT telemetry (moving `×compaction` cleanly to the Available row), and `Latest` labels on sparklines so session average (`97%`) and latest-turn rate (`Latest 99%`) never conflict.
+- **Floating-Stage Bottom Reserve & Anti-Overlap (`flat-shell-seam.ts`, `composer-stage-styles.ts`, `composer-stage.tsx`, `anchor-registry.ts`, `composer-obstruction.ts`, `band-*.ts`, `piano-engine.ts`):**
+  - Added theme-independent dynamic bottom scroll-viewport reserve (`syncStageBottomReserve` via `::after` / `column-reverse ::before` + `scroll-padding-bottom`, subtracting natural gap and existing bottom padding) so the floating Vibe Band / Living Stage no longer overlaps the final transcript message or `N files changed [Review]` bar even without `Queued Messages`.
+  - Lifted standalone/sticky host review bars safely (excluding normal-flow scroll items to prevent oscillation), re-rendered idle Vibe Band immediately on width-cap resize, and preserved true concurrent crew count (`Nx`) in Vibe Band captions when narrow/standard composers visually cap visible musicians.
+- **Second-Round Hardening (`proxy-redirect.ts`, `update-rollback.ts`, `process-limits.ts`, `*-backend.ts`, `flat-shell-seam.ts`, `css-editorial.ts`, `shiki-harmonizer.ts`, `scene-popover-quick.tsx`, `OasisDesktopPet.swift`, `OasisAudioCompanion.swift`):**
+  - Fixed `wrapIncomingMessage` false `PROXY_PREMATURE_CLOSE` on pre-ended `204` / fast completed responses while preserving post-buffer abort rejection; eliminated stale `.evict` TOCTOU via atomic `open('wx')` + rename-reaping + nonce ownership; short-circuited `signalCode` and dead-process `awaitChildTermination` with immediate stdout/stderr stream destruction on abort.
+  - Re-observed replaced `firstElementChild` and auto-cleaned detached elements in `bindFeatherEdges`; unified `editorial` flat user bubbles to `border: 0 !important`; skipped `attributes` observation on `document.body` fallback in `shiki-harmonizer`; added `Home`/`End` keyboard navigation to Quick Controls `radiogroup`; eliminated double render / occluded render waste in `OasisDesktopPet.swift`; and hardened `OasisAudioCompanion.swift` teardown generation bumping, stale config-observer guards, and single-rebuild recovery on soundbank reload failure.
+
+## 简体中文
+
+### 缓存命中率专属弹窗、浮空舞台防遮挡与二轮工程细节打磨
+- **缓存命中率专属弹窗与 HUD 排版修复（`footer-hud-popover.tsx`、`footer-hud-views.tsx`、`footer-hud.tsx`、`footer-hud-styles.ts`）：**
+  - 修复点击底栏 `⚡ 缓存命中率` 时仍弹出上下文占用且高亮上下文按钮的交互 Bug：拆分为 `上下文 | 缓存` 双视图并支持顶部一键切换，两枚按钮拥有独立的激活高亮与无障碍展开状态。
+  - 缓存视图清晰展示会话平均缓存复用比（`缓存读取 / 总输入`）、前缀复用 / 新增输入 / 输出分层进度条，并将压缩次数 `×N` 归入可用行，彻底消除统计行折行与折线图标题数值冲突（折线图明确标注「最新」）。
+- **浮空舞台底部留白防遮挡与乐队角标同步（`flat-shell-seam.ts`、`composer-stage-styles.ts`、`composer-stage.tsx`、`anchor-registry.ts`、`composer-obstruction.ts`、`band-*.ts`、`piano-engine.ts`）：**
+  - 为对话滚动视口动态注入与主题解耦的底部流式留白（`::after` / `column-reverse ::before` + `scroll-padding-bottom`，自动扣除自然间距与原生底边距），在无排队卡片时彻底消除 Vibe Band / 浮空舞台与最后一条回复或 `N files changed [Review]` 栏的重叠。
+  - 支持对独立/吸顶 Review 栏自动上抬避让（严格过滤滚动流内节点防抖动）；修复空闲态窗口缩窄不重绘问题，并在宽度限流时保留乐队真实并发人数角标（`Nx`）。
+- **二轮深度自查工程加固（`proxy-redirect.ts`、`update-rollback.ts`、`process-limits.ts`、`*-backend.ts`、`flat-shell-seam.ts`、`css-editorial.ts`、`shiki-harmonizer.ts`、`scene-popover-quick.tsx`、`OasisDesktopPet.swift`、`OasisAudioCompanion.swift`）：**
+  - 修复 `wrapIncomingMessage` 对已完结 `204` 空响应误报 `PROXY_PREMATURE_CLOSE`；以先 `open('wx')` + 原子重命名回收 + `nonce` 校验消除 `.evict` 清理锁竞态；为外部代理中止补齐 `signalCode` 短路、进程已死免等待与立即销毁 `stdout/stderr` 流。
+  - 修复 `bindFeatherEdges` 滚动子节点替换与离线残留；统一 `editorial` 扁平气泡 `border: 0 !important`；降低 `shiki-harmonizer` 退回 `document.body` 时的属性监听开销；为 Quick Controls `radiogroup` 补齐 `Home`/`End` 键；消除 `OasisDesktopPet.swift` 双重渲染与遮挡空绘；加固 `OasisAudioCompanion.swift` 引擎销毁代际递增、旧配置通知防串扰与音色库重载失败重建。
+
 ## 2.40.1 (2027-01-01)
 
 ## English

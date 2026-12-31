@@ -20,7 +20,7 @@ export function createFooterHudModule(): StageHostModule {
   let unregFloating: (() => void) | null = null;
   let ctxBtnEl: HTMLButtonElement | null = null, cacheBtnEl: HTMLButtonElement | null = null, quotaBtnEl: HTMLButtonElement | null = null;
   let lastCtx: StageRuntimeContext | null = null;
-  let breakdownOpen = false, focusBound = false;
+  let breakdownOpen = false, breakdownMode: 'context' | 'cache' = 'context', focusBound = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
   const marketCtrl = createFooterMarketController();
   let resizeFrame: number | null = null;
@@ -99,18 +99,12 @@ export function createFooterHudModule(): StageHostModule {
     const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
     render(
       <ContextBreakdownPopover
-        ctxData={conv?.context ?? null}
-        tps={popTps}
-        ttftMs={conv?.avgTtftMs ?? 0}
-        cacheRate={conv?.cacheHitRate ?? 0}
-        speedHistory={s.speedHistory ?? []}
-        cacheHistory={s.cacheHistory ?? []}
-        pos={pos}
-        t={ctx.t}
-        onCompact={s.config.telemetry.hudShowCompactButton && Math.round(conv?.context.usagePct ?? 0) >= 80 ? undefined : () => {
-          ctx.floating.close('contextBreakdown');
-          ctx.triggerCompact();
-        }}
+        mode={breakdownMode}
+        onModeChange={(next) => { if (breakdownMode !== next) { breakdownMode = next; activeBreakdownAnchor = next === 'cache' ? (cacheBtnEl ?? ctxBtnEl) : (ctxBtnEl ?? cacheBtnEl); paint(ctx); } }}
+        ctxData={conv?.context ?? null} tps={popTps} ttftMs={conv?.avgTtftMs ?? 0} cacheRate={conv?.cacheHitRate ?? 0}
+        cacheReadTokens={conv?.totalCacheReadTokens ?? 0} inputTokens={conv?.totalInputTokens ?? 0} outputTokens={conv?.totalOutputTokens ?? 0} turnCount={conv?.turnCount ?? 0}
+        speedHistory={s.speedHistory ?? []} cacheHistory={s.cacheHistory ?? []} pos={pos} t={ctx.t}
+        onCompact={s.config.telemetry.hudShowCompactButton && Math.round(conv?.context.usagePct ?? 0) >= 80 ? undefined : () => { ctx.floating.close('contextBreakdown'); ctx.triggerCompact(); }}
       />,
       popMount.container,
     );
@@ -175,12 +169,13 @@ export function createFooterHudModule(): StageHostModule {
       f7 !== null && `${w7Full} ${f7}%`,
     ].filter(Boolean).join(' · ');
 
-    const toggleBreakdown = (e: MouseEvent) => {
+    const openBreakdown = (mode: 'context' | 'cache') => (e: MouseEvent) => {
       e.stopPropagation();
       const clicked = e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null;
-      if (breakdownOpen) { ctx.floating.close('contextBreakdown'); return; }
-      activeBreakdownAnchor = clicked;
-      breakdownOpen = true; ctx.floating.open('contextBreakdown'); paint(ctx);
+      if (breakdownOpen && breakdownMode === mode) { ctx.floating.close('contextBreakdown'); return; }
+      breakdownMode = mode; activeBreakdownAnchor = clicked;
+      if (!breakdownOpen) { breakdownOpen = true; ctx.floating.open('contextBreakdown'); }
+      paint(ctx);
       popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
     };
 
@@ -215,11 +210,11 @@ export function createFooterHudModule(): StageHostModule {
         {showCtxChip && (
           <button
             type="button" class="oasis-pill-btn" ref={(el) => { ctxBtnEl = el; }}
-            data-warn={ctxWarn ? '1' : '0'} data-open={breakdownOpen ? '1' : '0'}
-            aria-expanded={breakdownOpen} aria-haspopup="dialog" title={ctxTooltip}
+            data-warn={ctxWarn ? '1' : '0'} data-open={breakdownOpen && breakdownMode === 'context' ? '1' : '0'}
+            aria-expanded={breakdownOpen && breakdownMode === 'context'} aria-haspopup="dialog" title={ctxTooltip}
             aria-label={`${ctx.t('oasis.telemetry.context')} · ${hasCtxData ? `${pct}%` : ctx.t('oasis.hud.ctxEmpty')}`}
             onMouseEnter={() => ctx.setRingSpotlight(true)} onMouseLeave={() => ctx.setRingSpotlight(false)}
-            onClick={toggleBreakdown}
+            onClick={openBreakdown('context')}
           >
             <CtxLayersIcon /><span class="oasis-pct">{hasCtxData ? `${pct}%` : '—'}</span>
           </button>
@@ -228,8 +223,10 @@ export function createFooterHudModule(): StageHostModule {
         {showCacheChip && cacheTier && (
           <button
             type="button" class="oasis-pill-btn oasis-cache-chip" ref={(el) => { cacheBtnEl = el; }}
-            data-tier={cacheTier} aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
-            title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`} onClick={toggleBreakdown}
+            data-tier={cacheTier} data-open={breakdownOpen && breakdownMode === 'cache' ? '1' : '0'}
+            aria-expanded={breakdownOpen && breakdownMode === 'cache'} aria-haspopup="dialog"
+            aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
+            title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`} onClick={openBreakdown('cache')}
           >
             <CacheZapIcon /><span>{cachePct}%</span>
           </button>

@@ -534,8 +534,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         if !panel.isVisible || (resolved.alwaysOnTop && !panel.isOnActiveSpace) {
             panel.orderFrontRegardless()
         }
-        renderCurrentFrame()
-        syncOcclusionState(for: panel)
+        syncOcclusionState(for: panel, forceRenderIfVisible: true)
     }
 
     func syncOcclusionState(for panel: PetPanel, forceRenderIfVisible: Bool = false) {

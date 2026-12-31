@@ -157,13 +157,15 @@ export class CompanionModAdapterBackend implements WorkerBackend {
           resolve(res);
         };
         const onAbort = () => {
+          child.stdout?.destroy?.();
+          child.stderr?.destroy?.();
           cancelTerminate = terminateChildProcess(child, this.killGraceMs);
           finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Companion adapter probe timed out' });
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
         let stdout = '';
         child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (c: string) => { if (stdout.length < 512 * 1024) stdout += c; });
+        child.stdout?.on('data', (c: string) => { if (!settled && stdout.length < 512 * 1024) stdout += c; });
         child.once('error', (err) => finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: err.message }));
         child.once('close', (code) => {
           if (code !== 0) {
@@ -217,6 +219,8 @@ export class CompanionModAdapterBackend implements WorkerBackend {
         const onAbort = () => {
           if (settled || aborting) return;
           aborting = true;
+          child.stdout?.destroy?.();
+          child.stderr?.destroy?.();
           void awaitChildTermination(child, this.killGraceMs).finally(() => {
             if (settled) return;
             settled = true;
@@ -241,9 +245,9 @@ export class CompanionModAdapterBackend implements WorkerBackend {
           }
         }, this.maxOutputBytes);
         child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (chunk: string) => reader.push(chunk));
+        child.stdout?.on('data', (chunk: string) => { if (!settled && !aborting) reader.push(chunk); });
         child.stderr?.setEncoding('utf8');
-        child.stderr?.on('data', (c: string) => stderrCollector.append(c));
+        child.stderr?.on('data', (c: string) => { if (!settled && !aborting) stderrCollector.append(c); });
         child.once('error', (err) => { if (settled || aborting) return; settled = true; scoped.signal.removeEventListener('abort', onAbort); reject(err); });
         child.once('close', (code) => {
           if (settled || aborting) return;

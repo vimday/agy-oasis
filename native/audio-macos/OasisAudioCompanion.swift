@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.40.1"
+private let companionVersion = "2.40.2"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -84,6 +84,10 @@ final class NativePianoSampler: @unchecked Sendable {
             NotificationCenter.default.removeObserver(obs)
             configObserver = nil
         }
+        for note in activeNotes {
+            noteGeneration[note] = (noteGeneration[note] ?? 0) &+ 1
+        }
+        activeNotes.removeAll()
         if let eng = engine { eng.stop() }
         engine = nil
         sampler = nil
@@ -112,8 +116,11 @@ final class NativePianoSampler: @unchecked Sendable {
         guard loadBank(into: smp) else { return nil }
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: eng, queue: nil
-        ) { [weak self] _ in
-            self?.audioQueue.async { self?.needsEngineRestart = true }
+        ) { [weak self, weak eng] _ in
+            self?.audioQueue.async { [weak self, weak eng] in
+                guard let self, let eng, self.engine === eng else { return }
+                self.needsEngineRestart = true
+            }
         }
         engine = eng; sampler = smp; reverb = rev; isSoundBankLoaded = true; needsEngineRestart = false
         return smp
@@ -126,14 +133,8 @@ final class NativePianoSampler: @unchecked Sendable {
         guard let eng = engine, let smp = sampler, isSoundBankLoaded else { return nil }
         eng.mainMixerNode.outputVolume = outputVolume
         if needsEngineRestart || !eng.isRunning {
-            let configChanged = needsEngineRestart
-            if configChanged {
-                guard loadBank(into: smp) else {
-                    tearDownEngineLocked()
-                    return nil
-                }
-            }
-            if (try? eng.start()) == nil {
+            let bankReady = !needsEngineRestart || loadBank(into: smp)
+            if !bankReady || (try? eng.start()) == nil {
                 // Rebuild graph once if AirPods/output format changed while stopped or paused.
                 tearDownEngineLocked()
                 guard let rebuilt = buildEngineLocked(), let freshEng = engine else { return nil }

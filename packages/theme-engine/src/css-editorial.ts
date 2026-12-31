@@ -147,7 +147,7 @@ export function buildProseAccentCss(
   const bubbleShadow = isFlat ? 'box-shadow:none!important;' : '';
   const bubbleRule = !userBubbleTint ? [] : [
     isEd
-      ? `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-left:0!important;border-radius:${bubbleRadius}!important;${bubbleShadow}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`
+      ? `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}${isFlat ? 'border:0!important;' : 'border-left:0!important;'}border-radius:${bubbleRadius}!important;${bubbleShadow}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`
       : `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}${bubbleBorder}border-radius:${bubbleRadius}!important;${bubbleShadow}background-image:${bubbleSheen}!important}`,
   ];
 

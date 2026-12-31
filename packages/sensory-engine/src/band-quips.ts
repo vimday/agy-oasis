@@ -84,6 +84,7 @@ export interface BandBeatEvent { role: BandRole; midi: number; bonusMidi?: numbe
 export interface BandState {
   readonly members: readonly BandMember[];
   readonly activeCount: number;
+  readonly liveWorkers?: number;
   readonly liveTps: number;
   readonly tempoMul: number;
   readonly tempoTier: BandTempoTier;

@@ -166,6 +166,8 @@ export class ClaudeCliBackend implements WorkerBackend {
         const onAbort = () => {
           if (settled || aborting) return;
           aborting = true;
+          child.stdout?.destroy?.();
+          child.stderr?.destroy?.();
           void awaitChildTermination(child, this.killGraceMs).finally(() => {
             if (settled) return;
             settled = true;
@@ -203,9 +205,9 @@ export class ClaudeCliBackend implements WorkerBackend {
         }, this.maxOutputBytes);
 
         child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (chunk: string) => reader.push(chunk));
+        child.stdout?.on('data', (chunk: string) => { if (!settled && !aborting) reader.push(chunk); });
         child.stderr?.setEncoding('utf8');
-        child.stderr?.on('data', (chunk: string) => stderrCollector.append(chunk));
+        child.stderr?.on('data', (chunk: string) => { if (!settled && !aborting) stderrCollector.append(chunk); });
         child.once('error', (err) => {
           if (settled || aborting) return;
           settled = true;

@@ -212,10 +212,11 @@ function drawInteractions(
 // Reserve the reply before it fades in. Keep the conversation in reading order even
 // while musicians swap positions, dropping the status line first on narrow panels.
 function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, pal: MelodyHopPalette, isDark: boolean): void {
-  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length && s.activeCount <= 4 && s.hoverIdx < 0)) return;
+  const crewCount = Math.max(s.activeCount, (s.liveWorkers ?? 0) > 1 ? Math.min(10, 3 + s.liveWorkers!) : 0);
+  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length && crewCount <= 4 && s.hoverIdx < 0)) return;
   const hoverRole = s.hoverIdx >= 0 ? s.members[s.hoverIdx]?.role.toUpperCase() : undefined;
   const role = hoverRole ?? (s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase());
-  const crewTag = s.activeCount > 4 ? `${s.activeCount}x` : '';
+  const crewTag = crewCount > 4 ? `${crewCount}x` : '';
   const tpsTag = s.aiWorking && s.liveTps >= 1 ? `${Math.round(s.liveTps)}t/s` : '';
   const status = [s.aiTag || 'OASIS', crewTag, tpsTag || (s.energy > 0.06 || hoverRole ? role : ''), s.lastNoteLabel].filter(Boolean).join(' · ');
   const measure = (line: string) => ctx.measureText?.(line)?.width ?? line.length * 6.5;
@@ -227,7 +228,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
   const inset = Math.max(pad, Math.ceil((width + pad * 2) * 0.045));
   const innerW = Math.max(120, width + (pad - inset) * 2);
-  let showStatus = s.beats > 0 || Boolean(s.aiTag) || s.activeCount > 4 || Boolean(hoverRole);
+  let showStatus = s.beats > 0 || Boolean(s.aiTag) || crewCount > 4 || Boolean(hoverRole);
   if (s.bubbles.length) {
     const statusWidth = measure(status);
     ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';

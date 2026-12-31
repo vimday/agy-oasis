@@ -14,7 +14,7 @@ export const COMPOSER_OBSTRUCTION_SELECTOR = [
   '[data-testid="command-palette"]',
 ].join(', ');
 
-const COMPOSER_STACK_SELECTOR = '[data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"], [data-testid="side-question-panel"]';
+const COMPOSER_STACK_SELECTOR = '[data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="review-changes-bar"], [data-testid="changes-summary-bar"], [data-testid="diff-summary-bar"], .agy-changes-bar';
 const MUTATION_WATCH_SELECTOR = `${COMPOSER_OBSTRUCTION_SELECTOR}, ${COMPOSER_STACK_SELECTOR}`;
 
 function hasVisibleSurface(el: Element, win: Window): boolean {

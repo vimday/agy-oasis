@@ -181,8 +181,9 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
       st.dirtyContainers.clear();
     }, 48);
   });
-  const moOpts: MutationObserverInit = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] };
-  st.mo.observe(target, moOpts);
-  if (artRoot) st.mo.observe(artRoot, moOpts);
+  const baseOpts: MutationObserverInit = { childList: true, subtree: true, characterData: true };
+  const richOpts: MutationObserverInit = { ...baseOpts, attributes: true, attributeFilter: ['class', 'style'] };
+  st.mo.observe(target, target === doc.body ? baseOpts : richOpts);
+  if (artRoot) st.mo.observe(artRoot, richOpts);
   shikiByDoc.set(doc, st);
 }

@@ -3,6 +3,7 @@ import { detectComposerTopObstruction } from './composer-obstruction.js';
 export type AnchorSlot = 'composerCard' | 'composerEditor' | 'composerBottomToolbar' | 'sidebar' | 'overviewPanel' | 'conversationView';
 
 const COMPOSER_STACK_SEL = '[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]';
+const REVIEW_BAR_SEL = '[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar';
 const COMPOSER_CARD_SEL = '[data-testid="agent-input-box"], .surface-composer-card, [data-composer-card], .chat-input-v2-editor-part, .chat-input-v2-container';
 const COMPOSER_EDITOR_SEL = '[contenteditable="true"], [data-lexical-editor="true"], textarea';
 
@@ -64,12 +65,9 @@ export class AnchorRegistry {
 
   probeAll(): Record<AnchorSlot, boolean> {
     return {
-      composerCard: Boolean(this.findComposerCard()),
-      composerEditor: Boolean(this.findComposerEditor()),
-      composerBottomToolbar: Boolean(this.findComposerBottomToolbar()),
-      sidebar: Boolean(this.findSidebar()),
-      overviewPanel: Boolean(this.findOverviewPanel()),
-      conversationView: Boolean(this.findConversationView()),
+      composerCard: Boolean(this.findComposerCard()), composerEditor: Boolean(this.findComposerEditor()),
+      composerBottomToolbar: Boolean(this.findComposerBottomToolbar()), sidebar: Boolean(this.findSidebar()),
+      overviewPanel: Boolean(this.findOverviewPanel()), conversationView: Boolean(this.findConversationView()),
     };
   }
 
@@ -236,15 +234,9 @@ export class AnchorRegistry {
   detectActiveCascadeId(): string {
     const raw = this.findRawComposerCard();
     if (!raw) return '';
-    const anc = raw.closest('[data-cascade-id]');
-    if (anc && !isOasisInternalNode(anc)) {
-      const cid = (anc.getAttribute('data-cascade-id') || '').trim();
+    for (const el of [raw.closest('[data-cascade-id]'), raw.closest('[data-testid="conversation-view"]')]) {
+      const cid = el && !isOasisInternalNode(el) ? (el.getAttribute('data-cascade-id') || '').trim() : '';
       if (cid) return cid;
-    }
-    const view = raw.closest('[data-testid="conversation-view"]');
-    if (view && !isOasisInternalNode(view)) {
-      const own = (view.getAttribute('data-cascade-id') || '').trim();
-      if (own) return own;
     }
     return '';
   }
@@ -267,32 +259,16 @@ export class AnchorRegistry {
    * Mounts an isolated Shadow DOM host (`data-oasis-root="<id>"`, `translate="no"`)
    * so host styles never bleed in and Oasis styles never pollute Antigravity.
    */
-  mountShadowHost(
-    id: string,
-    parent: Element,
-    opts?: { css?: string; insertBefore?: Node | null; hostStyle?: string },
-  ): ShadowMountHandle {
-    const existing = parent.querySelector(`:scope > [data-oasis-root="${id}"]`);
-    existing?.remove();
-
+  mountShadowHost(id: string, parent: Element, opts?: { css?: string; insertBefore?: Node | null; hostStyle?: string }): ShadowMountHandle {
+    parent.querySelector(`:scope > [data-oasis-root="${id}"]`)?.remove();
     const host = this.doc.createElement('div');
-    host.setAttribute('data-oasis-root', id);
-    host.setAttribute('translate', 'no');
+    host.setAttribute('data-oasis-root', id); host.setAttribute('translate', 'no');
     if (opts?.hostStyle) host.style.cssText = opts.hostStyle;
-
-    const shadow = host.attachShadow({ mode: 'open' });
-    const styleEl = this.doc.createElement('style');
-    styleEl.textContent = opts?.css ?? '';
-    const container = this.doc.createElement('div');
-    container.className = 'oasis-shadow-root';
-    shadow.appendChild(styleEl);
-    shadow.appendChild(container);
-
-    if (opts?.insertBefore && opts.insertBefore.parentNode === parent) {
-      parent.insertBefore(host, opts.insertBefore);
-    } else {
-      parent.appendChild(host);
-    }
+    const shadow = host.attachShadow({ mode: 'open' }), styleEl = this.doc.createElement('style'), container = this.doc.createElement('div');
+    styleEl.textContent = opts?.css ?? ''; container.className = 'oasis-shadow-root';
+    shadow.appendChild(styleEl); shadow.appendChild(container);
+    if (opts?.insertBefore && opts.insertBefore.parentNode === parent) parent.insertBefore(host, opts.insertBefore);
+    else parent.appendChild(host);
 
     return {
       id, host, shadow, container, styleEl,
@@ -302,17 +278,25 @@ export class AnchorRegistry {
   }
 
   private findActiveTakeoverCard(rawCard: HTMLElement | null): HTMLElement | null {
-    const explicit = this.doc.querySelectorAll(COMPOSER_STACK_SEL);
+    const explicit = this.doc.querySelectorAll(`${COMPOSER_STACK_SEL},${REVIEW_BAR_SEL}`);
     const rawRect = rawCard?.getBoundingClientRect() ?? null;
     let best: HTMLElement | null = null;
     let bestTop = Infinity;
     for (let i = 0; i < explicit.length; i++) {
       const c = explicit[i];
       if (!isVisibleCardBox(c, this.win)) continue;
+      const isReview = typeof c.matches === 'function' && c.matches(REVIEW_BAR_SEL);
+      if (isReview) {
+        // Only lift standalone/sticky review bars, never normal-flow transcript items (anti-oscillation).
+        const cs = this.win.getComputedStyle(c);
+        const insideScroll = Boolean(c.closest('[data-oasis-stage-vp],[data-oasis-scroll-feather="1"]'));
+        if (insideScroll && cs.position !== 'sticky') continue;
+      }
       const cr = c.getBoundingClientRect();
       if (rawRect && rawRect.width > 0) {
         const overlap = Math.min(cr.right, rawRect.right) - Math.max(cr.left, rawRect.left);
-        if (overlap < rawRect.width * 0.45 || cr.top >= rawRect.bottom || cr.bottom < rawRect.top - 96) continue;
+        const maxGap = isReview ? 28 : 96;
+        if (overlap < rawRect.width * 0.45 || cr.top >= rawRect.bottom || cr.bottom < rawRect.top - maxGap) continue;
       }
       if (cr.top < bestTop) { bestTop = cr.top; best = c; }
     }

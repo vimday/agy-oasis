@@ -90,24 +90,29 @@ export function acquireUpdateLock(lockPath: string): () => void {
     if (state === 'missing') {
       mapExist(tryCreate);
     } else {
-      // Serialize stale-lock eviction so two contenders cannot unlink each other's fresh lock.
+      // Serialize stale-lock eviction atomically; reap stale .evict via rename to avoid TOCTOU unlinking a live contender.
       const evictPath = `${lockPath}.evict`;
+      const openEvict = (): number => {
+        try { return fs.openSync(evictPath, 'wx', 0o600); }
+        catch (e) {
+          if ((e as NodeJS.ErrnoException)?.code !== 'EEXIST') throw e;
+          const st = fs.lstatSync(evictPath, { throwIfNoEntry: false });
+          if (st && Date.now() - st.mtimeMs > 5_000) {
+            const reapPath = `${evictPath}.reap.${process.pid}.${nonce}`;
+            try { fs.renameSync(evictPath, reapPath); try { fs.unlinkSync(reapPath); } catch {} } catch {}
+            try { return fs.openSync(evictPath, 'wx', 0o600); }
+            catch (e2) { if ((e2 as NodeJS.ErrnoException)?.code === 'EEXIST') throw new Error('Another update is already in progress'); throw e2; }
+          }
+          throw new Error('Another update is already in progress');
+        }
+      };
+      const evictFd = openEvict();
       try {
-        const st = fs.lstatSync(evictPath);
-        if (Date.now() - st.mtimeMs > 5_000) fs.unlinkSync(evictPath);
-      } catch {}
-      let evictFd: number;
-      try { evictFd = fs.openSync(evictPath, 'wx', 0o600); }
-      catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code === 'EEXIST') throw new Error('Another update is already in progress');
-        throw e;
-      }
-      try {
-        fs.closeSync(evictFd);
+        try { fs.writeFileSync(evictFd, nonce); } finally { fs.closeSync(evictFd); }
         if (isStaleLockContent(lockPath) === 'stale') { try { fs.unlinkSync(lockPath); } catch {} }
         mapExist(tryCreate);
       } finally {
-        try { fs.unlinkSync(evictPath); } catch {}
+        try { if (fs.readFileSync(evictPath, 'utf8') === nonce) fs.unlinkSync(evictPath); } catch {}
       }
     }
   }

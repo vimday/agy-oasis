@@ -1,6 +1,6 @@
 import { isAudioSuppressed } from '@agy-oasis/protocol';
 import {
-  LIVING_STAGE_CSS, PAD_X, PERIMETER_RING_CSS, PIANO_KEYBED_TOP,
+  LIVING_STAGE_CSS, PAD_X, PERIMETER_RING_CSS, PIANO_KEYBED_TOP, isExtraStageMode,
 } from '@agy-oasis/sensory-engine';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import { wantsAmbient } from '../stage-audio.js';
@@ -39,4 +39,14 @@ export function needsAnyStageVisual(s: StageState): boolean {
     s.config.sensory.entityMode !== 'off' ||
     (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory) || wantsAmbient(s.config.sensory)))
   );
+}
+
+export function resolveStageBottomReservePx(s: StageState, suppressed: boolean, yielded: boolean): number {
+  if (suppressed || yielded) return 0;
+  const pm = s.config.sensory.pianoMode;
+  if (pm === 'band' || pm === 'duel' || isExtraStageMode(pm)) return 60;
+  if (pm === 'melodyhop') return 46;
+  if (pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk') return 34;
+  if (pm === 'spectrum' || pm === 'pulse') return 18;
+  return s.config.sensory.entityMode !== 'off' ? 42 : 0;
 }
