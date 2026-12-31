@@ -215,7 +215,7 @@ export class CausticStage implements InteractiveStageEngine {
       const sweepA = Math.max(this.tirSweep * 0.75, this.aiWorking ? 0.34 : 0);
       const p0 = this.prisms[0]!, p1 = this.prisms[1]!, p2 = this.prisms[2]!;
       const bg = ctx.createLinearGradient(gx(p0.x), 0, gx(p2.x), 0);
-      bg.addColorStop(0, rgba(pal.accent, sweepA)); bg.addColorStop(0.5, rgba(pal.specular, Math.min(0.92, sweepA * 1.2))); bg.addColorStop(1, rgba(pal.warm, sweepA));
+      bg.addColorStop(0, rgba(pal.accent, sweepA)); bg.addColorStop(0.5, rgba(pal.glowCore, Math.min(0.92, sweepA * 1.2))); bg.addColorStop(1, rgba(pal.warm, sweepA));
       ctx.strokeStyle = bg; ctx.lineWidth = 1.0 + this.tirSweep * 0.9;
       ctx.beginPath(); ctx.moveTo(gx(p0.x), gy(p0.y)); ctx.lineTo(gx(p1.x), gy(p1.y)); ctx.lineTo(gx(p2.x), gy(p2.y)); ctx.stroke();
       if (this.aiWorking) {
@@ -231,7 +231,7 @@ export class CausticStage implements InteractiveStageEngine {
       const fade = Math.max(0, 1 - b.age / b.maxAge);
       const p = this.prisms[b.prismIdx]!;
       const px = gx(p.x), py = gy(p.y), collapsed = b.collapsed || this.collapse > 0.15;
-      ctx.strokeStyle = rgba(collapsed ? pal.specular : pal.accent, fade * b.strength * (isDark ? 0.78 : 0.72));
+      ctx.strokeStyle = rgba(collapsed ? pal.glowCore : pal.accent, fade * b.strength * (isDark ? 0.78 : 0.72));
       ctx.lineWidth = collapsed ? 1.55 : 1.15;
       ctx.beginPath(); ctx.moveTo(gx(b.srcX), baseY); ctx.lineTo(px, py); ctx.stroke();
 

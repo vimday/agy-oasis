@@ -25,7 +25,7 @@
 
 #include "hook-common.h"
 
-#define OASIS_HOOK_VERSION "2.36.0"
+#define OASIS_HOOK_VERSION "2.37.0"
 
 static char g_input[MAX_STDIN_BYTES + 1];
 static char g_payload[MAX_PAYLOAD_BYTES + 2];
@@ -109,7 +109,18 @@ static size_t read_all_stdin(char *buf, size_t cap) {
 #ifdef _WIN32
     HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
     if (h == INVALID_HANDLE_VALUE || h == NULL) return 0;
+    DWORD ftype = GetFileType(h);
+    ULONGLONG deadline = GetTickCount64() + 1500;
     while (total < cap) {
+        if (ftype == FILE_TYPE_PIPE) {
+            DWORD avail = 0;
+            if (!PeekNamedPipe(h, NULL, 0, NULL, &avail, NULL)) break;
+            if (avail == 0) {
+                if (GetTickCount64() >= deadline) break;
+                Sleep(5);
+                continue;
+            }
+        }
         DWORD chunk = 0;
         DWORD want = (DWORD)((cap - total) > 65536 ? 65536 : (cap - total));
         if (!ReadFile(h, buf + total, want, &chunk, NULL) || chunk == 0) break;

@@ -104,13 +104,14 @@ const commands: Record<string, Command> = {
     ].join('\n'),
   },
   theme: {
-    group: 'Customize', description: 'List presets, change host theme/optics/fonts, or sync agy CLI themes', argument: 'option [value]', flags: json,
-    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', 'fonts', 'prose', 'grain', 'headings', ...ThemePresetIdSchema.options],
+    group: 'Customize', description: 'List presets, change host theme/optics/fonts, or export native/CLI themes', argument: 'option [value]', flags: [...json, '--mode', '--dir'],
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'native-export', 'font', 'fonts', 'prose', 'grain', 'headings', ...ThemePresetIdSchema.options],
     details: [
       'Run theme list to see presets. Selecting one preserves your host setting.',
       'host-on applies the theme to Antigravity. host-off restores native styling.',
       'prose [minimal|balanced|editorial], grain [on|off], headings [on|off] tune editorial reading optics.',
       'font|fonts [status|import-ghostty|host-on|host-off|ui-on|ui-off|reset|<12 presets>] manages Ghostty/Neovim fonts & ligatures.',
+      'native-export [preset] [--mode dark|light|both] [--dir <path>] writes a standalone zero-CDP Antigravity Theme Plugin.',
       `cli-sync exports all 57 CLI themes (${ThemePresetIdSchema.options.length} presets + dual-polarity variants + Oasis Current).`,
       'In agy, run /theme and choose Oasis Current or a fixed preset.',
       'cli-stop pauses updates and leaves your theme files in place.',

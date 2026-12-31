@@ -122,7 +122,7 @@ final class PetSatelliteLayer: CALayer {
 
     func hitTestSatellite(at localPoint: CGPoint) -> DesktopPetSatellite? {
         var best: (sat: DesktopPetSatellite, d2: CGFloat)? = nil
-        let hitRadius: CGFloat = 8.5
+        let hitRadius: CGFloat = 12.5
         let maxD2 = hitRadius * hitRadius
         for n in nodes {
             let dx = localPoint.x - n.center.x
@@ -135,13 +135,27 @@ final class PetSatelliteLayer: CALayer {
         return best?.sat
     }
 
+    private static func accentCGColor(_ hex: String?) -> CGColor? {
+        guard let raw = hex?.trimmingCharacters(in: .whitespacesAndNewlines),
+              raw.hasPrefix("#"), raw.count == 7,
+              let v = UInt32(raw.dropFirst(), radix: 16) else { return nil }
+        return CGColor(
+            srgbRed: CGFloat((v >> 16) & 0xFF) / 255.0,
+            green: CGFloat((v >> 8) & 0xFF) / 255.0,
+            blue: CGFloat(v & 0xFF) / 255.0,
+            alpha: 1.0
+        )
+    }
+
     func sync(
         satellites: [DesktopPetSatellite],
         metrics: PetLayoutMetrics,
         viewBounds: CGRect,
         isDark: Bool,
         hoveredId: String?,
-        allowPulse: Bool = true
+        allowPulse: Bool = true,
+        mirrorLeft: Bool = false,
+        accentHex: String? = nil
     ) {
         let clamped = Array(satellites.prefix(4))
         if clamped.isEmpty {
@@ -149,7 +163,7 @@ final class PetSatelliteLayer: CALayer {
             return
         }
         let sig = clamped.map { "\($0.id)|\($0.status)|\($0.label)" }.joined(separator: ";")
-            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(hoveredId ?? "")"
+            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(mirrorLeft ? 1 : 0)|\(accentHex ?? "")|\(hoveredId ?? "")"
         if sig == lastSignature && frame == viewBounds { return }
         lastSignature = sig
 
@@ -160,22 +174,35 @@ final class PetSatelliteLayer: CALayer {
         let centerY = r.midY + r.height * 0.14
         let dotR: CGFloat = 4.6
 
-        // Upper-right orbital arc from 42° down to -18°
-        let anglesDeg: [CGFloat] = clamped.count == 1 ? [32]
-            : clamped.count == 2 ? [40, 14]
-            : clamped.count == 3 ? [44, 20, -4]
-            : [48, 26, 4, -18]
+        // Upper-right orbital arc (mirrored to upper-left when perched/tucked on right screen edge)
+        let anglesDeg: [CGFloat] = mirrorLeft
+            ? (clamped.count == 1 ? [148]
+                : clamped.count == 2 ? [140, 166]
+                : clamped.count == 3 ? [136, 160, 184]
+                : [132, 154, 176, 198])
+            : (clamped.count == 1 ? [32]
+                : clamped.count == 2 ? [40, 14]
+                : clamped.count == 3 ? [44, 20, -4]
+                : [48, 26, 4, -18])
+        let accentCol = Self.accentCGColor(accentHex)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frame = viewBounds
-        for n in nodes {
+
+        // Diff existing layers by satellite ID in-place so hover never resets pulse animations.
+        var existingById: [String: DotNode] = [:]
+        for n in nodes { existingById[n.satellite.id] = n }
+        let keepIds = Set(clamped.map { $0.id })
+        for n in nodes where !keepIds.contains(n.satellite.id) {
             n.halo.removeAllAnimations()
             n.dot.removeAllAnimations()
             n.halo.removeFromSuperlayer()
             n.dot.removeFromSuperlayer()
         }
-        nodes.removeAll()
+
+        var nextNodes: [DotNode] = []
+        nextNodes.reserveCapacity(clamped.count)
 
         for (idx, sat) in clamped.enumerated() {
             let rad = anglesDeg[idx] * .pi / 180.0
@@ -189,18 +216,24 @@ final class PetSatelliteLayer: CALayer {
             switch sat.status {
             case "error":   fillCol = CGColor(srgbRed: 0.94, green: 0.27, blue: 0.27, alpha: 1.0)
             case "waiting": fillCol = CGColor(srgbRed: 0.96, green: 0.62, blue: 0.04, alpha: 1.0)
-            default:        fillCol = CGColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1.0)
+            default:        fillCol = accentCol ?? CGColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1.0)
             }
 
-            let halo = CAShapeLayer()
+            let prev = existingById[sat.id]
+            let halo = prev?.halo ?? CAShapeLayer()
+            let dot = prev?.dot ?? CAShapeLayer()
+            if prev == nil {
+                addSublayer(halo)
+                addSublayer(dot)
+            }
+
             let haloR = radius + 3.2
             halo.bounds = CGRect(x: -haloR, y: -haloR, width: haloR * 2, height: haloR * 2)
             halo.position = pt
             halo.path = CGPath(ellipseIn: halo.bounds, transform: nil)
-            halo.fillColor = fillCol.copy(alpha: sat.status == "running" ? 0.22 : 0.34)
+            halo.fillColor = fillCol.copy(alpha: sat.status == "running" ? 0.24 : 0.34)
             halo.opacity = isHov ? 1.0 : 0.78
 
-            let dot = CAShapeLayer()
             dot.bounds = CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)
             dot.position = pt
             dot.path = CGPath(ellipseIn: dot.bounds, transform: nil)
@@ -214,28 +247,35 @@ final class PetSatelliteLayer: CALayer {
             dot.shadowRadius = 2.5
             dot.shadowOffset = CGSize(width: 0, height: -1)
 
-            addSublayer(halo)
-            addSublayer(dot)
-
-            // GPU-driven CoreAnimation pulse for waiting/error satellites (paused during sleep/occlusion/low-power!)
-            if allowPulse && !reduceMotion && (sat.status == "waiting" || sat.status == "error") {
-                let scaleAnim = CABasicAnimation(keyPath: "transform.scale")
-                scaleAnim.fromValue = 0.85
-                scaleAnim.toValue = 1.42
-                let alphaAnim = CABasicAnimation(keyPath: "opacity")
-                alphaAnim.fromValue = 0.82
-                alphaAnim.toValue = 0.12
-                let group = CAAnimationGroup()
-                group.animations = [scaleAnim, alphaAnim]
-                group.duration = sat.status == "error" ? 0.95 : 1.35
-                group.autoreverses = true
-                group.repeatCount = .infinity
-                group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                halo.add(group, forKey: "satPulse")
+            // GPU-driven CoreAnimation pulse for waiting/error satellites (preserved across hover changes!)
+            let wantPulse = allowPulse && !reduceMotion && (sat.status == "waiting" || sat.status == "error")
+            let pulseKey = sat.status == "error" ? "satPulseErr" : "satPulseWarn"
+            if wantPulse {
+                let otherKey = sat.status == "error" ? "satPulseWarn" : "satPulseErr"
+                halo.removeAnimation(forKey: otherKey)
+                if halo.animation(forKey: pulseKey) == nil {
+                    let scaleAnim = CABasicAnimation(keyPath: "transform.scale")
+                    scaleAnim.fromValue = 0.85
+                    scaleAnim.toValue = 1.42
+                    let alphaAnim = CABasicAnimation(keyPath: "opacity")
+                    alphaAnim.fromValue = 0.82
+                    alphaAnim.toValue = 0.12
+                    let group = CAAnimationGroup()
+                    group.animations = [scaleAnim, alphaAnim]
+                    group.duration = sat.status == "error" ? 0.95 : 1.35
+                    group.autoreverses = true
+                    group.repeatCount = .infinity
+                    group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    halo.add(group, forKey: pulseKey)
+                }
+            } else {
+                halo.removeAnimation(forKey: "satPulseErr")
+                halo.removeAnimation(forKey: "satPulseWarn")
             }
 
-            nodes.append(DotNode(satellite: sat, center: pt, dot: dot, halo: halo))
+            nextNodes.append(DotNode(satellite: sat, center: pt, dot: dot, halo: halo))
         }
+        nodes = nextNodes
         CATransaction.commit()
     }
 

@@ -5,11 +5,11 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.36.0-1B5DAF?style=flat-square" alt="版本 v2.36.0" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v2.37.0-1B5DAF?style=flat-square" alt="版本 v2.37.0" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
-  <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2028%20原生-2B3648?style=flat-square" alt="42 套 OKLCH 主题" />
+  <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2056%20原生-2B3648?style=flat-square" alt="42 套 OKLCH + 56 套原生主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
-  <img src="https://img.shields.io/badge/测试-808%20全绿-10A37F?style=flat-square" alt="808 项测试全绿" />
+  <img src="https://img.shields.io/badge/测试-813%20全绿-10A37F?style=flat-square" alt="813 项测试全绿" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/协议-MIT-334155?style=flat-square" alt="MIT 协议" /></a>
 </p>
 
@@ -53,8 +53,8 @@
 
 ## 主题与排版
 
-- **42 套 OKLCH 主题 + 28 套原生主题**：由 **绿洲棱镜 Oasis Prism**、**天青汝窑 Celadon**、**徕卡光圈 Aperture**、**丝绒暮金 Velvet**、**浮世浪墨 Kanagawa**、**墨纸柔光 Flexoki**、**静域青石 Atelier** 等 14 套双极旗舰领衔，内置 28 套零 CDP 原生主题并支持 `agy-oasis theme cli-sync`。
-- **像素级零边框一体化 & 空间液态毛玻璃**：三栏无痕一体平面（`扁平 Flat`）、原生 CSS `mask-image` 滚动羽化、仅浮层启用 Tahoe 毛玻璃；无外层光环时默认启用多彩流光底线（与外环严格互斥）。
+- **42 套 OKLCH 主题 + 56 套零 CDP 原生主题**：由 **绿洲棱镜 Oasis Prism**、**天青汝窑 Celadon**、**徕卡光圈 Aperture**、**丝绒暮金 Velvet**、**浮世浪墨 Kanagawa**、**墨纸柔光 Flexoki**、**静域青石 Atelier** 等 14 套双极旗舰领衔，全家族覆盖 **56 套零 CDP 原生主题**（`agy-oasis-themes` 32 + Editions 24），支持 `agy-oasis theme native-export` 与 `cli-sync`。
+- **像素级零边框一体化 & 空间液态毛玻璃**：三栏无痕一体平面（`扁平 Flat`）配 `2px` 语义审批/排队轨、零闪烁独立字体层、原生 CSS `mask-image` 滚动羽化与浮层 Tahoe 毛玻璃；无外层光环时默认启用多彩流光底线（与外环严格互斥）。
 - **出版级双色光学 & 活动行连体艺术字**：三档正文微彩（`素雅`/`均衡`/`杂志`）、可选 `0 FPS` 哑光微颗粒与展示体标题、12 套本地字体（自带 `brew` 安装提示），统一 *FiraCode* / *Maple Mono NF CN* 连笔斜体于注释、活动行与 MCP 调用，正文与代码保持端正清晰。
 
 ![Oasis 六大旗舰主题宿主界面实景](./docs/assets/oasis-themes-showcase.png)
@@ -124,13 +124,13 @@
 | 领域 | 核心亮点 |
 | :--- | :--- |
 | **输入框与工作区** | 原生 Git 分支/Worktree 切换胶囊、大文件与文件夹拖放、安全版 Turbo 自动放行守卫（仅 `once`/`session`）、零抖动裁剪双栏 Studio 布局、Fork、编辑重发、Markdown 导出、`/compact` 与 `/` 即时搜索。 |
-| **多账号、代理与 Worker** | 系统钥匙串多账号与配额自动切号、非 TUN 代理智能探针（`CONNECT` / `socks5` / `socks5h` + HTTP/2 修复）、免费/LLM 思考翻译、Codex / Claude Code / 自定义 API 编排、**10 大 MCP 工具**与 **97 个 RPC**。 |
+| **多账号、代理与 Worker** | 系统钥匙串多账号与配额自动切号、非 TUN 代理智能探针（`CONNECT` / `socks5` / `socks5h` + HTTP/2 修复）、免费/LLM 思考翻译、Codex / Claude Code / 自定义 API 编排、零 CDP `ConversationService`、**10 大 MCP 工具**（含 **Oasis Cockpit** MCP App）与 **97 个 RPC**。 |
 | **预览、同步与热更新** | 工作区沙箱直览 `.xlsx`/`.csv`/`.docx`/HTML、WebDAV 原子同步、SemVer 2.0 SHA-256 一键热更新（`Stable`/`Beta` + 回滚）、宿主升级自动恢复、开放扩展包与 **13 国语言**。 |
 
-| 工程红线 | 实测基线（`v2.36.0`） |
+| 工程红线 | 实测基线（`v2.37.0`） |
 | :--- | :--- |
-| **TypeScript 与原生探针** | **545** 个 TS/TSX 模块（`0 any`、**≤ 350 LOC**）· **35** 个 Swift 模块（`≤ 1,200 LOC`）· C11 Hook（`0` 堆分配、`1.5 ms` 启动） |
-| **产物纯净度与全平台验收** | 零 Zod / `eval` / `innerHTML` · `stage-ui.js 925 / 1280 KB` · `studio-ui.js 957 / 960 KB` · **808 项测试全绿**（4 组 CI 矩阵 + 双插件严格零告警校验） |
+| **TypeScript 与原生探针** | **553** 个 TS/TSX 模块（`0 any`、**≤ 350 LOC**）· **36** 个 Swift 模块（`≤ 1,200 LOC`）· C11 Hook（`0` 堆分配、`1.2 ms` 启动） |
+| **产物纯净度与全平台验收** | 零 Zod / `eval` / `innerHTML` · `stage-ui.js 929 / 1280 KB` · `studio-ui.js 808 / 960 KB` · **813 项测试全绿**（4 组 CI 矩阵 + 三插件严格零告警校验） |
 | **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离于 `~/.gemini/oasis/`（`0o600`/`0o700`）· 远程同步/AI 默认关闭 · [SECURITY.md](./SECURITY.md) |
 
 ---
@@ -148,7 +148,7 @@
 | `agy-oasis status \| tui \| scene [zen\|studio\|stage]` | 单行配额状态、实时终端驾驶舱或切换工作区场景 |
 | `agy-oasis piano [ambient\|mute\|unmute\|visualizer\|track]` | 选曲、专注声景、切换舞台动效与静音控制 |
 | `agy-oasis pet [on [char]\|off\|import <路径>\|say\|stroll\|trick\|...]` | 召唤并互动全部 10 位伴侣或 `custom:<slug>` 社区包 |
-| `agy-oasis theme [list\|<preset>\|host-on\|font\|prose\|grain\|headings\|cli-sync]` | 切换主题、出版级正文光学、字体套件或同步 `agy` CLI 主题 |
+| `agy-oasis theme [list\|<preset>\|host-on\|font\|prose\|grain\|headings\|native-export\|cli-sync]` | 切换主题、出版级光学、字体套件或导出原生 / CLI 主题 |
 | `agy-oasis usage [--days N] [--compare] \| journal \| recap \| search <词>` | 30 天用量分析、双周期对比、专注复盘与对话检索 |
 | `agy-oasis doctor \| validate \| update \| relaunch \| packs \| locale \| completion` | 健康诊断、严格校验、SHA-256 热更新、自动恢复与补全脚本 |
 

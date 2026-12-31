@@ -231,7 +231,7 @@ export class KintsugiStage implements InteractiveStageEngine {
       }
       ctx.stroke();
       const bx = padX + (0.14 + flowT * 0.72) * uw, by = vy + Math.sin(flowT * Math.PI * 3 + this.phase * 0.8) * 5.2;
-      drawGoldBead(ctx, bx, by, 8.5, pal.specular, 0.92, goldBright, 0.48);
+      drawGoldBead(ctx, bx, by, 8.5, pal.glowCore, 0.92, goldBright, 0.48);
     }
 
     // 3. Porcelain fracture seams chased by molten gold filaments
@@ -250,7 +250,7 @@ export class KintsugiStage implements InteractiveStageEngine {
       ctx.strokeStyle = rgba(goldCol, fade * (0.68 + Math.min(0.3, heat * 0.3)));
       ctx.lineWidth = s.width + kilnBoost * 0.7;
       const [tipX, tipY] = this.traceFrac(ctx, s.mend);
-      if (s.mend < 0.99 || kilnBoost > 0.35) drawGoldBead(ctx, tipX, tipY, 5.8, pal.specular, fade * 0.95, goldBright, fade * 0.5);
+      if (s.mend < 0.99 || kilnBoost > 0.35) drawGoldBead(ctx, tipX, tipY, 5.8, pal.glowCore, fade * 0.95, goldBright, fade * 0.5);
     }
 
     // 4. Pointer resonance nodes, lotus bloom & rising gold-dust motes
@@ -259,7 +259,7 @@ export class KintsugiStage implements InteractiveStageEngine {
       ctx.strokeStyle = rgba(goldBright, (1 - t) * 0.62); ctx.lineWidth = 0.95;
       ctx.beginPath(); ctx.arc(gx(nd.x), gy(nd.y), 2.5 + t * 18, 0, Math.PI * 2); ctx.stroke();
     }
-    if (this.lotusGlow > 0.03) drawGoldBead(ctx, gx(0.5), gy(0.52), 34, pal.specular, this.lotusGlow * 0.52, goldBright, this.lotusGlow * 0.34);
+    if (this.lotusGlow > 0.03) drawGoldBead(ctx, gx(0.5), gy(0.52), 34, pal.glowCore, this.lotusGlow * 0.52, goldBright, this.lotusGlow * 0.34);
     for (const m of this.motes) {
       ctx.fillStyle = rgba(goldBright, Math.max(0, 1 - m.age / m.maxAge) * 0.88);
       ctx.beginPath(); ctx.arc(gx(m.x), gy(m.y), m.size, 0, Math.PI * 2); ctx.fill();

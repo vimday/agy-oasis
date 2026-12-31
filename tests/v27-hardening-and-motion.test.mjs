@@ -200,7 +200,8 @@ test('v2.7 Native 120fps Motion Engine, Hit-Mask & Studio WebUI Parity invariant
   assert.match(rig, /saluteProgress: Float = 0/);
   assert.match(rig, /windmillProgress: Float = 0/);
 
-  const metal = readText('native/audio-macos/OasisDesktopPetMetal.swift');
+  const metal = readText('native/audio-macos/OasisDesktopPetMetal.swift')
+    + '\n' + readText('native/audio-macos/OasisDesktopPetShaders.swift');
   assert.match(metal, /let tailHeaveY: Float/);
   assert.match(metal, /let rigWeight: Float/);
   assert.match(metal, /float clawMask = smoothstep/);

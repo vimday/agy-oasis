@@ -3,13 +3,17 @@ import {
   buildHarmonicArpeggioSteps, exciteGaussianTargets, hasBlackAfter, isOrganicSettleMode,
   midiToPianoKey, nearestBlackKey, resolveSettleIdleMs, stepHammerAxis,
 } from './piano-palettes.js';
-import { BandPhysics } from './band-renderer.js';
-import { CyberRunPhysics } from './cyberrun-renderer.js';
-import { DuelPhysics } from './duel-renderer.js';
-import { EXTRA_STAGE_IDS, createExtraStages, isExtraStageMode } from './interactive-stages.js';
-import { MelodyHopPhysics } from './melodyhop-renderer.js';
-import { StageVibesPhysics } from './stage-vibes-renderer.js';
+import { EXTRA_STAGE_IDS, isExtraStageMode, type ExtraStageId, type InteractiveStageEngine } from './extra-stage-ids.js';
+import {
+  NOOP_BAND, NOOP_EXTRA, NOOP_RUNNER, NOOP_VIBES, getVisualizerBundle,
+  type BandStageLike, type RegisteredVisualizerBundle, type StageRunnerLike, type StageVibesLike,
+} from './visualizer-registry.js';
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
+
+const createNoopExtras = (): Record<ExtraStageId, InteractiveStageEngine> => ({
+  celestial: NOOP_EXTRA, koi: NOOP_EXTRA, arcade: NOOP_EXTRA, ferro: NOOP_EXTRA, caustic: NOOP_EXTRA,
+  kintsugi: NOOP_EXTRA, murmur: NOOP_EXTRA, pendulum: NOOP_EXTRA, chladni: NOOP_EXTRA, origami: NOOP_EXTRA,
+});
 
 const isVibeMode = (m: VisualizerMode): boolean => m === 'spacewalk' || m === 'cyberpunk';
 
@@ -23,7 +27,7 @@ export {
 interface PendingRollNote { atMs: number; midi: number; intensity: number; spawnMote: boolean; }
 
 export interface FloatingMote { xRatio: number; y: number; vy: number; age: number; maxAge: number; glyph: '♪' | '♫'; }
-export interface ArpeggioState { steps: number[]; cursor: number; intensity: number; }
+export interface ArpeggioState { steps: number[]; cursor: number; intensity: number; accMs?: number; }
 export interface PhysicsStepResult { maxActivity: number; settled: boolean; }
 
 /**
@@ -32,32 +36,35 @@ export interface PhysicsStepResult { maxActivity: number; settled: boolean; }
  * hammer throw physics and strict `<= 620ms` settle-to-0-fps guarantee.
  */
 export class PianoPhysicsEngine {
-  readonly barLevels = new Float32Array(NUM_SPECTRUM_BARS);
-  readonly barTargets = new Float32Array(NUM_SPECTRUM_BARS);
-  readonly peakCaps = new Float32Array(NUM_SPECTRUM_BARS);
-  readonly peakHoldTicks = new Uint8Array(NUM_SPECTRUM_BARS);
-
-  readonly pulseSamples = new Float32Array(NUM_PULSE_SAMPLES);
-  readonly pulseTargets = new Float32Array(NUM_PULSE_SAMPLES);
-
-  readonly whitePress = new Float32Array(NUM_WHITE_KEYS);
-  readonly whiteHold = new Uint8Array(NUM_WHITE_KEYS);
-  readonly blackPress = new Float32Array(NUM_WHITE_KEYS);
-  readonly blackHold = new Uint8Array(NUM_WHITE_KEYS);
-  readonly hammerLift = new Float32Array(NUM_WHITE_KEYS);
-  readonly hammerVel = new Float32Array(NUM_WHITE_KEYS);
-  readonly blackHammerLift = new Float32Array(NUM_WHITE_KEYS);
-  readonly blackHammerVel = new Float32Array(NUM_WHITE_KEYS);
+  readonly barLevels = new Float32Array(NUM_SPECTRUM_BARS); readonly barTargets = new Float32Array(NUM_SPECTRUM_BARS);
+  readonly peakCaps = new Float32Array(NUM_SPECTRUM_BARS); readonly peakHoldTicks = new Float32Array(NUM_SPECTRUM_BARS);
+  readonly pulseSamples = new Float32Array(NUM_PULSE_SAMPLES); readonly pulseTargets = new Float32Array(NUM_PULSE_SAMPLES);
+  readonly whitePress = new Float32Array(NUM_WHITE_KEYS); readonly whiteHold = new Float32Array(NUM_WHITE_KEYS);
+  readonly blackPress = new Float32Array(NUM_WHITE_KEYS); readonly blackHold = new Float32Array(NUM_WHITE_KEYS);
+  readonly hammerLift = new Float32Array(NUM_WHITE_KEYS); readonly hammerVel = new Float32Array(NUM_WHITE_KEYS);
+  readonly blackHammerLift = new Float32Array(NUM_WHITE_KEYS); readonly blackHammerVel = new Float32Array(NUM_WHITE_KEYS);
 
   readonly motes: FloatingMote[] = [];
-  readonly vibes = new StageVibesPhysics(); readonly melodyhop = new MelodyHopPhysics();
-  readonly band = new BandPhysics(); readonly duel = new DuelPhysics();
-  readonly cyberrun = new CyberRunPhysics(); readonly extras = createExtraStages();
+  vibes: StageVibesLike = NOOP_VIBES; melodyhop: StageRunnerLike = NOOP_RUNNER;
+  band: BandStageLike = NOOP_BAND; duel: StageRunnerLike = NOOP_RUNNER;
+  cyberrun: StageRunnerLike = NOOP_RUNNER; extras: Record<ExtraStageId, InteractiveStageEngine> = createNoopExtras();
+  private boundBundle: RegisteredVisualizerBundle | null = null;
   private readonly pendingRolls: PendingRollNote[] = [];
   arpeggio: ArpeggioState | null = null;
   lastPulseAt = 0;
   private aiCooldown = false;
   private lastTokenNoteAt = 0; private melodyCursor = 0; private moteSeq = 0;
+
+  constructor() { this.syncRegisteredVisualizers(); }
+
+  syncRegisteredVisualizers(): boolean {
+    const b = getVisualizerBundle();
+    if (!b || b === this.boundBundle) return Boolean(this.boundBundle);
+    this.boundBundle = b;
+    this.vibes = b.createVibes(); this.melodyhop = b.createMelodyHop(); this.band = b.createBand();
+    this.duel = b.createDuel(); this.cyberrun = b.createCyberRun(); this.extras = b.createExtras();
+    return true;
+  }
 
   markUserPulse(nowMs: number): void { this.lastPulseAt = nowMs; this.aiCooldown = false; }
 
@@ -203,8 +210,8 @@ export class PianoPhysicsEngine {
   }
 
   step(dtMs: number, mode: VisualizerMode, nowMs: number): PhysicsStepResult {
-    const dtScale = Math.min(2.2, Math.max(0.45, dtMs / 28.0));
-    let maxActivity = this.stepArpeggio(mode);
+    const dtScale = Math.min(2.2, Math.max(0.25, dtMs / 28.0));
+    let maxActivity = this.stepArpeggio(mode, dtMs);
     if (this.pendingRolls.length > 0) {
       for (let i = this.pendingRolls.length - 1; i >= 0; i--) {
         if (this.pendingRolls[i].atMs <= nowMs) {
@@ -255,8 +262,11 @@ export class PianoPhysicsEngine {
     this.hammerLift.fill(0); this.hammerVel.fill(0); this.blackHammerLift.fill(0); this.blackHammerVel.fill(0);
   }
 
-  private stepArpeggio(mode: VisualizerMode): number {
+  private stepArpeggio(mode: VisualizerMode, dtMs: number): number {
     if (!this.arpeggio) return 0;
+    const acc = (this.arpeggio.accMs ?? 28) + dtMs;
+    if (acc < 28) { this.arpeggio.accMs = acc; return 1; }
+    this.arpeggio.accMs = acc - 28;
     if (this.arpeggio.cursor < this.arpeggio.steps.length) {
       const idx = this.arpeggio.steps[this.arpeggio.cursor];
       const prog = this.arpeggio.cursor / Math.max(1, this.arpeggio.steps.length - 1);
@@ -286,7 +296,7 @@ export class PianoPhysicsEngine {
       if (this.barLevels[i] < 0.006) this.barLevels[i] = 0;
       if (this.barTargets[i] < 0.006) this.barTargets[i] = 0;
       if (this.barLevels[i] >= this.peakCaps[i]) { this.peakCaps[i] = this.barLevels[i]; this.peakHoldTicks[i] = 5; }
-      else if (this.peakHoldTicks[i] > 0) this.peakHoldTicks[i]--;
+      else if (this.peakHoldTicks[i] > 0) this.peakHoldTicks[i] = Math.max(0, this.peakHoldTicks[i] - dtScale);
       else this.peakCaps[i] = Math.max(0, this.peakCaps[i] * decayCap - 0.012 * dtScale);
       maxA = Math.max(maxA, this.barLevels[i], this.peakCaps[i]);
     }
@@ -312,10 +322,10 @@ export class PianoPhysicsEngine {
     const keyDecay = Math.pow(0.84, dtScale), blackDecay = Math.pow(0.835, dtScale), gravity = 0.22 * dtScale, damp = Math.pow(0.80, dtScale);
 
     for (let k = 0; k < NUM_WHITE_KEYS; k++) {
-      if (this.whiteHold[k] > 0) this.whiteHold[k]--;
+      if (this.whiteHold[k] > 0) this.whiteHold[k] = Math.max(0, this.whiteHold[k] - dtScale);
       else this.whitePress[k] = this.whitePress[k] > 0.008 ? this.whitePress[k] * keyDecay : 0;
 
-      if (this.blackHold[k] > 0) this.blackHold[k]--;
+      if (this.blackHold[k] > 0) this.blackHold[k] = Math.max(0, this.blackHold[k] - dtScale);
       else this.blackPress[k] = this.blackPress[k] > 0.008 ? this.blackPress[k] * blackDecay : 0;
 
       const wh = stepHammerAxis(this.hammerLift, this.hammerVel, this.whitePress, k, dtScale, gravity, damp);

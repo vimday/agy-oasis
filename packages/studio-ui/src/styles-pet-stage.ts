@@ -126,12 +126,11 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-composite { position: relative; display: inline-block; flex-shrink: 0; }
 .oasis-pet-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease), filter 180ms var(--oasis-ease); }
 .oasis-pet-composite:is([data-char="pup"],[data-char="golden"],[data-char="whale"],[data-char="rocky"],[data-char="tars"],[data-char="claude"],[data-char="gemini"],[data-char="chatgpt"],[data-char="grok"]) .oasis-pet-layer.photo { inset: 2%; width: 96%; height: 96%; }
-.oasis-pet-composite:is([data-char="pup"],[data-char="golden"],[data-char="whale"],[data-char="claude"],[data-char="gemini"],[data-char="chatgpt"],[data-char="grok"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: .92; }
+.oasis-pet-composite:is([data-char="pup"],[data-char="golden"],[data-char="whale"],[data-char="rocky"],[data-char="tars"],[data-char="claude"],[data-char="gemini"],[data-char="chatgpt"],[data-char="grok"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: 1; filter: brightness(.92) saturate(.94); }
 .oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 0; width: 100%; height: 100%; }
 .oasis-pet-composite[data-char="joi"][data-mood="complete"] .oasis-pet-layer.photo { filter: brightness(1.04) saturate(1.06); }
 .oasis-pet-composite[data-char="joi"][data-mood="error"] .oasis-pet-layer.photo { filter: contrast(1.03) saturate(1.04); }
 .oasis-pet-composite[data-char="joi"][data-mood="sleep"] .oasis-pet-layer.photo { opacity: 1; filter: brightness(.92) saturate(.94); }
-.oasis-pet-composite:is([data-char="rocky"], [data-char="tars"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: .9; }
 .oasis-pet-emote {
   position: absolute; top: 0; right: 8px; z-index: 2; pointer-events: none;
   font-size: 14px; font-weight: 700; color: var(--pet-accent, var(--oasis-accent));
@@ -149,11 +148,11 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-plinth::before {
   content: ""; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
   width: 48px; height: 7px; border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.18) 0%, transparent 72%);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--oasis-accent) 18%, rgba(0, 0, 0, 0.22)) 0%, transparent 72%);
   transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease);
 }
 [data-oasis-scheme="dark"] .oasis-pet-plinth::before {
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.48) 0%, transparent 72%);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--oasis-accent) 16%, rgba(0, 0, 0, 0.52)) 0%, transparent 72%);
 }
 .oasis-pet-specimen[data-hop]:not([data-hop="0"]) .oasis-pet-plinth::before { transform: translateX(-50%) scaleX(0.74); opacity: 0.55; }
 @keyframes oasis-pet-hop { 0%{transform:translateY(0)} 22%{transform:translateY(2px)} 52%{transform:translateY(-13px)} 80%{transform:translateY(1px)} 100%{transform:translateY(0)} }

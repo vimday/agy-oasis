@@ -298,24 +298,30 @@ export async function detectSystemProxies(options: {
     const out = await execQuiet(execFn, regExe, ['query', WIN_INET_KEY], timeoutMs, options.signal);
     systemCandidates.push(...parseWindowsRegProxy(out));
   } else if (platform === 'linux') {
-    const [mode, httpsHost, httpsPort, httpHost, httpPort, socksHost, socksPort] = await Promise.all([
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy', 'mode'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.https', 'host'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.https', 'port'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.http', 'host'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.http', 'port'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.socks', 'host'], timeoutMs, options.signal),
-      execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.socks', 'port'], timeoutMs, options.signal),
-    ]);
-    systemCandidates.push(...parseGsettingsProxy({ mode, httpsHost, httpsPort, httpHost, httpPort, socksHost, socksPort }));
+    if (!isWsl || env.DISPLAY || env.WAYLAND_DISPLAY) {
+      const [mode, httpsHost, httpsPort, httpHost, httpPort, socksHost, socksPort] = await Promise.all([
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy', 'mode'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.https', 'host'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.https', 'port'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.http', 'host'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.http', 'port'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.socks', 'host'], timeoutMs, options.signal),
+        execQuiet(execFn, 'gsettings', ['get', 'org.gnome.system.proxy.socks', 'port'], timeoutMs, options.signal),
+      ]);
+      systemCandidates.push(...parseGsettingsProxy({ mode, httpsHost, httpsPort, httpHost, httpPort, socksHost, socksPort }));
+    }
     if (isWsl) {
       const wslHostIp = await readWslHostIp(options.readFileFn);
-      if (wslHostIp) {
-        const regOut = await execQuiet(execFn, 'reg.exe', ['query', WIN_INET_KEY], timeoutMs, options.signal);
-        for (const winCand of parseWindowsRegProxy(regOut)) {
-          const rewrittenHost = winCand.host === '127.0.0.1' || winCand.host === 'localhost' ? wslHostIp : winCand.host;
-          const mapped = buildHostPortCandidate(rewrittenHost, winCand.port, `${winCand.protocol}:`, 'wsl-host');
+      const regOut = await execQuiet(execFn, 'reg.exe', ['query', WIN_INET_KEY], timeoutMs, options.signal);
+      for (const winCand of parseWindowsRegProxy(regOut)) {
+        const isLoop = winCand.host === '127.0.0.1' || winCand.host === 'localhost';
+        if (wslHostIp) {
+          const mapped = buildHostPortCandidate(isLoop ? wslHostIp : winCand.host, winCand.port, `${winCand.protocol}:`, 'wsl-host');
           if (mapped) systemCandidates.push(mapped);
+        }
+        if (isLoop) {
+          const mirrored = buildHostPortCandidate('127.0.0.1', winCand.port, `${winCand.protocol}:`, 'wsl-host');
+          if (mirrored) systemCandidates.push(mirrored);
         }
       }
     }

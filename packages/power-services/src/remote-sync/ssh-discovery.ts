@@ -32,7 +32,7 @@ function isValidConfigFile(filePath: unknown): string {
   if (typeof filePath !== 'string') return '';
   const trimmed = filePath.trim();
   if (!trimmed || trimmed.startsWith('-') || /[\x00-\x1f\x7f]/.test(trimmed) || !isAbsolute(trimmed)) return '';
-  return existsSync(trimmed) ? trimmed : '';
+  try { return statSync(trimmed).isFile() ? trimmed : ''; } catch { return ''; }
 }
 
 export function resolveSshWindowConfig(
@@ -68,13 +68,15 @@ export function resolveSshWindowConfig(
     if (options.liveWindow && configs.size === 0) {
       throw createCodedError('SSH_WINDOW_UNRESOLVED', 'Unable to resolve active SSH window config');
     }
-    try {
-      const storage = JSON.parse(readFileSync(join(userDataDir, 'app_storage.json'), 'utf8')) as Record<string, unknown>;
-      const rawRecent = storage['ssh.recentConnections'];
-      const recent = typeof rawRecent === 'string' ? JSON.parse(rawRecent) : rawRecent;
-      collect(recent);
-    } catch {
-      // Optional file
+    if (!options.liveWindow || configs.size === 0) {
+      try {
+        const storage = JSON.parse(readFileSync(join(userDataDir, 'app_storage.json'), 'utf8')) as Record<string, unknown>;
+        const rawRecent = storage['ssh.recentConnections'];
+        const recent = typeof rawRecent === 'string' ? JSON.parse(rawRecent) : rawRecent;
+        collect(recent);
+      } catch {
+        // Optional file
+      }
     }
   }
   if (configs.size > 1) {
@@ -155,7 +157,7 @@ export function buildSshSpawnArgs(spec: SshConnectionSpec): string[] {
     '-o', 'ControlMaster=no',
     '-o', 'ControlPath=none',
     '-o', 'LogLevel=ERROR',
-    ...(spec.configFile ? ['-F', spec.configFile] : []),
+    ...(spec.configFile ? ['-o', 'ProxyCommand=none', '-o', 'PermitLocalCommand=no', '-o', 'LocalCommand=none', '-F', spec.configFile] : []),
     '--',
     host,
     'sh',
@@ -171,6 +173,8 @@ export function buildRemoteBootstrapShell(bundleBase64Gzip: string): string {
   // Decodes the esbuild-bundled remote worker into a 0700 temp dir as ssh-remote-worker.mjs so argv[1] triggers stdio startup.
   return [
     'set -eu',
+    'PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.volta/bin:$HOME/.fnm/current/bin"',
+    'for _d in "$HOME"/.nvm/versions/node/*/bin; do [ -d "$_d" ] && PATH="$_d:$PATH"; done',
     'NODE_BIN=$(command -v node || command -v agy-node || true)',
     'if [ -z "$NODE_BIN" ]; then echo "__AGY_OASIS__:{\\"type\\":\\"error\\",\\"error\\":\\"node_not_found\\"}"; exit 1; fi',
     'TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/agy-oasis-worker.XXXXXX")',

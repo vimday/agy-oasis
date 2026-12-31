@@ -470,14 +470,24 @@ final class PetCanvasView: NSView {
             let satVisible = window?.occlusionState.contains(.visible) ?? true
             let allowSatPulse = satVisible && snap.effectiveMood != "sleep" && !ProcessInfo.processInfo.isLowPowerModeEnabled
                 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let nearRightEdge = (controller?.isEdgeTucked == true && (controller?.edgeTuckSide ?? 0) > 0)
+                || (window?.screen.map { (window?.frame.maxX ?? 0) >= $0.visibleFrame.maxX - 36 } ?? false)
             satelliteLayer.sync(
                 satellites: snap.state.satellites,
                 metrics: metrics,
                 viewBounds: bounds,
                 isDark: isDark,
                 hoveredId: snap.hoveredSatellite?.id,
-                allowPulse: allowSatPulse
+                allowPulse: allowSatPulse,
+                mirrorLeft: nearRightEdge,
+                accentHex: snap.state.accentHex
             )
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            backFXLayer.opacity = busyPresenceAlpha
+            frontFXLayer.opacity = busyPresenceAlpha
+            satelliteLayer.opacity = busyPresenceAlpha
+            CATransaction.commit()
             let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
             let isHoloAnchor = snap.state.character == "joi" && snap.poseKey == "hologram"
             let pillAnchorTopY: CGFloat = {
@@ -738,13 +748,19 @@ final class PetCanvasView: NSView {
                 return jr.rgb
             }
             if let acc = themeAccentRGB {
-                if !isDark { return SIMD3<Float>(acc.x * 0.30 + 0.70, acc.y * 0.30 + 0.672, acc.z * 0.30 + 0.623) }
+                if !isDark {
+                    if ch == "pup" || ch == "golden" { return SIMD3<Float>(acc.x * 0.45 + 0.34, acc.y * 0.45 + 0.40, acc.z * 0.45 + 0.48) }
+                    return SIMD3<Float>(acc.x * 0.30 + 0.70, acc.y * 0.30 + 0.672, acc.z * 0.30 + 0.623)
+                }
                 return SIMD3<Float>(acc.x * 0.70 + 0.30, acc.y * 0.70 + 0.30, acc.z * 0.70 + 0.30)
             }
-            if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
+            if !isDark { return (ch == "pup" || ch == "golden") ? SIMD3<Float>(0.56, 0.65, 0.78) : SIMD3<Float>(1.00, 0.96, 0.89) }
             return tintRGB * 0.70 + SIMD3<Float>(0.30, 0.30, 0.30)
         }()
-        let rimPresenceScale: Float = 0.78 + 0.22 * busyPresenceAlpha
+        let flowEnergy: Float = (snap.effectiveMood == "working" || snap.effectiveMood == "reading")
+            ? Float(min(1.0, max(0.0, ((snap.state.tps ?? 30.0) - 10.0) / 140.0)))
+            : 0.0
+        let rimPresenceScale: Float = (0.78 + 0.22 * busyPresenceAlpha) * (1.0 + 0.16 * flowEnergy)
         let rimIntensity: Float = {
             let base: Float
             if let jr = joiMoodRim { base = isDark ? jr.darkInt : jr.lightInt }

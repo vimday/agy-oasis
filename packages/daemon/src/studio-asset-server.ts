@@ -96,6 +96,18 @@ export function servePublicStudioAsset(
     join(opts.baseDir, '../dist/studio-ui.js'),
     join(opts.baseDir, '../../../dist/plugin/dist/studio-ui.js'),
   ];
+  if (pathname === '/studio-visualizers.js') {
+    const vizCandidates = [
+      opts.studioBundlePath ? join(opts.studioBundlePath, '../studio-visualizers.js') : undefined,
+      join(opts.baseDir, '../../dist/studio-visualizers.js'),
+      join(opts.baseDir, '../dist/studio-visualizers.js'),
+      join(opts.baseDir, '../../../dist/plugin/dist/studio-visualizers.js'),
+    ];
+    const viz = Buffer.from(readMtimeCachedFile(vizCandidates).content || '', 'utf8');
+    res.writeHead(viz.length ? 200 : 404, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(viz.length) });
+    res.end(viz);
+    return true;
+  }
   if (pathname === '/studio-ui.js') {
     const bundle = Buffer.from(
       readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");',

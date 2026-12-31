@@ -190,7 +190,7 @@ export class CelestialStage implements InteractiveStageEngine {
       halo.addColorStop(0, rgba(col, Math.min(0.65, glow * 0.65)));
       halo.addColorStop(1, rgba(col, 0));
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, sr * 3.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = rgba(pal.specular, 0.95); ctx.beginPath(); ctx.arc(sx, sy, sr * 0.56, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba(pal.glowCore, 0.95); ctx.beginPath(); ctx.arc(sx, sy, sr * 0.56, 0, Math.PI * 2); ctx.fill();
     };
     const star0X = gx(0.44), star0Y = gy(0.56);
     drawStar(star0X, star0Y, 4.0 + this.energy * 1.4 + this.novaFlash * 1.8, pal.warm);
@@ -212,7 +212,7 @@ export class CelestialStage implements InteractiveStageEngine {
         ctx.beginPath(); ctx.ellipse(px, py, p.radius * 2.1, p.radius * 0.65, -0.32, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.fillStyle = rgba(col, 0.92); ctx.beginPath(); ctx.arc(px, py, p.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = rgba(pal.specular, 0.72); ctx.beginPath(); ctx.arc(px - 0.6, py - 0.6, p.radius * 0.38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba(pal.glowCore, 0.78); ctx.beginPath(); ctx.arc(px - 0.6, py - 0.6, p.radius * 0.38, 0, Math.PI * 2); ctx.fill();
     }
 
     // 5. User-dropped gravity wells (pulsar spacetime ripples)
@@ -226,7 +226,7 @@ export class CelestialStage implements InteractiveStageEngine {
         ctx.lineWidth = 0.95;
         ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = rgba(pal.specular, alpha * 0.9);
+      ctx.fillStyle = rgba(pal.glowCore, alpha * 0.9);
       ctx.beginPath(); ctx.arc(wx, wy, 2.0, 0, Math.PI * 2); ctx.fill();
     }
 

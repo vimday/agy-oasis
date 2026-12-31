@@ -1,6 +1,6 @@
 import { formatCompactTokens, isAudioSuppressed } from '@agy-oasis/protocol';
 import { resolveSurfaceStyle } from '@agy-oasis/theme-engine';
-import { LivingStageEngine, OasisAudioEngine, PIANO_CANVAS_HEIGHT, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine, isExtraStageMode, pianoPaletteFromThemeTokens, resolveCompanionSpeciesId, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
+import { LivingStageEngine, OasisAudioEngine, PIANO_CANVAS_HEIGHT, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine, isExtraStageMode, pianoPaletteFromThemeTokens, registerDefaultVisualizers, resolveCompanionSpeciesId, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
 import { awaitingSound, resolveStageBandTelemetry } from '../state-helpers.js';
@@ -240,7 +240,7 @@ export function createComposerStageModule(
     mountHandle.container.appendChild(shellEl);
 
     audioEngine = new OasisAudioEngine();
-    pianoEngine = new PianoVisualizerEngine(ctx.clock, 'stage-piano');
+    registerDefaultVisualizers(); pianoEngine = new PianoVisualizerEngine(ctx.clock, 'stage-piano');
     pianoEngine.attach(pianoCanvas, card);
     unbindPianoPointer = pianoEngine.bindInteractivePointer({
       onKeyStrike: (_hit, pulse) => {

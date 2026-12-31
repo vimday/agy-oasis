@@ -1625,7 +1625,10 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const setSceneTool = tools.result.tools.find((t) => t.name === 'oasis_set_scene');
         assert.deepEqual(
           statusTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
-          [{ type: 'aux_pane', title: 'Oasis Quick Card' }],
+          [
+            { type: 'aux_pane', title: 'Oasis Quick Card', hideFloatingComposer: true },
+            { type: 'global', title: 'Oasis Cockpit' },
+          ],
         );
         assert.equal(
           setSceneTool?._meta?.['com.google.antigravity/ui']?.entrypoints,

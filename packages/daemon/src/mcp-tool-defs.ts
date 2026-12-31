@@ -26,11 +26,14 @@ const INLINE_CARD_META = {
   ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
 };
 
-// Zero-argument aux_pane entrypoint metadata (unique title separate from the full Oasis sidecar).
+// Zero-argument aux_pane + global sidebar entrypoint metadata (unique titles separate from the full Oasis sidecar).
 const STATUS_CARD_META = {
   ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
   'com.google.antigravity/ui': {
-    entrypoints: [{ type: 'aux_pane', title: 'Oasis Quick Card' }],
+    entrypoints: [
+      { type: 'aux_pane', title: 'Oasis Quick Card', hideFloatingComposer: true },
+      { type: 'global', title: 'Oasis Cockpit' },
+    ],
   },
 };
 

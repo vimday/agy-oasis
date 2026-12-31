@@ -1,31 +1,8 @@
-import { build, transform } from 'esbuild';
+import { build } from 'esbuild';
 import { browserCatalogs } from './browser-catalogs.mjs';
+import { createStaticCssMinifyPlugin } from './build.mjs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-
-function createStaticCssMinifyPlugin() {
-  const STATIC_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]+\s*=\s*)`([^`\\]*)`/g;
-  return {
-    name: 'agy-oasis-minify-static-css',
-    setup(b) {
-      b.onLoad({ filter: /[\\/]packages[\\/]studio-ui[\\/]src[\\/]styles[^\\/]*\.ts$/ }, async (a) => {
-        const src = await readFile(a.path, 'utf8');
-        if (src.includes('${')) return undefined;
-        let changed = false;
-        let out = '';
-        let lastIndex = 0;
-        for (const m of src.matchAll(STATIC_TPL_RE)) {
-          const { code } = await transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
-          out += src.slice(lastIndex, m.index) + m[1] + JSON.stringify(code.trim());
-          lastIndex = m.index + m[0].length;
-          changed = true;
-        }
-        if (!changed) return undefined;
-        return { contents: out + src.slice(lastIndex), loader: 'ts', resolveDir: path.dirname(a.path) };
-      });
-    },
-  };
-}
 
 // The stage entry normally gets its browser-only protocol alias from the plugin build.
 const browserProtocol = './packages/protocol/src/browser.ts';

@@ -111,7 +111,8 @@ export async function openProxiedSocket(
       const hasAuth = Boolean(endpoint.username || endpoint.password);
       rawSocket.write(buildSocks5Greeting(hasAuth));
       const methodSel = await readSocketUntil(rawSocket, (b) => (b.length >= 2 ? { value: { ver: b[0]!, method: b[1]! }, consumed: 2 } : null), scoped.signal);
-      if (methodSel.ver !== SOCKS5_VERSION || methodSel.method === 0xff) {
+      const allowedMethod = hasAuth ? (methodSel.method === 0x00 || methodSel.method === 0x02) : methodSel.method === 0x00;
+      if (methodSel.ver !== SOCKS5_VERSION || !allowedMethod) {
         rawSocket.destroy();
         throw createCodedError('SOCKS5_NO_METHOD', 'SOCKS5 proxy rejected auth methods');
       }

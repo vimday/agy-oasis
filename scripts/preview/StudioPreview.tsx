@@ -4,6 +4,8 @@ import { localDayUsage } from '../../packages/studio-ui/src/components/recap.js'
 import { stageSnapshotPatch } from '../../packages/studio-ui/src/components/StageControlsTab.js';
 import { render } from 'preact';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { registerDefaultVisualizers } from '../../packages/sensory-engine/src/register-extra-visualizers.js';
+registerDefaultVisualizers();
 import { LANGUAGE_LABELS, matchLocale, resolveEffectiveLocale, SUPPORTED_LOCALES, toZhTw } from '@agy-oasis/i18n';
 import {
   OasisApp, STUDIO_CSS, createDefaultSnapshot,

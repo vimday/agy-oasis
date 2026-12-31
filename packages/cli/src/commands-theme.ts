@@ -1,8 +1,70 @@
-import { PROSE_ACCENTS, type ProseAccent } from '@agy-oasis/protocol';
-import { discoverLocalTypography } from '@agy-oasis/theme-engine/node.js';
-import { TYPOGRAPHY_PRESETS } from '@agy-oasis/theme-engine';
+import path from 'node:path';
+import { OASIS_PROTOCOL_VERSION, PROSE_ACCENTS, ThemePresetIdSchema, type ProseAccent } from '@agy-oasis/protocol';
+import { discoverLocalTypography, exportCustomNativeThemePlugin } from '@agy-oasis/theme-engine/node.js';
+import { getThemePreset, TYPOGRAPHY_PRESETS, type ThemeMode, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
 import { fitHelp } from './usage.js';
+
+export async function cmdThemeNativeExport(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
+  const env = io.env ?? process.env;
+  let presetArg = '';
+  let modeArg: ThemeMode | 'both' | '' = '';
+  let dirArg = '';
+  for (let i = 0; i < args.length; i++) {
+    const tok = args[i] ?? '';
+    if (tok === '--mode') { modeArg = (args[++i] ?? '').toLowerCase() as ThemeMode | 'both'; continue; }
+    if (tok === '--dir') { dirArg = args[++i] ?? ''; continue; }
+    if (!presetArg && !tok.startsWith('-')) presetArg = tok;
+  }
+  const ctx = openSettingsContext(env);
+  try {
+    const cfg = ctx.settings.getConfig().theme;
+    let presetId: ThemePresetId = cfg.preset as ThemePresetId;
+    let useLiveParams = !presetArg;
+    if (presetArg) {
+      const parsed = ThemePresetIdSchema.safeParse(presetArg);
+      if (!parsed.success) {
+        io.stderr(`Invalid preset "${presetArg}" for native-export.\n`);
+        return 1;
+      }
+      presetId = parsed.data as ThemePresetId;
+    }
+    const presetMeta = getThemePreset(presetId);
+    const cfgMode = cfg.params.mode === 'dark' || cfg.params.mode === 'light' ? cfg.params.mode : (presetMeta.adaptive ? 'both' : presetMeta.mode);
+    const mode: ThemeMode | 'both' = modeArg || (useLiveParams ? cfgMode : (presetMeta.adaptive ? 'both' : presetMeta.mode));
+    if (mode !== 'dark' && mode !== 'light' && mode !== 'both') {
+      io.stderr(`Invalid --mode "${mode}". Use: dark | light | both\n`);
+      return 1;
+    }
+    const outDir = path.resolve(dirArg || path.join(ctx.paths.oasisHome, 'native-themes-export'));
+    const seedOverrides = useLiveParams && mode === cfg.params.mode
+      ? {
+          surfaceHue: cfg.params.surfaceHue, surfaceChroma: cfg.params.surfaceChroma,
+          baseL: cfg.params.baseL, stepDeltaL: cfg.params.stepDeltaL,
+          accentHue: cfg.params.accentHue, accentChroma: cfg.params.accentChroma,
+          warmth: cfg.params.warmth, contrast: cfg.params.contrast,
+        }
+      : undefined;
+    const res = exportCustomNativeThemePlugin({
+      outDir,
+      presetId,
+      mode,
+      seedOverrides,
+      version: OASIS_PROTOCOL_VERSION,
+    });
+    if (flags.has('--json')) {
+      io.stdout(JSON.stringify({ ok: true, preset: presetId, mode, ...res }, null, 2) + '\n');
+    } else {
+      io.stdout(
+        `Exported ${res.count} zero-CDP native theme(s) (${presetId}, ${mode}) to ${res.dir}\n` +
+        `Copy into ~/.gemini/config/plugins/agy-oasis-custom-themes/ and apply under Settings → Appearance → Preset.\n`,
+      );
+    }
+    return 0;
+  } finally {
+    ctx.db.close();
+  }
+}
 
 export async function cmdThemeOptics(
   kind: 'prose' | 'grain' | 'headings',

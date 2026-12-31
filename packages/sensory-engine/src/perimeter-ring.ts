@@ -109,7 +109,7 @@ function iridescentFromBase(
   const glowA = isDark ? (0.20 + tier * 0.045) : (0.14 + tier * 0.035);
   return {
     c1: baseHex, c2, c3, c4,
-    sheen: isDark ? `rgba(255,255,255,${(0.38 + tier * 0.06).toFixed(2)})` : `rgba(255,255,255,${(0.64 + tier * 0.05).toFixed(2)})`,
+    sheen: isDark ? `rgba(255,255,255,${(0.38 + tier * 0.06).toFixed(2)})` : `rgba(${r},${g},${b},${(0.42 + tier * 0.06).toFixed(2)})`,
     comet: c2, cometCore, glow: `rgba(${r},${g},${b},${glowA.toFixed(3)})`,
     track: isDark ? `rgba(${Math.round(r * 0.35 + 150)},${Math.round(g * 0.35 + 150)},${Math.round(b * 0.35 + 150)},0.09)` : `rgba(${Math.round(r * 0.25 + 24)},${Math.round(g * 0.25 + 24)},${Math.round(b * 0.25 + 24)},0.09)`,
     tick: `rgba(${r},${g},${b},0)`,
@@ -133,7 +133,7 @@ export function resolvePerimeterStops(
     const [r, g, b] = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '') ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
     return {
       c1: beamStops[0], c2: beamStops[1], c3: shiftStopForTier(beamStops[2], tier, 1, isDark), c4: shiftStopForTier(beamStops[3], tier, -1, isDark),
-      sheen: d?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.72)'), comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
+      sheen: d?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : `rgba(${r},${g},${b},0.46)`), comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
       glow: d?.glow ?? `rgba(${r},${g},${b},${(isDark ? 0.26 + tier * 0.06 : 0.17 + tier * 0.04).toFixed(3)})`,
       track: d?.track ?? (isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)'), tick: `rgba(${r},${g},${b},0)`,
     };

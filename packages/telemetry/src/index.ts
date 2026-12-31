@@ -1,6 +1,7 @@
 export * from './protobuf.js';
 export * from './ro-sqlite.js';
 export * from './conversation-summaries.js';
+export * from './conversation-service.js';
 export * from './transcript.js';
 export * from './acp-sources.js';
 export * from './aggregator.js';

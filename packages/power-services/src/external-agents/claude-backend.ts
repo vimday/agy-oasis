@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { resolveWinCmdLaunch } from './codex-backend.js';
+import { resolveWinCmdLaunch, VALID_EFFORT_RE } from './codex-backend.js';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
   BoundedLineReader,
@@ -37,6 +37,7 @@ export interface ClaudeBackendOptions {
   binPath?: string;
   cliVersion?: string;
   defaultModel?: string;
+  platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
   spawnFn?: typeof spawn;
   execFileFn?: (file: string, args: string[], opts: { timeout: number; encoding: BufferEncoding; env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>;
@@ -75,9 +76,13 @@ export function buildClaudeExecArgs(request: WorkerRunRequest, cliVersion = ''):
   if (sessionId && !isValidWorkerSessionId(sessionId)) {
     throw createCodedError('INVALID_SESSION_ID', 'Invalid Claude session ID');
   }
+  const effort = request.reasoningEffort?.trim().toLowerCase() ?? '';
+  if (effort && !VALID_EFFORT_RE.test(effort)) {
+    throw createCodedError('INVALID_REASONING_EFFORT', `Invalid Claude reasoning effort: ${effort}`);
+  }
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', ...PERMISSION_ARGS[permission]];
   if (model && model !== 'default') args.push('--model', model);
-  if (request.reasoningEffort?.trim()) args.push('--effort', request.reasoningEffort.trim());
+  if (effort) args.push('--effort', effort);
   if (sessionId) args.push('--resume', sessionId);
   if (request.ephemeral) args.push('--no-session-persistence');
   return args;
@@ -90,6 +95,7 @@ export class ClaudeCliBackend implements WorkerBackend {
   private readonly binPath: string;
   private cliVersion: string;
   private readonly defaultModel: string;
+  private readonly platform: NodeJS.Platform;
   private readonly env: NodeJS.ProcessEnv;
   private readonly spawnFn: typeof spawn;
   private readonly execFn: NonNullable<ClaudeBackendOptions['execFileFn']>;
@@ -100,6 +106,7 @@ export class ClaudeCliBackend implements WorkerBackend {
     this.binPath = options.binPath ?? 'claude';
     this.cliVersion = options.cliVersion ?? '';
     this.defaultModel = options.defaultModel ?? '';
+    this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
     this.spawnFn = options.spawnFn ?? spawn;
     this.execFn = options.execFileFn ?? (execFileAsync as unknown as NonNullable<ClaudeBackendOptions['execFileFn']>);
@@ -110,7 +117,7 @@ export class ClaudeCliBackend implements WorkerBackend {
   async probe(): Promise<WorkerProbeResult> {
     try {
       const env = buildSanitizedWorkerEnv(this.env);
-      const launch = resolveWinCmdLaunch(this.binPath, ['--version'], process.platform, env);
+      const launch = resolveWinCmdLaunch(this.binPath, ['--version'], this.platform, env);
       const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env });
       const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
       if (version) this.cliVersion = version;
@@ -133,7 +140,7 @@ export class ClaudeCliBackend implements WorkerBackend {
       return await new Promise<WorkerRunResult>((resolve, reject) => {
         if (scoped.signal.aborted) return reject(createAbortError(scoped.signal.reason));
         const env = buildSanitizedWorkerEnv(this.env);
-        const launch = resolveWinCmdLaunch(this.binPath, args, process.platform, env);
+        const launch = resolveWinCmdLaunch(this.binPath, args, this.platform, env);
         const child = this.spawnFn(launch.file, launch.args, {
           cwd: request.cwd,
           env,

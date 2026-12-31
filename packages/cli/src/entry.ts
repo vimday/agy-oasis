@@ -43,7 +43,8 @@ export async function runCli(
     if (
       option === '--days' || option === '--source' || option === '--by' || option === '--scope' || option === '--limit' ||
       option === '--channel' || option === '--size' || option === '--style' || option === '--temperament' || option === '--anchor' ||
-      option === '--id' || option === '--name' || option === '--physics' || option === '--blend'
+      option === '--id' || option === '--name' || option === '--physics' || option === '--blend' ||
+      option === '--mode' || option === '--dir'
     ) {
       if (values.has(option)) duplicate = option;
       flags.add(option);
@@ -92,7 +93,7 @@ export async function runCli(
   }
   const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2)
     : cmd === 'search' ? 16
-      : cmd === 'theme' && ['font', 'fonts', 'prose', 'grain', 'headings'].includes(rest[0] ?? '') ? 3
+      : cmd === 'theme' && ['font', 'fonts', 'prose', 'grain', 'headings', 'native-export'].includes(rest[0] ?? '') ? 3
         : cmd === 'piano' && rest[0] === 'ambient' ? 2
           : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
@@ -134,6 +135,10 @@ export async function runCli(
       const n = Number(value);
       if (!/^\d+$/.test(value) || n < 1 || n > 100) return invalid('Pass --limit between 1 and 100.');
     }
+    if (key === '--mode' && value !== 'dark' && value !== 'light' && value !== 'both') {
+      return invalid('Choose --mode dark, light, or both.');
+    }
+    if (key === '--dir' && !value.trim()) return invalid('Pass a target directory after --dir.');
     rest.push(key, value);
   }
 

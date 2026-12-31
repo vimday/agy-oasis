@@ -5,7 +5,7 @@ description: Customize Oasis for Antigravity and agy. Use for Zen, Studio and St
 
 # Oasis Atelier
 
-Use the `oasis` MCP server. Before changing a setting, call `oasis_status` to check the active scene, mute state, theme, visualizer and track. Preserve existing preferences outside the requested change. After a write, check the result and report what changed and how to revert it.
+Use the `oasis` MCP server. Before changing a setting, call `oasis_status` to check the active scene, mute state, theme, visualizer and track. Preserve existing preferences outside the requested change. After a write, check the result and report what changed and how to revert it. When opening the full Oasis side panel helps the user, surface the one-click pill `[Oasis](sidecar://agy-oasis/oasis/)`.
 
 ## Modes and sound
 
@@ -52,7 +52,7 @@ Oasis includes 6 Classic companions — Maltese (`pup`), Golden (`golden`), Blue
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose one of 42 APCA-W3 + OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch. Oasis also ships **28 zero-CDP native Antigravity themes** under **Settings → Appearance → Preset** (`agy-oasis-themes`).
+Use `agy-oasis theme <preset>` to choose one of 42 APCA-W3 + OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch. Oasis ships **28 flagship zero-CDP native themes** bundled inside the main plugin (`Settings → Appearance → Preset`), plus **56 total zero-CDP native themes** covering all 42 families across the standalone `agy-oasis-themes` (32) + `agy-oasis-themes-editions` (24) Marketplace packs, and opt-in `agy-oasis theme native-export [preset] [--mode dark|light|both] [--dir <path>]` to export any custom OKLCH palette as a standalone native Antigravity Theme Plugin.
 
 - Dual-Polarity Flagships (14) are `prism` (Oasis Prism · cool-porcelain `#F5F8FA` + Zeiss sapphire `#1B5DAF` / velvet obsidian-blue `#111419` + platinum-ice `#83C2E8`), `celadon` (Song Ru-ware porcelain `#F0F5F5` + agate celadon / shadow-celadon ink glaze `#10171A` + Kintsugi gold), `aperture` (Leica silver-magnesium `#F4F4F2` / darkroom matte black `#111214` + surgical Leica crimson), `atelier`, `folio`, `inkslate`, `nocturne`, `monolith` (Linear/Geist cold monochrome `#0D0E0F`/`#F9FAFB`), `kanso` (Kinfolk dry-garden `#F7F4EF`/`#171412` + Kyoto moss-jade), `ocean` (monolithic flat `#0F111A`/`#FAFAFA` + Material teal), `flexoki` (seamless archival ink paper `#FFFCF0`/`#131211`), `kanagawa` (seamless velvet sumi-midnight `#13141B` with warm Fuji silk ink / Lotus paper), `rams` (Braun matte stone `#F1F1EE`/`#18191C` + Braun Orange), and `velvet` (seamless satin anthracite-velvet `#121317` with brushed rose-cashmere `#D4B49C` / gallery silk-linen `#F8F6F3` with smoked rosewood).
 - Light Editorial presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.

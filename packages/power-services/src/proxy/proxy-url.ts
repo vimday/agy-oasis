@@ -126,7 +126,7 @@ export function shouldBypassProxy(hostname: string, bypassList = DEFAULT_PROXY_B
     if (rule === '<local>' && !host.includes('.')) return true;
     if (rule.startsWith('*.') && host.endsWith(rule.slice(1))) return true;
     if (rule.startsWith('.') && host.endsWith(rule)) return true;
-    if (rule.endsWith('.*') && host.startsWith(rule.slice(0, -1))) return true;
+    if (rule.endsWith('.*') && /^\d+(?:\.\d+){0,2}\.\*$/.test(rule) && /^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(host) && host.startsWith(rule.slice(0, -1))) return true;
   }
   return false;
 }

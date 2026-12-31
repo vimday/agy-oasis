@@ -165,8 +165,8 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
       ['menu-background', os4], ['menu-foreground', fg], ['menu-selectionBackground', V('oasis-menu-hover')], ['menu-selectionForeground', V('accent-foreground')], ['menu-border', ob2],
       ['quickInput-background', os4], ['quickInput-foreground', fg], ['dropdown-background', os4], ['dropdown-foreground', fg], ['dropdown-border', ob2],
       ['input-background', os3], ['input-foreground', fg], ['input-placeholderForeground', V('placeholder')],
-      ['diffEditor-insertedTextBackground', 'color-mix(in srgb,var(--success) 11%,transparent)'],
-      ['diffEditor-removedTextBackground', 'color-mix(in srgb,var(--error) 11%,transparent)'],
+      ['diffEditor-insertedTextBackground', 'color-mix(in srgb,var(--success) 24%,transparent)'],
+      ['diffEditor-removedTextBackground', 'color-mix(in srgb,var(--error) 24%,transparent)'],
       ...buildVscodeExtraEntries(tokens),
     ]),
   ];
@@ -202,7 +202,7 @@ __R__ pre{border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis
 __R__ pre>div:is(.border,.bg-muted){background-color:transparent!important;border:0!important;box-shadow:none!important}
 __R__ :is(.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}
 __R__ ::-webkit-scrollbar{width:6px;height:6px}
-__R__ ::-webkit-scrollbar-track{background:transparent}
+__R__ ::-webkit-scrollbar-track,__R__ ::-webkit-scrollbar-corner{background:transparent}
 __R__ ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}
 __R__ ::-webkit-scrollbar-thumb:hover{background:var(--oasis-scroll-hover)}
 __R__ ::selection{background:color-mix(in srgb,var(--primary) 24%,transparent)}

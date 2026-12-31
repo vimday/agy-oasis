@@ -161,7 +161,13 @@ describe('v2.31.0 Security Hardening, Native Antigravity Theme Plugins, Refined 
     if (fs.existsSync(mktDir)) {
       const manifest = JSON.parse(fs.readFileSync(path.join(mktDir, 'plugin.json'), 'utf8'));
       assert.equal(manifest.name, 'agy-oasis-themes');
-      assert.equal(fs.readdirSync(path.join(mktDir, 'themes')).filter((f) => f.endsWith('.json')).length, 28);
+      assert.equal(fs.readdirSync(path.join(mktDir, 'themes')).filter((f) => f.endsWith('.json')).length, 32);
+    }
+    const editionsDir = path.join(ROOT, 'dist', 'marketplace-themes-editions');
+    if (fs.existsSync(editionsDir)) {
+      const manifest = JSON.parse(fs.readFileSync(path.join(editionsDir, 'plugin.json'), 'utf8'));
+      assert.equal(manifest.name, 'agy-oasis-themes-editions');
+      assert.equal(fs.readdirSync(path.join(editionsDir, 'themes')).filter((f) => f.endsWith('.json')).length, 24);
     }
   });
 

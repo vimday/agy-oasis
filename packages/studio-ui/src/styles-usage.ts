@@ -46,7 +46,7 @@ export const USAGE_STYLES = `
   box-shadow: none;
 }
 .oasis-heat-cell[data-level="3"] {
-  background: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-s1));
+  background: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s1));
   box-shadow: none;
 }
 .oasis-heat-cell[data-level="4"] {

@@ -21,6 +21,7 @@ const PACKAGES_DIR = path.join(ROOT, 'packages');
 const PLUGIN_SRC_DIR = path.join(ROOT, 'plugin');
 const DIST_PLUGIN_DIR = path.join(ROOT, 'dist', 'plugin');
 const DIST_MARKETPLACE_THEMES_DIR = path.join(ROOT, 'dist', 'marketplace-themes');
+const DIST_MARKETPLACE_EDITIONS_DIR = path.join(ROOT, 'dist', 'marketplace-themes-editions');
 const DIST_CLI_DIR = path.join(ROOT, 'dist', 'cli');
 
 const args = new Set(process.argv.slice(2));
@@ -68,7 +69,7 @@ function buildNativeTargets() {
 }
 
 /** Resolves `@agy-oasis/<pkg>` to TS/TSX source; prefers `src/browser.ts` on browser builds. */
-function createWorkspaceAliasPlugin(platform) {
+function createWorkspaceAliasPlugin(platform, entryOverrides = {}) {
   const pkgMap = new Map();
   const names = platform === 'browser'
     ? ['browser.ts', 'browser.tsx', 'index.ts', 'index.tsx', 'index.mjs', 'index.js']
@@ -77,8 +78,9 @@ function createWorkspaceAliasPlugin(platform) {
     for (const e of fs.readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
       if (!e.isDirectory()) continue;
       const srcDir = path.join(PACKAGES_DIR, e.name, 'src');
-      const entry = names.map((n) => path.join(srcDir, n)).find((p) => fs.existsSync(p));
-      if (entry) pkgMap.set(`@agy-oasis/${e.name}`, { entry, srcDir });
+      const pkgName = `@agy-oasis/${e.name}`;
+      const entry = entryOverrides[pkgName] ?? names.map((n) => path.join(srcDir, n)).find((p) => fs.existsSync(p));
+      if (entry) pkgMap.set(pkgName, { entry, srcDir });
     }
   }
   return {
@@ -139,7 +141,14 @@ const BUILD_TARGETS = [
     name: 'studio-ui',
     candidates: ['packages/studio-ui/src/entry.tsx', 'packages/studio-ui/src/main.tsx', 'packages/studio-ui/src/index.tsx', 'packages/studio-ui/src/index.ts'],
     outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'studio-ui.js'),
+    useStudioAlias: true,
     config: { ...BROWSER_COMMON, format: 'iife', globalName: 'OasisStudio' },
+  },
+  {
+    name: 'studio-visualizers',
+    candidates: ['packages/sensory-engine/src/register-extra-visualizers.ts'],
+    outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'studio-visualizers.js'),
+    config: { ...BROWSER_COMMON, format: 'iife' },
   },
   {
     name: 'cli',
@@ -227,7 +236,7 @@ function stageNativeBinaries() {
 
 async function stageNativeThemes(nodeAlias) {
   const entry = path.join(PACKAGES_DIR, 'theme-engine', 'src', 'native-theme-plugin.ts');
-  if (!fs.existsSync(entry)) return { count: 0, marketplaceDir: null };
+  if (!fs.existsSync(entry)) return { count: 0, marketplaceCount: 0, editionsCount: 0, marketplaceDir: null, editionsDir: null };
   const built = await esbuild.build({
     ...NODE_COMMON,
     entryPoints: [entry],
@@ -240,47 +249,73 @@ async function stageNativeThemes(nodeAlias) {
   const mod = await import(`data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`);
   const pluginThemes = mod.writeNativeThemesDir(path.join(DIST_PLUGIN_DIR, 'themes'));
 
-  // Emit standalone, zero-CDP, Marketplace-ready Theme Plugin pack (<60 KB)
-  fs.rmSync(DIST_MARKETPLACE_THEMES_DIR, { recursive: true, force: true });
-  ensureDir(DIST_MARKETPLACE_THEMES_DIR);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const logoSrc = path.join(PLUGIN_SRC_DIR, 'assets', 'logo.svg');
-  if (fs.existsSync(logoSrc)) {
-    ensureDir(path.join(DIST_MARKETPLACE_THEMES_DIR, 'assets'));
-    fs.copyFileSync(logoSrc, path.join(DIST_MARKETPLACE_THEMES_DIR, 'assets', 'logo.svg'));
-  }
-  const mktManifest = {
-    name: 'agy-oasis-themes',
-    displayName: 'Oasis Themes',
-    version: pkg.version,
-    description: '28 curated OKLCH dark & light UI themes for Antigravity — Oasis Prism, Celadon, Aperture, Velvet, Atelier, Flexoki, Nocturne, Kanagawa & more.',
-    author: pkg.author,
-    homepage: pkg.homepage,
-    repository: pkg.repository,
-    logo: 'assets/logo.svg',
+  const stagePack = (outDir, name, displayName, description, entries, readmeLines) => {
+    fs.rmSync(outDir, { recursive: true, force: true });
+    ensureDir(outDir);
+    if (fs.existsSync(logoSrc)) {
+      ensureDir(path.join(outDir, 'assets'));
+      fs.copyFileSync(logoSrc, path.join(outDir, 'assets', 'logo.svg'));
+    }
+    const manifest = {
+      name, displayName, version: pkg.version, description,
+      author: pkg.author, homepage: pkg.homepage, repository: pkg.repository, logo: 'assets/logo.svg',
+    };
+    fs.writeFileSync(path.join(outDir, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    const written = mod.writeNativeThemePack(path.join(outDir, 'themes'), entries);
+    fs.writeFileSync(path.join(outDir, 'README.md'), readmeLines.join('\n') + '\n', 'utf8');
+    return written;
   };
-  fs.writeFileSync(path.join(DIST_MARKETPLACE_THEMES_DIR, 'plugin.json'), JSON.stringify(mktManifest, null, 2) + '\n', 'utf8');
-  mod.writeNativeThemesDir(path.join(DIST_MARKETPLACE_THEMES_DIR, 'themes'));
-  fs.writeFileSync(
-    path.join(DIST_MARKETPLACE_THEMES_DIR, 'README.md'),
+
+  // Emit primary (32 themes) + editions (24 themes) standalone zero-CDP Marketplace packs = 56 themes (100% of 42 families).
+  const primaryPack = stagePack(
+    DIST_MARKETPLACE_THEMES_DIR,
+    'agy-oasis-themes',
+    'Oasis Themes',
+    '32 curated OKLCH dark & light UI themes for Antigravity — 14 dual-polarity flagships (Oasis Prism, Celadon, Aperture, Atelier, Flexoki, Nocturne, Kanagawa & more) plus Onyx, Washi, Travertine & Verdigris.',
+    mod.MARKETPLACE_PRIMARY_ENTRIES,
     [
       '# Oasis Themes for Antigravity',
       '',
-      'Zero-code, pure native Antigravity UI Theme Plugin featuring **28 OKLCH-calibrated Dark & Light flagships** (14 adaptive pairs):',
+      'Zero-code, pure native Antigravity UI Theme Plugin featuring **32 OKLCH-calibrated Dark & Light themes** (14 adaptive dual-polarity flagships + 4 signature editions):',
       '',
-      '- **Signature Collection:** Oasis Prism (optical porcelain / velvet slate-blue), Celadon (Song Ru-ware / shadow-celadon + Kintsugi gold), Aperture (Leica silver-magnesium / darkroom crimson), Velvet (satin anthracite / rose-cashmere)',
-      '- **Editorial & Architectural Classics:** Oasis Atelier, Flexoki, Nocturne, Kanagawa, Monolith, Kanso, Rams, Ocean, Folio, Inkslate',
+      '- **Signature Collection:** Oasis Prism, Celadon, Aperture, Velvet, Onyx, Washi, Travertine, Verdigris',
+      '- **Editorial & Architectural Flagships:** Oasis Atelier, Flexoki, Nocturne, Kanagawa, Monolith, Kanso, Rams, Ocean, Folio, Inkslate',
+      '',
+      'Pair with **Oasis Themes — Editions** (`agy-oasis-themes-editions`, 24 themes) for all **56 native themes** across every Oasis family.',
+      'Open **Settings > Appearance > Preset** (or the **Themes** tab on this plugin card) and click **Apply** on any theme.',
+    ],
+  );
+  const editionsPack = stagePack(
+    DIST_MARKETPLACE_EDITIONS_DIR,
+    'agy-oasis-themes-editions',
+    'Oasis Themes — Editions',
+    '24 additional OKLCH editorial light, flat dark & classic dark UI themes for Antigravity — completing 100% native parity (56 total) across all 42 Oasis theme families.',
+    mod.MARKETPLACE_EDITIONS_ENTRIES,
+    [
+      '# Oasis Themes — Editions for Antigravity',
+      '',
+      'Companion zero-CDP native Theme Plugin adding the remaining **24 OKLCH single-polarity Oasis themes** (7 Light Editorial + 3 Flat Dark + 14 Classic Dark):',
+      '',
+      '- **Light Editorial (7):** Mist, Alabaster, Catppuccin Latte, Solarized Light, Sakura, Porcelain, Matcha',
+      '- **Flat Dark (3):** Palenight, Oceanic, Darker',
+      '- **Classic Dark (14):** Moss, Obsidian, Vesper, Spacewalk, Cyberpunk, Dracula, Tokyo Night, Nord, Catppuccin, Gruvbox, Rosé Pine, Carbon, Bordeaux, Titanium',
       '',
       'Open **Settings > Appearance > Preset** (or the **Themes** tab on this plugin card) and click **Apply** on any theme.',
-      '',
-    ].join('\n'),
-    'utf8',
+    ],
   );
-  return { count: pluginThemes.count, marketplaceDir: path.relative(ROOT, DIST_MARKETPLACE_THEMES_DIR) };
+  return {
+    count: pluginThemes.count,
+    marketplaceCount: primaryPack.count,
+    editionsCount: editionsPack.count,
+    marketplaceDir: path.relative(ROOT, DIST_MARKETPLACE_THEMES_DIR),
+    editionsDir: path.relative(ROOT, DIST_MARKETPLACE_EDITIONS_DIR),
+  };
 }
 
 /** Minifies static (no `${`) CSS and GLSL shader template literals across browser UI modules. */
-function createStaticCssMinifyPlugin() {
+export function createStaticCssMinifyPlugin() {
   const STATIC_CSS_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*(?:CSS|STYLES?)\b\s*=\s*)`([^`\\]*)`/g;
   const STATIC_GLSL_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*FRAG_SRC\s*=\s*)`([^`\\$]*)`/g;
   return {
@@ -451,11 +486,12 @@ function assertBrowserPurity(filePath, targetName, metafile) {
   }
 }
 
-async function buildTarget(target, nodeAlias, browserAlias, translations, cssMinify) {
+async function buildTarget(target, nodeAlias, browserAlias, studioAlias, translations, cssMinify) {
   const entry = firstExisting(target.candidates);
   if (!entry) return { status: 'missing', name: target.name };
   ensureDir(path.dirname(target.outfile));
-  const plugins = target.config.platform === 'browser' ? [browserAlias, translations, cssMinify] : [nodeAlias];
+  const aliasPlugin = target.config.platform === 'browser' ? (target.useStudioAlias ? studioAlias : browserAlias) : nodeAlias;
+  const plugins = target.config.platform === 'browser' ? [aliasPlugin, translations, cssMinify] : [aliasPlugin];
   const result = await esbuild.build({
     ...target.config,
     entryPoints: [entry],
@@ -498,11 +534,14 @@ async function runBuild({ isWatch = false } = {}) {
 
   const nodeAlias = createWorkspaceAliasPlugin('node');
   const browserAlias = createWorkspaceAliasPlugin('browser');
+  const studioAlias = createWorkspaceAliasPlugin('browser', {
+    '@agy-oasis/sensory-engine': path.join(PACKAGES_DIR, 'sensory-engine', 'src', 'studio-entry.ts'),
+  });
   const translations = await browserCatalogs();
   const cssMinify = createStaticCssMinifyPlugin();
 
   const results = await Promise.all(
-    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, translations, cssMinify)),
+    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, studioAlias, translations, cssMinify)),
   );
   flushPackCache();
   const built = [];
@@ -527,6 +566,9 @@ async function runBuild({ isWatch = false } = {}) {
     if (missing.length > 0) strictFailures.push(`missing targets: ${missing.join(', ')}`);
     if (hookFallback.status === 'missing') strictFailures.push('hooks/hook-fallback.mjs missing');
     if (nativeThemes.count < 28) strictFailures.push(`expected >=28 native themes, got ${nativeThemes.count}`);
+    if ((nativeThemes.marketplaceCount ?? 0) !== 32 || (nativeThemes.editionsCount ?? 0) !== 24) {
+      strictFailures.push(`expected 32+24 marketplace native themes, got ${nativeThemes.marketplaceCount}+${nativeThemes.editionsCount}`);
+    }
   }
 
   console.log(JSON.stringify({
@@ -583,6 +625,16 @@ function startWatchLoop() {
   console.log('[watch] Watching packages/ and plugin/ for changes...');
 }
 
-runBuild()
-  .then(() => { if (WATCH) startWatchLoop(); })
-  .catch((err) => { console.error(err); process.exit(1); });
+const isMainEntry = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+  }
+})();
+if (isMainEntry) {
+  runBuild()
+    .then(() => { if (WATCH) startWatchLoop(); })
+    .catch((err) => { console.error(err); process.exit(1); });
+}

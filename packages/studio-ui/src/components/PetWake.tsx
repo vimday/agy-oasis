@@ -2,9 +2,29 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { WakeSequence } from './pet-preview.js';
 
 const CELL = 320, COLS = 6, FRAMES = 36, FPS = 15;
+const CLIP_IMAGE_CACHE = new Map<string, HTMLImageElement>();
 export const WAKE_MS = FRAMES * 1000 / FPS;
 export const SOFT_WAKE_MS = 920;
 export const wakeFrame = (ms: number) => Math.max(0, Math.min(FRAMES - 1, Math.floor(ms * FPS / 1000 + 1e-7)));
+
+function loadClipImage(src: string): { img: HTMLImageElement; cached: boolean } {
+  const existing = CLIP_IMAGE_CACHE.get(src);
+  if (existing && existing.complete && existing.naturalWidth > 0) {
+    CLIP_IMAGE_CACHE.delete(src);
+    CLIP_IMAGE_CACHE.set(src, existing);
+    return { img: existing, cached: true };
+  }
+  const img = new Image();
+  return { img, cached: false };
+}
+
+function cacheClipImage(src: string, img: HTMLImageElement): void {
+  if (CLIP_IMAGE_CACHE.size >= 16) {
+    const oldest = CLIP_IMAGE_CACHE.keys().next().value;
+    if (oldest !== undefined) CLIP_IMAGE_CACHE.delete(oldest);
+  }
+  CLIP_IMAGE_CACHE.set(src, img);
+}
 
 interface Props {
   sequence: WakeSequence;
@@ -36,12 +56,14 @@ export function PetActionClip({ sequence, done, size, greeting = false }: Props)
     if (!sequence.clip || !context || !target || typeof requestAnimationFrame !== 'function' || typeof Image === 'undefined') {
       soft();
     } else {
-      const source = image = new Image();
+      const { img: source, cached } = loadClipImage(sequence.clip);
+      image = source;
       const ready = () => {
         if (!alive) return;
         source.onload = source.onerror = null;
         clearTimeout(timer);
         if (!source.complete || source.naturalWidth !== cols * side || source.naturalHeight !== rows * side) { soft(); return; }
+        if (!cached && sequence.clip) cacheClipImage(sequence.clip, source);
         let last = -1, start: number | undefined;
         const paint = (now: number) => {
           if (!alive) return;
@@ -62,9 +84,13 @@ export function PetActionClip({ sequence, done, size, greeting = false }: Props)
         };
         raf = requestAnimationFrame(paint);
       };
-      timer = setTimeout(ready, 1200);
-      source.onload = source.onerror = ready;
-      source.src = sequence.clip;
+      if (cached) {
+        ready();
+      } else {
+        timer = setTimeout(ready, 1200);
+        source.onload = source.onerror = ready;
+        source.src = sequence.clip;
+      }
     }
     return () => {
       alive = false;

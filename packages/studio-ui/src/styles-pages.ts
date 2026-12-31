@@ -84,9 +84,9 @@ export const STUDIO_PAGE_STYLES = `
   --focus-far: color-mix(in srgb, var(--oasis-accent) 30%, var(--oasis-s1));
   --focus-mid: color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-s0));
   --focus-ridge: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s0));
-  --focus-bank: color-mix(in srgb, var(--oasis-accent) 12%, #060b0d);
-  --focus-island: color-mix(in srgb, var(--oasis-accent) 8%, #04080a);
-  --focus-crown: color-mix(in srgb, var(--oasis-accent) 10%, #050a0c);
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 10%, color-mix(in srgb, var(--oasis-s0) 86%, #000));
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 7%, color-mix(in srgb, var(--oasis-s0) 82%, #000));
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 9%, color-mix(in srgb, var(--oasis-s0) 84%, #000));
   --focus-snow: color-mix(in srgb, var(--oasis-accent) 40%, var(--oasis-fg));
   --focus-haze: color-mix(in srgb, var(--oasis-accent) 56%, #ffffff);
   --focus-glow: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 28%, #ffffff);

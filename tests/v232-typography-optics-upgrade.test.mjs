@@ -112,7 +112,7 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     // Calmer active sidebar tint + thought-cursive gentle recession
     assert.ok(css.includes('color-mix(in srgb,var(--primary) 6.8%,var(--oasis-s1))'), 'quieter 6.8% flat active sidebar wash');
     assert.ok(css.includes('[data-oasis-cursive="1"]'), 'thought-cursive selector present');
-    assert.ok(css.includes(';opacity:.78}'), 'thought-cursive gently recedes behind main answer');
+    assert.ok(css.includes('color:var(--oasis-thought-ink,var(--muted-foreground))'), 'thought-cursive recedes via calibrated --oasis-thought-ink without double-dimming opacity');
   });
 
   it('refines Perimeter Ring to fiber-optic cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {

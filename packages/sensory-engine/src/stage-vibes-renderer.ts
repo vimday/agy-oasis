@@ -132,12 +132,12 @@ function resolveVibePalette(accentHex: string | undefined, isDark: boolean): Vib
   const baseRgb: Rgb = accent ?? (isDark ? [0, 186, 201] : [16, 96, 128]);
   const pal: VibePalette = {
     swMain: accent ? rgbStr(hslShift(baseRgb, 0, 1, isDark ? 0.02 : -0.1)) : rgbStr(baseRgb),
-    swAlt: accent ? rgbStr(hslShift(baseRgb, 52, 0.95, isDark ? 0.06 : -0.12)) : '112,102,255',
-    swGlow: accent ? rgbStr(hslShift(baseRgb, 18, 0.9, isDark ? 0.14 : -0.06)) : '98,236,245',
+    swAlt: accent ? rgbStr(hslShift(baseRgb, 52, 0.95, isDark ? 0.06 : -0.12)) : (isDark ? '112,102,255' : '67,56,202'),
+    swGlow: accent ? rgbStr(hslShift(baseRgb, 18, 0.9, isDark ? 0.14 : -0.06)) : (isDark ? '98,236,245' : '14,140,164'),
     swSparkle: accent ? rgbStr(hslShift(baseRgb, 28, 0.72, isDark ? 0.3 : -0.04)) : (isDark ? '148,244,255' : '0,148,168'),
     swStarSoft: accent ? rgbStr(hslShift(baseRgb, 16, 0.58, isDark ? 0.24 : -0.22)) : (isDark ? '232,242,255' : '32,54,88'),
-    cpMain: accent ? rgbStr(hslShift(accent, 0, 1, isDark ? 0.02 : -0.12)) : '0,240,255',
-    cpAlt: accent ? rgbStr(hslShift(accent, 145, 1, isDark ? 0.04 : -0.08)) : '255,42,133',
+    cpMain: accent ? rgbStr(hslShift(accent, 0, 1, isDark ? 0.02 : -0.12)) : (isDark ? '0,240,255' : '14,116,144'),
+    cpAlt: accent ? rgbStr(hslShift(accent, 145, 1, isDark ? 0.04 : -0.08)) : (isDark ? '255,42,133' : '190,24,93'),
     cpWash: accent ? rgbStr(hslShift(accent, 145, 1, isDark ? 0 : -0.14)) : (isDark ? '255,42,133' : '196,24,104'),
   };
   if (VIBE_PALETTE_CACHE.size >= 16) VIBE_PALETTE_CACHE.clear();

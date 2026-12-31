@@ -45,8 +45,9 @@ static void mkdir_p_win(const wchar_t *path) {
 }
 
 static bool send_windows_pipe(const char *line, size_t line_len) {
+    static const wchar_t pipe_name[] = L"\\\\.\\pipe\\agy-oasis-hooks";
     HANDLE h = CreateFileW(
-        L"\\\\.\\pipe\\agy-oasis-hooks",
+        pipe_name,
         GENERIC_WRITE,
         0,
         NULL,
@@ -54,6 +55,17 @@ static bool send_windows_pipe(const char *line, size_t line_len) {
         SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
         NULL
     );
+    if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY && WaitNamedPipeW(pipe_name, 15)) {
+        h = CreateFileW(
+            pipe_name,
+            GENERIC_WRITE,
+            0,
+            NULL,
+            OPEN_EXISTING,
+            SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+            NULL
+        );
+    }
     if (h == INVALID_HANDLE_VALUE) return false;
 
     DWORD mode = PIPE_NOWAIT;
@@ -69,6 +81,8 @@ static void append_spool_win(const wchar_t *oasis_home, const char *line, size_t
     wchar_t spool_path[1088];
     int n = swprintf(spool_path, 1088, L"%ls\\spool.jsonl", oasis_home);
     if (n <= 0 || (size_t)n >= 1088) return;
+    DWORD attrs = GetFileAttributesW(spool_path);
+    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return;
 
     HANDLE h = CreateFileW(
         spool_path,
@@ -310,7 +324,7 @@ static bool resolve_udp_port(const char *oasis_home, bool has_home, uint16_t *ou
                 if (pid > 2147483647L) { pid = 0; break; }
                 sp++;
             }
-            if (pid > 1 && kill((pid_t)pid, 0) != 0 && errno == ESRCH) {
+            if (pid > 1 && kill((pid_t)pid, 0) != 0) {
                 return false;
             }
         }

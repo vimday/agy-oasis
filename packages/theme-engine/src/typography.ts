@@ -273,11 +273,12 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   const smoothDecl = opts.fontThicken
     ? '-webkit-font-smoothing:subpixel-antialiased;'
     : '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
-  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothDecl}`;
+  const featBase = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothDecl}`;
+  const featDecl = `${featBase}letter-spacing:0!important;`;
   const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothDecl.slice(0, -1)}${italicSynthDecl}`;
   const uiFontRule = effectiveUiFont
     ? (opts.applyMonoToUi
-      ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`
+      ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featBase}}`
       : `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important}`)
     : '';
   const rules: string[] = [
@@ -293,7 +294,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false) {
-    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl};opacity:.78}`);
+    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl};color:var(--oasis-thought-ink,var(--muted-foreground))}`);
     rules.push(`${rootSel} ${THOUGHT_CURSIVE_INNER_SEL}{${italicDecl}}`);
     // Host hydration can temporarily nest code under an old status label.
     rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp,[data-language],[class*="font-mono"],[data-testid*="diff"]){font-family:var(--oasis-mono)!important;font-style:normal!important}`);

@@ -147,7 +147,8 @@ describe('v2.34.0 Companion Self-Audit & AI Persona Roster', () => {
     const skel = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetSkeleton.swift'), 'utf8');
     const tw = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetTarsWhale.swift'), 'utf8');
     const model = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetModel.swift'), 'utf8');
-    const metal = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8');
+    const metal = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8')
+      + '\n' + fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetShaders.swift'), 'utf8');
     const atlas = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetAtlas.swift'), 'utf8');
     const pkg = fs.readFileSync(path.join(ROOT, 'scripts/package-macos.mjs'), 'utf8');
 

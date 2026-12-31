@@ -79,3 +79,21 @@ export function buildPlaygroundPianoPalette(tokens: GeneratedThemeTokens, isDark
     pressMid: tokens.accent.primary,
   };
 }
+
+export function ensureStudioVisualizersScript(onReady: () => void): (() => void) | undefined {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || !/^https?:$/i.test(window.location?.protocol ?? '')) return undefined;
+  let alive = true;
+  const fire = () => { if (alive) onReady(); };
+  const existing = document.querySelector<HTMLScriptElement>('script[data-oasis-viz="1"]');
+  if (existing) {
+    existing.addEventListener('load', fire, { once: true });
+    return () => { alive = false; existing.removeEventListener('load', fire); };
+  }
+  const el = document.createElement('script');
+  el.dataset.oasisViz = '1';
+  el.src = '/studio-visualizers.js';
+  el.async = true;
+  el.addEventListener('load', fire, { once: true });
+  document.head?.appendChild(el);
+  return () => { alive = false; el.removeEventListener('load', fire); };
+}

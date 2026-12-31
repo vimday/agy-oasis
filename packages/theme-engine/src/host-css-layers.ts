@@ -143,8 +143,8 @@ export function buildVscodeExtraEntries(tokens: GeneratedThemeTokens): ReadonlyA
     ['editorStickyScroll-background', 'var(--oasis-s0)'],
     ['scrollbarSlider-background', 'var(--oasis-scroll)'],
     ['scrollbarSlider-hoverBackground', 'var(--oasis-scroll-hover)'],
-    ['diffEditor-insertedLineBackground', 'color-mix(in srgb,var(--success) 9%,transparent)'],
-    ['diffEditor-removedLineBackground', 'color-mix(in srgb,var(--error) 9%,transparent)'],
+    ['diffEditor-insertedLineBackground', 'color-mix(in srgb,var(--success) 10%,transparent)'],
+    ['diffEditor-removedLineBackground', 'color-mix(in srgb,var(--error) 10%,transparent)'],
     ['diffEditor-diagonalFill', 'var(--oasis-b1)'],
     ['editorGutter-addedBackground', 'var(--success)'],
     ['editorGutter-modifiedBackground', 'var(--warning)'],
@@ -161,6 +161,10 @@ export function buildVscodeExtraEntries(tokens: GeneratedThemeTokens): ReadonlyA
 
 export const THEME_DIFF_AND_DIALOG_CSS = `
 __R__{accent-color:var(--primary)}
+__R__ :is(button,a,[role="button"],[role="tab"],[role="menuitem"],[role="option"],input,textarea,select):focus-visible:not([data-oasis-root]):not([data-oasis-root] *){outline:2px solid color-mix(in srgb,var(--primary) 72%,transparent)!important;outline-offset:1.5px!important}
+__R__ pre button{border-radius:5px;transition:background-color 120ms var(--oasis-ease),color 120ms var(--oasis-ease)}
+__R__ pre button:hover{background-color:color-mix(in srgb,var(--foreground) 8%,transparent)!important;color:var(--foreground)!important}
+__R__[data-oasis-theme] :is([data-diff-hunk],.diff-hunk-header){background-color:color-mix(in srgb,var(--primary) 7%,transparent)!important;color:var(--secondary-foreground)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"],a){transition:background-color var(--oasis-dur-press,120ms) var(--oasis-ease),color var(--oasis-dur-press,120ms) var(--oasis-ease)}
 __R__ pre{line-height:1.62;tab-size:2}
 __R__ :is([role="dialog"],[role="alertdialog"],dialog):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 12%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}

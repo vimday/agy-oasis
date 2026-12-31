@@ -60,7 +60,8 @@ describe('v2.5.0 Articulated Living Skeleton Engine & Calibrated Rig Maps', () =
   it('verifies GPU 8-bone skinning (24x32 grid, buffer(1)), dynamic scruff drag pivot, TARS endurance seams, headPat squint preservation, and active-desk sleep guard', () => {
     const skelSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetSkeleton.swift'), 'utf8');
     const choreoSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetRigChoreography.swift'), 'utf8');
-    const metalSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8');
+    const metalSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8')
+      + '\n' + fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetShaders.swift'), 'utf8');
     const rigSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetalRig.swift'), 'utf8');
     const petSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPet.swift'), 'utf8');
     const lifeSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetLife.swift'), 'utf8');

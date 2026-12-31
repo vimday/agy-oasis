@@ -152,7 +152,7 @@ export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = Object.freeze([
   },
 ]);
 
-const CJK_RANGE = 'U+3000-303F,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF';
+const CJK_RANGE = 'U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FF00-FFEF';
 
 /**
  * Emits zero-FOUT local-only `@font-face` metric-override wrappers for CJK sans & serif so
@@ -175,7 +175,12 @@ export function buildEditorialCjkFontFace(): string {
     `@font-face{font-family:'${EDITORIAL_CJK_WENKAI_FAMILY}';font-style:normal;font-weight:500 700;${wenkaiMetrics};src:local('LXGWWenKai-Medium'),local('LXGW WenKai Medium'),local('LXGWWenKai-Bold')}`,
     `@font-face{font-family:'${EDITORIAL_CJK_HIRAGINO_FAMILY}';font-style:normal;font-weight:300 400;${sansMetrics};src:local('HiraginoSansGB-W3'),local('Hiragino Sans GB W3'),local('Hiragino Sans GB')}`,
     `@font-face{font-family:'${EDITORIAL_CJK_HIRAGINO_FAMILY}';font-style:normal;font-weight:500 700;${sansMetrics};src:local('HiraginoSansGB-W6'),local('Hiragino Sans GB W6'),local('PingFangSC-Medium')}`,
-    `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:normal;font-weight:400;${serifMetrics};src:local('STSongti-SC-Regular'),local('Songti SC Regular'),local('Songti SC'),local('STSong'),local('HiraMinProN-W3'),local('Noto Serif CJK SC'),local('Source Han Serif SC'),local('SimSun')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SANS_FAMILY}';font-style:italic;font-weight:400 700;${sansMetrics};src:local('IBMPlexSansSC'),local('IBM Plex Sans SC'),local('PingFang SC Regular'),local('PingFangSC-Regular'),local('PingFang SC'),local('HarmonyOS Sans SC'),local('Noto Sans CJK SC Regular'),local('Source Han Sans SC'),local('Microsoft YaHei UI'),local('Microsoft YaHei')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_PLEX_FAMILY}';font-style:italic;font-weight:400 700;${plexMetrics};src:local('IBMPlexSansSC'),local('IBM Plex Sans SC'),local('IBMPlexSansSC-Regular')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_WENKAI_FAMILY}';font-style:italic;font-weight:400 700;${wenkaiMetrics};src:local('LXGWWenKai-Regular'),local('LXGW WenKai'),local('LXGW WenKai Screen')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_HIRAGINO_FAMILY}';font-style:italic;font-weight:300 700;${sansMetrics};src:local('HiraginoSansGB-W3'),local('Hiragino Sans GB W3'),local('Hiragino Sans GB')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:normal;font-weight:400 500;${serifMetrics};src:local('STSongti-SC-Regular'),local('Songti SC Regular'),local('Songti SC'),local('STSong'),local('HiraMinProN-W3'),local('Noto Serif CJK SC'),local('Source Han Serif SC'),local('SimSun')}`,
+    `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:italic;font-weight:400 700;${serifMetrics};src:local('STSongti-SC-Regular'),local('Songti SC Regular'),local('Songti SC'),local('STSong'),local('HiraMinProN-W3'),local('Noto Serif CJK SC'),local('Source Han Serif SC'),local('SimSun')}`,
     `@font-face{font-family:'${EDITORIAL_CJK_SERIF_FAMILY}';font-style:normal;font-weight:600 700;${serifMetrics};src:local('STSongti-SC-Bold'),local('Songti SC Bold'),local('HiraMinProN-W6'),local('Noto Serif CJK SC Bold'),local('Source Han Serif SC Bold'),local('SimSun')}`,
   ].join('\n');
 }

@@ -7,13 +7,20 @@ export {
 export {
   buildAllNativeAntigravityThemes,
   buildNativeAntigravityTheme,
+  buildNativeThemeEntries,
+  exportCustomNativeThemePlugin,
+  MARKETPLACE_EDITIONS_ENTRIES,
+  MARKETPLACE_PRIMARY_ENTRIES,
   NATIVE_THEME_PRESET_IDS,
   nativeThemeLabel,
   RESERVED_ANTIGRAVITY_THEME_LABELS,
+  writeNativeThemePack,
   writeNativeThemesDir,
 } from './native-theme-plugin.js';
 export type {
   AntigravityNativeThemeJson,
+  ExportCustomNativeThemeOptions,
+  NativeThemeSpec,
   WriteNativeThemesResult,
 } from './native-theme-plugin.js';
 export type {

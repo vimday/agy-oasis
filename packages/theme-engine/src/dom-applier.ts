@@ -1,6 +1,37 @@
 import type { ThemeMode } from './types.js';
 
 const OASIS_STYLE_ATTR = 'data-oasis-theme-style';
+const OASIS_FONT_STYLE_ATTR = 'data-oasis-fonts';
+const OASIS_FONT_STYLE_SELECTOR = `style[${OASIS_FONT_STYLE_ATTR}="1"]`;
+
+function splitFontFaceCss(css: string): { fontCss: string; bodyCss: string } {
+  if (!css.includes('@font-face{')) return { fontCss: '', bodyCss: css };
+  const fontLines: string[] = [];
+  const restLines: string[] = [];
+  for (const line of css.split('\n')) {
+    if (line.startsWith('@font-face{')) fontLines.push(line);
+    else restLines.push(line);
+  }
+  return { fontCss: fontLines.join('\n'), bodyCss: restLines.join('\n') };
+}
+
+function syncFontFaceStyle(doc: Document, fontCss: string, excludeEl: HTMLStyleElement | null): boolean {
+  if (!fontCss || typeof doc.createElement !== 'function') return false;
+  const head = doc.head ?? doc.documentElement;
+  let fontEl = typeof doc.querySelector === 'function' ? (doc.querySelector(OASIS_FONT_STYLE_SELECTOR) as HTMLStyleElement | null) : null;
+  if (fontEl === excludeEl) fontEl = null;
+  if (!fontEl) {
+    const created = doc.createElement('style');
+    if (created === excludeEl) return false;
+    fontEl = created;
+    fontEl.setAttribute(OASIS_FONT_STYLE_ATTR, '1');
+    head.appendChild(fontEl);
+  } else if (fontEl.isConnected === false) {
+    head.appendChild(fontEl);
+  }
+  if (fontEl.textContent !== fontCss) fontEl.textContent = fontCss;
+  return true;
+}
 
 export interface ThemeMountOptions {
   themeId?: string;
@@ -78,6 +109,10 @@ export function clearThemeFromDocument(doc?: Document | null): void {
       html.removeAttribute('data-oasis-scheme');
     }
   }
+  if (typeof d.querySelector === 'function' && !d.querySelector(OASIS_TYPO_STYLE_SELECTOR)) {
+    const fEl = d.querySelector(OASIS_FONT_STYLE_SELECTOR);
+    if (fEl?.parentNode) fEl.parentNode.removeChild(fEl);
+  }
 }
 
 export function applyThemeToDocument(
@@ -110,8 +145,15 @@ export function applyThemeToDocument(
     else delAttr('data-oasis-compact');
   };
 
-  syncAttrs(opts);
-  if (styleEl.textContent !== css) styleEl.textContent = css;
+  const applySplit = (nextCss: string, nextOpts: ThemeMountOptions): void => {
+    const { fontCss, bodyCss } = splitFontFaceCss(nextCss);
+    const hoisted = fontCss ? syncFontFaceStyle(doc, fontCss, styleEl) : false;
+    const effectiveCss = hoisted ? bodyCss : nextCss;
+    if (styleEl && styleEl.textContent !== effectiveCss) styleEl.textContent = effectiveCss;
+    syncAttrs(nextOpts);
+  };
+
+  applySplit(css, opts);
 
   return {
     isAlive(): boolean {
@@ -121,8 +163,7 @@ export function applyThemeToDocument(
     update(nextCss: string, nextOpts: ThemeMountOptions = opts): void {
       if (!styleEl) return;
       if (styleEl.isConnected === false) (doc.head ?? html).appendChild(styleEl);
-      syncAttrs(nextOpts);
-      if (styleEl.textContent !== nextCss) styleEl.textContent = nextCss;
+      applySplit(nextCss, nextOpts);
     },
     dispose(): void {
       if (styleEl && styleEl.parentNode) {

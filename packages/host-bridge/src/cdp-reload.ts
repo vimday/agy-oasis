@@ -100,14 +100,55 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
   const reloader = opts.kind === 'hub'
     ? createCoalescedReloader({ debounceMs: opts.debounceMs ?? 280, onReload: opts.onReload })
     : null;
+  const defaultCtxByFrame = new Map<string, number>();
+  const nonMainContexts = new Set<number>();
   const rawUnsub = opts.session.onEvent((evt) => {
     if (opts.isStale()) return;
+    if (evt.method === 'Runtime.executionContextsCleared') {
+      defaultCtxByFrame.clear();
+      nonMainContexts.clear();
+      return;
+    }
+    if (evt.method === 'Runtime.executionContextDestroyed') {
+      const deadId = typeof evt.params?.executionContextId === 'number' ? evt.params.executionContextId : -1;
+      nonMainContexts.delete(deadId);
+      for (const [fid, cid] of defaultCtxByFrame) {
+        if (cid === deadId) defaultCtxByFrame.delete(fid);
+      }
+      return;
+    }
     if (evt.method === 'Runtime.bindingCalled') {
       const name = evt.params?.name;
       const payloadStr = evt.params?.payload;
       const contextId = typeof evt.params?.executionContextId === 'number' ? evt.params.executionContextId : undefined;
       if (opts.kind === 'hub' && name === opts.bindingName && typeof payloadStr === 'string') {
+        const mainId = opts.getMainFrameId?.() ?? null;
+        const mainCtx = mainId ? defaultCtxByFrame.get(mainId) : undefined;
+        if (mainCtx !== undefined && contextId !== mainCtx) return;
+        if (contextId !== undefined && nonMainContexts.has(contextId)) return;
         opts.onBindingCall(contextId, payloadStr);
+      }
+      return;
+    }
+    if (evt.method === 'Runtime.executionContextCreated') {
+      const ctx = evt.params?.context as { id?: number; auxData?: { isDefault?: boolean; type?: string; frameId?: string } } | undefined;
+      const ctxId = typeof ctx?.id === 'number' ? ctx.id : undefined;
+      const mainId = opts.getMainFrameId?.() ?? null;
+      const frameId = ctx?.auxData?.frameId;
+      const isDefault = Boolean(ctx?.auxData?.isDefault && ctx.auxData.type === 'default');
+      if (ctxId !== undefined) {
+        if (isDefault && frameId) {
+          defaultCtxByFrame.set(frameId, ctxId);
+          if (mainId && frameId !== mainId) nonMainContexts.add(ctxId);
+          else nonMainContexts.delete(ctxId);
+        } else {
+          nonMainContexts.add(ctxId);
+        }
+      }
+      // Sidecar iframes also get default contexts. If getFrameTree timed out,
+      // wait for a top-level navigation to establish the main frame ID.
+      if (reloader && opts.isCurrentAttached() && isDefault && mainId && frameId === mainId) {
+        reloader.trigger();
       }
       return;
     }
@@ -115,16 +156,8 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
     if (evt.method === 'Page.frameNavigated') {
       const frame = evt.params?.frame as { id?: string; parentId?: string } | undefined;
       if (frame?.id && !frame.parentId) {
+        defaultCtxByFrame.delete(frame.id);
         opts.onMainFrameId?.(frame.id);
-        reloader.trigger();
-      }
-    } else if (evt.method === 'Runtime.executionContextCreated') {
-      const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string; frameId?: string } } | undefined;
-      const mainId = opts.getMainFrameId?.() ?? null;
-      const frameId = ctx?.auxData?.frameId;
-      // Sidecar iframes also get default contexts. If getFrameTree timed out,
-      // wait for a top-level navigation to establish the main frame ID.
-      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default' && mainId && frameId === mainId) {
         reloader.trigger();
       }
     }

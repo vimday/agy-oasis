@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { clamp, contrastRatio, generateThemeTokens, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
 import { resolvePresetSyntax } from './preset-syntax.js';
-import { getThemePreset, resolvePresetSeedForMode } from './presets.js';
-import type { ThemeMode, ThemePresetId } from './types.js';
+import { getThemePreset, resolvePresetSeedForMode, resolveSeedFromPreset } from './presets.js';
+import type { OklchThemeSeed, ThemeMode, ThemePresetId } from './types.js';
 
 /**
  * Antigravity native Theme Plugin reserved labels (both modes, light-only, dark-only).
@@ -23,6 +23,57 @@ export const RESERVED_ANTIGRAVITY_THEME_LABELS: ReadonlySet<string> = new Set([
 export const NATIVE_THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
   'atelier', 'flexoki', 'nocturne', 'folio', 'inkslate', 'monolith', 'kanso',
   'ocean', 'kanagawa', 'rams', 'velvet', 'prism', 'celadon', 'aperture',
+]);
+
+export interface NativeThemeSpec {
+  readonly presetId: ThemePresetId;
+  readonly mode: ThemeMode;
+}
+
+/**
+ * Primary Marketplace pack (`agy-oasis-themes`): 32 themes (exact official Antigravity plugin cap).
+ * 14 dual-polarity Oasis flagships (28) + 4 curated single-polarity signatures (`onyx`, `washi`, `travertine`, `verdigris`).
+ */
+export const MARKETPLACE_PRIMARY_ENTRIES: readonly NativeThemeSpec[] = Object.freeze([
+  ...NATIVE_THEME_PRESET_IDS.flatMap((presetId): NativeThemeSpec[] => [
+    { presetId, mode: 'dark' },
+    { presetId, mode: 'light' },
+  ]),
+  { presetId: 'onyx', mode: 'dark' },
+  { presetId: 'washi', mode: 'light' },
+  { presetId: 'travertine', mode: 'light' },
+  { presetId: 'verdigris', mode: 'dark' },
+]);
+
+/**
+ * Editions Marketplace pack (`agy-oasis-themes-editions`): remaining 24 single-polarity themes
+ * completing 100% native zero-CDP parity across all 42 Oasis theme families (32 + 24 = 56 themes).
+ */
+export const MARKETPLACE_EDITIONS_ENTRIES: readonly NativeThemeSpec[] = Object.freeze([
+  { presetId: 'mist', mode: 'light' },
+  { presetId: 'alabaster', mode: 'light' },
+  { presetId: 'latte', mode: 'light' },
+  { presetId: 'solarized', mode: 'light' },
+  { presetId: 'sakura', mode: 'light' },
+  { presetId: 'porcelain', mode: 'light' },
+  { presetId: 'matcha', mode: 'light' },
+  { presetId: 'palenight', mode: 'dark' },
+  { presetId: 'oceanic', mode: 'dark' },
+  { presetId: 'darker', mode: 'dark' },
+  { presetId: 'moss', mode: 'dark' },
+  { presetId: 'obsidian', mode: 'dark' },
+  { presetId: 'vesper', mode: 'dark' },
+  { presetId: 'spacewalk', mode: 'dark' },
+  { presetId: 'cyberpunk', mode: 'dark' },
+  { presetId: 'dracula', mode: 'dark' },
+  { presetId: 'tokyonight', mode: 'dark' },
+  { presetId: 'nord', mode: 'dark' },
+  { presetId: 'catppuccin', mode: 'dark' },
+  { presetId: 'gruvbox', mode: 'dark' },
+  { presetId: 'rosepine', mode: 'dark' },
+  { presetId: 'carbon', mode: 'dark' },
+  { presetId: 'bordeaux', mode: 'dark' },
+  { presetId: 'titanium', mode: 'dark' },
 ]);
 
 export interface AntigravityNativeThemeJson {
@@ -118,9 +169,13 @@ export function nativeThemeLabel(presetId: ThemePresetId): string {
 export function buildNativeAntigravityTheme(
   presetId: ThemePresetId,
   mode: ThemeMode,
+  seedOverrides?: Partial<OklchThemeSeed>,
+  customLabel?: string,
+  customId?: string,
 ): AntigravityNativeThemeJson {
   const isDark = mode === 'dark';
-  const seed = resolvePresetSeedForMode(presetId, mode);
+  const baseSeed = resolvePresetSeedForMode(presetId, mode);
+  const seed = seedOverrides ? { ...resolveSeedFromPreset(presetId, { ...baseSeed, ...seedOverrides }), mode } : { ...baseSeed, mode };
   const tokens = generateThemeTokens(seed);
   const syn = resolvePresetSyntax(presetId, isDark, tokens.syntax);
 
@@ -137,10 +192,12 @@ export function buildNativeAntigravityTheme(
   const warning = ensureAaAgainst(background, card, tokens.status.warning, isDark, 4.5);
   const error = ensureAaAgainst(background, card, tokens.status.error, isDark, 4.5);
   const borderBase = isDark ? '#EEF2FF' : '#151822';
+  const rawLabel = customLabel?.trim() || nativeThemeLabel(presetId);
+  const safeLabel = RESERVED_ANTIGRAVITY_THEME_LABELS.has(rawLabel) ? `Oasis ${rawLabel}` : rawLabel;
 
   return {
-    id: `oasis-${presetId}-${mode}`,
-    label: nativeThemeLabel(presetId),
+    id: customId?.trim() || `oasis-${presetId}-${mode}`,
+    label: safeLabel,
     mode,
     seeds: {
       background,
@@ -185,14 +242,8 @@ export function buildNativeAntigravityTheme(
   };
 }
 
-export function buildAllNativeAntigravityThemes(
-  presetIds: readonly ThemePresetId[] = NATIVE_THEME_PRESET_IDS,
-): AntigravityNativeThemeJson[] {
-  const themes: AntigravityNativeThemeJson[] = [];
-  for (const presetId of presetIds) {
-    themes.push(buildNativeAntigravityTheme(presetId, 'dark'));
-    themes.push(buildNativeAntigravityTheme(presetId, 'light'));
-  }
+export function buildNativeThemeEntries(entries: readonly NativeThemeSpec[]): AntigravityNativeThemeJson[] {
+  const themes = entries.map((e) => buildNativeAntigravityTheme(e.presetId, e.mode));
   themes.sort((a, b) => a.id.localeCompare(b.id));
   if (themes.length > 32) {
     throw new Error(`Antigravity native theme plugins support at most 32 themes (got ${themes.length})`);
@@ -200,12 +251,19 @@ export function buildAllNativeAntigravityThemes(
   return themes;
 }
 
-export function writeNativeThemesDir(
-  outDir: string,
+export function buildAllNativeAntigravityThemes(
   presetIds: readonly ThemePresetId[] = NATIVE_THEME_PRESET_IDS,
-): WriteNativeThemesResult {
+): AntigravityNativeThemeJson[] {
+  return buildNativeThemeEntries(
+    presetIds.flatMap((presetId): NativeThemeSpec[] => [
+      { presetId, mode: 'dark' },
+      { presetId, mode: 'light' },
+    ]),
+  );
+}
+
+function writeThemeJsonFiles(outDir: string, themes: readonly AntigravityNativeThemeJson[]): WriteNativeThemesResult {
   fs.mkdirSync(outDir, { recursive: true });
-  const themes = buildAllNativeAntigravityThemes(presetIds);
   const files: string[] = [];
   for (const theme of themes) {
     const fileName = `${theme.id}.json`;
@@ -218,4 +276,43 @@ export function writeNativeThemesDir(
     files.push(fileName);
   }
   return { dir: outDir, count: files.length, files };
+}
+
+export function writeNativeThemePack(outDir: string, entries: readonly NativeThemeSpec[]): WriteNativeThemesResult {
+  return writeThemeJsonFiles(outDir, buildNativeThemeEntries(entries));
+}
+
+export function writeNativeThemesDir(
+  outDir: string,
+  presetIds: readonly ThemePresetId[] = NATIVE_THEME_PRESET_IDS,
+): WriteNativeThemesResult {
+  return writeThemeJsonFiles(outDir, buildAllNativeAntigravityThemes(presetIds));
+}
+
+export interface ExportCustomNativeThemeOptions {
+  outDir: string;
+  presetId: ThemePresetId;
+  mode: ThemeMode | 'both';
+  seedOverrides?: Partial<OklchThemeSeed>;
+  pluginName?: string;
+  version?: string;
+}
+
+export function exportCustomNativeThemePlugin(opts: ExportCustomNativeThemeOptions): WriteNativeThemesResult & { manifestPath: string } {
+  const pluginName = opts.pluginName?.trim() || 'agy-oasis-custom-themes';
+  const modes: ThemeMode[] = opts.mode === 'both' ? ['dark', 'light'] : [opts.mode];
+  const themes = modes.map((mode) =>
+    buildNativeAntigravityTheme(opts.presetId, mode, opts.seedOverrides, `${nativeThemeLabel(opts.presetId)} Custom`, `oasis-custom-${opts.presetId}-${mode}`),
+  );
+  fs.mkdirSync(opts.outDir, { recursive: true });
+  const written = writeThemeJsonFiles(path.join(opts.outDir, 'themes'), themes);
+  const manifestPath = path.join(opts.outDir, 'plugin.json');
+  const manifest = {
+    name: pluginName,
+    displayName: 'Oasis Custom Theme',
+    version: opts.version || '1.0.0',
+    description: `Zero-CDP Antigravity native theme exported from Oasis (${opts.presetId}, ${opts.mode}).`,
+  };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  return { ...written, dir: opts.outDir, manifestPath };
 }

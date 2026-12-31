@@ -114,6 +114,9 @@ export class OasisToolExecutor {
     const activeSessions = cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0;
     const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
     const owner = this.deps.getOwnerMode?.() ?? 'cli';
+    const quota = cfg.telemetry.enabled ? this.deps.getQuotaSnapshot?.() ?? null : null;
+    const quota5hRemainingPct = quota?.primary5h ? Math.round(quota.primary5h.remainingFraction * 100) : null;
+    const quota7dRemainingPct = quota?.primary7d ? Math.round(quota.primary7d.remainingFraction * 100) : null;
 
     const payload = {
       title: 'Oasis System',
@@ -134,6 +137,8 @@ export class OasisToolExecutor {
       activeSessions,
       packCount: packs.length,
       focusEnabled, focusMinutes,
+      quota5hRemainingPct,
+      quota7dRemainingPct,
       recentHookCount: recentHooks.length,
       summary: `Scene: ${cfg.scene} (${owner}) · ${activeSessions} session(s) · ${packs.length} pack(s)${focusEnabled ? ` · ${focusMinutes}m focus today` : ''}.`,
     };

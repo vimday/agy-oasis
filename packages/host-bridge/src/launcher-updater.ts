@@ -36,7 +36,7 @@ function normalizeChromiumProxyServer(raw: string): string {
     const port = u.port ? `:${u.port}` : '';
     return `${scheme}//${host}${port}`;
   } catch {
-    return trimmed.replace(/^socks5h:\/\//i, 'socks5://');
+    return trimmed.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/?#]+@/i, '$1').replace(/^socks5h:\/\//i, 'socks5://');
   }
 }
 
@@ -80,7 +80,10 @@ function buildRelaunchProcessEnv(opts: ScheduleRelaunchOptions): NodeJS.ProcessE
   for (const k of SIDECAR_INTERNAL_ENV_KEYS) delete env[k];
   const rawUrl = opts.proxyUrl?.trim() ?? '';
   if (!rawUrl) {
-    if (opts.clearProxyEnv) for (const k of PROXY_ENV_KEYS) delete env[k];
+    if (opts.clearProxyEnv) {
+      const clearLower = new Set(PROXY_ENV_KEYS.map((k) => k.toLowerCase()));
+      for (const k of Object.keys(env)) if (clearLower.has(k.toLowerCase())) delete env[k];
+    }
     if (opts.disableHttp2) appendHttp1Godebug(env);
     return env;
   }
@@ -109,7 +112,7 @@ export function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
 // (and Sidecar is a grandchild of Antigravity), so use `ps` + `kill -TERM` + `kill -0`.
 const MACOS_RESTART_SH = [
   'sleep 0.25',
-  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
+  'PIDS=$(/bin/ps -U "$(id -u)" -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
   '  g=0; while [ "$g" -lt 12 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; g=$((g+1)); done;',
@@ -124,7 +127,7 @@ const MACOS_RESTART_SH = [
 const LINUX_RESTART_SH = [
   'sleep 0.25',
   'BIN="$1"; shift',
-  'PIDS=$(ps -eo pid=,args= 2>/dev/null | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
+  'PIDS=$(ps -u "$(id -u)" -o pid=,args= 2>/dev/null | awk \'tolower($0) ~ /(^|[ \\/])antigravity( |$)/ && $0 !~ /--type=/ {print $1}\')',
   'if [ -n "$PIDS" ]; then kill -TERM $PIDS >/dev/null 2>&1 || true; i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done; for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done; sleep 0.4; fi',
   'exec "$BIN" "$@"',
 ].join('\n');
@@ -135,7 +138,7 @@ const WIN32_RESTART_PS = [
   'Remove-Item Env:AGY_OASIS_RELAUNCH_EXE,Env:AGY_OASIS_RELAUNCH_ARGS_JSON -ErrorAction SilentlyContinue;',
   '$p=Get-Process -Name Antigravity -ErrorAction SilentlyContinue;',
   'if($p){$p|Stop-Process -ErrorAction SilentlyContinue; $p|Wait-Process -Timeout 7 -ErrorAction SilentlyContinue; $p|Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400};',
-  '$a=@(); if($j){$a=@(ConvertFrom-Json $j)}; if($e){Start-Process -FilePath $e -ArgumentList $a}',
+  '$a=@(); if($j){$a=@(ConvertFrom-Json $j)}; $q=($a|ForEach-Object{\'"\'+($_-replace\'"\',\'\\"\')+\'"\'})-join \' \'; if($e){if($q){Start-Process -FilePath $e -ArgumentList $q}else{Start-Process -FilePath $e}}',
 ].join(' ');
 
 export function buildRelaunchArgs(opts: RelaunchArgsOptions = {}): string[] {

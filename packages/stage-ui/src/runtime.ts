@@ -9,11 +9,13 @@ import { AnchorRegistry, isOasisInternalNode } from './anchor-registry.js';
 import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
 import { observeHostLayout } from './host-layout.js';
-import { insertCompactToComposer } from './lexical-ops.js';
 import { clearFlatShellSeamMarkers, syncFlatShellSeamMarkers, syncScrollFeatherMarker } from './modules/flat-shell-seam.js';
 import type { NativePageController } from './modules/native-page.js';
-import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
-import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
+import { resolveActiveConversationId } from './native-session-ops.js';
+import {
+  runCompactAction, runExportMarkdownAction, runOpenOfficePreviewAction,
+  runOpenSidecarPaneAction, runRefreshQuotaAction, type StageActionHost,
+} from './runtime-actions.js';
 import { createDebouncedHostObserver, observeHostPolarity, readNativeHostAppearance, resolveStageIsDark, type DebouncedHostObserverHandle } from './shadow-theme.js';
 import { applyStageSettings, cancelStageWrites, receiveHostConfig, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
 import { OasisToastController, type OasisToastAction, type OasisToastTone } from './toast.js';
@@ -73,19 +75,18 @@ export class StageRuntime {
   openNativePage(section?: string): void { if (this.nativePageController) this.nativePageController.open(section); else this.bridge.openStudio?.(); }
   closeNativePage(syncUrl = true): void { this.nativePageController?.close(syncUrl); }
 
-  triggerCompact(): void {
-    const editor = this.anchors.findComposerEditor();
-    if (!editor) { this.showToast(this.i18n.t('oasis.telemetry.compactNow'), 'warning'); return; }
-    const res = insertCompactToComposer(
-      editor, this.anchors.findRawComposerCard(),
-      (finalRes) => {
-        if (finalRes === 'executed') this.showToast(`${this.i18n.t('oasis.telemetry.compactNow')} · /compact`, 'success');
-        else if (finalRes === 'draft_preserved_copied') this.showToast(`${this.i18n.t('Copied')} /compact`, 'info');
-      },
-      this.doc, this.win,
-    );
-    if (res === 'draft_preserved_copied' || res === 'copied') this.dispatchHookMood('happy', '/compact');
+  private actionHost(): StageActionHost {
+    return {
+      doc: this.doc, win: this.win, anchors: this.anchors, bridge: this.bridge, i18n: this.i18n,
+      isDisposed: () => this.disposed, getState: () => this.state, sync: (p) => this.sync(p),
+      showToast: (m, t, d, a) => this.showToast(m, t, d, a),
+      dispatchHookMood: (m, c) => this.dispatchHookMood(m, c),
+      isNativePageOpen: () => Boolean(this.nativePageController?.isOpen()),
+      openNativePage: (s) => this.openNativePage(s), sidecarSignal: this.sidecarAbort?.signal,
+    };
   }
+
+  triggerCompact(): void { runCompactAction(this.actionHost()); }
 
   async exportActiveMarkdown(): Promise<void> {
     await this.exportConversationMarkdown(this.state.activeConversation?.conversationId || resolveActiveConversationId(this.doc, this.win, this.anchors));
@@ -93,37 +94,15 @@ export class StageRuntime {
 
   async exportConversationMarkdown(cid: string): Promise<void> {
     if (this.exportBusy) return;
-    if (!cid) { this.showToast(this.i18n.t('oasis.hud.ctxEmpty'), 'warning'); return; }
     this.exportBusy = true;
-    try {
-      const res = await triggerExportMarkdown({ doc: this.doc, bridge: this.bridge, conversationId: cid });
-      if (res.ok && res.markdown) {
-        const md = res.markdown;
-        this.showToast(`${this.i18n.t('oasis.session.exportMd')} · ${res.filename || 'conversation.md'}`, 'success', 4200, {
-          label: this.i18n.t('Copy'),
-          onClick: () => { void copyToClipboard(md, this.doc, this.win).then((ok) => this.showToast(ok ? this.i18n.t('Copied') : this.i18n.t('Failed'), ok ? 'success' : 'error')); },
-        });
-      } else this.showToast(res.error || this.i18n.t('Failed'), 'error');
-    } finally { this.exportBusy = false; }
+    try { await runExportMarkdownAction(this.actionHost(), cid); } finally { this.exportBusy = false; }
   }
 
-  async refreshQuota(forceRefresh = true): Promise<QuotaSnapshot | null> {
-    if (!this.bridge.rpc) return null;
-    try {
-      const res = await this.bridge.rpc<QuotaSnapshot>('telemetry.getQuota', { forceRefresh });
-      if (res && typeof res.fetchedAt === 'number') { this.sync({ quota: res }); return res; }
-    } catch {}
-    return null;
-  }
+  refreshQuota(forceRefresh = true): Promise<QuotaSnapshot | null> { return runRefreshQuotaAction(this.actionHost(), forceRefresh); }
 
-  async openSidecarPane(): Promise<boolean> {
-    if (this.disposed) return false;
-    const result = await openAntigravitySidecarPane(this.doc, undefined, this.sidecarAbort?.signal);
-    if (this.disposed || result.method === 'cancelled') return false;
-    if (result.ok) return true;
-    if (!this.nativePageController?.isOpen()) this.openNativePage('overview');
-    this.showToast(`${this.i18n.t('oasis.nav.sidekickDock')} · ${this.i18n.t('oasis.studio.unavailable')}`, 'warning');
-    return false;
+  openSidecarPane(): Promise<boolean> {
+    const host = typeof this.actionHost === 'function' ? this.actionHost() : (this as unknown as StageActionHost);
+    return runOpenSidecarPaneAction(host);
   }
 
   getContext(): StageRuntimeContext { return this.runtimeCtx; }
@@ -170,14 +149,7 @@ export class StageRuntime {
         if (!this.promptEnhanceHandler) return;
         await this.promptEnhanceHandler().catch((err) => this.showToast(err instanceof Error ? err.message : this.i18n.t('Failed'), 'error'));
       },
-      openOfficePreview: async (filePath) => {
-        if (!this.bridge.rpc) return;
-        try {
-          const ws = this.state.git?.repoRoot || this.state.activeConversation?.workspacePath || '';
-          const res = await this.bridge.rpc<StageState['officePreview']>('preview.officeOpen', { filePath, workspaceRoot: ws });
-          if (res) this.sync({ officePreview: res });
-        } catch (err) { this.showToast(err instanceof Error ? err.message : this.i18n.t('Failed'), 'error'); }
-      },
+      openOfficePreview: (filePath) => runOpenOfficePreviewAction(this.actionHost(), filePath),
       closeOfficePreview: () => { if (this.state.officePreview) this.sync({ officePreview: null }); },
     };
   }

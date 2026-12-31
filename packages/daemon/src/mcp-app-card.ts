@@ -74,6 +74,7 @@ export function renderOasisMcpAppHtml(): string {
       <button type="button" data-scene="studio">Studio</button>
       <button type="button" data-scene="stage">Stage</button>
       <button type="button" id="btn-refresh">Refresh</button>
+      <button type="button" id="btn-recap">7d Recap</button>
       <button type="button" id="btn-compact" hidden>Send /compact</button>
     </div>
     <div class="note" id="summary">Connecting to Oasis host…</div>
@@ -83,6 +84,20 @@ export function renderOasisMcpAppHtml(): string {
     let nextId = 1;
     const pending = new Map();
     let hostCapabilities = {};
+    let hostMaxHeight = 10000;
+
+    function syncHostMaxHeight(ctx) {
+      const mh = ctx && ctx.containerDimensions && ctx.containerDimensions.maxHeight;
+      if (typeof mh === 'number' && Number.isFinite(mh) && mh >= 150) {
+        hostMaxHeight = Math.min(10000, Math.floor(mh));
+      }
+    }
+
+    function fmtTokens(n) {
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(Math.round(n));
+    }
 
     function applyDocumentTheme(theme) {
       if (theme === 'dark' || theme === 'light') {
@@ -125,7 +140,7 @@ export function renderOasisMcpAppHtml(): string {
         });
       },
       notifySize() {
-        const height = Math.min(800, Math.max(150, Math.ceil(document.documentElement.scrollHeight)));
+        const height = Math.min(hostMaxHeight, Math.max(150, Math.ceil(document.documentElement.scrollHeight)));
         postRpc({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height } });
       }
     };
@@ -145,6 +160,16 @@ export function renderOasisMcpAppHtml(): string {
         { label: 'Focus Today', val: d.focusEnabled === false ? 'Off' : (d.focusMinutes ?? 0) + 'm' },
         { label: 'Packs', val: String(d.packCount ?? 0) }
       ];
+      if (typeof d.quota5hRemainingPct === 'number' || typeof d.quota7dRemainingPct === 'number') {
+        const parts = [];
+        if (typeof d.quota5hRemainingPct === 'number') parts.push('5h ' + d.quota5hRemainingPct + '%');
+        if (typeof d.quota7dRemainingPct === 'number') parts.push('7d ' + d.quota7dRemainingPct + '%');
+        items.push({ label: 'Quota', val: parts.join(' · ') });
+      }
+      if (typeof d.cacheHitPct === 'number') items.push({ label: 'Cache Hit', val: d.cacheHitPct + '%' });
+      if (typeof d.totalCostUsd === 'number') items.push({ label: 'Est. Cost', val: '$' + Number(d.totalCostUsd).toFixed(2) });
+      if (typeof d.totalTokens === 'number') items.push({ label: 'Tokens', val: fmtTokens(d.totalTokens) });
+      if (typeof d.terrariumStage === 'number') items.push({ label: 'Terrarium', val: 'Stage ' + d.terrariumStage });
       for (const item of items) {
         const box = document.createElement('div');
         box.className = 'metric';
@@ -183,6 +208,8 @@ export function renderOasisMcpAppHtml(): string {
         const ctx = msg.params || {};
         if (ctx.theme) applyDocumentTheme(ctx.theme);
         if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+        syncHostMaxHeight(ctx);
+        app.notifySize();
       } else if (msg.method === 'ui/notifications/tool-result') {
         const sc = msg.params && msg.params.structuredContent ? msg.params.structuredContent : msg.params;
         renderData(sc);
@@ -212,6 +239,15 @@ export function renderOasisMcpAppHtml(): string {
       }
     });
 
+    document.getElementById('btn-recap').addEventListener('click', async () => {
+      try {
+        const res = await app.callServerTool('oasis_focus_recap', { days: 7 });
+        if (res && res.structuredContent) renderData(res.structuredContent);
+      } catch (err) {
+        document.getElementById('summary').textContent = String(err.message || err);
+      }
+    });
+
     const compactBtn = document.getElementById('btn-compact');
     compactBtn.addEventListener('click', async () => {
       try {
@@ -231,6 +267,7 @@ export function renderOasisMcpAppHtml(): string {
       const ctx = (init && init.hostContext) || {};
       if (ctx.theme) applyDocumentTheme(ctx.theme);
       if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+      syncHostMaxHeight(ctx);
       if (hostCapabilities.message) compactBtn.hidden = false;
       postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
       app.notifySize();

@@ -1,18 +1,9 @@
 import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  MELODY_TRACK_IDS,
-  MELODY_TRACKS,
-  MelodySequencer,
-  OasisAudioEngine,
-  OasisMotionClock,
-  PianoVisualizerEngine,
-  isExtraStageMode,
-  isMelodyTypingKey,
-  mapKeyToSpatialPulse,
-  quantizeMidiToScale,
-  type NativeAudioRelay,
-  type VisualizerPulseEvent,
+  MELODY_TRACK_IDS, MELODY_TRACKS, MelodySequencer, OasisAudioEngine, OasisMotionClock, PianoVisualizerEngine,
+  hasVisualizerBundle, isExtraStageMode, isMelodyTypingKey, mapKeyToSpatialPulse, quantizeMidiToScale,
+  type NativeAudioRelay, type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
@@ -25,7 +16,7 @@ import { PianoOptions } from './PianoOptions.js';
 import { IconChevronDown, IconPlay } from './Icons.js';
 import {
   MELODY_TRACK_KEYS, PIANO_SCALES,
-  buildPlaygroundPianoPalette, noteName, pianoKeyPulse,
+  buildPlaygroundPianoPalette, ensureStudioVisualizersScript, noteName, pianoKeyPulse,
 } from './piano-playground-meta.js';
 
 export interface PianoPlaygroundProps {
@@ -202,11 +193,15 @@ export function PianoPlayground({
   }, [expanded]);
 
   useEffect(() => {
-    pianoRef.current?.updateConfig({
-      mode: compact ? 'off' : keyboard ? 'piano' : pianoMode, themeSlug: snapshot.theme.preset, isDark,
+    const mode = compact ? 'off' : keyboard ? 'piano' : pianoMode;
+    const syncCfg = () => pianoRef.current?.updateConfig({
+      mode, themeSlug: snapshot.theme.preset, isDark,
       accentHex: tokens.accent.primary, paletteOverride: buildPlaygroundPianoPalette(tokens, isDark),
       contextPct, locale, muted: suppressed,
     });
+    syncCfg();
+    if (!expanded || mode === 'off' || mode === 'piano' || mode === 'spectrum' || mode === 'pulse' || hasVisualizerBundle()) return;
+    return ensureStudioVisualizersScript(() => { pianoRef.current?.syncRegisteredVisualizers(); syncCfg(); });
   }, [expanded, pianoMode, compact, snapshot.theme.preset, isDark, tokens.accent.primary, tokens.piano, contextPct, locale, suppressed]);
 
   const strike = (pulse: VisualizerPulseEvent) => {

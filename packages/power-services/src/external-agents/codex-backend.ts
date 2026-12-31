@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
@@ -42,7 +42,20 @@ function mapPermissionToSandbox(permission: WorkerPermission): string {
   return 'read-only';
 }
 
-const VALID_EFFORT_RE = /^(?:minimal|none|low|medium|high|xhigh)$/;
+export const VALID_EFFORT_RE = /^(?:minimal|none|low|medium|high|xhigh)$/;
+const WIN_CMD_META_RE = /[&|<>^%\r\n\0]/;
+
+function tryResolveNpmShimJs(cmdPath: string): string | null {
+  try {
+    const content = readFileSync(cmdPath, 'utf8');
+    const m = content.match(/"(?:%~dp0|%dp0%)\\([^"\r\n]+\.(?:m?js|cjs))"/i);
+    if (!m) return null;
+    const candidate = join(dirname(cmdPath), m[1]!.replace(/\\/g, '/'));
+    return existsSync(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
 
 export function resolveWinCmdLaunch(
   binPath: string,
@@ -63,6 +76,11 @@ export function resolveWinCmdLaunch(
     }
   }
   if (/\.(?:cmd|bat)$/i.test(resolved)) {
+    const shimJs = tryResolveNpmShimJs(resolved);
+    if (shimJs) return { file: process.execPath, args: [shimJs, ...args] };
+    if (WIN_CMD_META_RE.test(resolved) || args.some((a) => WIN_CMD_META_RE.test(a))) {
+      throw createCodedError('INVALID_WORKER_ARG', 'Refused unsafe shell metacharacters in Windows command shim arguments');
+    }
     return { file: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', resolved, ...args] };
   }
   return { file: resolved, args };

@@ -5,11 +5,11 @@
 **A calm, high-craft sensory workspace, telemetry cockpit & power suite for Antigravity Desktop and `agy` CLI.**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.36.0-1B5DAF?style=flat-square" alt="Release v2.36.0" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/release-v2.37.0-1B5DAF?style=flat-square" alt="Release v2.37.0" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="Platforms" />
-  <img src="https://img.shields.io/badge/themes-42%20OKLCH%20%2B%2028%20Native-2B3648?style=flat-square" alt="42 OKLCH Themes" />
+  <img src="https://img.shields.io/badge/themes-42%20OKLCH%20%2B%2056%20Native-2B3648?style=flat-square" alt="42 OKLCH + 56 Native Themes" />
   <img src="https://img.shields.io/badge/companions-10%20Built--In%20%2B%20Import-10A37F?style=flat-square" alt="10 Companions" />
-  <img src="https://img.shields.io/badge/tests-808%20passing-10A37F?style=flat-square" alt="808 tests passing" />
+  <img src="https://img.shields.io/badge/tests-813%20passing-10A37F?style=flat-square" alt="813 tests passing" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-334155?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -53,8 +53,8 @@ Open **Oasis** from the Antigravity sidebar or press `Alt+Shift+O` (`⌥⇧O`) f
 
 ## Themes & Typography
 
-- **42 OKLCH Palettes + 28 Native Themes**: Led by 14 adaptive Light/Dark flagships (**Oasis Prism**, **Celadon**, **Aperture**, **Velvet**, **Kanagawa**, **Flexoki**, **Atelier**, **Monolith**, **Kanso**), plus 28 zero-CDP native themes and `agy-oasis theme cli-sync`.
-- **Zero-Border Flat Unity & Spatial Glass**: True 3-pane monolithic canvas (`Flat` mode), CSS `mask-image` scroll feathering, Tahoe Liquid Glass on floating overlays only, and a default prismatic composer underline mutually exclusive with the outer perimeter ring.
+- **42 OKLCH Palettes + 56 Zero-CDP Native Themes**: Led by 14 adaptive Light/Dark flagships (**Oasis Prism**, **Celadon**, **Aperture**, **Velvet**, **Kanagawa**, **Flexoki**, **Atelier**, **Monolith**, **Kanso**), plus **56 zero-CDP native themes** (100% 42-family parity across `agy-oasis-themes` 32 + Editions 24), `agy-oasis theme native-export`, and `agy-oasis theme cli-sync`.
+- **Zero-Border Flat Unity & Spatial Glass**: True 3-pane monolithic canvas (`Flat` mode) with `2px` semantic approval/queue rails, zero-flicker hoisted `@font-face` styles, CSS `mask-image` scroll feathering, Tahoe Liquid Glass on floating overlays, and a default prismatic composer underline mutually exclusive with the outer perimeter ring.
 - **Editorial Prose Optics & Unified Activity Cursive**: 3-tier dual-tone Markdown optics (`minimal` / `balanced` / `editorial`), optional `0-FPS` matte grain & display headings, 12 local font suites with `brew` hints, and *FiraCode* / *Maple Mono NF CN* cursive ligatures across comments, activity rows, and MCP calls while keeping code and prose crisp.
 
 ![Oasis 6-Flagship Host Theme Showcase](./docs/assets/oasis-themes-showcase.png)
@@ -124,13 +124,13 @@ Supports 4 surface materials (`Layered`/`Hairline`/`Framed`/`Flat`), 3 overlay g
 | Area | Highlights |
 | :--- | :--- |
 | **Composer & Workspace** | Native Git branch/worktree pill, large-file & folder drop, safe Turbo Auto-Allow guard (`once`/`session` only), clipped split-track Studio layout, Fork, Edit & Resend, Markdown export, `/compact`, `/` search. |
-| **Accounts, Proxy & Workers** | OS-vaulted multi-account + quota auto-switch, Non-TUN Proxy probe (`CONNECT` / `socks5` / `socks5h` + HTTP/2 fix), free/LLM Thinking Translator, Codex / Claude Code / Custom API workers, **10 MCP tools** & **97 RPCs**. |
+| **Accounts, Proxy & Workers** | OS-vaulted multi-account + quota auto-switch, Non-TUN Proxy probe (`CONNECT` / `socks5` / `socks5h` + HTTP/2 fix), free/LLM Thinking Translator, Codex / Claude Code / Custom API workers, zero-CDP `ConversationService`, **10 MCP tools** (incl. **Oasis Cockpit** MCP App) & **97 RPCs**. |
 | **Previews, Sync & Updates** | Workspace-jailed `.xlsx`/`.csv`/`.docx`/HTML previews, WebDAV atomic sync, SemVer 2.0 SHA-256 self-updater (`Stable`/`Beta` + rollback), upgrade-resilient auto-relaunch, open packs & **13 locales**. |
 
-| Engineering Gate | Verified Baseline (`v2.36.0`) |
+| Engineering Gate | Verified Baseline (`v2.37.0`) |
 | :--- | :--- |
-| **TypeScript & Native** | **545** TS/TSX modules (`0 any`, **≤ 350 LOC**) · **35** Swift modules (`≤ 1,200 LOC`) · C11 hook (`0` heap symbols, `1.5 ms` spawn) |
-| **Bundle & Validation** | Zero Zod / `eval` / `innerHTML` · `stage-ui.js 925 / 1280 KB` · `studio-ui.js 957 / 960 KB` · **808 passing tests** (4 CI matrices + strict dual plugin validation) |
+| **TypeScript & Native** | **553** TS/TSX modules (`0 any`, **≤ 350 LOC**) · **36** Swift modules (`≤ 1,200 LOC`) · C11 hook (`0` heap symbols, `1.2 ms` spawn) |
+| **Bundle & Validation** | Zero Zod / `eval` / `innerHTML` · `stage-ui.js 929 / 1280 KB` · `studio-ui.js 808 / 960 KB` · **813 passing tests** (4 CI matrices + 3-plugin strict validation) |
 | **Privacy & Host Safety** | Never patches `app.asar` or `~/.gemini/config/config.json` · local `~/.gemini/oasis/` (`0o600`/`0o700`) · remote sync/AI off by default · [SECURITY.md](./SECURITY.md) |
 
 ---
@@ -148,7 +148,7 @@ Supports 4 surface materials (`Layered`/`Hairline`/`Framed`/`Flat`), 3 overlay g
 | `agy-oasis status \| tui \| scene [zen\|studio\|stage]` | Quota status line, live TUI cockpit, or switch workspace mode |
 | `agy-oasis piano [ambient\|mute\|unmute\|visualizer\|track]` | Control felt piano pieces, focus soundscapes, visualizers & mute |
 | `agy-oasis pet [on [char]\|off\|import <path>\|say\|stroll\|trick\|...]` | Summon & interact with all 10 companions or `custom:<slug>` packs |
-| `agy-oasis theme [list\|<preset>\|host-on\|font\|prose\|grain\|headings\|cli-sync]` | Switch palettes, editorial optics, font suites, or sync `agy` CLI themes |
+| `agy-oasis theme [list\|<preset>\|host-on\|font\|prose\|grain\|headings\|native-export\|cli-sync]` | Switch palettes, editorial optics, fonts, or export native / CLI themes |
 | `agy-oasis usage [--days N] [--compare] \| journal \| recap \| search <q>` | Inspect 30-day usage, period comparisons, focus recaps & transcripts |
 | `agy-oasis doctor \| validate \| update \| relaunch \| packs \| locale \| completion` | Diagnostics, strict validation, SHA-256 self-update, recovery & completions |
 

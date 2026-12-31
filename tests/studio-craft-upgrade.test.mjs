@@ -196,7 +196,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.doesNotMatch(css, /\.oasis-heat-cell::after/, 'removed crowding ::after heatmap bars');
     assert.match(css, /\.oasis-heat-cell\[data-level="1"\][^}]*10%/s);
     assert.match(css, /\.oasis-heat-cell\[data-level="2"\][^}]*24%/s);
-    assert.match(css, /\.oasis-heat-cell\[data-level="3"\][^}]*44%/s);
+    assert.match(css, /\.oasis-heat-cell\[data-level="3"\][^}]*34%/s);
     assert.match(css, /\.oasis-spark-bounds span\s*\{[^}]*background:\s*color-mix\(/s);
 
     const now = Date.now();

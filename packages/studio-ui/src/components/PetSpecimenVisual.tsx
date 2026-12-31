@@ -190,7 +190,7 @@ export function PetSpecimenVisual({
     const amp = talking ? speech!.amplitude : 0;
     const variant = stageVariant(id, poseKey);
     const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
-    const blinkReady = Boolean(!rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
+    const blinkReady = Boolean(!rosterClean && showBlink && blinkArtUri && morph === 'none' && !liveSheet);
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
         data-talk={talking ? '1' : '0'} data-atlas={liveSheet ? '1' : undefined}
@@ -215,7 +215,7 @@ export function PetSpecimenVisual({
               <img class="oasis-pet-layer photo blink"
                 crossOrigin={blinkArtUri.startsWith('data:') ? undefined : 'anonymous'}
                 src={blinkArtUri} alt="" width={size} height={size} draggable={false}
-                style={{ opacity: blinkReady ? 1 : 0 }} />
+                style={{ opacity: blinkReady ? 1 : 0, ...(blinkReady && talkReady ? { clipPath: 'inset(0 0 54% 0)', zIndex: 2 } : {}) }} />
             )}
             {!rosterClean && talkArtUri && morph === 'none' && (
               <img class="oasis-pet-layer photo talk"

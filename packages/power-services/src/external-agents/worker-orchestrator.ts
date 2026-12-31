@@ -174,6 +174,9 @@ export class ExternalWorkerOrchestrator {
     if (!backend) throw createCodedError('NO_BACKEND', 'No matching external worker backend is registered');
 
     const workerId = options.workerId?.trim() || `wrk_${randomBytes(6).toString('hex')}`;
+    if (this.inflight.has(workerId)) {
+      throw createCodedError('WORKER_ALREADY_RUNNING', `External worker ${workerId} is already running`);
+    }
     const ownerConversationId = sanitizeWakeConversationId(options.ownerConversationId ?? '');
     const role = (options.role || backend.displayName).replace(/[\r\n\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 60);
     const ts = this.now();

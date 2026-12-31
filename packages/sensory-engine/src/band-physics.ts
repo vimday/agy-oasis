@@ -104,7 +104,8 @@ export class BandPhysics implements BandState {
       this.energy = Math.max(this.energy, 0.58);
       if (q % 3 === 0) {
         const idx = q % n, role = this.members[idx]!.role;
-        this.hit(idx, 60 + (q % 14), 0.74, bandRoleGlyph(role, q, false), false);
+        const groove = bandGrooveNote(this.grooveStep++, role, this.tempoTier);
+        this.hit(idx, groove.midi, 0.74, bandRoleGlyph(role, q, false), false);
         if (this.interactCooldownMs <= 0 && q % 9 === 0) this.triggerPlayfulInteraction(idx, q, true);
       }
       return;
@@ -127,7 +128,7 @@ export class BandPhysics implements BandState {
     this.aiMood = mood || (this.aiWorking ? 'working' : 'idle');
     this.aiTag = this.aiWorking ? inferLanternTag(this.aiMood) : '';
     if (this.aiWorking && !prev) { this.energy = Math.max(this.energy, 0.62); this.aiJamMs = 180; this.startPass(0, 1); }
-    else if (!this.aiWorking) { this.pendingBeat = null; this.tempoTier = 0; }
+    else if (!this.aiWorking) { this.pendingBeat = null; this.tempoTier = bandTempoTier(this.smoothTps, this.smoothTps >= 8); }
   }
 
   triggerHookEvent(mood: string, caption?: string, _nowMs = 0): void {

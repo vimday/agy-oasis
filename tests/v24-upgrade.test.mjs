@@ -142,7 +142,8 @@ describe('v2.4.0 P0: Desktop Companion Universal Rig, Temperament & Actionable T
     const physicsSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetPhysics.swift'), 'utf8');
     const interactionsSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetInteractions.swift'), 'utf8');
     const buildSh = fs.readFileSync(path.join(ROOT, 'native/audio-macos/build.sh'), 'utf8');
-    const metalSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8');
+    const metalSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetMetal.swift'), 'utf8')
+      + '\n' + fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetShaders.swift'), 'utf8');
     const canvasSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetCanvas.swift'), 'utf8');
     const petSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPet.swift'), 'utf8');
     const modelSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetModel.swift'), 'utf8');

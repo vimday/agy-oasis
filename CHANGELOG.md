@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.37.0 (2026-12-31)
+
+## English
+
+### Security & Cross-Platform Hardening, 148 KB Bundle Reclamation, Light/Flat Aesthetic Polish & Antigravity Native Parity
+- **P0/P1 Security & Cross-Platform Hardening (`cdp-reload.ts`, `codex-backend.ts`, `claude-backend.ts`, `ssh-discovery.ts`, `proxy-*.ts`, `socks5-connect.ts`, `launcher-updater.ts`, `worker-orchestrator.ts`, `agy-oasis-hook.c`, `hook-transport.c`):**
+  - Scoped CDP `Runtime.bindingCalled` strictly to the hub's default main-world execution context, blocking calls from subframes and isolated worlds across navigations.
+  - Upgraded Windows `.cmd` shim resolution to spawn Node directly on npm JS targets without `cmd.exe` (rejecting shell metacharacters on fallback), validated Claude `reasoningEffort` against `VALID_EFFORT_RE`, and rejected duplicate active external `workerId` launches (`WORKER_ALREADY_RUNNING`).
+  - Hardened SSH remote discovery & invocation (prepended `-o ProxyCommand=none -o PermitLocalCommand=no -o LocalCommand=none` before `-F`, verified regular config files, enforced `liveWindow` short-circuit, expanded non-login `$PATH` for Homebrew/nvm/fnm/volta), restricted proxy `.*` bypass wildcards to numeric IPv4 prefixes, rejected unoffered SOCKS5 auth methods, fixed headless WSL2 `gsettings` probes & mirrored loopback fallback, stripped proxy credentials from Chromium fallback flags with UID-scoped process checks, and bounded Windows C11 hook stdin/pipe waits with reparse-point & POSIX `kill(pid, 0)` guards.
+- **148 KB Studio Bundle Reclamation, Linux/Win32 Trim & 5 Modular LOC Splits (`scripts/build.mjs`, `scripts/preview-studio.mjs`, `scripts/package-release.mjs`, `sensory-engine`, `oasis-db-ops.ts`, `runtime-actions.ts`, `OasisDesktopPetShaders.swift`):**
+  - Lazy-loaded the 16 non-piano sculptural visualizers into `dist/studio-visualizers.js` (`152 KB`) via `studio-entry.ts` while preserving full stage/offline-preview registration, reclaiming **`-148.3 KB`** on `studio-ui.js` (`956.6 → 808.3 / 960 KB`) and unifying full CSS/LZ77 minification across `preview-studio.mjs`.
+  - Excluded macOS-only HEVC `.mov` clips (`8 MB`) from Linux and Windows release bundles and completed 5 clean module splits (`piano-engine.ts`, `oasis-db.ts`, `runtime.ts`, `PianoPlayground.tsx`, `OasisDesktopPetMetal.swift` → `OasisDesktopPetShaders.swift`), maintaining **100% ≤ 350 LOC** across all 553 TS/TSX modules.
+- **Zero-Flicker Fonts, Light-Mode Speculars, Flat Semantic Rails, Companion & Metal Polish (`dom-applier.ts`, `preset-syntax.ts`, `host-css-layers.ts`, `typography*.ts`, `melodyhop-palette.ts`, `band-physics.ts`, `thought-cursive.ts`, `PetWake.tsx`, `PetSpecimenVisual.tsx`, `OasisDesktopPet*.swift`):**
+  - Hoisted `@font-face` rules into a dedicated `<style data-oasis-fonts="1">` tag written before root attribute mutations (zero font flash on theme/slider edits), added luminous Light-mode specular cores across sculptural visualizers and `perimeter-ring`, restored Flat-mode code headers, added `2px` semantic left rails on approval/queued cards, widened Diff word-vs-line contrast (`10%` vs `24%`), added Traditional Chinese & sub-second activity cursive while protecting artifact/takeover/diff cards, and made piano key holds frame-rate-independent.
+  - Added 16-entry LRU clip caching in Studio `PetWake`, decoupled blink-while-talking via upper-eye `clipPath`, calibrated Vibe Band token groove & coast-down, and upgraded macOS satellites (in-place `CAShapeLayer` diffing preserving pulse phase, `12.5pt` hit radius, right-edge arc mirroring, accent tint) plus flow-energy Metal rim modulation & Light-mode rim contrast for white-fur companions.
+- **Antigravity Native Platform Wins (`native-theme-plugin.ts`, `mcp-tool-defs.ts`, `mcp-app-card.ts`, `conversation-service.ts`, `commands-theme.ts`, `AGENTS.md`, `SKILL.md`):**
+  - Achieved **100% 42-family zero-CDP native theme parity** (**56 native themes** across `agy-oasis-themes` 32 + `agy-oasis-themes-editions` 24, alongside 28 bundled in `dist/plugin`) plus opt-in `agy-oasis theme native-export [preset] [--mode dark|light|both] [--dir <path>]` to export any custom OKLCH palette as a standalone Antigravity Theme Plugin.
+  - Upgraded the MCP App (`ui://oasis/card.html`) with `hideFloatingComposer: true`, full-page `global` sidebar **Oasis Cockpit** entrypoint, dynamic `containerDimensions.maxHeight`, live 5h/7d quota, cache hit, cost, tokens, terrarium stage & 7-day recap button; added zero-CDP `product.v1.ConversationService` client (`x-antigravity-csrf-token`); and documented the official `[Oasis](sidecar://agy-oasis/oasis/)` clickable sidecar pill.
+
+## 简体中文
+
+### 全栈安全与跨平台加固、Studio 减重 148 KB、浅色/扁平精细打磨与 Antigravity 原生能力全面打通
+- **P0/P1 安全与跨平台加固（`cdp-reload.ts`、`codex-backend.ts`、`claude-backend.ts`、`ssh-discovery.ts`、`proxy-*.ts`、`socks5-connect.ts`、`launcher-updater.ts`、`worker-orchestrator.ts`、`agy-oasis-hook.c`、`hook-transport.c`）：**
+  - 将 CDP `Runtime.bindingCalled` 严格限定于主窗口默认执行上下文，跨导航持续拦截 iframe 与隔离世界的非法桥接调用。
+  - Windows `.cmd` 垫片优先直连解析后的 Node JS 入口（无需经由 `cmd.exe`，回退时拒绝 shell 元字符），校验 Claude `reasoningEffort` 白名单，并拦截重复的活跃外部 `workerId` 并发启动（`WORKER_ALREADY_RUNNING`）。
+  - 加固 SSH 远端发现与启动（在 `-F` 前前置 `-o ProxyCommand=none -o PermitLocalCommand=no -o LocalCommand=none`、校验常规文件、严格执行 `liveWindow` 短路并扩展非登录 `$PATH` 覆盖 Homebrew/nvm/fnm/volta）；将代理 `.*` 旁路通配符收敛至数字 IPv4 前缀、拒绝服务端返回未协商的 SOCKS5 认证方式、修复无头 WSL2 `gsettings` 与镜像回环探测、清洗 Chromium 回退代理参数中的凭据并按当前 UID 隔离进程检查；为 Windows C11 Hook 补齐有界管道等待、重解析点拒绝与 POSIX `kill(pid, 0)` 校验。
+- **Studio 产物减重 148 KB、Linux/Win32 瘦身与 5 处高内聚模块化拆分（`scripts/build.mjs`、`scripts/preview-studio.mjs`、`scripts/package-release.mjs`、`sensory-engine`、`oasis-db-ops.ts`、`runtime-actions.ts`、`OasisDesktopPetShaders.swift`）：**
+  - 通过 `studio-entry.ts` 将 16 款非钢琴舞台按需懒加载至 `dist/studio-visualizers.js`（`152 KB`），使 **`studio-ui.js` 从 `956.6 KB` 直降至 `808.3 / 960 KB`（净省 `148.3 KB`）**，同时保持主舞台与离线预览完整注册并统一复用 CSS/LZ77 压缩器。
+  - 从 Linux/Windows 发版包中排除 macOS 专属 HEVC `.mov` 素材（立省 `8 MB`），完成 5 处超限/逼近上限模块拆分（含 `OasisDesktopPetMetal.swift` → `OasisDesktopPetShaders.swift`），全部 **553 个 TS/TSX 模块严格保持 ≤ 350 LOC**。
+- **零闪烁字体、浅色高光、扁平语义轨、伴侣与 Metal 质感精修（`dom-applier.ts`、`preset-syntax.ts`、`host-css-layers.ts`、`typography*.ts`、`melodyhop-palette.ts`、`band-physics.ts`、`thought-cursive.ts`、`PetWake.tsx`、`PetSpecimenVisual.tsx`、`OasisDesktopPet*.swift`）：**
+  - 将 `@font-face` 独立提升至 `<style data-oasis-fonts="1">` 且先于根属性更新写入（杜绝主题/滑块切换时的字体闪回）；为浅色雕塑舞台与光环补齐高亮高光核、恢复扁平模式代码块标题分隔线、为审批与排队卡片新增 `2px` 语义左轨、拉宽 Diff 行/词对比层次（`10%` vs `24%`）、扩展繁体中文与亚秒耗时连体活动行并排除产物/接管/Diff 卡片、将钢琴按键保持时长升级为帧率无关物理步进。
+  - Studio 伴侣新增 16 项 LRU 动画缓存实现零闪烁瞬时问候，并用上眼睑 `clipPath` 解耦说话时同步眨眼；优化 Vibe Band 流式和弦与缓停收尾；macOS 轨道卫星升级原地 `CAShapeLayer` 差分更新（保留脉动相位、`12.5pt` 命中半径、右侧贴边自动镜像、主题主色点缀），Metal 轮廓光接入实时 Token 速率调制并为浅色模式下的白毛伴侣补齐冷灰边缘分离度。
+- **Antigravity 原生平台直通能力（`native-theme-plugin.ts`、`mcp-tool-defs.ts`、`mcp-app-card.ts`、`conversation-service.ts`、`commands-theme.ts`、`AGENTS.md`、`SKILL.md`）：**
+  - 实现 **42 大主题家族 100% 零 CDP 原生覆盖**（**56 套原生主题**：`agy-oasis-themes` 32 套 + `agy-oasis-themes-editions` 24 套，主插件继续内置 28 套旗舰），并新增 `agy-oasis theme native-export [preset] [--mode dark|light|both] [--dir <path>]` 一键导出任意自定义 OKLCH 配色为独立零 CDP 原生主题插件。
+  - 升级 MCP App（`ui://oasis/card.html`）：支持 `hideFloatingComposer: true`、侧栏全页 **`Oasis Cockpit`（`global`）** 入口、动态适配 `containerDimensions.maxHeight`，并在卡片内直显 5h/7d 配额、缓存命中率、估算费用、Token、生态瓶阶段及一键 7 天复盘；新增零 CDP `product.v1.ConversationService` 客户端（`x-antigravity-csrf-token`）；在规则与技能中接入官方 `[Oasis](sidecar://agy-oasis/oasis/)` 一键侧栏胶囊指引。
+
 ## 2.36.0 (2026-12-31)
 
 ## English

@@ -85,8 +85,8 @@ export function collectReleaseBundle(pluginDir = DEFAULT_PLUGIN_DIR, opts = {}) 
       if (!isSafeBundlePath(rel)) throw new Error(`Unsafe bundle path: ${rel}`);
       if (platform === 'universal' && rel.startsWith('bin/')) continue;
       if (platform === 'darwin' && rel === 'bin/agy-oasis-hook.exe') continue;
-      if (platform === 'linux' && (rel === 'bin/agy-oasis-hook.exe' || rel === 'bin/OasisAudioCompanion')) continue;
-      if (platform === 'win32' && (rel === 'bin/agy-oasis-hook' || rel === 'bin/OasisAudioCompanion')) continue;
+      if (platform === 'linux' && (rel === 'bin/agy-oasis-hook.exe' || rel === 'bin/OasisAudioCompanion' || /^assets\/pet\/joi\/joi-(?:idle|talk)\.mov$/.test(rel))) continue;
+      if (platform === 'win32' && (rel === 'bin/agy-oasis-hook' || rel === 'bin/OasisAudioCompanion' || /^assets\/pet\/joi\/joi-(?:idle|talk)\.mov$/.test(rel))) continue;
       const bytes = fs.readFileSync(full);
       totalBytes += bytes.length;
       if (totalBytes > MAX_BUNDLE_RAW_BYTES) throw new Error('Release bundle exceeds 48 MiB raw cap');

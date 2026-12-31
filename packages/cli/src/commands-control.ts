@@ -11,7 +11,7 @@ import {
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { presetColorPatch, presetThemeParams, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { cmdThemeFont, cmdThemeOptics } from './commands-theme.js';
+import { cmdThemeFont, cmdThemeNativeExport, cmdThemeOptics } from './commands-theme.js';
 import { exportCliThemes, refreshCliTheme } from './theme-sync.js';
 import { notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 import { sceneGuide, sceneHelp } from './scene-guide.js';
@@ -247,6 +247,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     if (target === 'font' || target === 'fonts') {
       return cmdThemeFont(args.slice(1), flags, io);
     }
+    if (target === 'native-export') return cmdThemeNativeExport(args.slice(1), flags, io);
     if (target === 'prose' || target === 'grain' || target === 'headings') return cmdThemeOptics(target, args.slice(1), flags, io);
     if (target === 'cli-sync' || target === 'cli-stop') {
       return exportCliThemes(io, ctx.paths.cliDataDir, ctx.settings.getConfig().theme, target, flags.has('--json'));
@@ -267,7 +268,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     }
     const presetParsed = ThemePresetIdSchema.safeParse(target);
     if (!presetParsed.success) {
-      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | font | fonts | prose | grain | headings | ${ThemePresetIdSchema.options.join(' | ')}\n`);
+      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | native-export | font | fonts | prose | grain | headings | ${ThemePresetIdSchema.options.join(' | ')}\n`);
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;
