@@ -1,4 +1,5 @@
 import { execFile, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
 
 export const MAX_WORKER_STDOUT_BYTES = 4 * 1024 * 1024;
 export const MAX_WORKER_STDERR_BYTES = 4 * 1024 * 1024;
@@ -128,6 +129,16 @@ export function terminateChildProcess(
   graceMs = WORKER_SIGKILL_GRACE_MS,
 ): () => void {
   if (typeof child.exitCode === 'number') return () => {};
+  if (process.platform === 'win32' && typeof child.pid === 'number' && Number.isSafeInteger(child.pid) && child.pid > 0) {
+    try {
+      const taskkillBin = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+      const tk = execFile(taskkillBin, ['/PID', String(child.pid), '/T', '/F'], { timeout: 2000, windowsHide: true }, (err) => {
+        if (err && typeof child.exitCode !== 'number') { try { child.kill(); } catch {} }
+      });
+      tk.unref?.();
+      return () => {};
+    } catch { /* fall through to direct kill */ }
+  }
   try {
     child.kill('SIGTERM');
   } catch {
@@ -146,20 +157,34 @@ export function terminateChildProcess(
     settled = true;
     child.off?.('exit', clear);
     child.off?.('close', clear);
-    if (process.platform === 'win32' && typeof child.pid === 'number' && child.pid > 0) {
-      try {
-        const tk = execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { timeout: 2000 }, () => {});
-        tk.unref?.();
-      } catch { /* fallback below */ }
-    }
-    try {
-      child.kill('SIGKILL');
-    } catch {
-      // ignore already-exited process
-    }
+    try { child.kill('SIGKILL'); } catch { /* already exited */ }
   }, Math.max(10, graceMs));
   killTimer.unref?.();
   child.once?.('exit', clear);
   child.once?.('close', clear);
   return clear;
+}
+
+export function awaitChildTermination(
+  child: Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'> & { pid?: number },
+  graceMs = WORKER_SIGKILL_GRACE_MS,
+): Promise<void> {
+  if (typeof child.exitCode === 'number') return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let done = false;
+    const cancel = terminateChildProcess(child, graceMs);
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(cap);
+      cancel();
+      child.off?.('exit', finish);
+      child.off?.('close', finish);
+      resolve();
+    };
+    const cap = setTimeout(finish, Math.max(50, graceMs) + 350);
+    cap.unref?.();
+    child.once?.('exit', finish);
+    child.once?.('close', finish);
+  });
 }

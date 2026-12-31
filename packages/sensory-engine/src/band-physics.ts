@@ -7,7 +7,7 @@
 import type { VisualizerPulseEvent } from './types.js';
 import { formatMidiNoteLabel, inferLanternTag, pushCap } from './melodyhop-palette.js';
 import {
-  BAND_CAST, BAND_MAX_MEMBERS, BAND_MIN_MEMBERS, applyBandChoreo, bandGrooveNote, bandRoleGlyph, bandSlotX, bandTempoMul, bandTempoTier,
+  BAND_CAST, BAND_MAX_MEMBERS, BAND_MIN_MEMBERS, applyBandChoreo, bandGrooveNote, bandMaxMembersForWidth, bandRoleGlyph, bandSlotX, bandTempoMul, bandTempoTier,
   createBandRain, isBandZhLocale, isBandZhTwLocale, pickBandBanter, pickBandQuip,
   type BandBeatEvent, type BandBubble, type BandGlyph, type BandInteraction, type BandMember, type BandNoteFx,
   type BandPacket, type BandPointerResult, type BandState, type BandTempoTier, type BandWaveFx, type MatrixDrop,
@@ -31,17 +31,18 @@ export class BandPhysics implements BandState {
   readonly notes: BandNoteFx[] = [];
   readonly waves: BandWaveFx[] = [];
   private seq = 0; private grooveStep = 0; private quipSeq = 0; private banterGate = 0; private bubbleCooldownMs = 0; private zh = false; private zhTw = false;
-  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private swapCooldownMs = 26_000; private smoothTps = 0;
+  private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private swapCooldownMs = 26_000; private smoothTps = 0; private stageWidthPx = 0; private lastWorkers = 0;
 
   setLocale(locale?: string): void {
     const nextZh = isBandZhLocale(locale), nextTw = isBandZhTwLocale(locale);
     if (nextZh !== this.zh || nextTw !== this.zhTw) { this.zh = nextZh; this.zhTw = nextTw; this.bubbles.length = 0; this.bubbleCooldownMs = 0; }
   }
 
-  /** Scales crew size (4..10) for concurrent windows/agents and tracks live token speed (`tps`). */
+  setStageWidth(widthPx: number): boolean { const w = Number.isFinite(widthPx) && widthPx > 0 ? Math.round(widthPx) : 0; if (w === this.stageWidthPx) return false; this.stageWidthPx = w; return this.setLiveTelemetry(this.lastWorkers, this.liveTps, false); }
   setLiveTelemetry(activeWorkers?: number, tokensPerSec?: number, snap = false): boolean {
     const w = typeof activeWorkers === 'number' && Number.isFinite(activeWorkers) ? Math.max(0, Math.round(activeWorkers)) : 0;
-    const target = Math.max(BAND_MIN_MEMBERS, Math.min(BAND_MAX_MEMBERS, BAND_MIN_MEMBERS + Math.max(0, w - 1)));
+    this.lastWorkers = w;
+    const target = Math.max(BAND_MIN_MEMBERS, Math.min(bandMaxMembersForWidth(this.stageWidthPx), BAND_MIN_MEMBERS + Math.max(0, w - 1)));
     const prev = this.activeCount;
     let changed = false;
     if (target !== prev || snap) {
@@ -340,8 +341,7 @@ export class BandPhysics implements BandState {
 
   private encore(amp: number, midi = 76): void {
     const n = this.activeCount;
-    this.encoreFlash = 0.72; this.energy = Math.max(this.energy, 0.92); this.lastNoteLabel = formatMidiNoteLabel(midi);
-    this.startHighFive(this.seq % Math.max(1, n - 1));
+    this.encoreFlash = 0.72; this.energy = Math.max(this.energy, 0.92); this.lastNoteLabel = formatMidiNoteLabel(midi); this.startHighFive(this.seq % Math.max(1, n - 1));
     for (let i = 0; i < n; i++) { const m = this.members[i]!; m.bob = m.play = 0.92; if (!m.jump) m.vy = 2.4 + (i % 2) * 0.4; }
     for (let i = 0; i < this.eq.length; i++) this.eq[i] = Math.max(this.eq[i]!, (0.45 + 0.35 * Math.sin(i * 0.8 + this.phase)) * amp);
     pushCap(this.notes, 6, { x: 0.46, y: 24, vx: 0, vy: 0.62, glyph: '✦', gold: true, age: 0, maxMs: 360 });

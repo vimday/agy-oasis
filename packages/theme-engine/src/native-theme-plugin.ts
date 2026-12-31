@@ -184,9 +184,10 @@ export function buildNativeAntigravityTheme(
   const seed = seedOverrides ? { ...resolveSeedFromPreset(presetId, { ...baseSeed, ...seedOverrides }), mode } : { ...baseSeed, mode };
   const tokens = generateThemeTokens(seed);
   const isFlat = isFlatMaterialPreset(presetId);
-  const background = opaqueHex(tokens.surfaces.s1);
+  const lightHighKey = !isDark && hexToOklch(tokens.surfaces.s2).l < hexToOklch(tokens.surfaces.s1).l;
+  const background = opaqueHex(lightHighKey && !isFlat ? tokens.surfaces.s2 : tokens.surfaces.s1);
   const sidebar = isFlat ? background : opaqueHex(tokens.surfaces.s0);
-  const card = opaqueHex(tokens.surfaces.s2);
+  const card = opaqueHex(lightHighKey ? tokens.surfaces.s3 : tokens.surfaces.s2);
   const cardStrong = opaqueHex(tokens.surfaces.s3);
   const foreground = opaqueHex(tokens.inks.foreground);
   const primary = opaqueHex(tokens.accent.primary);

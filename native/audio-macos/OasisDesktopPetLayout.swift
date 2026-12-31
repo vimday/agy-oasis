@@ -60,13 +60,7 @@ extension OasisDesktopPetPanel {
                 if !panel.isVisible || (self.state.alwaysOnTop && !panel.isOnActiveSpace) {
                     panel.orderFrontRegardless()
                 }
-                let occ = !panel.occlusionState.contains(.visible)
-                self.localClip.occluded = occ
-                self.occludedSince = occ ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
-                if self.state.character == "joi" {
-                    self.renderCurrentFrame()
-                    self.reconcileTimers()
-                }
+                self.syncOcclusionState(for: panel, forceRenderIfVisible: self.state.character == "joi")
                 self.scheduleSpaceOcclusionRecheck()
             } else {
                 self.applyOnMain(self.state)
@@ -154,11 +148,7 @@ extension OasisDesktopPetPanel {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.state.effectiveVisible, !self.screenAsleep, let panel = self.panel, panel.isVisible else { return }
             self.spaceRecheckWorkItem = nil
-            let occ = !panel.occlusionState.contains(.visible)
-            self.localClip.occluded = occ
-            self.occludedSince = occ ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
-            if self.state.character == "joi" { self.renderCurrentFrame() }
-            self.reconcileTimers()
+            self.syncOcclusionState(for: panel, forceRenderIfVisible: self.state.character == "joi")
         }
         spaceRecheckWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)

@@ -63,7 +63,7 @@ export function PetStageRig(props: Props) {
       }
       const elapsed = previous ? (now - previous) / 1000 : 0;
       const settled = isStageMotionSettled(motion, input) && !talking;
-      const minInterval = typing || settled ? 1 / 30 : 0;
+      const minInterval = typing || settled ? 1 / 30 - 0.002 : 0;
       if (!previous || elapsed >= minInterval) {
         previous = now;
         advanceStageMotion(motion, input, elapsed);

@@ -208,16 +208,20 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
       ? sidecarOutcome.result
       : sidecarOutcome.kind === 'dispatched'
         ? { ok: true, status: 'restarting', targetVersion: checked.latestVersion ?? checked.currentVersion, message: 'Update dispatched to Sidecar; Sidecar is restarting.' }
-        : await applyPluginUpdate({
-            paths,
-            env,
-            updateService: await getOfflineService(),
-            channel,
-            expectedVersion: checked.latestVersion ?? undefined,
-            bundleUrl: checked.bundleUrl,
-            sha256Url: checked.sha256Url,
-            scheduleRestart: live ? () => { restartRequested = true; } : undefined,
-          });
+        : await (async () => {
+            const updateService = await getOfflineService();
+            return applyPluginUpdate({
+              paths,
+              env,
+              updateService,
+              ...(offlineRef.proxy ? { fetchFn: offlineRef.proxy.fetchFn } : {}),
+              channel,
+              expectedVersion: checked.latestVersion ?? undefined,
+              bundleUrl: checked.bundleUrl,
+              sha256Url: checked.sha256Url,
+              scheduleRestart: live ? () => { restartRequested = true; } : undefined,
+            });
+          })();
     if (applied.ok && restartRequested && live) {
       await shutdownSidecar(live);
     }

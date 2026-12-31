@@ -252,7 +252,7 @@ export class OasisUpdateService {
     const apiBase = `https://api.github.com/repos/${this.repo.owner}/${this.repo.repo}`;
     const apiUrl = channel === 'beta' ? `${apiBase}/releases?per_page=10` : `${apiBase}/releases/latest`;
     const headers = { Accept: 'application/vnd.github+json', 'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}` };
-    const res = await this.fetchFn(apiUrl, { method: 'GET', headers, timeoutMs: CHECK_TIMEOUT_MS, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+    const res = await this.fetchFn(apiUrl, { method: 'GET', headers, timeoutMs: CHECK_TIMEOUT_MS, maxResponseBytes: 1024 * 1024, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
 
     if (res.status === 404) {
       return {

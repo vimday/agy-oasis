@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.40.0"
+private let companionVersion = "2.40.1"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -79,40 +79,68 @@ final class NativePianoSampler: @unchecked Sendable {
         )) != nil
     }
 
+    private func tearDownEngineLocked() {
+        if let obs = configObserver {
+            NotificationCenter.default.removeObserver(obs)
+            configObserver = nil
+        }
+        if let eng = engine { eng.stop() }
+        engine = nil
+        sampler = nil
+        reverb = nil
+        isSoundBankLoaded = false
+        needsEngineRestart = false
+    }
+
+    private func buildEngineLocked() -> AVAudioUnitSampler? {
+        // AVAudioUnitSampler.init raises an Objective-C exception if the
+        // system sampler is unavailable, even when the DLS file exists.
+        var component = AudioComponentDescription(
+            componentType: kAudioUnitType_MusicDevice, componentSubType: kAudioUnitSubType_Sampler,
+            componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0
+        )
+        guard canLoadSystemGrandPianoSoundBank(), AudioComponentFindNext(nil, &component) != nil else { return nil }
+        let eng = AVAudioEngine()
+        let smp = AVAudioUnitSampler()
+        let rev = AVAudioUnitReverb()
+        rev.loadFactoryPreset(.mediumRoom)
+        rev.wetDryMix = 13.5
+        eng.attach(smp)
+        eng.attach(rev)
+        eng.connect(smp, to: rev, format: nil)
+        eng.connect(rev, to: eng.mainMixerNode, format: nil)
+        guard loadBank(into: smp) else { return nil }
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: eng, queue: nil
+        ) { [weak self] _ in
+            self?.audioQueue.async { self?.needsEngineRestart = true }
+        }
+        engine = eng; sampler = smp; reverb = rev; isSoundBankLoaded = true; needsEngineRestart = false
+        return smp
+    }
+
     private func ensureEngineRunningLocked() -> AVAudioUnitSampler? {
         if engine == nil {
-            // AVAudioUnitSampler.init raises an Objective-C exception if the
-            // system sampler is unavailable, even when the DLS file exists.
-            var component = AudioComponentDescription(
-                componentType: kAudioUnitType_MusicDevice, componentSubType: kAudioUnitSubType_Sampler,
-                componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0
-            )
-            guard canLoadSystemGrandPianoSoundBank(), AudioComponentFindNext(nil, &component) != nil else { return nil }
-            let eng = AVAudioEngine()
-            let smp = AVAudioUnitSampler()
-            let rev = AVAudioUnitReverb()
-            rev.loadFactoryPreset(.mediumRoom)
-            rev.wetDryMix = 13.5
-            eng.attach(smp)
-            eng.attach(rev)
-            eng.connect(smp, to: rev, format: nil)
-            eng.connect(rev, to: eng.mainMixerNode, format: nil)
-            guard loadBank(into: smp) else { return nil }
-            configObserver = NotificationCenter.default.addObserver(
-                forName: .AVAudioEngineConfigurationChange, object: eng, queue: nil
-            ) { [weak self] _ in
-                self?.audioQueue.async { self?.needsEngineRestart = true }
-            }
-            engine = eng; sampler = smp; reverb = rev; isSoundBankLoaded = true
+            guard buildEngineLocked() != nil else { return nil }
         }
         guard let eng = engine, let smp = sampler, isSoundBankLoaded else { return nil }
         eng.mainMixerNode.outputVolume = outputVolume
         if needsEngineRestart || !eng.isRunning {
             let configChanged = needsEngineRestart
             if configChanged {
-                guard loadBank(into: smp) else { return nil }
+                guard loadBank(into: smp) else {
+                    tearDownEngineLocked()
+                    return nil
+                }
             }
-            guard (try? eng.start()) != nil else { return nil }
+            if (try? eng.start()) == nil {
+                // Rebuild graph once if AirPods/output format changed while stopped or paused.
+                tearDownEngineLocked()
+                guard let rebuilt = buildEngineLocked(), let freshEng = engine else { return nil }
+                freshEng.mainMixerNode.outputVolume = outputVolume
+                guard (try? freshEng.start()) != nil else { tearDownEngineLocked(); return nil }
+                return rebuilt
+            }
             needsEngineRestart = false
         }
         return smp
@@ -178,6 +206,18 @@ final class NativePianoSampler: @unchecked Sendable {
         }
     }
 
+    private func scheduleDeepIdleStopLocked() {
+        deepIdleStopItem?.cancel()
+        let stopWork = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.deepIdleStopItem = nil
+            guard self.activeNotes.isEmpty, self.pendingStrikeItems.isEmpty, let eng = self.engine, !eng.isRunning else { return }
+            self.tearDownEngineLocked()
+        }
+        deepIdleStopItem = stopWork
+        audioQueue.asyncAfter(deadline: .now() + .seconds(45), execute: stopWork)
+    }
+
     private func scheduleIdlePauseLocked(afterMs: Int) {
         idleSleepItem?.cancel()
         deepIdleStopItem?.cancel(); deepIdleStopItem = nil
@@ -189,14 +229,7 @@ final class NativePianoSampler: @unchecked Sendable {
             }
             self.activeNotes.removeAll()
             if let eng = self.engine, eng.isRunning { eng.pause() }
-            let stopWork = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.deepIdleStopItem = nil
-                guard self.activeNotes.isEmpty, self.pendingStrikeItems.isEmpty, let eng = self.engine else { return }
-                if !eng.isRunning { eng.stop() }
-            }
-            self.deepIdleStopItem = stopWork
-            self.audioQueue.asyncAfter(deadline: .now() + .seconds(45), execute: stopWork)
+            self.scheduleDeepIdleStopLocked()
         }
         idleSleepItem = sleepWork
         audioQueue.asyncAfter(deadline: .now() + .milliseconds(max(3200, afterMs)), execute: sleepWork)
@@ -217,6 +250,7 @@ final class NativePianoSampler: @unchecked Sendable {
         }
         activeNotes.removeAll()
         if let eng = engine, eng.isRunning { eng.pause() }
+        if engine != nil { scheduleDeepIdleStopLocked() }
     }
 }
 

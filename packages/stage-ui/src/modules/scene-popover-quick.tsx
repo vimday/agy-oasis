@@ -71,9 +71,18 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
       </button>
       {themeOn && (
         <div class="oasis-mode-seg" role="radiogroup" data-utility="themeMode" aria-label={t('oasis.theme')}>
-          {modeOrder.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={curMode === m}
-              onClick={() => { if (ctx.getState().config.theme.params.mode !== m) ctx.patchConfig({ theme: { params: { mode: m } } }); }}>
+          {modeOrder.map((m, i) => (
+            <button key={m} type="button" role="radio" aria-checked={curMode === m} tabIndex={curMode === m ? 0 : -1}
+              onClick={() => { if (ctx.getState().config.theme.params.mode !== m) ctx.patchConfig({ theme: { params: { mode: m } } }); }}
+              onKeyDown={(e) => {
+                const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+                if (!step) return;
+                e.preventDefault();
+                const nextIdx = (i + step + modeOrder.length) % modeOrder.length;
+                const nextMode = modeOrder[nextIdx]!;
+                if (ctx.getState().config.theme.params.mode !== nextMode) ctx.patchConfig({ theme: { params: { mode: nextMode } } });
+                (e.currentTarget.parentElement?.children[nextIdx] as HTMLElement | undefined)?.focus?.();
+              }}>
               {t(m === 'auto' ? 'oasis.power.auto' : m === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
             </button>
           ))}

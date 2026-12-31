@@ -63,7 +63,7 @@ export class LivingStageEngine {
   }
   setTypingGaze(xRatio: number): void {
     if (!this.state || this.fsm.priority > 0) return;
-    this.lastActiveMs = Date.now(); this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
+    this.lastActiveMs = Date.now(); this.syncBackgroundTimers(this.state); this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
     this.vectorPhase = (this.vectorPhase + 1) % 24;
     this.matrix.onType();
     this.poses[0] = 'working';
@@ -81,7 +81,7 @@ export class LivingStageEngine {
   triggerHookMood(mood: 'working' | 'reading' | 'happy' | 'awaiting' | 'error' | 'idle', caption?: string): void {
     const s = this.state;
     if (!s || this.disposed) return;
-    if (mood !== 'idle') this.lastActiveMs = Date.now(); this.matrix.step(1);
+    if (mood !== 'idle') { this.lastActiveMs = Date.now(); this.syncBackgroundTimers(s); } this.matrix.step(1);
     if ((mood === 'happy' || mood === 'error') && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix') {
       this.matrix.burst(6, 280, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
     }
@@ -97,14 +97,14 @@ export class LivingStageEngine {
       this.hookMood = null;
       if (!this.state) return;
       this.poses[0] = this.state.status === 'working' ? 'working' : this.state.status === 'reading' ? 'reading' : 'idle';
-      this.renderActorAt(0, this.state, this.poses[0]);
+      this.renderActorAt(0, this.state, this.poses[0]); this.syncBackgroundTimers(this.state);
     });
   }
 
   runSquadHuddle(leaderIdx = 0): void {
     const s = this.state;
     if (!s) return;
-    this.lastActiveMs = Date.now(); const squad = resolveStageSquad(s);
+    this.lastActiveMs = Date.now(); this.syncBackgroundTimers(s); const squad = resolveStageSquad(s);
     if (squad.length < 2) {
       const soloId = squad[0] ?? '';
       if (!isVectorCompanionId(soloId)) { this.handleActorClick(0); return; }
@@ -198,7 +198,7 @@ export class LivingStageEngine {
       const el = this.actorEls[i], slot = slots[i];
       if (!el || !slot) continue;
       const ov = this.tempOverrides[i], edge = ov ? 'top' : slot.edge, xPct = relaxedX[i] ?? ov?.xPct ?? slot.xPct, flip = ov ? ov.flip : slot.flip;
-      const xStr = xPct.toFixed(2), flipStr = flip ? '1' : '0', nextLeft = edge === 'left' ? '-24px' : edge === 'right' ? 'calc(100% + 24px)' : `${xStr}%`, nextTop = edge === 'top' ? `${topFootY}px` : `${slot.yPct}%`;
+      const xStr = xPct.toFixed(2), flipStr = flip ? '1' : '0', nextLeft = edge === 'left' ? '-24px' : edge === 'right' ? 'calc(100% + 24px)' : `${Number(xStr)}%`, nextTop = edge === 'top' ? `${topFootY}px` : `${slot.yPct}%`;
       if (el.getAttribute('data-edge') !== edge) el.setAttribute('data-edge', edge);
       if (el.getAttribute('data-xpct') !== xStr) el.setAttribute('data-xpct', xStr);
       if (el.getAttribute('data-flip') !== flipStr) el.setAttribute('data-flip', flipStr);
@@ -222,7 +222,7 @@ export class LivingStageEngine {
     if (this.suppressNextClick) { this.suppressNextClick = false; return; }
     const s = this.state;
     if (!s) return;
-    this.lastActiveMs = Date.now(); const id = resolveStageSquad(s)[idx] ?? 'oasis', actorEl = this.actorEls[idx], isVec = isVectorCompanionId(id);
+    this.lastActiveMs = Date.now(); this.syncBackgroundTimers(s); const id = resolveStageSquad(s)[idx] ?? 'oasis', actorEl = this.actorEls[idx], isVec = isVectorCompanionId(id);
     const xPct = Number.parseFloat(actorEl?.getAttribute('data-xpct') || '50') || 50;
     this.fsm.enter(3, `user:click:${idx}`, () => {
       if (isVec) {
@@ -325,9 +325,9 @@ export class LivingStageEngine {
 
   private runAutonomousSocialScene(): void {
     const s = this.state, squad = s ? resolveStageSquad(s) : [];
-    if (!s || this.doc.hidden || s.muted || !s.socialTheater || this.fsm.priority > 0 || squad.length < 2) return;
-    const idxB = 1 + (this.sceneSeq++ % (squad.length - 1));
-    const xB = Number.parseFloat(this.actorEls[idxB]?.getAttribute('data-xpct') || '65') || 65;
+    if (!s || this.doc.hidden || s.muted || !s.socialTheater || squad.length < 2) return;
+    if (this.fsm.priority > 0) return this.syncBackgroundTimers(s);
+    const idxB = 1 + (this.sceneSeq++ % (squad.length - 1)), xB = Number.parseFloat(this.actorEls[idxB]?.getAttribute('data-xpct') || '65') || 65;
     const meetX = Math.max(10, Math.min(90, xB > 50 ? xB - 9 : xB + 9));
     this.fsm.enter(2, 'theater:encounter', () => {
       this.poses[0] = 'walk'; this.tempOverrides = { 0: { xPct: meetX, flip: meetX > xB } }; this.layoutActors(s);
@@ -339,7 +339,7 @@ export class LivingStageEngine {
     }, 2600, () => { this.tempOverrides = {}; if (this.state) { this.poses[0] = 'idle'; this.layoutActors(this.state); this.syncBackgroundTimers(this.state); } });
   }
 
-  private readonly onVisibilityChange = (): void => { if (this.doc.hidden) this.clearTimers(); else if (this.state) { this.syncActors(this.state); this.syncBackgroundTimers(this.state); } };
+  private readonly onVisibilityChange = (): void => { if (this.doc.hidden) this.clearTimers(); else if (this.state) { this.lastActiveMs = Date.now(); this.syncActors(this.state); this.syncBackgroundTimers(this.state); } };
   private clearTimers(): void {
     for (const id of [this.socialTimer, this.blinkTimer, this.blinkRestoreTimer, this.bubbleTimer, this.typingResetTimer, this.suppressClickTimer]) if (id !== null) clearTimeout(id);
     if (this.pawTimer !== null) clearInterval(this.pawTimer);

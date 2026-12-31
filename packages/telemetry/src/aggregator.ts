@@ -50,18 +50,19 @@ export interface TelemetryAggregatorOptions extends DiscoverSourcesOptions {
 }
 
 function statDbSnapshot(dbPath: string): { mtimeMs: number; mainStamp: string; walStamp: string | null } | null {
-  let st;
-  try { st = statSync(dbPath); } catch { return null; }
-  const mainStamp = `${st.mtimeMs}:${st.size}`;
-  let mtimeMs = st.mtimeMs;
   let walStamp: string | null = '';
+  let walMtimeMs = 0;
   try {
     const wst = statSync(`${dbPath}-wal`);
-    if (wst.size > 0) { walStamp = `${wst.mtimeMs}:${wst.size}`; if (wst.mtimeMs > mtimeMs) mtimeMs = wst.mtimeMs; }
+    if (wst.size > 0) { walStamp = `${wst.mtimeMs}:${wst.size}`; walMtimeMs = wst.mtimeMs; }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
     if (code !== 'ENOENT' && code !== 'ENOTDIR') walStamp = null;
   }
+  let st;
+  try { st = statSync(dbPath); } catch { return null; }
+  const mainStamp = `${st.mtimeMs}:${st.size}`;
+  const mtimeMs = walMtimeMs > st.mtimeMs ? walMtimeMs : st.mtimeMs;
   return { mtimeMs, mainStamp, walStamp };
 }
 
@@ -78,10 +79,11 @@ export class TelemetryAggregator {
   private readonly db: OasisDb | null;
   private readonly options: TelemetryAggregatorOptions;
   private readonly memoryWatermarks = new Map<string, string>();
+  private readonly hydratedWatermarks = new Set<string>();
   private readonly inferred = new Map<string, InferredDates>();
   private readonly memoryEvents = new Map<string, StoredRequestEvent[]>();
   private readonly conversationIndex = new Map<string, AggregatedConversationSummary>();
-  private summaryRows = new Map<string, ConversationSummaryRow>();
+  private summaryRows: ReadonlyMap<string, ConversationSummaryRow> = new Map();
   private lastSources: DiscoveredUsageSource[] = [];
 
   constructor(options: TelemetryAggregatorOptions = {}) {
@@ -92,6 +94,7 @@ export class TelemetryAggregator {
 
   private restoreSummary(wm: StoredScanWatermark): void {
     this.memoryWatermarks.set(wm.sourceKey, wm.stamp);
+    this.hydratedWatermarks.add(wm.sourceKey);
     const inf = wm.extra?.inferredDates;
     if (inf && typeof inf === 'object' && !Array.isArray(inf)) this.inferred.set(wm.sourceKey, inf as InferredDates);
     const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
@@ -118,12 +121,13 @@ export class TelemetryAggregator {
     if (!this.db) return cached ?? null;
     // Another process may have scanned a new or changed conversation first.
     const wm = this.db.getScanWatermark(key);
-    if (wm && (cached !== wm.stamp || !this.inferred.has(key))) this.restoreSummary(wm);
+    if (wm && (cached !== wm.stamp || !this.hydratedWatermarks.has(key))) this.restoreSummary(wm);
     return wm?.stamp ?? null;
   }
 
   private setWatermark(key: string, stamp: string, nowMs: number, extra?: Record<string, unknown>): void {
     this.memoryWatermarks.set(key, stamp);
+    this.hydratedWatermarks.add(key);
     if (extra && this.inferred.has(key)) extra.inferredDates = this.inferred.get(key);
     if (this.db) this.db.setScanWatermark({ sourceKey: key, stamp, lastScannedAtMs: nowMs, extra });
   }
@@ -176,9 +180,11 @@ export class TelemetryAggregator {
         const wmKey = `${src.canonPath}::${item.cid}`;
         const localStamp = this.memoryWatermarks.get(wmKey);
         const dbStamp = dbStamps ? (dbStamps.get(wmKey) ?? null) : undefined;
-        const prevStamp = dbStamp !== undefined && dbStamp === localStamp && this.inferred.has(wmKey)
-          ? dbStamp
-          : this.getWatermark(wmKey);
+        const prevStamp = dbStamp === null
+          ? null
+          : (dbStamp !== undefined && dbStamp === localStamp && this.hydratedWatermarks.has(wmKey)
+            ? dbStamp
+            : this.getWatermark(wmKey));
         if (prevStamp !== null && prevStamp !== localStamp) summariesChanged = true;
 
         const idxKey = `${src.source}:${item.cid}`;

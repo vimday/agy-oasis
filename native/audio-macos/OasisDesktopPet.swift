@@ -533,13 +533,33 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
         if !panel.isVisible || (resolved.alwaysOnTop && !panel.isOnActiveSpace) {
             panel.orderFrontRegardless()
-            localClip.occluded = !panel.occlusionState.contains(.visible)
         }
         renderCurrentFrame()
-        passthrough.start { [weak self] screenPt in
-            self?.syncCursorPassthrough(screenPoint: screenPt)
+        syncOcclusionState(for: panel)
+    }
+
+    func syncOcclusionState(for panel: PetPanel, forceRenderIfVisible: Bool = false) {
+        let wasOccluded = localClip.occluded
+        let occluded = !panel.occlusionState.contains(.visible)
+        localClip.occluded = occluded
+        occludedSince = occluded ? (occludedSince > 0 ? occludedSince : CFAbsoluteTimeGetCurrent()) : 0
+        if occluded {
+            if physicsState.continuousWalk { physicsState.cancelLocomotion() }
+            passthrough.stop()
+            if !isDraggingPanel {
+                isHovered = false
+                hoveredSatellite = nil
+                panel.ignoresMouseEvents = true
+            }
+        } else {
+            passthrough.start { [weak self] screenPt in
+                self?.syncCursorPassthrough(screenPoint: screenPt)
+            }
+            refreshMousePassthroughNow()
+            if wasOccluded || forceRenderIfVisible {
+                renderCurrentFrame()
+            }
         }
-        refreshMousePassthroughNow()
         reconcileTimers()
     }
 
@@ -1042,21 +1062,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         occlusionObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeOcclusionStateNotification, object: p, queue: .main
         ) { [weak self] _ in
-            guard let self, self.state.effectiveVisible, !self.screenAsleep, self.panel?.isVisible == true else { return }
-            let occluded = self.panel?.occlusionState.contains(.visible) != true
-            self.localClip.occluded = occluded
-            self.occludedSince = occluded ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
-            if occluded {
-                if self.physicsState.continuousWalk { self.physicsState.cancelLocomotion() }
-                self.passthrough.stop()
-            } else {
-                self.passthrough.start { [weak self] screenPt in
-                    self?.syncCursorPassthrough(screenPoint: screenPt)
-                }
-                self.refreshMousePassthroughNow()
-                self.renderCurrentFrame()
-            }
-            self.reconcileTimers()
+            guard let self, self.state.effectiveVisible, !self.screenAsleep, let panel = self.panel, panel.isVisible else { return }
+            self.syncOcclusionState(for: panel)
         }
         installDisplaySleepObserversIfNeeded()
     }

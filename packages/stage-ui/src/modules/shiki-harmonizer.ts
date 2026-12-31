@@ -100,6 +100,7 @@ function scanContainer(root: ParentNode, isDark = true): void {
 
 interface ShikiState {
   root: Element;
+  artRoot: Element | null;
   isDark: boolean;
   mo: MutationObserver | null;
   timer: ReturnType<typeof setTimeout> | null;
@@ -130,30 +131,31 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
   }
   const target = rootEl ?? doc.querySelector('[data-testid="conversation-view"]') ?? doc.body;
   if (!target) return;
+  const artRaw = doc.querySelector('[data-testid="artifact-view"]');
+  const artRoot = artRaw && artRaw !== target && !target.contains(artRaw) ? artRaw : null;
   const schemeIsDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
   const prev = shikiByDoc.get(doc);
-  if (prev && prev.root === target && prev.isDark === schemeIsDark) return;
+  if (prev && prev.root === target && prev.artRoot === artRoot && prev.isDark === schemeIsDark) return;
   const scanAll = (main: Element) => {
     const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
     scanContainer(main, isDark);
-    const art = doc.querySelector('[data-testid="artifact-view"]');
-    if (art && art !== main && !main.contains(art)) scanContainer(art, isDark);
+    if (artRoot) scanContainer(artRoot, isDark);
   };
   scanAll(target);
-  if (prev && prev.root === target) { prev.isDark = schemeIsDark; return; }
+  if (prev && prev.root === target && prev.artRoot === artRoot) { prev.isDark = schemeIsDark; return; }
   if (typeof MutationObserver !== 'function') return;
   if (prev) {
     if (prev.timer !== null) clearTimeout(prev.timer);
     prev.mo?.disconnect();
   }
-  const st: ShikiState = { root: target, isDark: schemeIsDark, mo: null, timer: null, dirtyBlocks: new Set(), dirtyContainers: new Set() };
-  const collectShikiTarget = (node: Node | null): boolean => {
+  const st: ShikiState = { root: target, artRoot, isDark: schemeIsDark, mo: null, timer: null, dirtyBlocks: new Set(), dirtyContainers: new Set() };
+  const collectShikiTarget = (node: Node | null, allowDescendantScan: boolean): boolean => {
     if (!node || isOasisInternalNode(node)) return false;
     const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
     if (!el || isOasisInternalNode(el)) return false;
     const hit = typeof el.closest === 'function' ? el.closest(SHIKI_BLOCK_SEL) : null;
     if (hit) { st.dirtyBlocks.add(hit); return true; }
-    if (node.nodeType === 1 && typeof el.querySelector === 'function' && el.querySelector(SHIKI_BLOCK_SEL)) {
+    if (allowDescendantScan && node.nodeType === 1 && typeof el.querySelector === 'function' && el.querySelector(SHIKI_BLOCK_SEL)) {
       st.dirtyContainers.add(el);
       return true;
     }
@@ -163,21 +165,24 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
     let found = false;
     for (let i = 0; i < records.length; i++) {
       const r = records[i]!;
-      if (collectShikiTarget(r.target)) found = true;
-      for (let j = 0; j < r.addedNodes.length; j++) if (collectShikiTarget(r.addedNodes[j]!)) found = true;
+      if (collectShikiTarget(r.target, false)) found = true;
+      for (let j = 0; j < r.addedNodes.length; j++) if (collectShikiTarget(r.addedNodes[j]!, true)) found = true;
     }
     if (!found || st.timer !== null) return;
     st.timer = setTimeout(() => {
       st.timer = null;
-      if (!st.root.isConnected) return;
       const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
       st.isDark = isDark;
-      for (const b of st.dirtyBlocks) if (b.isConnected) scanBlock(b, isDark);
-      for (const c of st.dirtyContainers) if (c.isConnected) scanContainer(c, isDark);
+      if (st.root.isConnected || st.artRoot?.isConnected) {
+        for (const b of st.dirtyBlocks) if (b.isConnected) scanBlock(b, isDark);
+        for (const c of st.dirtyContainers) if (c.isConnected) scanContainer(c, isDark);
+      }
       st.dirtyBlocks.clear();
       st.dirtyContainers.clear();
     }, 48);
   });
-  st.mo.observe(target, { childList: true, subtree: true, characterData: true });
+  const moOpts: MutationObserverInit = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] };
+  st.mo.observe(target, moOpts);
+  if (artRoot) st.mo.observe(artRoot, moOpts);
   shikiByDoc.set(doc, st);
 }

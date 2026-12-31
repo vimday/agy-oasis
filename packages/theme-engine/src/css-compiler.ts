@@ -267,10 +267,12 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
       : `${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important}`
     : focusStyle === 'ring'
       ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important}\n`
+        + `${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card:focus-within{box-shadow:${restShadow}!important}\n`
         + (surfaceStyle === 'flat' ? `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--primary) 52%,transparent)${lightFlatSheen}!important}` : '')
       : `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card{background-image:${pRest}!important;background-size:100% 1.5px!important;background-position:bottom center!important;background-repeat:no-repeat!important}\n`
         + `${R}[data-oasis-theme]:not([data-oasis-ring]) .surface-composer-card:focus-within{${fLineBase};background-image:${pFocus}!important;background-size:100% 2px!important;background-position:bottom center!important;background-repeat:no-repeat!important}\n`
-        + `${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card,${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}`;
+        + `${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card,${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}`
+        + (lightFlatPorcelain ? `\n${R}[data-oasis-theme][data-oasis-ring] .surface-composer-card:focus-within{box-shadow:${restShadow}!important}` : '');
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,

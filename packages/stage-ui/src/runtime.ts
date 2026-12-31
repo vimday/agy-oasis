@@ -225,8 +225,8 @@ export class StageRuntime {
     this.layout.dispose();
     for (const mod of this.modules) { if (this.mounted.has(mod.id)) { try { mod.dispose(); } catch {} } }
     this.mounted.clear(); this.floating.dispose(); this.toastCtrl.dispose();
-    this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
     clearFlatShellSeamMarkers(this.doc);
+    this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
     this.hostHandles.typographyHandle?.dispose(); this.hostHandles.typographyHandle = null; this.hostHandles.lastTypoHash = '';
     this.hostHandles.domTranslator?.dispose(); this.hostHandles.domTranslator = null;
     this.clock.dispose();

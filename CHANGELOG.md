@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.40.1 (2027-01-01)
+
+## English
+
+### Red-Team Hardening, Aesthetic Regression Fixes & Width-Adaptive Vibe Band
+- **Aesthetic & UI Fixes (`shadow-theme.ts`, `css-editorial.ts`, `css-compiler.ts`, `preset-syntax.ts`, `host-css-layers.ts`, `typography.ts`, `studio-theme.ts`, `native-theme-plugin.ts`, `scene-popover-*`, `footer-hud-views.tsx`, `App.tsx`, `styles*.ts`, `band-quips.ts`, `band-physics.ts`, `piano-engine.ts`):**
+  - Eliminated `:host` `--oasis-glass-bg` self-shadowing in Shadow DOM (`--oasis-shadow-glass-bg` fallback) so `glassMaterial: "opaque"` and `"subtle"` render faithfully on Quick Controls and Context Breakdown popovers.
+  - Restored borderless Flat user message bubbles (`border: 0 !important`, refined dual-tone sheen) and balanced Light-mode bubble tinting; preserved Light-Flat porcelain composer elevation on `:focus-within` even with `perimeterRingEnabled: true` / `focusStyle: "ring"`; removed GPU `mask-image` when scroll containers are unscrollable (`at-top` + `at-bottom`).
+  - Added width-adaptive Vibe Band crew capping (`bandMaxMembersForWidth`: 4 / 5 / 6 / 7 / 8 musicians across narrow-to-ultrawide composers) so parallel subagents stay spacious and well-proportioned without crowding.
+  - Fixed positive high-key Light card elevation in native zero-CDP themes (`themes/*.json`) and Studio ultra-bright/warm flat light presets; restored roving `tabIndex` + arrow-key navigation and active hover protection on Quick Controls `radiogroup`; made Studio's `+N` arbitrated recovery badge an interactive inline expander; synced Footer HUD compact width budgets with the `10.5px` floor; centered KPI vertical dividers; and added leaf-only themed diff tinting for plain `diff` fences.
+- **Security & Process-Boundary Fixes (`os-notify.ts`, `process-limits.ts`, `claude-backend.ts`, `codex-backend.ts`, `companion-adapter-backend.ts`, `worker-orchestrator.ts`, `mcp-server.ts`, `socks5-connect.ts`, `update-rollback.ts`, `proxy-redirect.ts`, `cli/update.ts`, `update-installer.ts`, `update-checker.ts`):**
+  - Switched Windows PowerShell toast `stdin` transport to 7-bit Base64 UTF-8 with XML 1.0 control-character stripping, code-point truncation, `windowsHide: true`, and System32 binary resolution (eliminating OEM codepage CJK/emoji mojibake).
+  - Fixed Windows `taskkill.exe /T /F` ordering so child trees terminate reliably, added `awaitChildTermination` in external-agent backends so `dispose()` genuinely waits for process exit without spawning shutdown wakeup subprocesses, and made `ThinMcpBridge.close()` async before closing SQLite.
+  - Passed explicit proxy TLS `servername` / IP `checkServerIdentity` for plain-HTTP forwarding over HTTPS proxies; serialized stale update-lock eviction with an atomic `.evict` reaper and validated positive integer PIDs; hardened `wrapIncomingMessage` against post-buffer abort empty-body false negatives, uncaught `'error'` windows, and extended credential headers (`ocp-apim-subscription-key`, `x-secret-key`, `x-password`); wired offline CLI `applyPluginUpdate` through configured proxy `fetchFn` and cancelled error response streams.
+- **DOM Lifecycle, SQLite Watermark & macOS Native Swift Fixes (`flat-shell-seam.ts`, `runtime.ts`, `dom-applier.ts`, `shiki-harmonizer.ts`, `composer-dom-running.ts`, `composer-stage-input.ts`, `aggregator.ts`, `ro-sqlite.ts`, `conversation-summaries.ts`, `DesktopPetCard.tsx`, `PetStageRig.tsx`, `living-stage.ts`, `native/audio-macos/*.swift`):**
+  - Eliminated scroll listener leaks on theme disable / teardown (`featherElsByDoc`), added `ResizeObserver` + rAF coalescing for edge-aware feathering and anchor identity checks for same-geometry pane remounts; observed sibling `[data-testid="artifact-view"]` in `shiki-harmonizer` without full-transcript rescans on plain prose; fixed shallow wrapper recursion in `composer-dom-running`, `hydratedWatermarks` hit rate in `aggregator.ts`, custom `memo` comparison in `DesktopPetCard`, and Living Stage timer re-arming.
+  - Unified macOS desktop pet occlusion recovery (`syncOcclusionState`) across `occlusionObserver`, `spaceChangeObserver`, `scheduleSpaceOcclusionRecheck`, and `applyOnMain` so Space switches / wake never leave mouse interactions dead; distinguished Metal `.drawableTimeout` from `.unavailable` (eliminating 2D fallback flashes and double hologram stalls); and tore down/rebuilt `AVAudioEngine` cleanly on 45s deep-idle stop and AirPods/output format changes.
+
+## 简体中文
+
+### 红队全面复核：审美回归修复、乐队宽度自适应上限与工程/原生漏洞清零
+- **审美、排版与乐队人数修复（`shadow-theme.ts`、`css-editorial.ts`、`css-compiler.ts`、`preset-syntax.ts`、`host-css-layers.ts`、`typography.ts`、`studio-theme.ts`、`native-theme-plugin.ts`、`scene-popover-*`、`footer-hud-views.tsx`、`App.tsx`、`styles*.ts`、`band-quips.ts`、`band-physics.ts`、`piano-engine.ts`）：**
+  - 修复 Shadow DOM `:host` 重声明 `--oasis-glass-bg` 导致的变量自遮蔽（改用 `--oasis-shadow-glass-bg` 兜底），彻底恢复 `opaque` 实色与 `subtle` 轻磨砂在 Quick Controls 和 Context 弹窗中的真实不透明度。
+  - 修复扁平无边框用户气泡多出 4 边硬框的问题（`flat` 下严格 `border: 0 !important` + 柔和双色微光）并收敛浅色气泡叠色过重；修复浅色扁平瓷感输入框在聚焦时阴影塌陷；在不可滚动短对话下完全关闭 `mask-image`。
+  - 新增 Vibe Band 按画布宽度自适应上限（`bandMaxMembersForWidth`：窄屏 4 人、常规 5–6 人、宽屏 7–8 人），多 subagent 并发时不再拥挤重叠。
+  - 补齐 16 套高调浅色原生主题（`themes/*.json`）的正向卡片浮起与 Studio 极浅/暖色扁平浅色层次；为 Quick Controls `radiogroup` 补齐 roving `tabIndex`、方向键切换与选中态 hover 防覆盖；将 Studio 恢复横幅 `+N` 徽标升级为可点击展开按钮；同步 Footer HUD `10.5px` 宽度预算并居中 KPI 竖分隔线。
+- **安全与进程边界加固（`os-notify.ts`、`process-limits.ts`、`*-backend.ts`、`worker-orchestrator.ts`、`mcp-server.ts`、`socks5-connect.ts`、`update-rollback.ts`、`proxy-redirect.ts`、`cli/update.ts`、`update-installer.ts`、`update-checker.ts`）：**
+  - Windows PowerShell 通知改用 7-bit Base64 UTF-8 经 `stdin` 传参并剥离 XML 1.0 控制字符、按码点截断与 `windowsHide: true`，根治 OEM 代码页中文/emoji 乱码。
+  - 修复 Windows `taskkill.exe /T /F` 顺序与外部代理后端 `awaitChildTermination`，使 `dispose()` 真正等待子进程退出且停机期不再发起唤醒子进程；将无头 MCP `ThinMcpBridge.close()` 改为异步等待 `dispose()` 后再关闭 SQLite。
+  - 修复经 HTTPS 代理转发明文 HTTP 时的代理 TLS 证书主机名/IP 校验；以原子 `.evict` 清理锁消除更新锁过期与 `ENOENT` TOCTOU 竞态；加固 `wrapIncomingMessage` 缓冲后中止检测、错误事件兜底与扩展凭据头剥离；补齐离线 CLI 更新代理 `fetchFn` 与错误响应流释放。
+- **DOM 生命周期、SQLite 水印与 macOS 原生修复（`flat-shell-seam.ts`、`runtime.ts`、`dom-applier.ts`、`shiki-harmonizer.ts`、`composer-dom-running.ts`、`composer-stage-input.ts`、`aggregator.ts`、`ro-sqlite.ts`、`conversation-summaries.ts`、`DesktopPetCard.tsx`、`PetStageRig.tsx`、`living-stage.ts`、`native/audio-macos/*.swift`）：**
+  - 根治关闭主题/卸载时的滚动监听器泄漏（`featherElsByDoc`），补齐 `ResizeObserver` + rAF 合并与同几何换会话锚点重标；修复 `shiki-harmonizer` 右栏 Artifact 着墨与纯文本流式误扫；修复浅层包裹任务条递归、`aggregator` 水印缓存命中率（`hydratedWatermarks`）、`DesktopPetCard` 自定义 `memo` 比较及 Living Stage 空闲定时器重激活。
+  - 统一 macOS 桌宠遮挡状态恢复（`syncOcclusionState`），彻底根治切 Space / 休眠唤醒后鼠标点击拖拽失效；区分 Metal `.drawableTimeout` 与 `.unavailable` 消除 2D CPU 降级闪烁与全息双卡顿；静音 45s 释放与 AirPods 切设备后自动安全重建 `AVAudioEngine`。
+
 ## 2.40.0 (2026-12-31)
 
 ## English

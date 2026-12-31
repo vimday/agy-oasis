@@ -77,6 +77,7 @@ export function OasisEmbeddedApp({
   const [online, setOnline] = useState<boolean | null>(externalSnapshot ? true : null);
   const [connectStalled, setConnectStalled] = useState(false);
   const [relaunching, setRelaunching] = useState(false);
+  const [bannersOpen, setBannersOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const main = useRef<HTMLElement>(null);
@@ -299,23 +300,17 @@ export function OasisEmbeddedApp({
                       cta: t('oasis.accounts.relaunchNow'), onClick: triggerRelaunch, disabled: relaunching,
                     });
                   }
-                  const top = banners[0];
-                  if (!top) return null;
-                  return (
-                    <div class="oasis-recovery-banner" role="status">
+                  const visible = bannersOpen ? banners : banners.slice(0, 1);
+                  if (!visible.length) return null;
+                  return visible.map((item, idx) => (
+                    <div key={item.title} class="oasis-recovery-banner" role="status">
                       <div class="oasis-recovery-meta">
-                        <strong class="oasis-recovery-title">
-                          {top.title}
-                          {banners.length > 1 && <span class="oasis-recovery-more" style={{ marginInlineStart: '8px' }}>+{banners.length - 1}</span>}
-                        </strong>
-                        <span class="oasis-recovery-desc">{top.desc}</span>
+                        <strong class="oasis-recovery-title">{item.title}{idx === 0 && banners.length > 1 && <button type="button" class="oasis-recovery-more" aria-expanded={bannersOpen} onClick={() => setBannersOpen((v) => !v)}>{bannersOpen ? '−' : `+${banners.length - 1}`}</button>}</strong>
+                        <span class="oasis-recovery-desc">{item.desc}</span>
                       </div>
-                      <div class="oasis-recovery-actions">
-                        {top.secondary && <button type="button" class="oasis-btn sm ghost" onClick={top.secondary.onClick}>{top.secondary.label}</button>}
-                        <button type="button" class="oasis-btn sm primary" disabled={top.disabled} onClick={top.onClick}>{top.cta}</button>
-                      </div>
+                      <div class="oasis-recovery-actions">{item.secondary && <button type="button" class="oasis-btn sm ghost" onClick={item.secondary.onClick}>{item.secondary.label}</button>}<button type="button" class="oasis-btn sm primary" disabled={item.disabled} onClick={item.onClick}>{item.cta}</button></div>
                     </div>
-                  );
+                  ));
                 })()}
                 {connected === null && !externalSnapshot && !paused && (page === 'live' || page === 'stats') ? (
                   <div class="oasis-boot-skeleton" role="status" aria-label={t('oasis.status.connecting')}>

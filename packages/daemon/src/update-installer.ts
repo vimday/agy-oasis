@@ -261,7 +261,10 @@ export async function applyPluginUpdate(opts: {
       }
       const shaInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, maxResponseBytes: 64 * 1024, signal: AbortSignal.timeout(20_000) };
       const shaRes = await fetchAllowedGitHub(fetchFn, sha256Url, opts.updateService.repo, shaInit, 'checksum URL');
-      if (!shaRes.ok) throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
+      if (!shaRes.ok) {
+        await shaRes.body?.cancel?.().catch(() => {});
+        throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
+      }
       const shaText = (await readBoundedBytes(shaRes, 64 * 1024)).toString('utf8');
       expectedSha = parseSha256Checksum(shaText, path.basename(new URL(bundleUrl).pathname)) ?? undefined;
       if (!expectedSha) throw new Error('Invalid SHA-256 checksum file');
@@ -274,9 +277,13 @@ export async function applyPluginUpdate(opts: {
       signal: AbortSignal.timeout(90_000),
     };
     const binRes = await fetchAllowedGitHub(fetchFn, bundleUrl, opts.updateService.repo, binInit, 'download URL');
-    if (!binRes.ok) throw new Error(`Failed to download update bundle (HTTP ${binRes.status})`);
+    if (!binRes.ok) {
+      await binRes.body?.cancel?.().catch(() => {});
+      throw new Error(`Failed to download update bundle (HTTP ${binRes.status})`);
+    }
     const rawLen = binRes.headers?.get?.('content-length')?.trim();
     if (rawLen && Number.isFinite(Number(rawLen)) && Number(rawLen) > MAX_BUNDLE_DOWNLOAD_BYTES) {
+      await binRes.body?.cancel?.().catch(() => {});
       throw new Error('Release archive size out of bounds');
     }
     const gzBytes = await readBoundedBytes(binRes, MAX_BUNDLE_DOWNLOAD_BYTES);

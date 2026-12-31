@@ -158,7 +158,9 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
         if (g.requestId) coveredRequestIds.add(g.requestId);
       } catch { /* incomplete record */ }
     }
-  } catch { /* minimal DB */ }
+  } catch (err) {
+    if (!/no such table/i.test(err instanceof Error ? err.message : String(err))) throw err;
+  }
 
   const genModelsByStep: { step: number; genIndex: number; modelEnum: number | null; modelName: string }[] = [];
   for (const g of generations) {

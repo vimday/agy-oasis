@@ -36,10 +36,10 @@ export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLa
   });
   const widthOf = (c: boolean) =>
     (input.hasCtx ? (c ? 38 : 45) : 0) + (input.hasCache ? (c ? 38 : 45) : 0) +
-    (hasQuota ? (c ? 40 : 46) + (hasBothQuota ? (c ? 28 : 34) : 0) + (hasBothQuota ? (c ? 28 : 42) : (c ? 16 : 22)) : 0) +
-    (input.hasSpeed ? (c ? 36 : 44) : 0) +
-    (input.hasMarket ? (c ? 54 : 64) + (input.hasMarketDelta ? (c ? 34 : 38) : 0) : 0) +
-    (input.hasSubagent ? (c ? 54 : 62) : 0) + (input.hasCompact ? (c ? 52 : 58) : 0) + (input.hasExport ? (c ? 24 : 26) : 0);
+    (hasQuota ? (c ? 40 : 46) + (hasBothQuota ? (c ? 28 : 34) : 0) + (hasBothQuota ? (c ? 32 : 42) : (c ? 18 : 22)) : 0) +
+    (input.hasSpeed ? (c ? 39 : 44) : 0) +
+    (input.hasMarket ? (c ? 60 : 66) + (input.hasMarketDelta ? (c ? 38 : 40) : 0) : 0) +
+    (input.hasSubagent ? (c ? 60 : 64) : 0) + (input.hasCompact ? (c ? 58 : 60) : 0) + (input.hasExport ? (c ? 24 : 26) : 0);
 
   if (widthOf(false) <= avail) return full('normal');
   const compactW = widthOf(true);
@@ -48,12 +48,12 @@ export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLa
   const out = full('tight');
   let used = compactW;
   const shed = (cond: boolean, px: number, fn: () => void) => { if (cond && used > avail) { used -= px; fn(); } };
-  shed(out.showMarketDelta, 34, () => { out.showMarketDelta = false; });
-  shed(out.showQuotaWindows, hasBothQuota ? 28 : 16, () => { out.showQuotaWindows = false; });
-  shed(out.showMarket, 54, () => { out.showMarket = false; });
-  shed(out.showSpeed, 36, () => { out.showSpeed = false; });
+  shed(out.showMarketDelta, 38, () => { out.showMarketDelta = false; });
+  shed(out.showQuotaWindows, hasBothQuota ? 32 : 18, () => { out.showQuotaWindows = false; });
+  shed(out.showMarket, 60, () => { out.showMarket = false; });
+  shed(out.showSpeed, 39, () => { out.showSpeed = false; });
   shed(out.showCache, 38, () => { out.showCache = false; });
-  shed(out.showSubagent, 54, () => { out.showSubagent = false; });
+  shed(out.showSubagent, 60, () => { out.showSubagent = false; });
   shed(hasBothQuota && out.showQuota7d, 28, () => { out.showQuota7d = false; });
   return out;
 }

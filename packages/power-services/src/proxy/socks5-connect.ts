@@ -245,9 +245,15 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
       }
       const reqTarget = `${target.origin}${target.pathname}${target.search}`;
       const transport = endpoint.protocol === 'https:' ? https : http;
+      const proxyHost = endpoint.host.replace(/^\[|\]$/g, '');
+      const proxyTlsOpts = endpoint.protocol === 'https:'
+        ? (net.isIP(proxyHost) !== 0
+          ? { servername: '', checkServerIdentity: (_h: string, cert: tls.PeerCertificate) => tls.checkServerIdentity(proxyHost, cert) }
+          : { servername: proxyHost })
+        : {};
       return await new Promise<http.IncomingMessage>((resolve, reject) => {
         const req = transport.request(
-          { hostname: endpoint.host, port: endpoint.port, path: reqTarget, method, headers: fwdHeaders, signal },
+          { hostname: endpoint.host, port: endpoint.port, path: reqTarget, method, headers: fwdHeaders, signal, ...proxyTlsOpts },
           resolve,
         );
         req.once('error', reject);

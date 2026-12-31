@@ -3,11 +3,11 @@ import { promisify } from 'node:util';
 import { resolveWinCmdLaunch, VALID_EFFORT_RE } from './codex-backend.js';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
+  awaitChildTermination,
   BoundedLineReader,
   BoundedTextCollector,
   DEFAULT_WORKER_STDERR_BYTES,
   MAX_WORKER_STDOUT_BYTES,
-  terminateChildProcess,
   truncateUtf8Bytes,
   WORKER_SIGKILL_GRACE_MS,
 } from './process-limits.js';
@@ -160,11 +160,17 @@ export class ClaudeCliBackend implements WorkerBackend {
         let sessionId = request.sessionId;
         let finalResult = '';
         let usage: WorkerRunResult['usage'];
-        let cancelTerminate: (() => void) | null = null;
+        let settled = false;
+        let aborting = false;
 
         const onAbort = () => {
-          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
-          reject(createAbortError(scoped.signal.reason));
+          if (settled || aborting) return;
+          aborting = true;
+          void awaitChildTermination(child, this.killGraceMs).finally(() => {
+            if (settled) return;
+            settled = true;
+            reject(createAbortError(scoped.signal.reason));
+          });
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
 
@@ -201,13 +207,15 @@ export class ClaudeCliBackend implements WorkerBackend {
         child.stderr?.setEncoding('utf8');
         child.stderr?.on('data', (chunk: string) => stderrCollector.append(chunk));
         child.once('error', (err) => {
-          cancelTerminate?.();
+          if (settled || aborting) return;
+          settled = true;
           scoped.signal.removeEventListener('abort', onAbort);
           reject(err);
         });
         child.once('close', (code) => {
+          if (settled || aborting) return;
+          settled = true;
           reader.flush();
-          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({
             ok: code === 0,

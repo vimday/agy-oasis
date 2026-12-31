@@ -342,4 +342,5 @@ function DesktopPetCardImpl({ snapshot, isDark, onSensoryChange, onPetChange, t 
     </section>
   );
 }
-export const DesktopPetCard = memo(DesktopPetCardImpl);
+const arePetCardPropsEqual = (a: DesktopPetCardProps, b: DesktopPetCardProps): boolean => a.isDark === b.isDark && a.snapshot === b.snapshot;
+export const DesktopPetCard = memo(DesktopPetCardImpl, arePetCardPropsEqual);

@@ -52,6 +52,11 @@ export function bandRoleGlyph(role: BandRole, seq: number, chord: boolean): Band
   return seq % 5 === 0 ? '✦' : seq % 2 === 0 ? '♪' : '♫';
 }
 
+export function bandMaxMembersForWidth(widthPx?: number): number {
+  if (typeof widthPx !== 'number' || !Number.isFinite(widthPx) || widthPx <= 0) return BAND_MAX_MEMBERS;
+  return widthPx < 420 ? 4 : widthPx < 560 ? 5 : widthPx < 740 ? 6 : widthPx < 920 ? 7 : 8;
+}
+
 export function bandSlotX(index: number, count: number): number {
   const n = Math.max(BAND_MIN_MEMBERS, Math.min(BAND_MAX_MEMBERS, count));
   if (n === 4) return 0.19 + index * 0.18;

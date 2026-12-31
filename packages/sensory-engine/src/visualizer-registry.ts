@@ -28,6 +28,7 @@ export interface BandBeatLike {
 export interface BandStageLike extends StageRunnerLike {
   readonly activeCount: number;
   setLocale(locale?: string): void;
+  setStageWidth?(widthPx: number): boolean;
   setLiveTelemetry(activeWorkers?: number, tokensPerSec?: number, snap?: boolean): boolean;
   setHover(xRatio: number | null): boolean;
   consumeBeat(): BandBeatLike | null;

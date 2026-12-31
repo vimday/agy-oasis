@@ -77,7 +77,8 @@ describe('v2.33.0 Editorial Dual-Tone Optics, Surface Grain & Magazine Typograph
     for (const v of ['--oasis-code-ink:', '--oasis-thought-ink:', '--oasis-heading-tint:', '--oasis-marker-ink:', '--oasis-rail-end:']) {
       assert.ok(balancedCss.includes(v), `balanced mode emits ${v}`);
     }
-    assert.ok(balancedCss.includes('background-image:linear-gradient(135deg,color-mix(in srgb,var(--primary) 10%,transparent)'), 'balanced user bubble has luminous dual-tone optical sheen with uniform rounded corners');
+    assert.ok(balancedCss.includes('background-image:linear-gradient(135deg,color-mix(in srgb,var(--primary) 6.5%,transparent)'), 'balanced user bubble has luminous dual-tone optical sheen with uniform rounded corners');
+    assert.ok(balancedCss.includes('border:0!important;border-radius:8px!important;box-shadow:none!important;'), 'flat borderless balanced user bubble has zero 4-sided box outline');
     assert.ok(balancedCss.includes('background-image:linear-gradient(180deg,color-mix(in srgb,var(--primary) 68%,transparent)'), 'dual-tone 2px vertical blockquote rail emitted');
     assert.ok(balancedCss.includes('background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary) 42%,transparent)'), 'gradient H1/H2 fade rule emitted');
     assert.ok(balancedCss.includes('color:var(--oasis-code-ink)!important'), 'jewel inline code token applied');

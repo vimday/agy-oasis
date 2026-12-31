@@ -278,6 +278,7 @@ export const THEME_SPATIAL_GLASS_CSS = `
 __R__[data-oasis-theme] [data-oasis-scroll-feather="1"]${FLAT_NO_HOLE}:not(:has([data-has-browser-hole="true"],iframe,webview)):not([data-oasis-root]):not([data-oasis-root] *){mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important}
 __R__[data-oasis-theme] [data-oasis-scroll-feather="1"][data-oasis-at-top="1"]{--oasis-ft-t:0px}
 __R__[data-oasis-theme] [data-oasis-scroll-feather="1"][data-oasis-at-bottom="1"]{--oasis-ft-b:0px}
+__R__[data-oasis-theme] [data-oasis-scroll-feather="1"][data-oasis-at-top="1"][data-oasis-at-bottom="1"]{mask-image:none!important;-webkit-mask-image:none!important}
 `;
 
 export const THEME_SPATIAL_FLAT_CSS = `

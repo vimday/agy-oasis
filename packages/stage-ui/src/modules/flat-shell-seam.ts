@@ -75,40 +75,65 @@ function isDecorOverlay(el: Element, cs: CSSStyleDeclaration): boolean {
   return cs.pointerEvents === 'none' || cs.position === 'absolute' || cs.position === 'fixed';
 }
 
-const seamGeoByDoc = new WeakMap<Document, { ts: number; sig: string }>();
+const seamGeoByDoc = new WeakMap<Document, { sig: string; anchors: Set<Element> }>();
+const featherElsByDoc = new WeakMap<Document, Set<Element>>();
 
-function clearFeatherEl(el: Element | null | undefined): void {
+function clearFeatherEl(el: Element | null | undefined, doc?: Document | null): void {
   if (!el) return;
   featherCleanupByEl.get(el)?.();
   featherCleanupByEl.delete(el);
+  if (doc) featherElsByDoc.get(doc)?.delete(el);
   el.removeAttribute(A_FEATHER);
   el.removeAttribute(A_AT_TOP);
   el.removeAttribute(A_AT_BOT);
 }
 
-function bindFeatherEdges(el: Element): void {
+function bindFeatherEdges(el: Element, doc: Document): void {
   const syncEdges = () => {
     const h = el as HTMLElement;
     const sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
     const atTop = sh <= ch || st <= 4;
     const atBot = sh <= ch || sh - ch - st <= 4;
-    if (atTop) { if (el.getAttribute(A_AT_TOP) !== '1') el.setAttribute(A_AT_TOP, '1'); } else el.removeAttribute(A_AT_TOP);
-    if (atBot) { if (el.getAttribute(A_AT_BOT) !== '1') el.setAttribute(A_AT_BOT, '1'); } else el.removeAttribute(A_AT_BOT);
+    if (atTop) { if (el.getAttribute(A_AT_TOP) !== '1') el.setAttribute(A_AT_TOP, '1'); } else if (el.hasAttribute(A_AT_TOP)) el.removeAttribute(A_AT_TOP);
+    if (atBot) { if (el.getAttribute(A_AT_BOT) !== '1') el.setAttribute(A_AT_BOT, '1'); } else if (el.hasAttribute(A_AT_BOT)) el.removeAttribute(A_AT_BOT);
   };
   syncEdges();
+  let tracked = featherElsByDoc.get(doc);
+  if (!tracked) { tracked = new Set(); featherElsByDoc.set(doc, tracked); }
+  tracked.add(el);
   if (featherCleanupByEl.has(el) || typeof el.addEventListener !== 'function') return;
-  const onScroll = () => syncEdges();
-  el.addEventListener('scroll', onScroll, { passive: true });
-  featherCleanupByEl.set(el, () => el.removeEventListener('scroll', onScroll));
+  let rafId = 0;
+  const scheduleSync = () => {
+    if (typeof requestAnimationFrame !== 'function') { syncEdges(); return; }
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => { rafId = 0; syncEdges(); });
+  };
+  el.addEventListener('scroll', scheduleSync, { passive: true });
+  let ro: ResizeObserver | null = null;
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(scheduleSync);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+  }
+  featherCleanupByEl.set(el, () => {
+    if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = 0; }
+    el.removeEventListener('scroll', scheduleSync);
+    ro?.disconnect();
+  });
 }
 
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {
   if (!doc || typeof doc.querySelectorAll !== 'function') return;
   seamGeoByDoc.delete(doc);
-  const nodes = doc.querySelectorAll(`${TAGGED},[${A_FEATHER}]`);
+  const tracked = featherElsByDoc.get(doc);
+  if (tracked) {
+    for (const el of Array.from(tracked)) clearFeatherEl(el, doc);
+    tracked.clear();
+  }
+  const nodes = doc.querySelectorAll(`${TAGGED},[${A_FEATHER}],[${A_AT_TOP}],[${A_AT_BOT}]`);
   for (let i = 0; i < nodes.length; i++) {
     for (const a of ATTRS) nodes[i]?.removeAttribute(a);
-    clearFeatherEl(nodes[i]);
+    clearFeatherEl(nodes[i], doc);
   }
 }
 
@@ -119,8 +144,10 @@ export function clearFlatShellSeamMarkers(doc?: Document | null): void {
  */
 export function syncScrollFeatherMarker(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
-  const prev = Array.from(doc.querySelectorAll(`[${A_FEATHER}]`));
-  if (!enabled) { for (const el of prev) clearFeatherEl(el); return; }
+  const prev = new Set<Element>(doc.querySelectorAll(`[${A_FEATHER}]`));
+  const tracked = featherElsByDoc.get(doc);
+  if (tracked) for (const el of tracked) prev.add(el);
+  if (!enabled) { for (const el of prev) clearFeatherEl(el, doc); return; }
   const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
   const next = new Set<Element>();
   const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
@@ -133,10 +160,10 @@ export function syncScrollFeatherMarker(doc: Document | null | undefined, win: W
       if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { next.add(cur); break; }
     }
   }
-  for (const el of prev) if (!next.has(el)) clearFeatherEl(el);
+  for (const el of prev) if (!next.has(el)) clearFeatherEl(el, doc);
   for (const el of next) {
     if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');
-    bindFeatherEdges(el);
+    bindFeatherEdges(el, doc);
   }
 }
 
@@ -159,11 +186,13 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
     const r = a.getBoundingClientRect?.();
     if (r && r.width >= 200 && r.height >= 160) rects.push(r);
   }
-  const now = Date.now();
   const geoSig = `${rects.length}|${rects.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`).join(';')}`;
   const prevGeo = seamGeoByDoc.get(doc);
-  if (!force && prevGeo && prevGeo.sig === geoSig) return;
-  seamGeoByDoc.set(doc, { ts: now, sig: geoSig });
+  if (
+    !force && prevGeo && prevGeo.sig === geoSig && prevGeo.anchors.size === anchors.size &&
+    Array.from(anchors).every((a) => prevGeo.anchors.has(a) && a.getAttribute(A_SHELL) === '1')
+  ) return;
+  seamGeoByDoc.set(doc, { sig: geoSig, anchors });
   const fitsPane = (cr: DOMRect | undefined | null): boolean => Boolean(
     cr && rects.some((r) => cr.width >= Math.max(200, r.width - 28) && cr.height >= Math.max(160, r.height - 96)),
   );

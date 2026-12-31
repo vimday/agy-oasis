@@ -103,7 +103,7 @@ enum PetArtCache {
                 if entries.count >= maxEntries, let victim = entries.min(by: { $0.value.lastUsedAt < $1.value.lastUsedAt })?.key {
                     entries.removeValue(forKey: victim)
                 }
-                let isOverride = url.path.hasPrefix(userRoot.path)
+                let isOverride = url.path.hasPrefix(userRoot.path + "/")
                 entries[key] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, isUserOverride: isOverride, lastStatAt: now, lastUsedAt: now)
                 missRetryAfter.removeValue(forKey: key)
                 return img

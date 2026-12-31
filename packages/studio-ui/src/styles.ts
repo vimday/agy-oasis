@@ -237,7 +237,7 @@ html, body {
 `;
 
 const STUDIO_FLAT_STYLES = `
-.oasis-shell[data-flat="1"] :is(.oasis-rail, .oasis-header, .oasis-tuning, .oasis-settings-picker-bar, .oasis-craft-drawer, .oasis-item, .oasis-subpanel, .oasis-preview-diff, .oasis-preview-glass, .oasis-elevations, .oasis-typo-specimen, .oasis-topbar-search kbd, .oasis-kpi-grid, .oasis-market-tile, .oasis-pet-stage),
+.oasis-shell[data-flat="1"] :is(.oasis-rail, .oasis-header, .oasis-tuning, .oasis-settings-picker-bar, .oasis-craft-drawer, .oasis-item, .oasis-subpanel, .oasis-preview-diff, .oasis-preview-glass, .oasis-elevations, .oasis-typo-specimen, .oasis-typo-prose-specimen, .oasis-skel-card, .oasis-topbar-search kbd, .oasis-kpi-grid, .oasis-market-tile, .oasis-pet-stage),
 .oasis-shell[data-flat="1"][data-layout="sidecar"] :is(.oasis-rail, .oasis-header, .oasis-settings-picker-bar),
 .oasis-shell[data-flat="1"] .oasis-card:hover { border-color: transparent; }
 .oasis-shell[data-flat="1"] :is(.oasis-input, .oasis-select, .oasis-textarea):not(:focus) { border-color: transparent; }

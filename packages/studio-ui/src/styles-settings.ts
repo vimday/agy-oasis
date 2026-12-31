@@ -98,10 +98,10 @@ label.oasis-pref-row:has(input:disabled) { cursor: not-allowed; }
 .oasis-recovery-title { font-size: 13px; font-weight: 600; color: var(--oasis-fg); line-height: 1.3; }
 .oasis-recovery-desc { font-size: 12px; line-height: 1.45; color: var(--oasis-fg2); }
 .oasis-recovery-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
-.oasis-recovery-more { font-size: 11px; font-weight: 600; padding: 1.5px 7px; border-radius: 999px; background: color-mix(in srgb, var(--oasis-warn) 16%, transparent); color: var(--oasis-warn); }
+.oasis-recovery-more { margin-inline-start: 8px; border: 0; cursor: pointer; font: 600 11px/1.2 var(--oasis-font); padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--oasis-warn) 16%, transparent); color: var(--oasis-warn); }
 @keyframes oasisSkelPulse { 0%, 100% { opacity: .45; } 50% { opacity: .82; } }
 .oasis-boot-skeleton { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
-.oasis-skel-card { min-height: 152px; border-radius: var(--oasis-r-xl); border: 1px solid var(--oasis-b1); background: var(--oasis-s1); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.oasis-skel-card { min-height: 152px; border-radius: var(--oasis-r-xl); border: 1px solid var(--oasis-card-border, var(--oasis-b1)); background: var(--oasis-s1); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .oasis-skel-bar { height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--oasis-fg) 9%, transparent); animation: oasisSkelPulse 1.4s var(--oasis-ease) infinite; }
 .oasis-skel-bar.lg { height: 28px; width: 52%; }
 .oasis-skel-bar.sm { width: 38%; }

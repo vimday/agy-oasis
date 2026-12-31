@@ -10,7 +10,7 @@ import type { StageState } from './types.js';
 export const SHADOW_POLARITY_CSS = `
 :host{
   color-scheme:light;
-  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#ffffff))) 84%,transparent);
+  --oasis-shadow-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#ffffff))) 84%,transparent);
   --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f8f9fb))) 86%,transparent);
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 90%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#ffffff)));
@@ -33,7 +33,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-err-fg:var(--error,#dc2626);
   --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#6366f1));
   --oasis-unread-bg:var(--warning,#a16207);--oasis-unread-fg:#ffffff;
-  --oasis-pop-bg:var(--oasis-glass-bg,color-mix(in srgb,var(--oasis-opaque-surface) 88%,transparent));
+  --oasis-pop-bg:var(--oasis-glass-bg,var(--oasis-shadow-glass-bg));
   --oasis-pop-filter:var(--oasis-glass-filter,blur(20px) saturate(145%));
   --oasis-motion-ease:var(--oasis-ease,cubic-bezier(.22,1,.36,1));
   --oasis-motion-press:var(--oasis-dur-press,120ms);
@@ -42,7 +42,7 @@ export const SHADOW_POLARITY_CSS = `
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
-  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b)))) 82%,transparent);
+  --oasis-shadow-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b)))) 82%,transparent);
   --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#14161b))) 84%,transparent);
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2028))) 88%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b))));
@@ -63,7 +63,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-err-fg:var(--error,#f07178);
   --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#b08df8));
   --oasis-unread-bg:var(--warning,#e0a33b);--oasis-unread-fg:#111521;
-  --oasis-pop-bg:var(--oasis-glass-bg,color-mix(in srgb,var(--oasis-opaque-surface) 84%,transparent));
+  --oasis-pop-bg:var(--oasis-glass-bg,var(--oasis-shadow-glass-bg));
   --oasis-pop-filter:var(--oasis-glass-filter,blur(20px) saturate(145%));
 }
 `;

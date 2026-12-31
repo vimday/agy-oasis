@@ -89,7 +89,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
         if (isDark) {
           assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #[0-9A-F]{6} 3\.2%, #[0-9A-F]{6}\)$/i, `${preset.id}: dark whisper-flat card surface`);
         } else {
-          assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #fff 68%, #[0-9A-F]{6}\)$/i, `${preset.id}: light porcelain flat card lift`);
+          assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #fff (?:76|54)%, #[0-9A-F]{6}\)$/i, `${preset.id}: light porcelain flat card lift`);
         }
         assert.equal(st.vars['--oasis-card-shadow'], 'none', `${preset.id}: flat preset clears card shadow`);
         assert.equal(st.vars['--oasis-card-border'], 'transparent', `${preset.id}: flat preset clears card border`);

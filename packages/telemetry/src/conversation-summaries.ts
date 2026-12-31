@@ -60,6 +60,12 @@ let lastMergedResult: Map<string, ConversationSummaryRow> | null = null;
 
 export function clearConversationSummariesCache(): void {
   summaryDbCache.clear();
+  EMPTY_SUMMARY_MAP.clear();
+  lastMergedInputs = [];
+  lastMergedResult = null;
+}
+
+function resetMergedCache(): void {
   lastMergedInputs = [];
   lastMergedResult = null;
 }
@@ -99,7 +105,7 @@ function readSingleSummaryDb(dataDir: string): Map<string, ConversationSummaryRo
   const dbPath = join(resolve(dataDir), 'conversation_summaries.db');
   const mainStamp = fileStamp(dbPath);
   if (!mainStamp) {
-    summaryDbCache.delete(dbPath);
+    if (summaryDbCache.delete(dbPath)) resetMergedCache();
     return EMPTY_SUMMARY_MAP;
   }
   const walStamp = walFileStamp(`${dbPath}-wal`);
@@ -117,15 +123,15 @@ function readSingleSummaryDb(dataDir: string): Map<string, ConversationSummaryRo
   try {
     opened = openStrictZeroWriteDb(dbPath, walStamp, DEFAULT_MAX_STAGE_SNAPSHOT_BYTES, null);
   } catch {
-    return cached?.rows ?? new Map();
+    return cached?.rows ?? EMPTY_SUMMARY_MAP;
   }
 
   try {
     const tableInfo = opened.db.prepare('PRAGMA table_info(conversation_summaries)').all() as { name?: string }[];
-    if (!tableInfo.length) return new Map();
+    if (!tableInfo.length) return EMPTY_SUMMARY_MAP;
     const existingCols = new Set(tableInfo.map((c) => String(c.name ?? '')));
     const selectCols = SUMMARY_COLUMNS.filter((c) => existingCols.has(c));
-    if (!existingCols.has('conversation_id') || selectCols.length === 0) return new Map();
+    if (!existingCols.has('conversation_id') || selectCols.length === 0) return EMPTY_SUMMARY_MAP;
 
     const rawRows = opened.db
       .prepare(`SELECT ${selectCols.join(', ')} FROM conversation_summaries`)
@@ -161,10 +167,11 @@ function readSingleSummaryDb(dataDir: string): Map<string, ConversationSummaryRo
         if (oldest !== undefined) summaryDbCache.delete(oldest);
       }
       summaryDbCache.set(dbPath, { stamp: opened.snapshotStamp ?? stamp, rows });
+      resetMergedCache();
     }
     return rows;
   } catch {
-    return cached?.rows ?? new Map();
+    return cached?.rows ?? EMPTY_SUMMARY_MAP;
   } finally {
     try { opened.db.close(); } catch { /* ignore */ }
     opened.cleanup?.();
@@ -193,7 +200,7 @@ function mergeSummaryRow(prev: ConversationSummaryRow, next: ConversationSummary
  * across App (`~/.gemini/antigravity`), CLI (`~/.gemini/antigravity-cli`), and ACP dirs.
  * Warm WAL-stamp cache hits cost `<0.1ms`.
  */
-export function readConversationSummaries(dataDirs: readonly string[]): Map<string, ConversationSummaryRow> {
+export function readConversationSummaries(dataDirs: readonly string[]): ReadonlyMap<string, ConversationSummaryRow> {
   const inputs: Map<string, ConversationSummaryRow>[] = [];
   const seen = new Set<string>();
   for (const dir of dataDirs) {
@@ -203,8 +210,8 @@ export function readConversationSummaries(dataDirs: readonly string[]): Map<stri
     seen.add(norm);
     inputs.push(readSingleSummaryDb(norm));
   }
-  if (inputs.length === 0) return EMPTY_SUMMARY_MAP;
-  if (inputs.length === 1) return inputs[0]!;
+  if (inputs.length === 0) { resetMergedCache(); return EMPTY_SUMMARY_MAP; }
+  if (inputs.length === 1) { resetMergedCache(); return inputs[0]!; }
   if (lastMergedResult && lastMergedInputs.length === inputs.length && inputs.every((m, i) => m === lastMergedInputs[i])) {
     return lastMergedResult;
   }

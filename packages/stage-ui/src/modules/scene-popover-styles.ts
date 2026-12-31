@@ -27,7 +27,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pop button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease),border-color var(--oasis-motion-press) var(--oasis-motion-ease),transform 90ms var(--oasis-motion-ease)}
 .oasis-pop select:focus-visible,.oasis-pop button:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-pop button:disabled{opacity:.58;cursor:default}
-.oasis-pop button:not([data-scene]):enabled:hover{background:var(--oasis-ctrl-hover)}
+.oasis-pop button:not([data-scene]):not([aria-checked="true"]):enabled:hover{background:var(--oasis-ctrl-hover)}
 .oasis-pop button:not([data-scene]):enabled:active{transform:scale(.98)}
 .oasis-pop-head,.oasis-tel-head{display:flex;align-items:center;gap:6px}
 .oasis-pop-head{min-height:26px}
@@ -112,7 +112,7 @@ ${SCENE_PICKER_STYLES}
 .oasis-qchip[aria-pressed="true"] i{background:var(--oasis-accent);border-color:transparent}
 .oasis-mode-seg{display:inline-flex;align-items:center;padding:2px;gap:1px;border-radius:999px;background:var(--oasis-ctrl-bg);border:1px solid var(--oasis-border-soft)}
 .oasis-mode-seg button{min-height:20px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:500;color:var(--oasis-muted);white-space:nowrap}
-.oasis-mode-seg button[aria-checked="true"]{background:color-mix(in srgb,var(--oasis-accent) 16%,var(--oasis-opaque-surface));color:var(--oasis-fg);font-weight:600}
+.oasis-pop .oasis-mode-seg button[aria-checked="true"]{background:color-mix(in srgb,var(--oasis-accent) 16%,var(--oasis-opaque-surface));color:var(--oasis-fg);font-weight:600}
 .oasis-qburn[data-warn="true"]{color:var(--oasis-warn-fg);font-weight:500}
 .oasis-pop-tel{
   display:grid;gap:8px;padding:10px 1px 0;
@@ -151,7 +151,6 @@ ${SCENE_PICKER_STYLES}
 }
 .oasis-foot-nav{display:inline-flex;align-items:center;gap:1px;min-width:0;flex:0 1 auto}
 .oasis-foot-sep{width:1px;height:12px;background:var(--oasis-border-soft);margin:0 3px;flex-shrink:0}
-@media (prefers-reduced-motion:reduce){.oasis-pop,.oasis-pop *{animation:none!important;transition:none!important}}
 .oasis-pop .oasis-foot-row button{
   font-size:11.5px;padding:4px 6px;min-height:28px;border-radius:7px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis

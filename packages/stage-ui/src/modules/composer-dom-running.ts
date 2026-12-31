@@ -72,12 +72,13 @@ export function detectComposerRunningTaskCount(
   const minTop = Math.max(0, cardRect.top - 320);
   const visited = new Set<Element>();
   let budget = 160;
-  const scanSubtree = (el: Element): number => {
-    if (budget <= 0 || visited.has(el) || el === card || isOasisInternalNode(el)) return 0;
+  const scanSubtree = (el: Element, localBudget: { left: number }): number => {
+    if (budget <= 0 || localBudget.left <= 0 || visited.has(el) || el === card || isOasisInternalNode(el)) return 0;
     if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return 0;
     if (typeof card.contains === 'function' && card.contains(el)) return 0;
     visited.add(el);
     budget--;
+    localBudget.left--;
     if (typeof el.matches === 'function' && el.matches(TASK_STRIP_EXCLUDED)) return 0;
     if (isShallowTaskStripNode(el)) {
       const raw = (el.textContent || '').trim();
@@ -91,19 +92,20 @@ export function detectComposerRunningTaskCount(
           }
         }
       }
-      return 0;
+      if (!el.children || el.children.length === 0) return 0;
     }
     const kids = el.children;
-    if (!kids || kids.length === 0 || kids.length > 32) return 0;
+    if (!kids || kids.length === 0) return 0;
     const br = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
     if (br && br.height > 0 && (br.bottom <= minTop || br.top > cardRect.top + 12)) return 0;
-    for (let i = kids.length - 1; i >= 0 && budget > 0; i--) {
-      const found = scanSubtree(kids[i]!);
+    const startIdx = kids.length > 32 ? kids.length - 8 : 0;
+    for (let i = kids.length - 1; i >= startIdx && budget > 0 && localBudget.left > 0; i--) {
+      const found = scanSubtree(kids[i]!, localBudget);
       if (found > 0) return found;
     }
     return 0;
   };
-  // Walk composer ancestor siblings upward to `root` in reverse order, skipping prose/message subtrees.
+  // Walk composer ancestor siblings upward to `root` in reverse order, capping each sibling subtree.
   for (let cur: Element | null = card; cur && cur !== root && budget > 0; cur = cur.parentElement) {
     const parent: Element | null = cur.parentElement;
     if (!parent) break;
@@ -112,7 +114,7 @@ export function detectComposerRunningTaskCount(
     for (let i = kids.length - 1; i >= 0 && budget > 0; i--) {
       const sib: Element = kids[i]!;
       if (sib === cur) continue;
-      const found = scanSubtree(sib);
+      const found = scanSubtree(sib, { left: Math.min(budget, 48) });
       if (found > 0) return found;
     }
   }

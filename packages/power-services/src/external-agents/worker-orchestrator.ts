@@ -35,6 +35,7 @@ export class ExternalWorkerOrchestrator {
   private readonly now: () => number;
   private readonly inflight = new Map<string, InFlightWorker>();
   private readonly managedApiIds = new Set<string>();
+  private disposing = false;
 
   constructor(options: {
     backends: Map<string, WorkerBackend>;
@@ -172,7 +173,7 @@ export class ExternalWorkerOrchestrator {
       summary?: string,
       error?: string,
     ): Promise<ExternalWorkerRecord> => {
-      if (ownerConversationId) {
+      if (ownerConversationId && !this.disposing) {
         const { record: doneRec } = await this.wakeup.completeWorker(workerId, { status, summary, error });
         return doneRec;
       }
@@ -309,6 +310,7 @@ export class ExternalWorkerOrchestrator {
   }
 
   async dispose(waitMs = 2400): Promise<void> {
+    this.disposing = true;
     const pending: Promise<unknown>[] = [];
     for (const [id, entry] of this.inflight) {
       pending.push(entry.done);

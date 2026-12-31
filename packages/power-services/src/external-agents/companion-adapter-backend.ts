@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createAbortError, createCodedError, createScopedSignal, isInsideRoot, readFileNoFollowBounded } from '../shared/security.js';
 import {
+  awaitChildTermination,
   BoundedLineReader,
   BoundedTextCollector,
   DEFAULT_WORKER_STDERR_BYTES,
@@ -211,10 +212,16 @@ export class CompanionModAdapterBackend implements WorkerBackend {
         const stderrCollector = new BoundedTextCollector(Math.min(DEFAULT_WORKER_STDERR_BYTES, this.maxOutputBytes));
         const textCollector = new BoundedTextCollector(this.maxOutputBytes);
         let sessionId = request.sessionId;
-        let cancelTerminate: (() => void) | null = null;
+        let settled = false;
+        let aborting = false;
         const onAbort = () => {
-          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
-          reject(createAbortError(scoped.signal.reason));
+          if (settled || aborting) return;
+          aborting = true;
+          void awaitChildTermination(child, this.killGraceMs).finally(() => {
+            if (settled) return;
+            settled = true;
+            reject(createAbortError(scoped.signal.reason));
+          });
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
 
@@ -237,10 +244,11 @@ export class CompanionModAdapterBackend implements WorkerBackend {
         child.stdout?.on('data', (chunk: string) => reader.push(chunk));
         child.stderr?.setEncoding('utf8');
         child.stderr?.on('data', (c: string) => stderrCollector.append(c));
-        child.once('error', (err) => { cancelTerminate?.(); scoped.signal.removeEventListener('abort', onAbort); reject(err); });
+        child.once('error', (err) => { if (settled || aborting) return; settled = true; scoped.signal.removeEventListener('abort', onAbort); reject(err); });
         child.once('close', (code) => {
+          if (settled || aborting) return;
+          settled = true;
           reader.flush();
-          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({
             ok: code === 0,

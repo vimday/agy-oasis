@@ -356,9 +356,9 @@ final class PetCanvasView: NSView {
             let isDark = snap.state.isDark
                 ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
 
-            let usedMetal = renderMetalSpriteIfPossible(snap: snap, spriteRect: spriteRect, scale: scale, isDark: isDark)
-            metalRenderer?.metalLayer.isHidden = !usedMetal
-            if usedMetal {
+            let metalOutcome = renderMetalSpriteIfPossible(snap: snap, spriteRect: spriteRect, scale: scale, isDark: isDark)
+            metalRenderer?.metalLayer.isHidden = (metalOutcome == .unavailable)
+            if metalOutcome == .rendered {
                 if fallbackSpriteLayer.contents != nil {
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)
@@ -419,7 +419,7 @@ final class PetCanvasView: NSView {
                     frontFXLayer.contents = nil
                     CATransaction.commit()
                 }
-            } else {
+            } else if metalOutcome == .unavailable {
                 let ch = snap.state.character
                 let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
                 let slice = snap.atlasSlice
@@ -515,8 +515,8 @@ final class PetCanvasView: NSView {
         }
     }
 
-    private func renderMetalSpriteIfPossible(snap: PetRenderSnapshot, spriteRect: CGRect, scale: CGFloat, isDark: Bool) -> Bool {
-        guard let mr = ensureMetalRendererIfAvailable(), mr.isReady else { return false }
+    private func renderMetalSpriteIfPossible(snap: PetRenderSnapshot, spriteRect: CGRect, scale: CGFloat, isDark: Bool) -> PetMetalDrawOutcome {
+        guard let mr = ensureMetalRendererIfAvailable(), mr.isReady else { return .unavailable }
         let ch = snap.state.character
         let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
         let slice = snap.atlasSlice
@@ -531,8 +531,8 @@ final class PetCanvasView: NSView {
                speechAmp: snap.speech.active ? Float(snap.speech.amplitude) : 0.0
            ) {
             mr.updateGeometry(bounds: bounds, scale: scale)
-            let rendered = mr.renderHologram(frame: holoFrame, viewBounds: bounds, spriteRect: spriteRect)
-            if rendered {
+            let holoOutcome = mr.renderHologram(frame: holoFrame, viewBounds: bounds, spriteRect: spriteRect)
+            if holoOutcome == .rendered {
                 let maskImg = PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false)
                 liveHitGeometry = PetLiveHitGeometry(
                     character: "joi",
@@ -553,7 +553,10 @@ final class PetCanvasView: NSView {
                     flipScale: 1.0,
                     tarsExtraWidth: 0
                 )
-                return true
+                return .rendered
+            }
+            if holoOutcome == .drawableTimeout {
+                return .drawableTimeout
             }
         }
 
@@ -601,7 +604,7 @@ final class PetCanvasView: NSView {
                 resolvedBaseImg = PetArtCache.image(for: ch, pose: activePose)
                 resolvedBaseKey = "\(ch)/\(activePose)"
             }
-            guard let baseImg = resolvedBaseImg else { return false }
+            guard let baseImg = resolvedBaseImg else { return .unavailable }
 
             if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, (isCrossCharMorph || prevPose != activePose),
                let prevImg = PetArtCache.image(for: prevChar, pose: prevPose) {
@@ -900,30 +903,33 @@ final class PetCanvasView: NSView {
             rigWeight: rigWeight,
             projectsLight: ch == "joi" && (controller?.presentationStyle ?? snap.state.style) == "hologram" && !portrait && (bundled || recordedWalk)
         )
-        let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: spriteRect)
+        let outcome = mr.render(params: params, viewBounds: bounds, spriteRect: spriteRect)
+        let rendered = outcome == .rendered
         let dynPivotV: Float = max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))
-        liveHitGeometry = PetLiveHitGeometry(
-            character: ch,
-            primaryKey: primaryKey,
-            primaryImage: primaryImg,
-            tailKey: tailKey,
-            tailImage: tailImg,
-            tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
-            tailTipBend: tailTipBend.isFinite ? tailTipBend : 0,
-            atlasRect: params.atlasRect,
-            dxNorm: params.dxNorm,
-            dyNorm: params.dyNorm,
-            angleRad: params.angleRad,
-            scaleX: params.scaleX,
-            scaleY: params.scaleY,
-            depthScale: params.uniformScale,
-            pivotV: tarsArticulated ? 0.94 : (slice != nil ? 0.95 : dynPivotV),
-            flipScale: params.flipScale,
-            tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0,
-            skeleton: rendered && !tarsArticulated ? params.skeleton : .neutral,
-            walk: rendered ? params.walk : nil,
-            sleeves: rendered ? params.sleeves : .empty
-        )
-        return rendered
+        if outcome != .drawableTimeout {
+            liveHitGeometry = PetLiveHitGeometry(
+                character: ch,
+                primaryKey: primaryKey,
+                primaryImage: primaryImg,
+                tailKey: tailKey,
+                tailImage: tailImg,
+                tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
+                tailTipBend: tailTipBend.isFinite ? tailTipBend : 0,
+                atlasRect: params.atlasRect,
+                dxNorm: params.dxNorm,
+                dyNorm: params.dyNorm,
+                angleRad: params.angleRad,
+                scaleX: params.scaleX,
+                scaleY: params.scaleY,
+                depthScale: params.uniformScale,
+                pivotV: tarsArticulated ? 0.94 : (slice != nil ? 0.95 : dynPivotV),
+                flipScale: params.flipScale,
+                tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0,
+                skeleton: rendered && !tarsArticulated ? params.skeleton : .neutral,
+                walk: rendered ? params.walk : nil,
+                sleeves: rendered ? params.sleeves : .empty
+            )
+        }
+        return outcome
     }
 }

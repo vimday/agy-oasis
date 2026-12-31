@@ -68,6 +68,7 @@ export function resolveStudioThemeState(
   const hairline = surfaceStyle === 'hairline';
   const framed = surfaceStyle === 'framed';
   const lightHighKey = !isDark && hexToOklch(s.s2).l < hexToOklch(s.s1).l;
+  const ultraBrightLight = !isDark && hexToOklch(s.s1).l > 0.970;
   const pageBg = flat ? s.s1 : lightHighKey ? s.s2 : s.s1;
   const rawSyn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
   const syn = applySyntaxStyle(rawSyn, theme.syntaxStyle, pageBg, inks.foreground, inks.mutedForeground, accent.primary, isDark);
@@ -75,7 +76,7 @@ export function resolveStudioThemeState(
   const flatZeroShadow = '0 0 0 0 transparent';
   const flatCard = isDark
     ? `color-mix(in srgb, ${inks.foreground} 3.2%, ${s.s1})`
-    : `color-mix(in srgb, #fff 68%, ${s.s1})`;
+    : `color-mix(in srgb, #fff ${ultraBrightLight ? 76 : 54}%, ${s.s1})`;
   const flatCtrl = `color-mix(in srgb, ${inks.foreground} ${isDark ? 6.2 : 5.8}%, ${s.s1})`;
   const flatHover = `color-mix(in srgb, ${inks.foreground} ${isDark ? 10 : 8.5}%, ${s.s1})`;
   const layeredCard = lightHighKey ? s.s3 : s.s2;

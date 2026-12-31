@@ -31,48 +31,85 @@ export function quoteShellPath(p: string, win: boolean): string {
   return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`;
 }
 
+function isStaleLockContent(lockPath: string): 'stale' | 'live' | 'missing' {
+  try {
+    const st = fs.lstatSync(lockPath);
+    if (st.isSymbolicLink()) return 'live';
+    const raw = fs.readFileSync(lockPath, 'utf8');
+    try {
+      const info = JSON.parse(raw) as { pid?: unknown; tsMs?: unknown };
+      const pid = typeof info.pid === 'number' && Number.isInteger(info.pid) && info.pid > 0 ? info.pid : 0;
+      const tsMs = typeof info.tsMs === 'number' && Number.isFinite(info.tsMs) ? info.tsMs : 0;
+      if (!pid || Date.now() - tsMs > 10 * 60_000) return 'stale';
+      try { process.kill(pid, 0); return 'live'; }
+      catch (e) { return (e as NodeJS.ErrnoException)?.code === 'ESRCH' ? 'stale' : 'live'; }
+    } catch {
+      return Date.now() - st.mtimeMs > 5_000 ? 'stale' : 'live';
+    }
+  } catch (e) {
+    return (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'live';
+  }
+}
+
 export function acquireUpdateLock(lockPath: string): () => void {
   fs.mkdirSync(path.dirname(lockPath), { recursive: true, mode: 0o700 });
   const nonce = randomBytes(8).toString('hex');
   const payload = JSON.stringify({ pid: process.pid, nonce, tsMs: Date.now() });
   const tryCreate = () => {
     const tmpPath = `${lockPath}.${process.pid}.${nonce}.tmp`;
-    const fd = fs.openSync(tmpPath, 'wx', 0o600);
-    try { fs.writeFileSync(fd, payload); } finally { fs.closeSync(fd); }
+    let tmpCreated = false;
     try {
-      fs.linkSync(tmpPath, lockPath);
-    } catch (linkErr) {
-      const code = (linkErr as NodeJS.ErrnoException)?.code;
-      if (code === 'EEXIST') throw linkErr;
-      // Fallback for filesystems that reject hardlinks (e.g. exFAT / certain network mounts).
-      const directFd = fs.openSync(lockPath, 'wx', 0o600);
-      try { fs.writeFileSync(directFd, payload); } finally { fs.closeSync(directFd); }
+      const fd = fs.openSync(tmpPath, 'wx', 0o600);
+      tmpCreated = true;
+      try { fs.writeFileSync(fd, payload); } finally { fs.closeSync(fd); }
+      try {
+        fs.linkSync(tmpPath, lockPath);
+      } catch (linkErr) {
+        if ((linkErr as NodeJS.ErrnoException)?.code === 'EEXIST') throw linkErr;
+        const directFd = fs.openSync(lockPath, 'wx', 0o600);
+        try { fs.writeFileSync(directFd, payload); }
+        catch (writeErr) { try { fs.unlinkSync(lockPath); } catch {} throw writeErr; }
+        finally { fs.closeSync(directFd); }
+      }
     } finally {
-      try { fs.unlinkSync(tmpPath); } catch {}
+      if (tmpCreated) { try { fs.unlinkSync(tmpPath); } catch {} }
+    }
+  };
+  const mapExist = (fn: () => void) => {
+    try { fn(); } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code === 'EEXIST') throw new Error('Another update is already in progress');
+      throw e;
     }
   };
   try {
     tryCreate();
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
-    let stale = false;
-    try {
-      const st = fs.statSync(lockPath);
-      const raw = fs.readFileSync(lockPath, 'utf8');
+    const state = isStaleLockContent(lockPath);
+    if (state === 'live') throw new Error('Another update is already in progress');
+    if (state === 'missing') {
+      mapExist(tryCreate);
+    } else {
+      // Serialize stale-lock eviction so two contenders cannot unlink each other's fresh lock.
+      const evictPath = `${lockPath}.evict`;
       try {
-        const info = JSON.parse(raw) as { pid?: number; tsMs?: number };
-        if (!info.pid || Date.now() - (info.tsMs ?? 0) > 10 * 60_000) stale = true;
-        else { try { process.kill(info.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException)?.code === 'ESRCH') stale = true; } }
-      } catch {
-        // Grace period prevents stealing a lock whose write is still flushing on non-link FS.
-        if (Date.now() - st.mtimeMs > 5_000) stale = true;
+        const st = fs.lstatSync(evictPath);
+        if (Date.now() - st.mtimeMs > 5_000) fs.unlinkSync(evictPath);
+      } catch {}
+      let evictFd: number;
+      try { evictFd = fs.openSync(evictPath, 'wx', 0o600); }
+      catch (e) {
+        if ((e as NodeJS.ErrnoException)?.code === 'EEXIST') throw new Error('Another update is already in progress');
+        throw e;
       }
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') stale = true;
+      try {
+        fs.closeSync(evictFd);
+        if (isStaleLockContent(lockPath) === 'stale') { try { fs.unlinkSync(lockPath); } catch {} }
+        mapExist(tryCreate);
+      } finally {
+        try { fs.unlinkSync(evictPath); } catch {}
+      }
     }
-    if (!stale) throw new Error('Another update is already in progress');
-    try { fs.unlinkSync(lockPath); } catch {}
-    tryCreate();
   }
   return () => {
     try {

@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 
 const WIN_TOAST_PS = [
-  '$t = [Console]::In.ReadLine(); $b = [Console]::In.ReadLine()',
-  "if ($null -eq $t -or $t.Length -eq 0) { $t = 'Oasis' }; if ($null -eq $b) { $b = '' }",
+  '$t64 = [Console]::In.ReadLine(); $b64 = [Console]::In.ReadLine()',
+  "$t = if ($t64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($t64)) } else { 'Oasis' }",
+  "$b = if ($b64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) } else { '' }",
+  "if ($t.Length -eq 0) { $t = 'Oasis' }",
   '$tXml = [Security.SecurityElement]::Escape($t); $bXml = [Security.SecurityElement]::Escape($b)',
   '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
   '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null',
@@ -15,6 +18,11 @@ const WIN_TOAST_ENCODED = Buffer.from(WIN_TOAST_PS, 'utf16le').toString('base64'
 
 function isWslEnv(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): boolean {
   return platform === 'linux' && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP);
+}
+
+function sanitizeToastText(raw: string, maxCodePoints: number): string {
+  const cleaned = raw.replace(/[\x00-\x1f\x7f]+/g, ' ');
+  return Array.from(cleaned).slice(0, maxCodePoints).join('');
 }
 
 export type OsNotifyExecFn = (file: string, args: readonly string[], stdin?: string) => void;
@@ -30,10 +38,10 @@ export function sendCrossPlatformNotification(
 ): boolean {
   const platform = opts.platform ?? process.platform;
   const env = opts.env ?? process.env;
-  const safeTitle = String(title || 'Oasis').replace(/[\r\n\0]+/g, ' ').slice(0, 120);
-  const safeBody = String(body || '').replace(/[\r\n\0]+/g, ' ').slice(0, 240);
+  const safeTitle = sanitizeToastText(String(title || 'Oasis'), 120) || 'Oasis';
+  const safeBody = sanitizeToastText(String(body || ''), 240);
   const run = opts.execFn ?? ((file: string, args: readonly string[], stdin?: string) => {
-    const child = execFile(file, [...args], { timeout: 4000 }, () => {});
+    const child = execFile(file, [...args], { timeout: 4000, windowsHide: true }, () => {});
     if (stdin !== undefined) {
       child.stdin?.on('error', () => {});
       child.stdin?.end(stdin, 'utf8');
@@ -42,11 +50,14 @@ export function sendCrossPlatformNotification(
   });
 
   if (platform === 'win32' || isWslEnv(platform, env)) {
+    const psBin = platform === 'win32'
+      ? path.win32.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+      : 'powershell.exe';
     try {
       run(
-        'powershell.exe',
+        psBin,
         ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', WIN_TOAST_ENCODED],
-        `${safeTitle}\n${safeBody}\n`,
+        `${Buffer.from(safeTitle, 'utf8').toString('base64')}\n${Buffer.from(safeBody, 'utf8').toString('base64')}\n`,
       );
       return true;
     } catch { return false; }

@@ -199,7 +199,7 @@ export function createComposerStageInputController(opts: {
       }
 
       const k = e.key;
-      if (k === '/' || k === '@' || k === 'Escape' || k === 'Enter' || k === 'Tab' || k === 'Backspace') {
+      if (k === '/' || k === '@' || k === 'Escape' || k === 'Enter' || k === 'Tab' || k === 'Backspace' || k === ' ' || k === 'Delete' || k === 'ArrowLeft' || k === 'ArrowRight') {
         scheduleYieldCheck();
       }
     };
@@ -215,6 +215,7 @@ export function createComposerStageInputController(opts: {
       if (!composer) return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       lastCompositionEndAt = now;
+      scheduleYieldCheck();
       if (!(e.data || '').trim() || now - lastTriggeredKeydownAt <= 45) return;
 
       const s = ctx.getState();

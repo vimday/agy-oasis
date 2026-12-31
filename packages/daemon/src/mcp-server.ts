@@ -272,34 +272,26 @@ export class ThinMcpBridge {
     }
   }
 
-  close(): void {
-    try {
-      void this.localPower?.dispose().catch(() => {});
-    } catch {}
-    try {
-      this.localDb?.checkpoint();
-      this.localDb?.close();
-    } catch {}
-    this.localPower = null;
-    this.localDb = null;
-    this.localExecutor = null;
-    this.localHookReceiver = null;
+  async close(): Promise<void> {
+    const power = this.localPower, db = this.localDb;
+    this.localPower = null; this.localDb = null; this.localExecutor = null; this.localHookReceiver = null;
+    try { await power?.dispose(); } catch {}
+    try { db?.checkpoint(); db?.close(); } catch {}
   }
 }
 
 export function runStdioMcpServer(opts: ThinMcpBridgeOptions = {}): ThinMcpBridge {
   const bridge = new ThinMcpBridge(opts);
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  let inFlight = 0;
-  let stdinClosed = false;
-  let exited = false;
+  let inFlight = 0, stdinClosed = false, exited = false;
 
   const cleanup = () => {
     if (exited) return;
     exited = true;
     const finish = () => {
-      bridge.close();
-      process.exit(0);
+      const hardExit = setTimeout(() => process.exit(0), 2500);
+      hardExit.unref?.();
+      void bridge.close().finally(() => { clearTimeout(hardExit); process.exit(0); });
     };
     if (process.stdout.writableNeedDrain) {
       process.stdout.once('drain', finish);

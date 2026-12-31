@@ -10,7 +10,7 @@ export const HARD_MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 export const MAX_PROXY_REDIRECT_HOPS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const SENSITIVE_REDIRECT_HEADER_RE = /^(?:authorization|cookie|proxy-authorization|x-api-key|x-goog-api-key|api-key|x-auth-token|x-sidecar-token)$|(?:api[-_]?key|token|secret)$/i;
+const SENSITIVE_REDIRECT_HEADER_RE = /^(?:authorization|cookie|proxy-authorization|x-auth(?:[-_].+)?)$|(?:^|[-_])(?:api[-_]?key|access[-_]?key|secret[-_]?key|subscription[-_]?key|functions[-_]?key|token|secret|passwd|password|credential|session[-_]?id)(?:$|[-_])/i;
 const BODY_HEADERS = new Set(['content-length', 'content-type', 'content-encoding', 'content-language', 'content-location', 'transfer-encoding']);
 
 export type ProxyHeadersInput = Record<string, string> | Headers | Array<[string, string]>;
@@ -158,29 +158,31 @@ export function prepareRedirectRequest(params: {
 function bodyTooLargeError(maxBytes: number): Error { return createCodedError('PROXY_BODY_TOO_LARGE', `Proxied response exceeded ${maxBytes} byte limit`); }
 
 export function wrapIncomingMessage(
-  res: http.IncomingMessage, onDone: () => void, finalUrl: string, maxBytes: number,
+  res: http.IncomingMessage, onDone: () => void, finalUrl: string, maxBytes: number, signal?: AbortSignal,
 ): ProxyFetchResponse {
   const headers = new Headers();
   for (const [k, v] of Object.entries(res.headers)) {
     if (Array.isArray(v)) headers.set(k, v.join(', '));
     else if (v !== undefined) headers.set(k, v);
   }
-  let finished = false;
+  let finished = false, sawEnd = false;
   const done = () => { if (!finished) { finished = true; onDone(); } };
   let streamErr: Error | null = null;
   const onPassiveErr = (err: Error) => { streamErr = err; done(); };
   res.on('error', onPassiveErr);
-  res.once('end', done);
+  res.once('end', () => { sawEnd = true; done(); });
   res.once('close', done);
   let chunks: Promise<Buffer> | null = null;
   let webBody: ReadableStream<Uint8Array> | null = null;
 
+  const abortErr = () => (signal?.reason instanceof Error ? signal.reason : createCodedError('ABORT_ERR', 'Proxied request aborted'));
   const prematureErr = () => createCodedError('PROXY_PREMATURE_CLOSE', 'Proxied response stream closed prematurely');
   const readAll = (): Promise<Buffer> => {
     if (chunks) return chunks;
     if (streamErr) return Promise.reject(streamErr);
-    if (res.readableEnded) return Promise.resolve(Buffer.alloc(0));
-    if (res.destroyed) return Promise.reject(prematureErr());
+    if (signal?.aborted) return Promise.reject(abortErr());
+    if (sawEnd) return Promise.resolve(Buffer.alloc(0));
+    if (res.destroyed || res.readableEnded) return Promise.reject(prematureErr());
     chunks = new Promise<Buffer>((resolve, reject) => {
       const list: Buffer[] = [];
       let total = 0, settled = false;
@@ -191,8 +193,8 @@ export function wrapIncomingMessage(
         if (err) reject(err); else resolve(Buffer.concat(list));
       };
       const onData = (c: Buffer) => { total += c.length; if (total > maxBytes) { res.destroy(); finish(bodyTooLargeError(maxBytes)); return; } list.push(c); };
-      const onEnd = () => finish(); const onErr = (e: Error) => finish(e);
-      const onClose = () => finish(res.complete ? undefined : prematureErr());
+      const onEnd = () => { sawEnd = true; finish(); }; const onErr = (e: Error) => finish(e);
+      const onClose = () => finish(sawEnd ? undefined : (streamErr ?? (signal?.aborted ? abortErr() : prematureErr())));
       res.on('data', onData); res.once('end', onEnd); res.once('error', onErr); res.once('close', onClose);
     });
     return chunks;
@@ -202,23 +204,23 @@ export function wrapIncomingMessage(
     ok: status >= 200 && status < 300, status, statusText: res.statusMessage ?? '', headers, url: finalUrl,
     get body(): ReadableStream<Uint8Array> | null {
       if (!webBody) {
-        res.off('error', onPassiveErr);
         let streamedBytes = 0, closed = false;
         webBody = new ReadableStream<Uint8Array>({
           start(controller) {
             const endStream = (err?: Error) => { if (closed) return; closed = true; done(); if (err) controller.error(err); else controller.close(); };
             if (streamErr) { endStream(streamErr); return; }
-            if (res.readableEnded) { endStream(); return; }
-            if (res.destroyed) { endStream(prematureErr()); return; }
+            if (signal?.aborted) { endStream(abortErr()); return; }
+            if (sawEnd) { endStream(); return; }
+            if (res.destroyed || res.readableEnded) { endStream(prematureErr()); return; }
             res.on('data', (chunk: Buffer) => {
               if (closed) return;
               streamedBytes += chunk.length;
               if (streamedBytes > maxBytes) { res.destroy(); endStream(bodyTooLargeError(maxBytes)); return; }
               controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
             });
-            res.once('end', () => endStream());
+            res.once('end', () => { sawEnd = true; endStream(); });
             res.once('error', (err) => endStream(err));
-            res.once('close', () => endStream(res.complete ? undefined : prematureErr()));
+            res.once('close', () => endStream(sawEnd ? undefined : (streamErr ?? (signal?.aborted ? abortErr() : prematureErr()))));
           },
           cancel() { closed = true; res.destroy(); done(); },
         });
@@ -333,7 +335,7 @@ export async function runProxyFetchWithRedirects(params: {
       const res = await params.sendProxiedHop(currentUrl, activeProxy, method, headers, body, timeoutMs, scoped.signal);
       const status = res.statusCode ?? 0;
       const location = isRedirectStatus(status) ? readLocationHeader(res.headers) : '';
-      if (!location || redirectMode === 'manual') return wrapIncomingMessage(res, scoped.cleanup, currentUrl.href, maxBytes);
+      if (!location || redirectMode === 'manual') return wrapIncomingMessage(res, scoped.cleanup, currentUrl.href, maxBytes, scoped.signal);
       res.destroy();
       if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
       if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);

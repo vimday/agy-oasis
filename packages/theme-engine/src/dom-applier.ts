@@ -81,7 +81,7 @@ export function clearThemeFromDocument(doc?: Document | null): void {
       const el = styles[i];
       if (el?.parentNode) el.parentNode.removeChild(el);
     }
-    const flatTagged = d.querySelectorAll('[data-oasis-flat-shell],[data-oasis-flat-bg],[data-oasis-flat-rim],[data-oasis-scroll-feather]');
+    const flatTagged = d.querySelectorAll('[data-oasis-flat-shell],[data-oasis-flat-bg],[data-oasis-flat-rim],[data-oasis-scroll-feather],[data-oasis-at-top],[data-oasis-at-bottom]');
     for (let i = 0; i < flatTagged.length; i++) {
       const el = flatTagged[i];
       if (!el || typeof el.removeAttribute !== 'function') continue;
@@ -89,6 +89,8 @@ export function clearThemeFromDocument(doc?: Document | null): void {
       el.removeAttribute('data-oasis-flat-bg');
       el.removeAttribute('data-oasis-flat-rim');
       el.removeAttribute('data-oasis-scroll-feather');
+      el.removeAttribute('data-oasis-at-top');
+      el.removeAttribute('data-oasis-at-bottom');
     }
   } else if (typeof d.querySelector === 'function') {
     const el = d.querySelector(OASIS_STYLE_SELECTOR);

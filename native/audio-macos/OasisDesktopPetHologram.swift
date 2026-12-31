@@ -330,22 +330,22 @@ final class PetHologramMetalPass {
         metalLayer: CAMetalLayer,
         viewBounds: CGRect,
         spriteRect: CGRect
-    ) -> Bool {
+    ) -> PetMetalDrawOutcome {
         // Reclaim completed CoreVideo IOSurface texture wrappers every frame so
         // AVPlayerItemVideoOutput's buffer pool never stalls in the second half of playback.
         flushCache()
         guard viewBounds.width >= 4, viewBounds.height >= 4,
-              let idleBound = makeTexture(from: frame.idleBuffer) else { return false }
+              let idleBound = makeTexture(from: frame.idleBuffer) else { return .unavailable }
         let talkBound = frame.talkBuffer.flatMap { makeTexture(from: $0) }
-        guard let drawable = metalLayer.nextDrawable(),
-              let cmd = commandQueue.makeCommandBuffer() else { return false }
+        guard let drawable = metalLayer.nextDrawable() else { return .drawableTimeout }
+        guard let cmd = commandQueue.makeCommandBuffer() else { return .unavailable }
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return .unavailable }
 
         let w = Float(viewBounds.width)
         let h = Float(viewBounds.height)
@@ -386,6 +386,6 @@ final class PetHologramMetalPass {
         }
         cmd.present(drawable)
         cmd.commit()
-        return true
+        return .rendered
     }
 }

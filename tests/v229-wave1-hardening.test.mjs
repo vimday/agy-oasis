@@ -100,9 +100,11 @@ describe('v2.29.0 Wave 1: Light visualizers, flat focus/perf, i18n, OS notify, W
     const execFn = (file, args, stdin) => calls.push({ file, args, stdin });
 
     assert.equal(sendCrossPlatformNotification('Build <OK>', 'All & green', { platform: 'win32', execFn }), true);
-    assert.equal(calls.at(-1).file, 'powershell.exe');
+    assert.match(calls.at(-1).file, /powershell\.exe$/i);
     assert.ok(calls.at(-1).args.includes('-EncodedCommand'), 'Windows toast must use static -EncodedCommand with stdin');
-    assert.equal(calls.at(-1).stdin, 'Build <OK>\nAll & green\n');
+    const [t64, b64] = calls.at(-1).stdin.trim().split('\n');
+    assert.equal(Buffer.from(t64, 'base64').toString('utf8'), 'Build <OK>');
+    assert.equal(Buffer.from(b64, 'base64').toString('utf8'), 'All & green');
 
     assert.equal(sendCrossPlatformNotification('WSL Alert', 'Done', { platform: 'linux', env: { WSL_DISTRO_NAME: 'Ubuntu' }, execFn }), true);
     assert.equal(calls.at(-1).file, 'powershell.exe');

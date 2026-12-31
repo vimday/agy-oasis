@@ -181,6 +181,7 @@ export class PianoVisualizerEngine {
     }
     if (this.canvas.style.width !== `${w}px`) this.canvas.style.width = `${w}px`;
     if (this.canvas.style.height !== `${canvasH}px`) this.canvas.style.height = `${canvasH}px`;
+    this.physics.band.setStageWidth?.(Math.max(120, w - this.padX * 2));
   }
 
   pulse(evt: VisualizerPulseEvent, nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {

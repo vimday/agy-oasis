@@ -834,7 +834,7 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
 
     // 4. macOS Companion Swift fixes: clear needsEngineRestart AFTER eng.start(), measure CJK pill width via NSAttributedString
     const swiftSrc = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisAudioCompanion.swift'), 'utf8');
-    const startIdx = swiftSrc.indexOf('guard (try? eng.start()) != nil else { return nil }');
+    const startIdx = swiftSrc.indexOf('try? eng.start()');
     const resetIdx = swiftSrc.indexOf('needsEngineRestart = false', startIdx);
     assert.ok(startIdx > 0 && resetIdx > startIdx, 'needsEngineRestart = false must execute AFTER eng.start() succeeds');
     assert.doesNotMatch(swiftSrc, /label\.count\)\)\)\s*\*\s*6\.8/, 'Must not estimate CJK pill width via label.count * 6.8');

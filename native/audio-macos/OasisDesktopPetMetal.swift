@@ -13,6 +13,12 @@ import simd
 //   * P3: Surgical Articulated / Multi-Layer Quads (TARS 4-slab 3D boxes + Whale 2-layer fluid back tail in OasisDesktopPetMetalRig.swift)
 //   * P4: Community Atlas Engine (`custom:*` Confirmo 8x7 & Codex 8x9/8x11) with strict Motion Ownership Mutex & 160ms state transition blend.
 
+enum PetMetalDrawOutcome {
+    case rendered
+    case drawableTimeout
+    case unavailable
+}
+
 struct PetMetalSpriteUniforms {
     var viewportRect: SIMD4<Float>     // (minX, minY, width, height) in NDC [-1, 1]
     var rigidTransform: SIMD4<Float>   // (dx, dy, angleRad, uniformScale) in sprite [0,1] space
@@ -250,8 +256,8 @@ final class PetMetalRenderer {
     }
 
     @discardableResult
-    func renderHologram(frame: PetHologramFrame, viewBounds: CGRect, spriteRect: CGRect) -> Bool {
-        guard let hologramPipeline else { return false }
+    func renderHologram(frame: PetHologramFrame, viewBounds: CGRect, spriteRect: CGRect) -> PetMetalDrawOutcome {
+        guard let hologramPipeline else { return .unavailable }
         return hologramPass.render(
             frame: frame, pipeline: hologramPipeline, commandQueue: queue,
             metalLayer: metalLayer, viewBounds: viewBounds, spriteRect: spriteRect
@@ -343,11 +349,11 @@ final class PetMetalRenderer {
     }
 
     @discardableResult
-    func render(params: PetMetalDrawParams, viewBounds: CGRect, spriteRect: CGRect) -> Bool {
+    func render(params: PetMetalDrawParams, viewBounds: CGRect, spriteRect: CGRect) -> PetMetalDrawOutcome {
         guard let spritePipeline, let shadowPipeline,
               viewBounds.width >= 4, viewBounds.height >= 4,
               let texA = textureFor(key: params.primaryKey, image: params.primaryImage, isAtlas: params.isAtlas),
-              let fallbackRig = rigCache.fallbackNeutral else { return false }
+              let fallbackRig = rigCache.fallbackNeutral else { return .unavailable }
 
         let texB = (!params.isAtlas && params.secondaryImage != nil && params.secondaryKey != nil)
             ? (textureFor(key: params.secondaryKey!, image: params.secondaryImage!) ?? texA) : texA
@@ -360,8 +366,8 @@ final class PetMetalRenderer {
         let texRig = loadedRig ?? fallbackRig
         let hasRig = (loadedRig != nil)
 
-        guard let drawable = metalLayer.nextDrawable(),
-              let cmd = queue.makeCommandBuffer() else { return false }
+        guard let drawable = metalLayer.nextDrawable() else { return .drawableTimeout }
+        guard let cmd = queue.makeCommandBuffer() else { return .unavailable }
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
@@ -369,7 +375,7 @@ final class PetMetalRenderer {
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
 
-        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return .unavailable }
         let w = Float(viewBounds.width)
         let h = Float(viewBounds.height)
 
@@ -419,7 +425,7 @@ final class PetMetalRenderer {
             enc.endEncoding()
             cmd.present(drawable)
             cmd.commit()
-            return true
+            return .rendered
         }
 
         let prof = profile(for: params.character, poseKey: params.primaryKey)
@@ -517,6 +523,6 @@ final class PetMetalRenderer {
 
         cmd.present(drawable)
         cmd.commit()
-        return true
+        return .rendered
     }
 }
