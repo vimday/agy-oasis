@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.39.1 (2026-12-31)
+
+## English
+
+### Perimeter Ring Restraint, Soft Corners, Queue Shell Guard & Calm Vibe Band Polish
+- **Perimeter Ring Restraint, Rounded Corners & Queued-Message Isolation (`perimeter-ring.ts`, `composer-stage.tsx`, `anchor-registry.ts`):**
+  - Tightened `flat`-mode Perimeter Ring stillness: unfocused `idle` and `waiting` states now fade cleanly to `opacity: 0` regardless of `speed-tier`, while `data-hide-comet="1"` hides the top-edge comet orb whenever an active stage visualizer occupies the top edge (preventing glare rolling under the Vibe Band musicians' feet; spotlight hover still reveals it).
+  - Restored soft composer corner radii in `composer-stage.tsx` by resolving `.surface-composer-card` first with an `>= 8px` minimum and `14px` fallback when an outer wrapper reports `0px` (eliminating `4px` sharp corners).
+  - Guarded `findComposerOuterShell()` and `findRawComposerCard()` in `anchor-registry.ts` against climbing into any shared parent wrapping `[data-testid="queued-messages-card"]`, `[data-testid="interaction-takeover-card"]`, or `[data-testid="side-question-panel"]` (even when `topExtra <= 68px`), and routed `onYieldCheck` through `findComposerTopStackCard() ?? base` so the ring strictly wraps only the real `Ask anything` composer.
+- **Calm, Dignified Vibe Band Choreography, Zero Overlap & Clean Top Edge (`band-physics.ts`, `band-quips.ts`, `band-renderer.ts`, `piano-engine.ts`):**
+  - Capped high-TPS `bandTempoMul` to a smooth `1.58x` (`jamPeriodMs >= 225ms`) instead of manic `2.6x` (`136ms`), raised `interactCooldownMs` to `3.8s–5.2s`, removed duplicate `onPulse('token')` choreography triggers, made `triggerHookEvent` respect `interactCooldownMs`, and disabled automatic seating `swap` so musicians stay gracefully grounded even at `200–300 t/s`.
+  - Widened `duet` (`0.058`) and `highfive` (`0.052`) separation so musicians never clip into the drum kit, removed misleading `[object Object]` and `NaN !== NaN` quips from EN/ZH/ZH-TW (while raising `bubbleCooldownMs` to `22s` for generous negative space), hid Vibe Band's duplicate bottom floor gradient line when `ringActive` is true, and softened vertical EQ bars (`1.25px`, lower height/alpha) for a refined top-edge horizon.
+
+## 简体中文
+
+### 输入框外环克制精修、排队壳体隔离与 Vibe Band 优雅降频降噪
+- **外环静息克制、柔和圆角与排队区彻底隔离（`perimeter-ring.ts`、`composer-stage.tsx`、`anchor-registry.ts`）：**
+  - 扁平模式下未聚焦的 `idle` 与 `waiting` 态不再受高速 `speed-tier` 豁免、静默淡出至 `opacity: 0`；顶部存在舞台动效时通过 `data-hide-comet="1"` 隐藏顶边游动光点，彻底消除光球在小人脚底来回滚动的视觉干扰（悬停 Context 聚光仍保留）。
+  - `composer-stage.tsx` 优先读取 `.surface-composer-card` 圆角并恢复 `>= 8px` 下限与 `14px` 柔和兜底，修复 `v2.39.0` 挂到 `0px` 外壳时退化为 `4px` 尖角的问题。
+  - 加固 `anchor-registry.ts` 中 `findComposerOuterShell()` 与 `findRawComposerCard()`，禁止向上爬入包含 `[data-testid="queued-messages-card"]` / 接管卡片的共同父容器（即便 `topExtra <= 68px`），并修正 `onYieldCheck` 使用 `topStack ?? base`，彻底杜绝外环把 `Queued Messages` 与输入框一起框成大方框。
+- **Vibe Band 优雅降频、防穿模与顶边去重影（`band-physics.ts`、`band-quips.ts`、`band-renderer.ts`、`piano-engine.ts`）：**
+  - 将高速模型下的 `bandTempoMul` 上限由狂飙 `2.6x`（`136ms`）优雅收敛至 `1.58x`（`jamPeriodMs >= 225ms`），互动冷却 `interactCooldownMs` 提升至 `3.8–5.2s`，移除 `token` 脉冲重复编舞、让 `triggerHookEvent` 遵守冷却且不再自动 `swap` 乱换站位。
+  - 拉宽 `duet`（`0.058`）与 `highfive`（`0.052`）间距彻底解决与架子鼓穿模重叠；从三语台词库移除易误认为渲染报错的 `[object Object]` 与 `NaN !== NaN` 并将气泡冷却拉长至 `22s` 恢复留白；外环启用时隐藏 Band 自身底部渐变线消除双线重影，同时大幅柔化 EQ 竖条高度与透明度。
+
 ## 2.39.0 (2026-12-31)
 
 ## English

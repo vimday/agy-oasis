@@ -106,7 +106,6 @@ export class BandPhysics implements BandState {
         const idx = q % n, role = this.members[idx]!.role;
         const groove = bandGrooveNote(this.grooveStep++, role, this.tempoTier);
         this.hit(idx, groove.midi, 0.74, bandRoleGlyph(role, q, false), false);
-        if (this.interactCooldownMs <= 0 && q % 9 === 0) this.triggerPlayfulInteraction(idx, q, true);
       }
       return;
     }
@@ -118,7 +117,7 @@ export class BandPhysics implements BandState {
     if (this.beats % 24 === 0) return this.encore(0.92, midi);
     const idx = n > 4 && q % 3 === 0 ? (4 + (q % (n - 4))) : (chord || midi >= 74 ? 1 : midi <= 58 ? 2 : q % 4 === 3 ? 3 : 0);
     this.hit(idx, midi, amp, bandRoleGlyph(this.members[idx]!.role, q, chord), chord);
-    if (this.beats % 6 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, this.beats >= 12);
+    if (this.beats % 8 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, false);
     else if (this.beats % 28 === 0 && this.bubbles.length === 0) this.saySolo(idx, false);
   }
 
@@ -137,10 +136,11 @@ export class BandPhysics implements BandState {
     if (tag === 'OK') return this.encore(0.9, 76);
     const idx = tag === 'READ' ? 1 : tag === 'EDIT' ? 0 : tag === 'RUN' ? 3 : 2;
     this.hit(idx, BAND_CAST[idx]![1][0], 0.84, bandRoleGlyph(this.members[idx]!.role, this.seq, false), false);
+    if (this.interactCooldownMs > 0) return;
     if (idx === 0) this.startPass(0, 1);
     else if (idx === 1) this.startDuet();
     else if (idx === 3) this.startWave();
-    else this.startSwap(2, 0);
+    else this.startPass(2, 0);
   }
 
   triggerPointer(xRatio: number, _nowMs = 0, glide = false): BandPointerResult {
@@ -189,7 +189,7 @@ export class BandPhysics implements BandState {
 
     if (this.aiWorking) {
       this.energy = Math.max(this.energy * Math.pow(0.93, ds), this.tempoTier >= 3 ? 0.82 : this.tempoTier === 2 ? 0.68 : 0.54);
-      const jamPeriodMs = Math.max(118, Math.min(410, 355 / this.tempoMul));
+      const jamPeriodMs = Math.max(225, Math.min(430, 380 / this.tempoMul));
       if ((this.aiJamMs += dt) >= jamPeriodMs) {
         this.aiJamMs = 0;
         const q = (this.seq = (this.seq + 1) & 0x7fff), step = (this.grooveStep = (this.grooveStep + 1) & 0x7fff);
@@ -197,8 +197,8 @@ export class BandPhysics implements BandState {
         const m = this.members[idx]!, groove = bandGrooveNote(step, m.role, this.tempoTier);
         this.hit(idx, groove.midi, 0.68 + this.tempoTier * 0.08, bandRoleGlyph(m.role, q, Boolean(groove.bonusMidi)), Boolean(groove.bonusMidi));
         this.pendingBeat = { role: m.role, midi: groove.midi, bonusMidi: groove.bonusMidi, xRatio: m.x + m.dx, intensity: groove.intensity, durationMs: groove.durationMs, tier: this.tempoTier };
-        if (this.tempoTier >= 3 && step % 8 === 0) pushCap(this.waves, 3, { x: m.x + m.dx, y: 18, maxR: 12, gold: true, age: 0, maxMs: 280 });
-        if (step % (this.tempoTier >= 3 ? 6 : 8) === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, true);
+        if (this.tempoTier >= 3 && step % 12 === 0) pushCap(this.waves, 3, { x: m.x + m.dx, y: 18, maxR: 12, gold: true, age: 0, maxMs: 280 });
+        if (step % 20 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, false);
       }
     } else if ((this.energy *= Math.pow(0.71, ds)) < 0.012) this.energy = 0;
     if ((this.encoreFlash *= Math.pow(0.68, ds)) < 0.014) this.encoreFlash = 0;
@@ -286,14 +286,14 @@ export class BandPhysics implements BandState {
     const [call, reply] = pickBandBanter(this.quipSeq++, this.zh, this.zhTw);
     this.bubbles.length = 0;
     this.bubbles.push({ memberIdx: aIdx, text: call, delayMs: 0, ageMs: 0, maxMs: 1850, gold }, { memberIdx: bIdx, text: reply, delayMs: 260, ageMs: 0, maxMs: 1850, gold: false });
-    this.bubbleCooldownMs = 7600;
+    this.bubbleCooldownMs = 22000;
   }
 
   private saySolo(idx: number, gold: boolean, force = false): void {
     if (!force && (this.bubbleCooldownMs > 0 || (++this.banterGate % 4 !== 0))) return;
     this.bubbles.length = 0;
     this.bubbles.push({ memberIdx: idx, text: pickBandQuip(this.quipSeq++, this.zh, this.zhTw), delayMs: 0, ageMs: 0, maxMs: 1700, gold });
-    this.bubbleCooldownMs = 7600;
+    this.bubbleCooldownMs = 22000;
   }
 
   private triggerPlayfulInteraction(fromIdx: number, q: number, allowSwap: boolean): void {

@@ -102,7 +102,8 @@ export class AnchorRegistry {
       const m = matches[i];
       if (isVisibleCardBox(m, this.win)) {
         const outer = m.closest('.surface-composer-card, [data-composer-card]') as HTMLElement | null;
-        return outer && isVisibleCardBox(outer, this.win) ? outer : m;
+        const sc = outer && outer !== m ? outer.querySelector('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]') : null;
+        return outer && isVisibleCardBox(outer, this.win) && !(sc && !m.contains(sc) && isVisibleCardBox(sc, this.win)) ? outer : m;
       }
     }
     const ariaBox = this.doc.querySelector('[aria-label="Message input"], [role="textbox"][contenteditable="true"]');
@@ -323,13 +324,11 @@ export class AnchorRegistry {
     if (rawRect.width < 120 || rawRect.height < 28) return null;
     const toolbar = this.doc.querySelector('[data-testid="input-box-bottom-toolbar"], .agy-composer-footer');
     const toolbarVis = isVisibleHostElement(toolbar, this.win) ? toolbar : null;
-    let cur = rawCard.parentElement;
-    let best: HTMLElement | null = null;
+    let cur = rawCard.parentElement, best: HTMLElement | null = null;
     for (let depth = 0; depth < 3 && cur && cur !== this.doc.body && cur !== this.doc.documentElement; depth++) {
-      const pr = cur.getBoundingClientRect();
-      const topExtra = rawRect.top - pr.top;
-      const botExtra = pr.bottom - rawRect.bottom;
-      const widthDiff = pr.width - rawRect.width;
+      const stackChild = cur.querySelector('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]');
+      if (stackChild && !rawCard.contains(stackChild) && isVisibleCardBox(stackChild, this.win)) break;
+      const pr = cur.getBoundingClientRect(), topExtra = rawRect.top - pr.top, botExtra = pr.bottom - rawRect.bottom, widthDiff = pr.width - rawRect.width;
       const wrapsToolbar = Boolean(toolbarVis && !rawCard.contains(toolbarVis) && cur.contains(toolbarVis));
       const geomOk = wrapsToolbar
         ? widthDiff >= -2 && widthDiff <= 40 && topExtra >= -2 && topExtra <= 72 && botExtra >= -2 && botExtra <= 72

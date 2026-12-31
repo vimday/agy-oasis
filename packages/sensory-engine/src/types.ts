@@ -143,4 +143,5 @@ export interface PianoRenderConfig {
   locale?: string;
   activeWorkers?: number;
   tokensPerSec?: number;
+  ringActive?: boolean;
 }

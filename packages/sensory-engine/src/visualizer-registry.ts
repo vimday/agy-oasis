@@ -50,6 +50,7 @@ export interface RegisteredVisualizerBundle {
     engines: { vibes: StageVibesLike; melodyhop: StageRunnerLike; band: BandStageLike; duel: StageRunnerLike; cyberrun: StageRunnerLike; extras: Record<ExtraStageId, InteractiveStageEngine> },
     isDark: boolean,
     accentHex: string,
+    ringActive?: boolean,
   ) => boolean;
 }
 

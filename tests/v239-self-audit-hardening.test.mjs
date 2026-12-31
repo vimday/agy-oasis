@@ -165,4 +165,107 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     assert.equal(assetSrc.includes('res.end(bundle);'), false);
     assert.equal(assetSrc.includes('res.end(body);'), false);
   });
+
+  it('v2.39.1: restrains flat Perimeter Ring & hides comet/floor ghosting, blocks queued shell climb, and calms Vibe Band tempo, spacing & quips', async () => {
+    const [sensory, bandQuips, bandPhys, bandRend] = await Promise.all([
+      loadWorkspaceModule('sensory-engine', 'index'),
+      loadWorkspaceModule('sensory-engine', 'band-quips'),
+      loadWorkspaceModule('sensory-engine', 'band-physics'),
+      loadWorkspaceModule('sensory-engine', 'band-renderer'),
+    ]);
+
+    // 1. Perimeter Ring: flat hides idle+waiting regardless of speed-tier, hides comet when stage occupies top edge
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="waiting"]:not([data-focused="1"]):not([data-spotlight="1"])'));
+    assert.equal(sensory.PERIMETER_RING_CSS.includes(':not([data-speed-tier="2"]):not([data-speed-tier="3"])'), false);
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-hide-comet="1"]:not([data-spotlight="1"])'));
+
+    // 2. Composer stage: soft >=8px / 14px radius from .surface-composer-card, topStack yield check, hideComet + ringActive
+    const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
+    assert.match(stageSrc, /rawR >= 1 \? Math\.max\(8, rawR\) : 14/);
+    assert.match(stageSrc, /hideComet: !visSuppressed && s\.config\.sensory\.pianoMode !== 'off'/);
+    assert.match(stageSrc, /ringActive: showRing/);
+
+    // 3. AnchorRegistry: findComposerOuterShell refuses to climb into a shared parent containing queued-messages-card even when topExtra <= 68px
+    const prevHTMLElement = globalThis.HTMLElement;
+    const rect = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h });
+    class MiniEl {
+      constructor(tag, attrs = {}) {
+        this.tagName = tag.toUpperCase(); this.attrs = new Map(Object.entries(attrs));
+        this.children = []; this.parentElement = null; this.isConnected = true; this._rect = rect(0, 0, 0, 0);
+      }
+      appendChild(c) { c.parentElement = this; this.children.push(c); return c; }
+      getAttribute(k) { return this.attrs.get(k) ?? null; }
+      getBoundingClientRect() { return this._rect; }
+      contains(o) { for (let c = o; c; c = c.parentElement) if (c === this) return true; return false; }
+      matches(sel) {
+        return sel.split(',').some((s) => {
+          const t = s.trim(), m = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(t);
+          if (m) return this.getAttribute(m[1]) === m[2];
+          if (t.startsWith('.')) return (this.getAttribute('class') || '').split(/\s+/).includes(t.slice(1));
+          return this.tagName.toLowerCase() === t.toLowerCase();
+        });
+      }
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; }
+      querySelectorAll(sel) { const out = []; const w = (n) => { for (const c of n.children) { if (c.matches(sel)) out.push(c); w(c); } }; w(this); return out; }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+    }
+    globalThis.HTMLElement = MiniEl;
+    try {
+      const body = new MiniEl('body');
+      const sharedParent = body.appendChild(new MiniEl('div'));
+      const queued = sharedParent.appendChild(new MiniEl('div', { 'data-testid': 'queued-messages-card' }));
+      const box = sharedParent.appendChild(new MiniEl('div', { 'data-testid': 'agent-input-box', class: 'surface-composer-card' }));
+      sharedParent._rect = rect(100, 540, 680, 180);
+      queued._rect = rect(100, 540, 680, 56);
+      box._rect = rect(100, 600, 680, 120); // topExtra = 60px <= 68px!
+      const anchors = new stageUi.AnchorRegistry({
+        doc: { body, documentElement: new MiniEl('html'), querySelector: (s) => body.querySelector(s), querySelectorAll: (s) => body.querySelectorAll(s), getElementById: () => null },
+        win: { innerWidth: 1280, getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', borderTopLeftRadius: '0px', borderTopWidth: '0px', backgroundColor: 'rgb(18, 22, 30)' }) },
+      });
+      assert.equal(anchors.findComposerCard(), box, 'must not climb into shared parent wrapping queued-messages-card when topExtra <= 68px');
+      assert.equal(anchors.findComposerTopStackCard(box), queued, 'top stack helper must still discover queued-messages-card');
+    } finally {
+      if (prevHTMLElement === undefined) delete globalThis.HTMLElement;
+      else globalThis.HTMLElement = prevHTMLElement;
+    }
+
+    // 4. Vibe Band calm tempo, clean quips, wide spacing, cooldown-respecting hooks, and no duplicate floor line when ringActive=true
+    assert.ok(bandQuips.bandTempoMul(288) <= 1.58, `288 t/s tempo mul should be <= 1.58, got ${bandQuips.bandTempoMul(288)}`);
+    for (const [zh, zhTw] of [[false, false], [true, false], [true, true]]) {
+      for (let i = 0; i < 12; i++) {
+        const q = bandQuips.pickBandQuip(i, zh, zhTw);
+        assert.equal(q.includes('[object Object]'), false, `misleading quip leaked: ${q}`);
+        assert.equal(q.includes('NaN !== NaN'), false, `misleading quip leaked: ${q}`);
+      }
+    }
+    const band = new bandPhys.BandPhysics();
+    const duet = bandQuips.applyBandChoreo('duet', band.members, 4, 1, 2, 1, [], () => {});
+    assert.ok(duet.cooldownMs >= 3800, `duet cooldown should be calm (>=3800ms), got ${duet.cooldownMs}`);
+    const sep = Math.abs((band.members[1].x + band.members[1].targetDx) - (band.members[2].x + band.members[2].targetDx));
+    assert.ok(sep >= 0.1, `duet members must keep wide non-overlapping separation (>=0.10), got ${sep.toFixed(3)}`);
+
+    band.reset();
+    const initialXs = band.members.slice(0, 4).map((m) => m.x);
+    band.triggerHookEvent('working', 'Ran build');
+    const firstKind = band.interaction.kind;
+    band.triggerHookEvent('reading', 'Read file');
+    assert.equal(band.interaction.kind, firstKind, 'second rapid hook within cooldown must not override active choreography');
+    band.reset();
+    band.triggerHookEvent('unknown', 'misc');
+    assert.deepEqual(band.members.slice(0, 4).map((m) => m.x), initialXs, 'hook events must never scramble seating via swap');
+
+    let floorGradients = 0;
+    const fakeCtx = {
+      save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clearRect() {}, fillRect() {}, beginPath() {}, closePath() {},
+      moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, stroke() {}, fill() {}, fillText() {},
+      measureText: (s) => ({ width: s.length * 6 }),
+      createLinearGradient: () => { floorGradients++; return { addColorStop() {} }; },
+      createRadialGradient: () => ({ addColorStop() {} }),
+    };
+    bandRend.drawBandStage(fakeCtx, 620, bandRend.BAND_HEIGHT, 18, band, true, '#83C2E8', false);
+    const gradsWithoutRing = floorGradients;
+    floorGradients = 0;
+    bandRend.drawBandStage(fakeCtx, 620, bandRend.BAND_HEIGHT, 18, band, true, '#83C2E8', true);
+    assert.equal(gradsWithoutRing - floorGradients, 1, 'skips exactly the duplicate floor gradient when ringActive=true');
+  });
 });

@@ -262,7 +262,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
 }
 
 export function drawBandStage(
-  ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, accentHex?: string,
+  ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, accentHex?: string, ringActive = false,
 ): void {
   const uw = Math.max(40, w - padX * 2), floorY = h - 1.5;
   const pal: MelodyHopPalette = resolveMelodyHopPalette(isDark, accentHex);
@@ -281,19 +281,21 @@ export function drawBandStage(
     ctx.fillStyle = g; ctx.fillRect(padX, 0, uw, h);
   }
 
-  const fg = ctx.createLinearGradient(padX, 0, padX + uw, 0);
-  fg.addColorStop(0, rgba(cyan, 0)); fg.addColorStop(0.14, rgba(cyan, isDark ? 0.20 : 0.16));
-  fg.addColorStop(0.86, rgba(azure, isDark ? 0.18 : 0.15)); fg.addColorStop(1, rgba(azure, 0));
-  ctx.strokeStyle = fg; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(padX, floorY); ctx.lineTo(padX + uw, floorY); ctx.stroke();
+  if (!ringActive) {
+    const fg = ctx.createLinearGradient(padX, 0, padX + uw, 0);
+    fg.addColorStop(0, rgba(cyan, 0)); fg.addColorStop(0.14, rgba(cyan, isDark ? 0.18 : 0.14));
+    fg.addColorStop(0.86, rgba(azure, isDark ? 0.16 : 0.13)); fg.addColorStop(1, rgba(azure, 0));
+    ctx.strokeStyle = fg; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padX, floorY); ctx.lineTo(padX + uw, floorY); ctx.stroke();
+  }
 
   const barStep = (uw * 0.7) / s.eq.length, barX0 = padX + uw * 0.13;
-  ctx.lineCap = 'round'; ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round'; ctx.lineWidth = 1.25;
   for (let i = 0; i < s.eq.length; i++) {
     const v = s.eq[i]!;
-    if (v <= 0.02) continue;
-    ctx.strokeStyle = rgba(i % 2 === 0 ? cyan : mint, 0.26 + v * 0.44);
-    ctx.beginPath(); ctx.moveTo(barX0 + i * barStep, floorY - 0.5); ctx.lineTo(barX0 + i * barStep, floorY - (1.8 + v * 8.2)); ctx.stroke();
+    if (v <= 0.04) continue;
+    ctx.strokeStyle = rgba(i % 2 === 0 ? cyan : mint, 0.13 + v * 0.24);
+    ctx.beginPath(); ctx.moveTo(barX0 + i * barStep, floorY - 0.5); ctx.lineTo(barX0 + i * barStep, floorY - (1.2 + v * 4.8)); ctx.stroke();
   }
 
   for (let i = 0; i < s.members.length; i++) drawMusician(ctx, padX + (s.members[i]!.x + s.members[i]!.dx) * uw, floorY, s.members[i]!, i, s, isDark, cyan, azure, mint, gold, ink);
@@ -301,7 +303,7 @@ export function drawBandStage(
 
   for (const wv of s.waves) {
     const fade = Math.max(0, 1 - wv.age);
-    ctx.strokeStyle = rgba(wv.gold ? gold : cyan, fade * 0.52); ctx.lineWidth = 1.1;
+    ctx.strokeStyle = rgba(wv.gold ? gold : cyan, fade * 0.38); ctx.lineWidth = 1.0;
     ctx.beginPath(); ctx.arc(padX + wv.x * uw, floorY - wv.y, 2 + wv.age * wv.maxR, 0, Math.PI * 2); ctx.stroke();
   }
 

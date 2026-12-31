@@ -60,7 +60,7 @@ export function bandSlotX(index: number, count: number): number {
 
 export function bandTempoMul(tps: number): number {
   if (!Number.isFinite(tps) || tps <= 0) return 1;
-  return Math.max(0.76, Math.min(2.6, 0.72 + Math.pow(tps / 42, 0.68) * 0.62));
+  return Math.max(0.78, Math.min(1.58, 0.72 + Math.pow(tps / 55, 0.56) * 0.45));
 }
 
 export interface BandMember {
@@ -136,9 +136,9 @@ const BANTER_ZH_TW = (
   '祖傳屎山程式|先寫個 TODO;玄學 Bug 復現|重啟試試'
 ).split(';');
 
-const QUIPS_EN = "NaN !== NaN;[object Object];Goroutine leak;Lifetime 'a?;Merge conflict!;Burning tokens;Alignment tax;Temp = 0.7;0xCAFEBABE;3AM hotfix".split(';');
-const QUIPS_ZH = "NaN !== NaN;[object Object];goroutine 泄漏;Lifetime 'a?;Merge 冲突!;Token 烧太快;对齐税太高;温度设 0.7;0xCAFEBABE;凌晨三点修 Bug".split(';');
-const QUIPS_ZH_TW = "NaN !== NaN;[object Object];goroutine 洩漏;Lifetime 'a?;Merge 衝突!;Token 燒太快;對齊稅太高;溫度設 0.7;0xCAFEBABE;凌晨三點修 Bug".split(';');
+const QUIPS_EN = "Clean build;Cache hit!;Goroutine leak;Lifetime 'a?;Merge conflict!;Burning tokens;Alignment tax;Temp = 0.7;0xCAFEBABE;3AM hotfix".split(';');
+const QUIPS_ZH = "零警告通过;缓存稳命中;goroutine 泄漏;Lifetime 'a?;Merge 冲突!;Token 烧太快;对齐税太高;温度设 0.7;0xCAFEBABE;凌晨三点修 Bug".split(';');
+const QUIPS_ZH_TW = "零警告通過;快取穩命中;goroutine 洩漏;Lifetime 'a?;Merge 衝突!;Token 燒太快;對齊稅太高;溫度設 0.7;0xCAFEBABE;凌晨三點修 Bug".split(';');
 
 export const isBandZhLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh\b/i.test(locale.trim());
 export const isBandZhTwLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh-(?:tw|hk|mo|hant)\b/i.test(locale.trim());
@@ -167,32 +167,32 @@ export function applyBandChoreo(
   if (kind === 'pass') {
     a.facing = b.x >= a.x ? 1 : -1; b.facing = a.x >= b.x ? 1 : -1; a.pose = 'toss'; a.poseMs = 260;
     const label = (['{}', '♪', '=>', '♫'] as const)[seq % 4]!;
-    return { interaction: { kind: 'pass', a: ai, b: bi, ageMs: 0, maxMs: 420, tag: 'SYNC' }, packet: { fromIdx: ai, toIdx: bi, progress: 0, durationMs: 360, label }, cooldownMs: 680, banter: [ai, bi, false] };
+    return { interaction: { kind: 'pass', a: ai, b: bi, ageMs: 0, maxMs: 420, tag: 'SYNC' }, packet: { fromIdx: ai, toIdx: bi, progress: 0, durationMs: 360, label }, cooldownMs: 3800, banter: [ai, bi, false] };
   }
   if (kind === 'duet') {
-    const mid = (a.x + b.x) * 0.5, left = a.x <= b.x, sep = n > 6 ? 0.02 : 0.028;
+    const mid = (a.x + b.x) * 0.5, left = a.x <= b.x, sep = n > 6 ? 0.042 : 0.058;
     a.targetDx = (mid + (left ? -sep : sep)) - a.x; b.targetDx = (mid + (left ? sep : -sep)) - b.x;
     a.facing = left ? 1 : -1; b.facing = left ? -1 : 1; a.pose = b.pose = 'duet'; a.poseMs = b.poseMs = 560; a.bob = b.bob = 0.9; a.play = b.play = 0.95;
-    return { interaction: { kind: 'duet', a: ai, b: bi, ageMs: 0, maxMs: 560, tag: 'JAM' }, cooldownMs: 780, banter: [ai, bi, false] };
+    return { interaction: { kind: 'duet', a: ai, b: bi, ageMs: 0, maxMs: 560, tag: 'JAM' }, cooldownMs: 4600, banter: [ai, bi, false] };
   }
   if (kind === 'swap') {
     const oldAx = a.x + a.dx, oldBx = b.x + b.dx, tmpX = a.x;
     a.x = b.x; b.x = tmpX; a.dx = oldAx - a.x; a.targetDx = 0; b.dx = oldBx - b.x; b.targetDx = 0;
     a.facing = a.x >= oldAx ? 1 : -1; b.facing = b.x >= oldBx ? 1 : -1;
     a.pose = b.pose = 'swap'; a.poseMs = b.poseMs = 520; a.vy = 2.8; b.vy = 1.5; a.bob = b.bob = 0.95; a.play = b.play = 0.9;
-    return { interaction: { kind: 'swap', a: ai, b: bi, ageMs: 0, maxMs: 540, tag: 'SWAP' }, cooldownMs: 820, banter: [ai, bi, false] };
+    return { interaction: { kind: 'swap', a: ai, b: bi, ageMs: 0, maxMs: 540, tag: 'SWAP' }, cooldownMs: 5200, banter: [ai, bi, false] };
   }
   if (kind === 'wave') {
     const order = Array.from({ length: n }, (_, i) => i).sort((i, j) => members[j]!.x - members[i]!.x);
     const stepMs = Math.max(42, Math.round(280 / n));
     for (let k = 0; k < n; k++) { const m = members[order[k]!]!; m.waveDelayMs = k * stepMs; m.facing = k === 0 ? -1 : 1; }
-    return { interaction: { kind: 'wave', a: order[0]!, b: order[n - 1]!, ageMs: 0, maxMs: 480, tag: 'WAVE' }, cooldownMs: 720, banter: [order[0]!] };
+    return { interaction: { kind: 'wave', a: order[0]!, b: order[n - 1]!, ageMs: 0, maxMs: 480, tag: 'WAVE' }, cooldownMs: 4200, banter: [order[0]!] };
   }
   const sorted = Array.from({ length: n }, (_, i) => i).sort((i, j) => members[i]!.x - members[j]!.x);
   const pair = Math.min(n - 2, Math.max(0, aIdx % Math.max(1, n - 1))), la = sorted[pair]!, rb = sorted[pair + 1]!;
-  const ma = members[la]!, mb = members[rb]!, mid = (ma.x + mb.x) * 0.5;
-  ma.targetDx = (mid - 0.016) - ma.x; mb.targetDx = (mid + 0.016) - mb.x;
+  const ma = members[la]!, mb = members[rb]!, mid = (ma.x + mb.x) * 0.5, sep = n > 6 ? 0.036 : 0.052;
+  ma.targetDx = (mid - sep) - ma.x; mb.targetDx = (mid + sep) - mb.x;
   ma.facing = 1; mb.facing = -1; ma.pose = mb.pose = 'highfive'; ma.poseMs = mb.poseMs = 480; ma.vy = mb.vy = 2.0; ma.bob = mb.bob = 0.95;
   pushWave(waves, 3, { x: mid, y: 20, maxR: 11, gold: true, age: 0, maxMs: 280 });
-  return { interaction: { kind: 'highfive', a: la, b: rb, ageMs: 0, maxMs: 500, tag: 'GG!' }, cooldownMs: 780, banter: [la, rb, true] };
+  return { interaction: { kind: 'highfive', a: la, b: rb, ageMs: 0, maxMs: 500, tag: 'GG!' }, cooldownMs: 4600, banter: [la, rb, true] };
 }

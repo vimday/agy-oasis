@@ -223,7 +223,7 @@ export class PianoVisualizerEngine {
     if (mode === 'piano') draw3DPiano(ctx, this.physics, w, canvasH, this.config.paletteOverride ?? resolvePianoPalette(this.config.themeSlug, this.config.isDark), this.padX, this.config.isDark);
     else if (mode === 'spectrum') drawRippleSpectrum(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
     else if (mode === 'pulse') drawHorizonPulse(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
-    else getVisualizerBundle()?.drawMode(mode, ctx, w, canvasH, this.padX, this.physics, this.config.isDark, accent);
+    else getVisualizerBundle()?.drawMode(mode, ctx, w, canvasH, this.padX, this.physics, this.config.isDark, accent, this.config.ringActive);
     ctx.restore();
     this.lastStaticSig = this.computeStaticSig();
   }
@@ -255,6 +255,6 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted) return 'blank';
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const palKey = `${this.config.themeSlug}:${this.config.paletteOverride?.chassis ?? ''}:${this.config.paletteOverride?.hammerCore ?? ''}`;
-    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${getVisualizerBundle() ? 1 : 0}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}`;
+    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${getVisualizerBundle() ? 1 : 0}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}|${this.config.ringActive ? 1 : 0}`;
   }
 }

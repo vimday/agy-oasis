@@ -33,7 +33,7 @@ export function createComposerStageModule(
 
   const inputCtrl = createComposerStageInputController({
     onUnlockAudio: () => audioEngine?.unlock(),
-    onYieldCheck: () => { if (lastCtx) syncYieldState(observedCard ?? lastCtx.anchors.findComposerCard(), lastCtx); },
+    onYieldCheck: () => { if (lastCtx) { const base = observedCard ?? lastCtx.anchors.findComposerCard(); syncYieldState((base && lastCtx.anchors.findComposerTopStackCard?.(base)) ?? base, lastCtx); } },
     onPreviewStateChange: () => { if (lastCtx?.refreshModule) lastCtx.refreshModule('scenePopover'); else lastCtx?.syncPartial({}); },
     onComposerFocusChange: (focused) => { composerFocused = focused; ringCtrl?.setFocused(focused); },
   });
@@ -85,8 +85,9 @@ export function createComposerStageModule(
     const left = Math.round(cr.left - cbr.left - (parseFloat(cbcs.borderLeftWidth) || 0) + (cb.scrollLeft || 0));
     const w = Math.max(160, Math.round(cr.width || card.offsetWidth || 600));
     const h = Math.max(40, Math.round(cr.height || card.offsetHeight || 96));
-    const cardCs = ctx.win.getComputedStyle(card), tl = parseFloat(cardCs.borderTopLeftRadius), tr = parseFloat(cardCs.borderTopRightRadius);
-    const r = Math.max(4, Number.isFinite(tl) && Number.isFinite(tr) ? Math.max(tl, tr) : Number.isFinite(tl) ? tl : Number.isFinite(tr) ? tr : 16);
+    const radEl = card.matches?.('.surface-composer-card,[data-composer-card]') ? card : (card.querySelector?.('.surface-composer-card,[data-composer-card]') as HTMLElement | null) ?? card;
+    const cardCs = ctx.win.getComputedStyle(radEl), tl = parseFloat(cardCs.borderTopLeftRadius), tr = parseFloat(cardCs.borderTopRightRadius);
+    const rawR = Math.max(Number.isFinite(tl) ? tl : 0, Number.isFinite(tr) ? tr : 0), r = rawR >= 1 ? Math.max(8, rawR) : 14;
     const topStack = ctx.anchors.findComposerTopStackCard?.(card) ?? null;
     const liftPx = topStack ? Math.max(0, Math.round(cr.top - topStack.getBoundingClientRect().top)) : 0;
     leftMarginPx = Math.max(0, Math.round(cr.left)); rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
@@ -148,12 +149,14 @@ export function createComposerStageModule(
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
+    const cf = s.config.theme.params.composerFocusStyle ?? 'auto', showRing = Boolean(ringCtrl && !visSuppressed && mountHandle?.host.style.display !== 'none' && (cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled)));
     const bandTel = resolveStageBandTelemetry(s, domRunning || isWorking, domTaskCount);
     pianoEngine?.updateConfig({
       mode: visSuppressed ? 'off' : s.config.sensory.pianoMode, themeSlug: effectiveThemeSlug, isDark, accentHex,
       paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark, effectiveThemeSlug) : undefined,
       contextPct: pct, muted: visSuppressed, aiWorking: isWorking, orbMode,
       locale: ctx.getLocale?.() ?? s.config.locale.locale, activeWorkers: bandTel.activeWorkers, tokensPerSec: bandTel.tokensPerSec,
+      ringActive: showRing,
     });
 
     const wantBeam = (lastWantBeam = s.config.theme.borderBeamEnabled && !visSuppressed);
@@ -182,8 +185,8 @@ export function createComposerStageModule(
     }
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
-    const cf = s.config.theme.params.composerFocusStyle ?? 'auto', showRing = Boolean(ringCtrl && !visSuppressed && mountHandle?.host.style.display !== 'none' && (cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled)));
     if (s.config.theme.applyToHost && ((showRing && observedCard === focusCard) || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
+    const tallStage = s.config.sensory.pianoMode === 'band' || isExtraStageMode(s.config.sensory.pianoMode);
     if (ringCtrl) {
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
@@ -193,11 +196,10 @@ export function createComposerStageModule(
         const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
         composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, hideComet: !visSuppressed && s.config.sensory.pianoMode !== 'off', flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
       }
     }
 
-    const tallStage = s.config.sensory.pianoMode === 'band' || isExtraStageMode(s.config.sensory.pianoMode);
     livingStage?.update({
       entityMode: visSuppressed || (s.config.sensory.entityMode === 'instrument' && tallStage) ? 'off' : s.config.sensory.entityMode, instrumentArchetype: s.config.sensory.instrumentArchetype,
       origamiForm: s.config.sensory.origamiForm, species: resolveCompanionSpeciesId(s.config.sensory.activeEntityPackId, s.species ?? 'nyx'),
