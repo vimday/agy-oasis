@@ -1,4 +1,4 @@
-import { clamp, hexToOklch, solveDualContrastOklch } from './oklch.js';
+import { apcaContrast, clamp, contrastRatio, hexToOklch, solveDualContrastOklch } from './oklch.js';
 import type { SurfaceStyle, SyntaxStyle, SyntaxTokens } from './types.js';
 
 function syn(spec: string): SyntaxTokens {
@@ -105,10 +105,12 @@ export function applySyntaxStyle(
   isDark: boolean,
 ): SyntaxTokens {
   const pref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
-  const guard = (hex: string, minWcag = 4.5, minLc = isDark ? 52 : 58): string => {
-    const ok = hexToOklch(hex);
-    return solveDualContrastOklch(codeBgHex, ok, minWcag, minLc, pref);
-  };
+  const guard = (hex: string, minWcag = 4.5, minLc = isDark ? 52 : 58): string =>
+    solveDualContrastOklch(codeBgHex, hexToOklch(hex), minWcag, minLc, pref);
+  const floorGuard = (hex: string, minWcag = 4.0, minLc = isDark ? 45 : 52): string =>
+    (contrastRatio(hex, codeBgHex) >= minWcag && Math.abs(apcaContrast(hex, codeBgHex)) >= minLc)
+      ? hex
+      : solveDualContrastOklch(codeBgHex, hexToOklch(hex), minWcag, minLc, pref);
   if (style === 'mono') {
     return {
       comment: guard(mutedHex, 3.8, isDark ? 44 : 54),
@@ -137,7 +139,18 @@ export function applySyntaxStyle(
       punct: guard(synTokens.punct, 4.2, isDark ? 48 : 56),
     };
   }
-  return synTokens;
+  // Safety-floor guard for curated/preset syntax: leaves passing hand-tuned colors byte-for-byte intact
+  // while rescuing any token pushed below readable contrast by extreme custom baseL/contrast sliders.
+  return {
+    comment: floorGuard(synTokens.comment, 3.0, isDark ? 32 : 40),
+    keyword: floorGuard(synTokens.keyword, 3.5, isDark ? 38 : 46),
+    string: floorGuard(synTokens.string, 3.5, isDark ? 38 : 46),
+    number: floorGuard(synTokens.number, 3.5, isDark ? 38 : 46),
+    fn: floorGuard(synTokens.fn, 3.5, isDark ? 38 : 46),
+    type: floorGuard(synTokens.type, 3.5, isDark ? 38 : 46),
+    property: floorGuard(synTokens.property, 3.5, isDark ? 38 : 46),
+    punct: floorGuard(synTokens.punct, 3.2, isDark ? 35 : 44),
+  };
 }
 
 /**
@@ -262,7 +275,9 @@ __R__[data-oasis-theme] :is([data-testid="step-plan"],[data-testid="artifact-car
 `;
 
 export const THEME_SPATIAL_GLASS_CSS = `
-__R__[data-oasis-theme] [data-oasis-scroll-feather="1"]${FLAT_NO_HOLE}:not(:has([data-has-browser-hole="true"],iframe,webview)):not([data-oasis-root]):not([data-oasis-root] *){mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important}
+__R__[data-oasis-theme] [data-oasis-scroll-feather="1"]${FLAT_NO_HOLE}:not(:has([data-has-browser-hole="true"],iframe,webview)):not([data-oasis-root]):not([data-oasis-root] *){mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important}
+__R__[data-oasis-theme] [data-oasis-scroll-feather="1"][data-oasis-at-top="1"]{--oasis-ft-t:0px}
+__R__[data-oasis-theme] [data-oasis-scroll-feather="1"][data-oasis-at-bottom="1"]{--oasis-ft-b:0px}
 `;
 
 export const THEME_SPATIAL_FLAT_CSS = `

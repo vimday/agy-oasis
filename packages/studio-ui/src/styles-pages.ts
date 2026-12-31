@@ -101,7 +101,7 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(11px, 3.2cqi, 18px); align-items: start; }
 .oasis-focus .oasis-focus-copy h3 { color: var(--oasis-fg2); font-size: 13px; font-weight: 500; letter-spacing: -.01em; }
 .oasis-focus-time { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; max-width: 66%; }
-.oasis-focus-time strong { font-size: clamp(30px, 9cqi, 48px); font-weight: 600; letter-spacing: -.045em; line-height: 1.04; font-variant-numeric: tabular-nums; }
+.oasis-focus-time strong { font-size: clamp(30px, 9cqi, 48px); font-weight: 600; letter-spacing: -.028em; line-height: 1.04; font-variant-numeric: tabular-nums; }
 .oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 15px); opacity: .72; }
 .oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(56%, 220px); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .oasis-focus .oasis-bar { flex: 1; min-width: 0; height: 4px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
@@ -170,7 +170,7 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-kpi-bay {
   display: flex; flex-direction: column; gap: 5px; padding: 17px 0; min-width: 0; container-type: inline-size;
 }
-.oasis-kpi-bay + .oasis-kpi-bay { padding-inline-start: 12px; }
+.oasis-kpi-bay + .oasis-kpi-bay { padding-inline-start: 14px; border-inline-start: 1px solid color-mix(in srgb, var(--oasis-b1) 82%, transparent); }
 .oasis-kpi-bay .oasis-kv-label { font: 500 12px/1.35 var(--oasis-font); color: var(--oasis-fg2); }
 .oasis-kpi-bay .oasis-kv-val {
   font: 600 min(var(--size, 25px), 150cqi / var(--digits))/1.1 var(--oasis-font);
@@ -230,7 +230,8 @@ export const STUDIO_PAGE_STYLES = `
   .oasis-session-agents { margin-left: 3px; }
   .oasis-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 13px; --size: 22px; }
   .oasis-kpi-grid .oasis-kpi-bay { padding: 12px 0; border-top: 1px solid var(--oasis-b1); overflow-wrap: anywhere; }
-  .oasis-kpi-bay + .oasis-kpi-bay:nth-child(odd) { padding-inline-start: 9px; }
+  .oasis-kpi-bay + .oasis-kpi-bay:nth-child(odd) { padding-inline-start: 9px; border-inline-start: 1px solid color-mix(in srgb, var(--oasis-b1) 82%, transparent); }
+  .oasis-kpi-bay + .oasis-kpi-bay:nth-child(even) { padding-inline-start: 0; border-inline-start: 0; }
   .oasis-kpi-bay:first-child {
     display: grid; grid-column: 1/-1; grid-template-columns: auto 1fr;
     align-items: end; gap: 5px 10px; border: 0; --size: 29px;

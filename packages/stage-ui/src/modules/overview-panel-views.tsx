@@ -31,13 +31,14 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pill{padding:1.5px 6px;border-radius:5px;font-size:10.5px;background:color-mix(in srgb,var(--foreground,var(--oasis-fg)) 4.5%,transparent);color:var(--foreground,var(--oasis-fg))}
 .oasis-qrow{display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
 .oasis-qmeta{display:flex;justify-content:space-between;font-size:11px}
-.oasis-ov-chev{width:12px;height:12px;flex-shrink:0;transition:transform 140ms cubic-bezier(.22,1,.36,1);opacity:.72}
+.oasis-ov-chev{width:12px;height:12px;flex-shrink:0;transition:transform var(--oasis-motion-press) var(--oasis-motion-ease);opacity:.72}
 .oasis-ov-tog[aria-expanded="true"] .oasis-ov-chev{transform:rotate(90deg)}
 .oasis-step-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;border:1.4px solid var(--oasis-muted);box-sizing:border-box}
 .oasis-step[data-st="done"] .oasis-step-dot{background:var(--oasis-ok-fg);border-color:transparent}
 .oasis-step[data-st="in_progress"] .oasis-step-dot{background:var(--primary,var(--oasis-accent));border-color:transparent;box-shadow:0 0 0 2.5px color-mix(in srgb,var(--primary,var(--oasis-accent)) 24%,transparent)}
 .oasis-step[data-st="failed"] .oasis-step-dot{background:var(--oasis-err-fg);border-color:transparent}
-.oasis-qtrack{position:relative;height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);box-shadow:inset 0 1px 1px rgba(0,0,0,.12);overflow:visible}
+.oasis-qtrack{position:relative;height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);overflow:visible}
+:host([data-oasis-scheme="dark"]) .oasis-qtrack{box-shadow:inset 0 1px 1px rgba(0,0,0,.16)}
 .oasis-qfill{height:100%;border-radius:999px;background:var(--primary,var(--oasis-accent))}
 .oasis-qfill[data-week="1"]{background:var(--oasis-ring-7d)}
 .oasis-qfill[data-low="1"]{background:var(--oasis-warn-fg)}
@@ -45,7 +46,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-subs,.oasis-sub-group{display:flex;flex-direction:column;gap:4px}
 .oasis-sub-group{content-visibility:auto;contain-intrinsic-block-size:auto var(--estimate)}
 .oasis-sub>span:last-child{flex-shrink:0}
-.oasis-sub{line-height:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4.5px 7px;border-radius:6px;background:color-mix(in srgb,var(--foreground,var(--oasis-fg)) 2.6%,transparent);font-size:11px;transition:background .14s}
+.oasis-sub{line-height:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4.5px 7px;border-radius:6px;background:color-mix(in srgb,var(--foreground,var(--oasis-fg)) 2.6%,transparent);font-size:11px;transition:background var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-sub:hover{background:color-mix(in srgb,var(--foreground,var(--oasis-fg)) 5%,transparent)}
 .oasis-sub>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
@@ -53,6 +54,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-dot[data-st="waiting"]{background:var(--oasis-warn-fg)}
 .oasis-dot[data-st="done"],.oasis-dot[data-st="completed"]{background:var(--oasis-muted,#6b7280)}
 .oasis-dot[data-st="error"],.oasis-dot[data-st="failed"]{background:var(--oasis-err-fg)}
+@media (prefers-reduced-motion:reduce){.oasis-ov,.oasis-ov *{transition:none!important;animation:none!important}}
 `;
 
 export const PIN_BTN_CSS = `

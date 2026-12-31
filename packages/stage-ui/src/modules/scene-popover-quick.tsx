@@ -70,15 +70,14 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
         <span>{t('oasis.quick.hostTheme')}: {themeOn ? t(`oasis.theme.${theme.preset}`) : t('oasis.quick.nativeTheme')}</span>
       </button>
       {themeOn && (
-        <button type="button" class="oasis-qchip" data-utility="themeMode" aria-pressed={curMode !== 'auto'}
-          onClick={() => {
-            const liveMode = ctx.getState().config.theme.params.mode ?? 'auto';
-            const nextMode = modeOrder[(modeOrder.indexOf(liveMode) + 1) % modeOrder.length]!;
-            ctx.patchConfig({ theme: { params: { mode: nextMode } } });
-          }}>
-          <i aria-hidden="true" />
-          <span>{t(curMode === 'auto' ? 'oasis.power.auto' : curMode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}</span>
-        </button>
+        <div class="oasis-mode-seg" role="radiogroup" data-utility="themeMode" aria-label={t('oasis.theme')}>
+          {modeOrder.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={curMode === m}
+              onClick={() => { if (ctx.getState().config.theme.params.mode !== m) ctx.patchConfig({ theme: { params: { mode: m } } }); }}>
+              {t(m === 'auto' ? 'oasis.power.auto' : m === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
+            </button>
+          ))}
+        </div>
       )}
       {themeOn && (
         <button type="button" class="oasis-qchip" data-utility="surfaceStyle" aria-pressed={curSurface !== 'layered'}

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { hasNodeSqlite, type SqliteDatabase } from '@agy-oasis/store';
+import { hasNodeSqlite, type SqliteDatabase, type SqliteStatement } from '@agy-oasis/store';
 import {
   classifyCheckpoint,
   decodeFields,
@@ -110,6 +110,10 @@ interface ParseResult {
   maxStepIdx: number;
 }
 
+function iterStmt(stmt: SqliteStatement, ...params: unknown[]): Iterable<Record<string, unknown>> {
+  return typeof stmt.iterate === 'function' ? stmt.iterate(...params) : stmt.all(...params);
+}
+
 function queryTableBounds(db: SqliteDatabase, table: 'gen_metadata' | 'steps'): { count: number; maxIdx: number } {
   try {
     const r = db.prepare(`SELECT COUNT(*) AS cnt, MAX(idx) AS maxIdx FROM ${table}`).get();
@@ -144,8 +148,8 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
 
   try {
     const genRows = canDelta
-      ? db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx').all(genFloor)
-      : db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx').all();
+      ? iterStmt(db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx'), genFloor)
+      : iterStmt(db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx'));
     for (const row of genRows) {
       try {
         const g: DecodedGeneration = { index: Number(row.idx), ...decodeGeneration(row.data as Uint8Array | Buffer) };
@@ -177,44 +181,48 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
   };
 
   const times = canDelta && prev ? new Map(prev.value.times) : new Map<number, StepTiming>();
-  const checkpointSteps = canDelta && prev ? prev.value.checkpointSteps.filter((si) => si < stepFloor) : [];
-  const checkpointRequests = canDelta && prev ? prev.value.checkpointRequests.filter((cr) => cr.stepIndex < stepFloor) : [];
-  for (const cr of checkpointRequests) { if (cr.requestId) coveredRequestIds.add(cr.requestId); }
+  const checkpointSteps: number[] = [];
+  const checkpointRequests: CheckpointRequest[] = [];
   const checkpointRows: CheckpointRowRecord[] = [];
   const cols = db.prepare('PRAGMA table_info(steps)').all().map((c) => String(c.name));
   const hasStepType = cols.includes('step_type');
   const hasStatus = cols.includes('status');
   const hasPayload = cols.includes('step_payload');
 
+  const ingestStepRow = (row: Record<string, unknown>, forceCheckpoint = false): void => {
+    const idx = Number(row.idx);
+    const stepType = forceCheckpoint ? 23 : (hasStepType ? Number(row.step_type) : null);
+    const status = hasStatus && row.status != null ? Number(row.status) : null;
+    try {
+      const f = decodeFields(row.metadata as Uint8Array | Buffer);
+      const createdMs = decodeTimestampMs(firstValue(f, 1));
+      const viewableMs = decodeTimestampMs(firstValue(f, 6));
+      const finishedMs = decodeTimestampMs(firstValue(f, 7));
+      const completedMs = decodeTimestampMs(firstValue(f, 8));
+      const startedMs = decodeTimestampMs(firstValue(f, 32));
+      const timing: StepTiming = { createdMs, viewableMs, finishedMs, completedMs, startedMs };
+      if (f.has(4)) timing.toolCallId = stringField(nestedFields(f, 4), 1);
+      times.set(idx, timing);
+      if (stepType === 23) checkpointRows.push({ idx, status, metaFields: f, createdMs, finishedMs, completedMs, startedMs });
+    } catch {
+      if (stepType === 23) checkpointRows.push({ idx, status, metaFields: null, createdMs: null, finishedMs: null, completedMs: null, startedMs: null });
+    }
+  };
+
   if (cols.length > 0) {
+    if (canDelta && hasStepType) {
+      const cpQuery = `SELECT idx${hasStatus ? ', status' : ''}, metadata FROM steps WHERE step_type = 23 AND idx < ? ORDER BY idx`;
+      for (const row of iterStmt(db.prepare(cpQuery), stepFloor)) ingestStepRow(row, true);
+    }
     const where = canDelta ? ' WHERE idx >= ?' : '';
     const query = hasStepType
       ? `SELECT idx, step_type${hasStatus ? ', status' : ''}, metadata FROM steps${where} ORDER BY idx`
       : `SELECT idx, metadata FROM steps${where} ORDER BY idx`;
-    const stepRows = canDelta ? db.prepare(query).all(stepFloor) : db.prepare(query).all();
-    for (const row of stepRows) {
-      const idx = Number(row.idx);
-      const stepType = hasStepType ? Number(row.step_type) : null;
-      const status = hasStatus && row.status != null ? Number(row.status) : null;
-      try {
-        const f = decodeFields(row.metadata as Uint8Array | Buffer);
-        const createdMs = decodeTimestampMs(firstValue(f, 1));
-        const viewableMs = decodeTimestampMs(firstValue(f, 6));
-        const finishedMs = decodeTimestampMs(firstValue(f, 7));
-        const completedMs = decodeTimestampMs(firstValue(f, 8));
-        const startedMs = decodeTimestampMs(firstValue(f, 32));
-        const timing: StepTiming = { createdMs, viewableMs, finishedMs, completedMs, startedMs };
-        if (f.has(4)) timing.toolCallId = stringField(nestedFields(f, 4), 1);
-        times.set(idx, timing);
-        if (stepType === 23) checkpointRows.push({ idx, status, metaFields: f, createdMs, finishedMs, completedMs, startedMs });
-      } catch {
-        if (stepType === 23) checkpointRows.push({ idx, status, metaFields: null, createdMs: null, finishedMs: null, completedMs: null, startedMs: null });
-      }
-    }
+    const stepRows = canDelta ? iterStmt(db.prepare(query), stepFloor) : iterStmt(db.prepare(query));
+    for (const row of stepRows) ingestStepRow(row);
   }
 
-  let latestCheckpoint: CheckpointSummary | null = canDelta && prev?.value.latestCheckpoint && prev.value.latestCheckpoint.stepIndex < stepFloor
-    ? prev.value.latestCheckpoint : null;
+  let latestCheckpoint: CheckpointSummary | null = null;
   const payloadStmt = hasPayload && checkpointRows.length ? db.prepare('SELECT step_payload FROM steps WHERE idx = ?') : null;
   for (const row of checkpointRows) {
     let stepPayload: Uint8Array | Buffer | null = null;

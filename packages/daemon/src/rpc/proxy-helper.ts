@@ -185,6 +185,7 @@ export function createProxyUpdateFetch(power: PowerServices): UpdateFetchFn {
     const proxyInit: ProxyFetchOptions & { maxResponseBytes?: number } = {
       method: init?.method,
       headers,
+      redirect: init?.redirect,
       signal: init?.signal ?? undefined,
       timeoutMs: init?.timeoutMs,
       maxResponseBytes: init?.maxResponseBytes,

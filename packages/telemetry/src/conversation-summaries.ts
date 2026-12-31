@@ -54,9 +54,14 @@ interface SummaryCacheEntry {
 }
 
 const summaryDbCache = new Map<string, SummaryCacheEntry>();
+const EMPTY_SUMMARY_MAP = new Map<string, ConversationSummaryRow>();
+let lastMergedInputs: ReadonlyArray<Map<string, ConversationSummaryRow>> = [];
+let lastMergedResult: Map<string, ConversationSummaryRow> | null = null;
 
 export function clearConversationSummariesCache(): void {
   summaryDbCache.clear();
+  lastMergedInputs = [];
+  lastMergedResult = null;
 }
 
 /**
@@ -95,10 +100,10 @@ function readSingleSummaryDb(dataDir: string): Map<string, ConversationSummaryRo
   const mainStamp = fileStamp(dbPath);
   if (!mainStamp) {
     summaryDbCache.delete(dbPath);
-    return new Map();
+    return EMPTY_SUMMARY_MAP;
   }
   const walStamp = walFileStamp(`${dbPath}-wal`);
-  if (walStamp === null) return summaryDbCache.get(dbPath)?.rows ?? new Map();
+  if (walStamp === null) return summaryDbCache.get(dbPath)?.rows ?? EMPTY_SUMMARY_MAP;
 
   const stamp = `${mainStamp}|${walStamp}`;
   const cached = summaryDbCache.get(dbPath);
@@ -189,19 +194,29 @@ function mergeSummaryRow(prev: ConversationSummaryRow, next: ConversationSummary
  * Warm WAL-stamp cache hits cost `<0.1ms`.
  */
 export function readConversationSummaries(dataDirs: readonly string[]): Map<string, ConversationSummaryRow> {
-  const merged = new Map<string, ConversationSummaryRow>();
+  const inputs: Map<string, ConversationSummaryRow>[] = [];
   const seen = new Set<string>();
   for (const dir of dataDirs) {
     if (!dir) continue;
     const norm = resolve(dir);
     if (seen.has(norm)) continue;
     seen.add(norm);
-    const rows = readSingleSummaryDb(norm);
+    inputs.push(readSingleSummaryDb(norm));
+  }
+  if (inputs.length === 0) return EMPTY_SUMMARY_MAP;
+  if (inputs.length === 1) return inputs[0]!;
+  if (lastMergedResult && lastMergedInputs.length === inputs.length && inputs.every((m, i) => m === lastMergedInputs[i])) {
+    return lastMergedResult;
+  }
+  const merged = new Map<string, ConversationSummaryRow>();
+  for (const rows of inputs) {
     for (const [cid, row] of rows) {
       const prev = merged.get(cid);
       merged.set(cid, prev ? mergeSummaryRow(prev, row) : row);
     }
   }
+  lastMergedInputs = inputs;
+  lastMergedResult = merged;
   return merged;
 }
 

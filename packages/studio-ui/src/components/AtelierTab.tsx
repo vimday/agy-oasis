@@ -316,7 +316,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           </div>
         </div>
       </section>
-      <AtelierTypographyCard theme={theme} tokens={previewTokens} proseAccent={theme.proseAccent} isDark={previewTokens.mode === 'dark'} syntax={preview.syntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+      <AtelierTypographyCard theme={theme} tokens={previewTokens} proseAccent={theme.proseAccent} isDark={previewTokens.mode === 'dark'} syntax={preview.syntax} specimenBg={previewTokens.surfaces.s1} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
         onChange={(patch) => {
           if (!comparison || patch.editorialHeadings === undefined) return change(patch);
           const { editorialHeadings, ...local } = patch;

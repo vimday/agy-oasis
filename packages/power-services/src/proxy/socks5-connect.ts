@@ -184,9 +184,13 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
         const timeoutMs = typeof options.timeout === 'number' && options.timeout > 0 ? options.timeout : 15_000;
         openProxiedSocket(proxyUrl, host, port, { timeoutMs, signal: options.signal })
           .then((tunnel) => {
+            const cleanHost = host.replace(/^\[|\]$/g, '');
+            const isIp = net.isIP(cleanHost) !== 0;
             const tlsSock = tls.connect({
               socket: tunnel,
-              ...(net.isIP(host.replace(/^\[|\]$/g, '')) === 0 ? { servername: host } : {}),
+              ...(isIp
+                ? { checkServerIdentity: (_h, cert) => tls.checkServerIdentity(cleanHost, cert) }
+                : { servername: cleanHost }),
             });
             callback?.(null, tlsSock);
           })

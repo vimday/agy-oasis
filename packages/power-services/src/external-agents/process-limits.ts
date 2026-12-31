@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process';
+import { execFile, type ChildProcess } from 'node:child_process';
 
 export const MAX_WORKER_STDOUT_BYTES = 4 * 1024 * 1024;
 export const MAX_WORKER_STDERR_BYTES = 4 * 1024 * 1024;
@@ -124,7 +124,7 @@ export class BoundedLineReader {
 }
 
 export function terminateChildProcess(
-  child: Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'>,
+  child: Pick<ChildProcess, 'kill' | 'once' | 'off' | 'exitCode'> & { pid?: number },
   graceMs = WORKER_SIGKILL_GRACE_MS,
 ): () => void {
   if (typeof child.exitCode === 'number') return () => {};
@@ -146,6 +146,12 @@ export function terminateChildProcess(
     settled = true;
     child.off?.('exit', clear);
     child.off?.('close', clear);
+    if (process.platform === 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+      try {
+        const tk = execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { timeout: 2000 }, () => {});
+        tk.unref?.();
+      } catch { /* fallback below */ }
+    }
     try {
       child.kill('SIGKILL');
     } catch {

@@ -162,7 +162,7 @@ final class PetMetalRenderer {
         layer.framebufferOnly = true
         layer.presentsWithTransaction = false
         layer.displaySyncEnabled = true
-        layer.allowsNextDrawableTimeout = false
+        layer.allowsNextDrawableTimeout = true
         layer.maximumDrawableCount = 3
         metalLayer = layer
 

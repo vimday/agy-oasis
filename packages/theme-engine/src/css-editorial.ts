@@ -128,24 +128,39 @@ export function buildProseAccentCss(
   const [railA1, railA2] = isEd ? ['88%', '76%'] : ['68%', '56%'];
   const [ruleA1, ruleA2] = isEd ? ['62%', '44%'] : ['42%', '28%'];
   const isFlat = surfaceStyle === 'flat';
-  const bubbleRadius = isFlat ? '0 8px 8px 0' : '0 var(--oasis-r-lg) var(--oasis-r-lg) 0';
+  const bubbleRadius = isEd
+    ? (isFlat ? '0 8px 8px 0' : '0 var(--oasis-r-lg) var(--oasis-r-lg) 0')
+    : (isFlat ? '8px' : 'var(--oasis-r-lg)');
   const bubbleBg = isFlat
     ? `background-color:color-mix(in srgb,var(--primary) ${isDark ? '8.5%' : '7.5%'},color-mix(in srgb,var(--foreground) 2.2%,var(--oasis-s1)))!important;`
     : `background-color:color-mix(in srgb,var(--primary) 8%,var(--oasis-bubble-bg))!important;`;
   const railGrad = `linear-gradient(180deg,color-mix(in srgb,var(--primary) ${railA1},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${railA2},transparent) 100%)`;
   const ruleGrad = `linear-gradient(90deg,color-mix(in srgb,var(--primary) ${ruleA1},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${ruleA2},transparent) 65%,transparent 100%)`;
+  const bubbleSheen = `linear-gradient(135deg,color-mix(in srgb,var(--primary) ${isDark ? '10%' : '8%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '6.5%' : '5%'},transparent) 100%)`;
 
-  const rules: string[] = [
-    ...(userBubbleTint ? [
-      `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-left:0!important;border-radius:${bubbleRadius}!important;${isFlat ? 'box-shadow:none!important;' : ''}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`,
-    ] : []),
-    `${R} ${PROSE_SCOPE} blockquote{border-left:0!important;padding:7px 13px 7px 15px!important;border-radius:0 7px 7px 0!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important}`,
-    `${R} ${PROSE_SCOPE} :is(h1,h2){color:var(--oasis-heading-tint);border-bottom:0!important;padding-bottom:.30em;background-image:${ruleGrad}!important;background-size:100% 1px!important;background-position:left bottom!important;background-repeat:no-repeat!important}`,
-    `${R} ${PROSE_SCOPE} li::marker{color:var(--oasis-marker-ink)}`,
-    `${R} :is(.agy-md-table,.md-table-host) th{color:color-mix(in srgb,var(--secondary-foreground) 78%,var(--oasis-marker-ink) 22%)}`,
-    `${R}[data-oasis-scheme] ${INLINE_CODE_SCOPE}{color:var(--oasis-code-ink)!important}`,
-    `${R} ${THOUGHT_SCOPE}{color:var(--oasis-thought-ink)!important;opacity:1!important}`,
-  ];
+  const rules: string[] = isEd
+    ? [
+      ...(userBubbleTint ? [
+        `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-left:0!important;border-radius:${bubbleRadius}!important;${isFlat ? 'box-shadow:none!important;' : ''}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`,
+      ] : []),
+      `${R} ${PROSE_SCOPE} blockquote{border-left:0!important;padding:7px 13px 7px 15px!important;border-radius:0 7px 7px 0!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important}`,
+      `${R} ${PROSE_SCOPE} :is(h1,h2){color:var(--oasis-heading-tint);border-bottom:0!important;padding-bottom:.30em;background-image:${ruleGrad}!important;background-size:100% 1px!important;background-position:left bottom!important;background-repeat:no-repeat!important}`,
+      `${R} ${PROSE_SCOPE} li::marker{color:var(--oasis-marker-ink)}`,
+      `${R} :is(.agy-md-table,.md-table-host) th{color:color-mix(in srgb,var(--secondary-foreground) 78%,var(--oasis-marker-ink) 22%)}`,
+      `${R}[data-oasis-scheme] ${INLINE_CODE_SCOPE}{color:var(--oasis-code-ink)!important}`,
+      `${R} ${THOUGHT_SCOPE}{color:var(--oasis-thought-ink)!important;opacity:1!important}`,
+    ]
+    : [
+      ...(userBubbleTint ? [
+        `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}border-radius:${bubbleRadius}!important;border:1px solid color-mix(in srgb,var(--primary) ${isDark ? '22%' : '18%'},var(--oasis-b1))!important;${isFlat ? 'box-shadow:none!important;' : ''}background-image:${bubbleSheen}!important}`,
+      ] : []),
+      `${R} ${PROSE_SCOPE} blockquote{border-left:0!important;padding:7px 13px 7px 15px!important;border-radius:0 7px 7px 0!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important}`,
+      `${R} ${PROSE_SCOPE} :is(h1,h2){color:var(--oasis-heading-tint);border-bottom:0!important;padding-bottom:.30em;background-image:${ruleGrad}!important;background-size:100% 1px!important;background-position:left bottom!important;background-repeat:no-repeat!important}`,
+      `${R} ${PROSE_SCOPE} li::marker{color:var(--oasis-marker-ink)}`,
+      `${R} :is(.agy-md-table,.md-table-host) th{color:color-mix(in srgb,var(--secondary-foreground) 78%,var(--oasis-marker-ink) 22%)}`,
+      `${R}[data-oasis-scheme] ${INLINE_CODE_SCOPE}{color:var(--oasis-code-ink)!important}`,
+      `${R} ${THOUGHT_SCOPE}{color:var(--oasis-thought-ink)!important;opacity:1!important}`,
+    ];
 
   if (isEd) {
     const h2Tick = `linear-gradient(180deg,var(--primary) 0%,var(--oasis-rail-end) 100%)`;

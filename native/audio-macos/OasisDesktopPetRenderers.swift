@@ -16,6 +16,7 @@ enum PetArtCache {
         let path: String
         let mtime: TimeInterval
         let size: UInt64
+        let isUserOverride: Bool
         var lastStatAt: CFAbsoluteTime
         var lastUsedAt: CFAbsoluteTime
     }
@@ -25,12 +26,33 @@ enum PetArtCache {
     private static let maxBytes: UInt64 = 1024 * 1024
     private static let maxPixelDim = 1280
     private static let maxEntries = 36
-    private static let statIntervalSec: CFAbsoluteTime = 2.0
+    private static let userStatIntervalSec: CFAbsoluteTime = 4.0
+    private static let bundledRecheckSec: CFAbsoluteTime = 30.0
     private static let missBackoffSec: CFAbsoluteTime = 3.0
+    private static var cachedUserRoot: URL?
+    private static let cachedBundledRoots: [URL] = {
+        let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath()
+        let binDir = exe.deletingLastPathComponent()
+        return [
+            binDir.appendingPathComponent("../assets/pet").standardizedFileURL,
+            binDir.appendingPathComponent("../../../plugin/assets/pet").standardizedFileURL,
+        ]
+    }()
+
+    private static func resolveUserRoot() -> URL {
+        if let hit = cachedUserRoot { return hit }
+        let rawHome = getenv("AGY_OASIS_HOME").map { String(cString: $0).trimmingCharacters(in: .whitespacesAndNewlines) }
+        let oasisHome = (rawHome?.isEmpty == false ? rawHome : nil)
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".gemini/oasis").path
+        let url = URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art").standardizedFileURL
+        cachedUserRoot = url
+        return url
+    }
 
     static func releaseAll() {
         entries.removeAll(keepingCapacity: false)
         missRetryAfter.removeAll(keepingCapacity: false)
+        cachedUserRoot = nil
     }
 
     static func image(for id: String) -> CGImage? {
@@ -53,7 +75,14 @@ enum PetArtCache {
         let now = CFAbsoluteTimeGetCurrent()
         if var existing = entries[key] {
             existing.lastUsedAt = now
-            if now - existing.lastStatAt < statIntervalSec {
+            let recheckInterval = existing.isUserOverride ? userStatIntervalSec : bundledRecheckSec
+            if now - existing.lastStatAt < recheckInterval {
+                entries[key] = existing
+                return existing.image
+            }
+            let userRoot = resolveUserRoot()
+            if !existing.isUserOverride && !FileManager.default.fileExists(atPath: userRoot.path) {
+                existing.lastStatAt = now
                 entries[key] = existing
                 return existing.image
             }
@@ -68,12 +97,14 @@ enum PetArtCache {
             entries.removeValue(forKey: key)
         }
         if let retryAt = missRetryAfter[key], now < retryAt { return nil }
+        let userRoot = resolveUserRoot()
         for url in candidateURLs(for: character, pose: pose, allowFallback: allowFallback) {
             if let meta = statRegularImage(at: url), let img = loadSafeImage(at: url) {
                 if entries.count >= maxEntries, let victim = entries.min(by: { $0.value.lastUsedAt < $1.value.lastUsedAt })?.key {
                     entries.removeValue(forKey: victim)
                 }
-                entries[key] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, lastStatAt: now, lastUsedAt: now)
+                let isOverride = url.path.hasPrefix(userRoot.path)
+                entries[key] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, isUserOverride: isOverride, lastStatAt: now, lastUsedAt: now)
                 missRetryAfter.removeValue(forKey: key)
                 return img
             }
@@ -97,25 +128,18 @@ enum PetArtCache {
     private static func candidateURLs(for character: String, pose: String, allowFallback: Bool) -> [URL] {
         var urls: [URL] = []
         let defPose = DesktopPetState.defaultPose(for: character)
-        let env = ProcessInfo.processInfo.environment
-        let oasisHome = (env["AGY_OASIS_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".gemini/oasis").path
-        let userRoot = URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art")
-        appendFormats(userRoot.appendingPathComponent(character), stem: pose, to: &urls)
-        if allowFallback { appendFormats(userRoot, stem: character, to: &urls) }
-
-        let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath()
-        let binDir = exe.deletingLastPathComponent()
-        let roots = [
-            binDir.appendingPathComponent("../assets/pet"),
-            binDir.appendingPathComponent("../../../plugin/assets/pet"),
-        ]
-        for root in roots {
+        let userRoot = resolveUserRoot()
+        let hasUserDir = FileManager.default.fileExists(atPath: userRoot.path)
+        if hasUserDir {
+            appendFormats(userRoot.appendingPathComponent(character), stem: pose, to: &urls)
+            if allowFallback { appendFormats(userRoot, stem: character, to: &urls) }
+        }
+        for root in cachedBundledRoots {
             appendFormats(root.appendingPathComponent(character), stem: pose, to: &urls)
         }
         if allowFallback {
-            if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
-            for root in roots {
+            if hasUserDir && pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
+            for root in cachedBundledRoots {
                 if pose != defPose { appendFormats(root.appendingPathComponent(character), stem: defPose, to: &urls) }
                 appendFormats(root, stem: character, to: &urls)
             }

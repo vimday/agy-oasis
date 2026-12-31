@@ -2,6 +2,9 @@ const A_SHELL = 'data-oasis-flat-shell';
 const A_BG = 'data-oasis-flat-bg';
 const A_RIM = 'data-oasis-flat-rim';
 const A_FEATHER = 'data-oasis-scroll-feather';
+const A_AT_TOP = 'data-oasis-at-top';
+const A_AT_BOT = 'data-oasis-at-bottom';
+const featherCleanupByEl = new WeakMap<Element, () => void>();
 const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
 const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
 const MSG_SEL = '[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
@@ -74,24 +77,50 @@ function isDecorOverlay(el: Element, cs: CSSStyleDeclaration): boolean {
 
 const seamGeoByDoc = new WeakMap<Document, { ts: number; sig: string }>();
 
+function clearFeatherEl(el: Element | null | undefined): void {
+  if (!el) return;
+  featherCleanupByEl.get(el)?.();
+  featherCleanupByEl.delete(el);
+  el.removeAttribute(A_FEATHER);
+  el.removeAttribute(A_AT_TOP);
+  el.removeAttribute(A_AT_BOT);
+}
+
+function bindFeatherEdges(el: Element): void {
+  const syncEdges = () => {
+    const h = el as HTMLElement;
+    const sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
+    const atTop = sh <= ch || st <= 4;
+    const atBot = sh <= ch || sh - ch - st <= 4;
+    if (atTop) { if (el.getAttribute(A_AT_TOP) !== '1') el.setAttribute(A_AT_TOP, '1'); } else el.removeAttribute(A_AT_TOP);
+    if (atBot) { if (el.getAttribute(A_AT_BOT) !== '1') el.setAttribute(A_AT_BOT, '1'); } else el.removeAttribute(A_AT_BOT);
+  };
+  syncEdges();
+  if (featherCleanupByEl.has(el) || typeof el.addEventListener !== 'function') return;
+  const onScroll = () => syncEdges();
+  el.addEventListener('scroll', onScroll, { passive: true });
+  featherCleanupByEl.set(el, () => el.removeEventListener('scroll', onScroll));
+}
+
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {
   if (!doc || typeof doc.querySelectorAll !== 'function') return;
   seamGeoByDoc.delete(doc);
   const nodes = doc.querySelectorAll(`${TAGGED},[${A_FEATHER}]`);
   for (let i = 0; i < nodes.length; i++) {
     for (const a of ATTRS) nodes[i]?.removeAttribute(a);
-    nodes[i]?.removeAttribute(A_FEATHER);
+    clearFeatherEl(nodes[i]);
   }
 }
 
 /**
  * Tags the conversation message scroll viewport with `data-oasis-scroll-feather="1"`
- * so native CSS `mask-image` softly fades scrolled top/bottom edges regardless of Flex layout.
+ * and tracks `data-oasis-at-top` / `data-oasis-at-bottom` so native CSS `mask-image`
+ * only feathers edges where content actually scrolls off-screen.
  */
 export function syncScrollFeatherMarker(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
   const prev = Array.from(doc.querySelectorAll(`[${A_FEATHER}]`));
-  if (!enabled) { for (const el of prev) el.removeAttribute(A_FEATHER); return; }
+  if (!enabled) { for (const el of prev) clearFeatherEl(el); return; }
   const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
   const next = new Set<Element>();
   const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
@@ -104,8 +133,11 @@ export function syncScrollFeatherMarker(doc: Document | null | undefined, win: W
       if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { next.add(cur); break; }
     }
   }
-  for (const el of prev) if (!next.has(el)) el.removeAttribute(A_FEATHER);
-  for (const el of next) if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');
+  for (const el of prev) if (!next.has(el)) clearFeatherEl(el);
+  for (const el of next) {
+    if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');
+    bindFeatherEdges(el);
+  }
 }
 
 export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean, force = false): void {
@@ -130,7 +162,7 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
   const now = Date.now();
   const geoSig = `${rects.length}|${rects.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`).join(';')}`;
   const prevGeo = seamGeoByDoc.get(doc);
-  if (!force && prevGeo && prevGeo.sig === geoSig && now - prevGeo.ts < 250) return;
+  if (!force && prevGeo && prevGeo.sig === geoSig) return;
   seamGeoByDoc.set(doc, { ts: now, sig: geoSig });
   const fitsPane = (cr: DOMRect | undefined | null): boolean => Boolean(
     cr && rects.some((r) => cr.width >= Math.max(200, r.width - 28) && cr.height >= Math.max(160, r.height - 96)),

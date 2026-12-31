@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.39.2"
+private let companionVersion = "2.40.0"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -37,6 +37,7 @@ final class NativePianoSampler: @unchecked Sendable {
     private var noteGeneration: [UInt8: UInt64] = [:]
     private var pendingStrikeItems: [UUID: DispatchWorkItem] = [:]
     private var idleSleepItem: DispatchWorkItem?
+    private var deepIdleStopItem: DispatchWorkItem?
     private var lastDirectStrikeAt: CFAbsoluteTime = 0
     private var lastChordStrikeAt: CFAbsoluteTime = 0
     private let soundBankProbeLock = NSLock()
@@ -179,6 +180,7 @@ final class NativePianoSampler: @unchecked Sendable {
 
     private func scheduleIdlePauseLocked(afterMs: Int) {
         idleSleepItem?.cancel()
+        deepIdleStopItem?.cancel(); deepIdleStopItem = nil
         let sleepWork = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.idleSleepItem = nil
@@ -187,6 +189,14 @@ final class NativePianoSampler: @unchecked Sendable {
             }
             self.activeNotes.removeAll()
             if let eng = self.engine, eng.isRunning { eng.pause() }
+            let stopWork = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.deepIdleStopItem = nil
+                guard self.activeNotes.isEmpty, self.pendingStrikeItems.isEmpty, let eng = self.engine else { return }
+                if !eng.isRunning { eng.stop() }
+            }
+            self.deepIdleStopItem = stopWork
+            self.audioQueue.asyncAfter(deadline: .now() + .seconds(45), execute: stopWork)
         }
         idleSleepItem = sleepWork
         audioQueue.asyncAfter(deadline: .now() + .milliseconds(max(3200, afterMs)), execute: sleepWork)
@@ -194,6 +204,7 @@ final class NativePianoSampler: @unchecked Sendable {
 
     private func stopImmediateLocked() {
         idleSleepItem?.cancel(); idleSleepItem = nil
+        deepIdleStopItem?.cancel(); deepIdleStopItem = nil
         pendingStrikeItems.values.forEach { $0.cancel() }
         pendingStrikeItems.removeAll()
         if let smp = sampler {

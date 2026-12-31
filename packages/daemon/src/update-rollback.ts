@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -32,9 +33,23 @@ export function quoteShellPath(p: string, win: boolean): string {
 
 export function acquireUpdateLock(lockPath: string): () => void {
   fs.mkdirSync(path.dirname(lockPath), { recursive: true, mode: 0o700 });
+  const nonce = randomBytes(8).toString('hex');
+  const payload = JSON.stringify({ pid: process.pid, nonce, tsMs: Date.now() });
   const tryCreate = () => {
-    const fd = fs.openSync(lockPath, 'wx', 0o600);
-    try { fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, tsMs: Date.now() })); } finally { fs.closeSync(fd); }
+    const tmpPath = `${lockPath}.${process.pid}.${nonce}.tmp`;
+    const fd = fs.openSync(tmpPath, 'wx', 0o600);
+    try { fs.writeFileSync(fd, payload); } finally { fs.closeSync(fd); }
+    try {
+      fs.linkSync(tmpPath, lockPath);
+    } catch (linkErr) {
+      const code = (linkErr as NodeJS.ErrnoException)?.code;
+      if (code === 'EEXIST') throw linkErr;
+      // Fallback for filesystems that reject hardlinks (e.g. exFAT / certain network mounts).
+      const directFd = fs.openSync(lockPath, 'wx', 0o600);
+      try { fs.writeFileSync(directFd, payload); } finally { fs.closeSync(directFd); }
+    } finally {
+      try { fs.unlinkSync(tmpPath); } catch {}
+    }
   };
   try {
     tryCreate();
@@ -42,15 +57,29 @@ export function acquireUpdateLock(lockPath: string): () => void {
     if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
     let stale = false;
     try {
-      const info = JSON.parse(fs.readFileSync(lockPath, 'utf8')) as { pid?: number; tsMs?: number };
-      if (!info.pid || Date.now() - (info.tsMs ?? 0) > 10 * 60_000) stale = true;
-      else { try { process.kill(info.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException)?.code === 'ESRCH') stale = true; } }
-    } catch { stale = true; }
+      const st = fs.statSync(lockPath);
+      const raw = fs.readFileSync(lockPath, 'utf8');
+      try {
+        const info = JSON.parse(raw) as { pid?: number; tsMs?: number };
+        if (!info.pid || Date.now() - (info.tsMs ?? 0) > 10 * 60_000) stale = true;
+        else { try { process.kill(info.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException)?.code === 'ESRCH') stale = true; } }
+      } catch {
+        // Grace period prevents stealing a lock whose write is still flushing on non-link FS.
+        if (Date.now() - st.mtimeMs > 5_000) stale = true;
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') stale = true;
+    }
     if (!stale) throw new Error('Another update is already in progress');
     try { fs.unlinkSync(lockPath); } catch {}
     tryCreate();
   }
-  return () => { try { fs.unlinkSync(lockPath); } catch {} };
+  return () => {
+    try {
+      const info = JSON.parse(fs.readFileSync(lockPath, 'utf8')) as { pid?: number; nonce?: string };
+      if (info.pid === process.pid && info.nonce === nonce) fs.unlinkSync(lockPath);
+    } catch { /* already removed or owned by another updater */ }
+  };
 }
 
 export function assertSafePluginDir(pluginDir: string): void {

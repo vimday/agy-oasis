@@ -77,14 +77,15 @@ describe('v2.33.0 Editorial Dual-Tone Optics, Surface Grain & Magazine Typograph
     for (const v of ['--oasis-code-ink:', '--oasis-thought-ink:', '--oasis-heading-tint:', '--oasis-marker-ink:', '--oasis-rail-end:']) {
       assert.ok(balancedCss.includes(v), `balanced mode emits ${v}`);
     }
-    assert.ok(balancedCss.includes('background-image:linear-gradient(180deg,color-mix(in srgb,var(--primary) 68%,transparent)'), 'dual-tone 2px vertical rail emitted');
+    assert.ok(balancedCss.includes('background-image:linear-gradient(135deg,color-mix(in srgb,var(--primary) 10%,transparent)'), 'balanced user bubble has luminous dual-tone optical sheen with uniform rounded corners');
+    assert.ok(balancedCss.includes('background-image:linear-gradient(180deg,color-mix(in srgb,var(--primary) 68%,transparent)'), 'dual-tone 2px vertical blockquote rail emitted');
     assert.ok(balancedCss.includes('background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary) 42%,transparent)'), 'gradient H1/H2 fade rule emitted');
     assert.ok(balancedCss.includes('color:var(--oasis-code-ink)!important'), 'jewel inline code token applied');
     assert.ok(balancedCss.includes('color:var(--oasis-thought-ink)!important;opacity:1!important'), 'cool-warm thought counterpoint applied');
     // Hard v2.32.2 redlines must never regress
     assert.ok(!balancedCss.includes('var(--foreground) 92%,var(--oasis-s1)'), 'Dark prose p, li never dimmed');
     assert.ok(balancedCss.includes(':is(strong,b){font-weight:600;'), 'Dark strong maintains 600 bone weight');
-    assert.ok(balancedCss.includes('text-rendering:optimizeLegibility;-webkit-font-smoothing:subpixel-antialiased;'), 'fontThicken remains faithful');
+    assert.ok(balancedCss.includes('text-rendering:auto;-webkit-font-smoothing:subpixel-antialiased;'), 'fontThicken remains faithful');
 
     const editorialCss = themeEngine.compileSeedToCss(prismDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'editorial', fontThicken: true,

@@ -21,7 +21,7 @@ import {
   type ConversationSummaryRow,
 } from './conversation-summaries.js';
 import {
-  fileStamp, readConversationDatabaseFile, walFileStamp, type StageBudget,
+  readConversationDatabaseFile, type StageBudget,
 } from './ro-sqlite.js';
 import { isValidConversationId } from './transcript.js';
 
@@ -49,12 +49,20 @@ export interface TelemetryAggregatorOptions extends DiscoverSourcesOptions {
   env?: OasisPathEnv & NodeJS.ProcessEnv;
 }
 
-function effectiveDbMtimeMs(dbPath: string, baseMtimeMs: number): number {
+function statDbSnapshot(dbPath: string): { mtimeMs: number; mainStamp: string; walStamp: string | null } | null {
+  let st;
+  try { st = statSync(dbPath); } catch { return null; }
+  const mainStamp = `${st.mtimeMs}:${st.size}`;
+  let mtimeMs = st.mtimeMs;
+  let walStamp: string | null = '';
   try {
-    const walSt = statSync(`${dbPath}-wal`);
-    if (walSt.size > 0 && walSt.mtimeMs > baseMtimeMs) return walSt.mtimeMs;
-  } catch { /* no active WAL */ }
-  return baseMtimeMs;
+    const wst = statSync(`${dbPath}-wal`);
+    if (wst.size > 0) { walStamp = `${wst.mtimeMs}:${wst.size}`; if (wst.mtimeMs > mtimeMs) mtimeMs = wst.mtimeMs; }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') walStamp = null;
+  }
+  return { mtimeMs, mainStamp, walStamp };
 }
 
 /**
@@ -130,8 +138,9 @@ export class TelemetryAggregator {
     const sources = this.discoverSources(options.sources);
     // Renames and terminal status changes can arrive without a conversation DB write.
     const summaries = readConversationSummaries(sources.map((s) => s.dataDir));
-    let summariesChanged = !isDeepStrictEqual(this.summaryRows, summaries);
+    let summariesChanged = this.summaryRows !== summaries && !isDeepStrictEqual(this.summaryRows, summaries);
     this.summaryRows = summaries;
+    const dbStamps = typeof this.db?.listScanWatermarkStamps === 'function' ? this.db.listScanWatermarkStamps() : null;
     const stageBudget: StageBudget = {
       remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,
     };
@@ -148,28 +157,28 @@ export class TelemetryAggregator {
       let entries;
       try { entries = readdirSync(convDir, { withFileTypes: true }); } catch { continue; }
 
-      const dbFiles: { cid: string; dbPath: string; mtimeMs: number }[] = [];
+      const dbFiles: { cid: string; dbPath: string; mtimeMs: number; mainStamp: string; walStamp: string | null }[] = [];
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith('.db')) continue;
         const cid = entry.name.slice(0, -3);
         if (!isValidConversationId(cid)) continue;
         const dbPath = join(convDir, entry.name);
-        try {
-          const st = statSync(dbPath);
-          dbFiles.push({ cid, dbPath, mtimeMs: effectiveDbMtimeMs(dbPath, st.mtimeMs) });
-        } catch { /* vanishing file */ }
+        const snap = statDbSnapshot(dbPath);
+        if (snap) dbFiles.push({ cid, dbPath, ...snap });
       }
 
       dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
       for (const item of dbFiles.slice(0, maxPerSource)) {
         if (cutoffMs > 0 && item.mtimeMs < cutoffMs - 86_400_000) continue; // Grace applies to file discovery only.
         databasesInspected++;
-        const walStamp = walFileStamp(`${item.dbPath}-wal`);
-        const mainStamp = walStamp === null ? '' : fileStamp(item.dbPath);
+        const { walStamp, mainStamp } = item;
         const currentStamp = walStamp === null ? null : `${mainStamp}|${walStamp}`;
         const wmKey = `${src.canonPath}::${item.cid}`;
         const localStamp = this.memoryWatermarks.get(wmKey);
-        const prevStamp = this.getWatermark(wmKey);
+        const dbStamp = dbStamps ? (dbStamps.get(wmKey) ?? null) : undefined;
+        const prevStamp = dbStamp !== undefined && dbStamp === localStamp && this.inferred.has(wmKey)
+          ? dbStamp
+          : this.getWatermark(wmKey);
         if (prevStamp !== null && prevStamp !== localStamp) summariesChanged = true;
 
         const idxKey = `${src.source}:${item.cid}`;
@@ -250,23 +259,13 @@ export class TelemetryAggregator {
     }
 
     return {
-      sourcesScanned: sources.length,
-      databasesInspected,
-      databasesReparsed,
-      eventsPersisted,
-      summariesChanged,
-      sources,
-      scannedAtMs: nowMs,
+      sourcesScanned: sources.length, databasesInspected, databasesReparsed,
+      eventsPersisted, summariesChanged, sources, scannedAtMs: nowMs,
     };
   }
 
   getRequestEvents(filter: {
-    startMs?: number;
-    endMs?: number;
-    source?: string;
-    conversationId?: string;
-    accountEmail?: string;
-    limit?: number;
+    startMs?: number; endMs?: number; source?: string; conversationId?: string; accountEmail?: string; limit?: number;
   } = {}): StoredRequestEvent[] {
     if (this.db) return this.db.queryRequestEvents(filter);
     const all: StoredRequestEvent[] = [];
@@ -286,9 +285,7 @@ export class TelemetryAggregator {
 
   listConversations(options: { includeSubagents?: boolean } = {}): AggregatedConversationSummary[] {
     const includeSubagents = options.includeSubagents !== false;
-    return [...this.conversationIndex.values()]
-      .filter((c) => includeSubagents || !c.isSubagent)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return [...this.conversationIndex.values()].filter((c) => includeSubagents || !c.isSubagent).sort((a, b) => b.mtimeMs - a.mtimeMs);
   }
 
   /**
@@ -298,7 +295,6 @@ export class TelemetryAggregator {
   isSubagent(conversationId: string): boolean {
     const cid = String(conversationId || '').trim();
     if (!cid) return false;
-
     const dirs = new Set<string>();
     for (const entry of this.conversationIndex.values()) {
       if (entry.conversationId === cid) {
@@ -306,18 +302,11 @@ export class TelemetryAggregator {
         if (entry.dataDir) dirs.add(entry.dataDir);
       }
     }
-
     const sources = this.lastSources.length > 0 ? this.lastSources : this.discoverSources();
     for (const s of sources) dirs.add(s.dataDir);
-
-    if (this.summaryRows.size === 0 && dirs.size > 0) {
-      this.summaryRows = readConversationSummaries([...dirs]);
-    }
+    if (this.summaryRows.size === 0 && dirs.size > 0) this.summaryRows = readConversationSummaries([...dirs]);
     if (isSummarySubagent(this.summaryRows.get(cid))) return true;
-
-    for (const dir of dirs) {
-      if (probeTranscriptMeta(dir, cid).isSubagent) return true;
-    }
+    for (const dir of dirs) if (probeTranscriptMeta(dir, cid).isSubagent) return true;
     return false;
   }
 
@@ -326,11 +315,7 @@ export class TelemetryAggregator {
    * filtering out empty/phantom rows and placing primary human conversations first (so subagents
    * never hijack main `ctx%`) while counting active subagents into `subagentCount`.
    */
-  toConversationMetricsList(options: {
-    includeSubagents?: boolean;
-    activeWindowMs?: number;
-    nowMs?: number;
-  } = {}): ConversationMetrics[] {
+  toConversationMetricsList(options: { includeSubagents?: boolean; activeWindowMs?: number; nowMs?: number } = {}): ConversationMetrics[] {
     const nowMs = options.nowMs ?? Date.now();
     const activeWindowMs = options.activeWindowMs ?? 5 * 60_000;
     const all = this.listConversations({ includeSubagents: true }).filter((c) => !isEmptyPhantomSummary(c));
@@ -338,13 +323,6 @@ export class TelemetryAggregator {
     const primary = all.filter((c) => !c.isSubagent);
     const secondary = options.includeSubagents ? all.filter((c) => c.isSubagent) : [];
     const ordered = [...primary, ...secondary];
-
-    return ordered.map((c, idx) =>
-      summaryToConversationMetrics(c, {
-        nowMs,
-        activeWindowMs,
-        subagentCount: idx === 0 && !c.isSubagent ? activeSubagents : 0,
-      }),
-    );
+    return ordered.map((c, idx) => summaryToConversationMetrics(c, { nowMs, activeWindowMs, subagentCount: idx === 0 && !c.isSubagent ? activeSubagents : 0 }));
   }
 }

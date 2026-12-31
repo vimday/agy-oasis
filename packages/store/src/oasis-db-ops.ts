@@ -170,6 +170,14 @@ export function listScanWatermarkRows(stmt: StmtFn): StoredScanWatermark[] {
   return stmt('SELECT * FROM scan_watermarks ORDER BY last_scanned_at_ms DESC').all().map(mapScanWatermarkRow);
 }
 
+export function listScanWatermarkStampMap(stmt: StmtFn): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of stmt('SELECT source_key, stamp FROM scan_watermarks').all()) {
+    if (typeof r.source_key === 'string' && typeof r.stamp === 'string') out.set(r.source_key, r.stamp);
+  }
+  return out;
+}
+
 export function setScanWatermarkRow(stmt: StmtFn, wm: StoredScanWatermark): void {
   stmt(`INSERT INTO scan_watermarks (source_key,stamp,last_scanned_at_ms,extra_json) VALUES (?,?,?,?) ON CONFLICT(source_key) DO UPDATE SET stamp=excluded.stamp,last_scanned_at_ms=excluded.last_scanned_at_ms,extra_json=excluded.extra_json`)
     .run(wm.sourceKey, wm.stamp, Math.floor(wm.lastScannedAtMs), JSON.stringify(wm.extra ?? {}));

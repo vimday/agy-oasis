@@ -99,7 +99,8 @@ export const STUDIO_CONTROL_STYLES = `
 .oasis-select option, .oasis-select optgroup { background: var(--oasis-s3); color: var(--oasis-fg); }
 .oasis-select:disabled { opacity: 0.48; cursor: not-allowed; }
 .oasis-input:hover:not(:disabled), .oasis-select:hover:not(:disabled), .oasis-textarea:hover:not(:disabled) { border-color: var(--oasis-b2); }
-.oasis-input:focus, .oasis-select:focus, .oasis-textarea:focus { border-color: var(--oasis-accent); box-shadow: var(--oasis-focus-ring); }
+.oasis-input:focus, .oasis-select:focus, .oasis-textarea:focus { border-color: var(--oasis-accent); }
+.oasis-input:focus-visible, .oasis-select:focus-visible, .oasis-textarea:focus-visible { border-color: var(--oasis-accent); box-shadow: var(--oasis-focus-ring); }
 .oasis-textarea { min-height: 86px; font-family: var(--oasis-mono); font-size: 11px; resize: vertical; }
 
 .oasis-slider { display: grid; grid-template-columns: minmax(58px, auto) minmax(0, 1fr) 44px; align-items: center; gap: 8px; font-size: 12px; }

@@ -259,10 +259,11 @@ export async function applyPluginUpdate(opts: {
       if (!isAllowedGitHubDownloadUrl(sha256Url, opts.updateService.repo, { allowRedirectHosts: false })) {
         throw new Error('Blocked untrusted checksum URL');
       }
-      const shaInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, signal: AbortSignal.timeout(20_000) };
+      const shaInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, maxResponseBytes: 64 * 1024, signal: AbortSignal.timeout(20_000) };
       const shaRes = await fetchAllowedGitHub(fetchFn, sha256Url, opts.updateService.repo, shaInit, 'checksum URL');
       if (!shaRes.ok) throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
-      expectedSha = parseSha256Checksum(await shaRes.text(), path.basename(new URL(bundleUrl).pathname)) ?? undefined;
+      const shaText = (await readBoundedBytes(shaRes, 64 * 1024)).toString('utf8');
+      expectedSha = parseSha256Checksum(shaText, path.basename(new URL(bundleUrl).pathname)) ?? undefined;
       if (!expectedSha) throw new Error('Invalid SHA-256 checksum file');
     }
 

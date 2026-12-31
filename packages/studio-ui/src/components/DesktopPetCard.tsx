@@ -1,17 +1,12 @@
 import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
 import { isBuiltinDesktopPetCharacter, type DesktopPetCharacter, type DesktopPetConfig } from '@agy-oasis/protocol/browser';
-import {
-  VECTOR_COMPANION_META, getStyleIdsForCompanion, getVectorCompanionEmote, resolveCompanionPoseKey, resolvePetStyleLabel,
-  type DesktopPetStyleId, type VectorCompanionId, type VectorCompanionMood,
-} from '@agy-oasis/sensory-engine';
+import { VECTOR_COMPANION_META, getStyleIdsForCompanion, getVectorCompanionEmote, resolveCompanionPoseKey, resolvePetStyleLabel, type DesktopPetStyleId, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
+import { memo } from 'preact/compat';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import type { EntityMode, StudioSnapshot } from '../types.js';
-import {
-  PET_CHAR_KEYS, PET_DEFAULT_CFG, formatStudioPetMarketPreview, playPreviewChime, resolveStudioSpriteSheet,
-  sendNativePetPlay, suspendPreviewAudio, useResolvedCustomRosterArt, useResolvedPetArt, useResolvedPetAtlas, useResolvedPetPoses,
-} from './pet-card-helpers.js';
+import { PET_CHAR_KEYS, PET_DEFAULT_CFG, formatStudioPetMarketPreview, playPreviewChime, resolveStudioSpriteSheet, sendNativePetPlay, suspendPreviewAudio, useResolvedCustomRosterArt, useResolvedPetArt, useResolvedPetAtlas, useResolvedPetPoses } from './pet-card-helpers.js';
 import { usePetLivingFx } from './pet-living-fx.js';
 import { usePetMicroPlay } from './pet-micro-play.js';
 import { classifyStudioPetZone, pickStudioMicroZoneQuip, stageHint } from './pet-quips-micro-studio.js';
@@ -40,7 +35,7 @@ export interface DesktopPetCardProps {
   onPetChange: (patch: Partial<DesktopPetConfig>) => void | Promise<void>; t: TranslatorFn;
 }
 
-export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange, t }: DesktopPetCardProps) {
+function DesktopPetCardImpl({ snapshot, isDark, onSensoryChange, onPetChange, t }: DesktopPetCardProps) {
   const api = useStudioApi();
   const pet = snapshot.desktopPet ?? PET_DEFAULT_CFG;
   const available = snapshot.desktopPetAvailable !== false;
@@ -347,3 +342,4 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     </section>
   );
 }
+export const DesktopPetCard = memo(DesktopPetCardImpl);

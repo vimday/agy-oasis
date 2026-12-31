@@ -168,8 +168,8 @@ __R__[data-oasis-theme] :is([data-diff-hunk],.diff-hunk-header){background-color
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"],a){transition:background-color var(--oasis-dur-press,120ms) var(--oasis-ease),color var(--oasis-dur-press,120ms) var(--oasis-ease)}
 __R__ pre{line-height:1.62;tab-size:2}
 __R__ :is([role="dialog"],[role="alertdialog"],dialog):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 12%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
-__R__[data-oasis-theme] :is(.hljs-addition,.token.inserted,[data-diff-line="added"],.diff-add,.diff-line-add){background-color:color-mix(in srgb,var(--success) 13%,transparent)!important;color:color-mix(in srgb,var(--success) 34%,var(--foreground))!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--success) 75%,transparent)!important}
-__R__[data-oasis-theme] :is(.hljs-deletion,.token.deleted,[data-diff-line="removed"],.diff-del,.diff-line-del){background-color:color-mix(in srgb,var(--error) 13%,transparent)!important;color:color-mix(in srgb,var(--error) 34%,var(--foreground))!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--error) 75%,transparent)!important}
+__R__[data-oasis-theme] :is(.hljs-addition,.token.inserted,[data-diff-line="added"],.diff-add,.diff-line-add){background-color:color-mix(in srgb,var(--success) 13%,transparent)!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--success) 75%,transparent)!important}
+__R__[data-oasis-theme] :is(.hljs-deletion,.token.deleted,[data-diff-line="removed"],.diff-del,.diff-line-del){background-color:color-mix(in srgb,var(--error) 13%,transparent)!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--error) 75%,transparent)!important}
 __R__ :is([data-oasis-syn="comment"],.tok-comment){color:var(--oasis-syn-comment)!important}
 __R__ :is([data-oasis-syn="keyword"],.tok-keyword,.tok-controlKeyword){color:var(--oasis-syn-keyword)!important}
 __R__ :is([data-oasis-syn="string"],.tok-string,.tok-string2){color:var(--oasis-syn-string)!important}
@@ -178,5 +178,5 @@ __R__ :is([data-oasis-syn="fn"],.tok-function,.tok-variableName.tok-definition){
 __R__ :is([data-oasis-syn="type"],.tok-typeName,.tok-className){color:var(--oasis-syn-type)!important}
 __R__ :is([data-oasis-syn="property"],.tok-propertyName,.tok-variableName){color:var(--oasis-syn-property)!important}
 __R__ :is([data-oasis-syn="punct"],.tok-operator,.tok-punctuation){color:var(--oasis-syn-punct)!important}
-@media (prefers-reduced-motion:reduce){__R__ *{transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){__R__ *{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 `;

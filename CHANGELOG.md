@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.40.0 (2026-12-31)
+
+## English
+
+### Deep-Research Engineering Hardening, Runtime Perf & High-Craft Aesthetic Polish
+- **Security & Process Boundary Hardening (`os-notify.ts`, `proxy-helper.ts`, `proxy-redirect.ts`, `socks5-connect.ts`, `proxy-probe.ts`, `update-installer.ts`, `update-rollback.ts`, `worker-orchestrator.ts`, `process-limits.ts`):**
+  - Replaced Windows PowerShell `-Command` toast string interpolation with a static UTF-16LE `-EncodedCommand` script reading untrusted title/body via `stdin` (eliminating Unicode `’` U+2019 curly-quote breakout and escaping XML inside PowerShell).
+  - Forwarded `redirect: 'manual'` through `createProxyUpdateFetch` (preserving per-hop GitHub allowlist checks behind proxies), bounded `SHA256SUMS` fetches to `64 KiB`, expanded cross-origin redirect header stripping to `x-api-key` / `x-goog-api-key` / `x-sidecar-token` / `*(api_key|token|secret)`, rejected prematurely closed proxy streams with `PROXY_PREMATURE_CLOSE`, and added target IP SAN `checkServerIdentity` for IP-literal HTTPS connections through proxies.
+  - Upgraded `acquireUpdateLock` to atomic hardlink publication with `{ pid, nonce, tsMs }` ownership verification (plus `wx` fallback on non-hardlink filesystems), made `ExternalWorkerOrchestrator.dispose()` async so in-flight workers settle before SQLite closes, and added Windows `taskkill /PID ... /T /F` child-tree escalation.
+- **Main-Thread, SQLite & macOS Native Idle Power (`ro-sqlite.ts`, `conversation-summaries.ts`, `aggregator.ts`, `oasis-db.ts`, `composer-dom-running.ts`, `shiki-harmonizer.ts`, `flat-shell-seam.ts`, `composer-stage-input.ts`, `PetStageRig.tsx`, `DesktopPetCard.tsx`, `living-stage.ts`, `native/audio-macos/*.swift`):**
+  - Switched `ro-sqlite.ts` `gen_metadata` and `steps` scans to streaming `.iterate()` (cutting 700 MB DB heap spikes and speeding up decoding by ~28×) while re-scanning indexed `step_type = 23` checkpoints before `stepFloor` so in-place compaction updates are never missed in delta mode; cached merged `conversation_summaries` by reference and batched `scan_watermarks` stamp loads (`listScanWatermarkStamps`) + single-pass DB/WAL `statSync`.
+  - Replaced full-transcript `querySelectorAll` in `detectComposerRunningTaskCount` with bounded composer-ancestor sibling pruning, added root+scheme early-exit and incremental `.shiki`-only MutationObserver scanning in `shiki-harmonizer.ts`, dropped the 250ms steady-state rescan TTL in `flat-shell-seam.ts`, gated keydown yield checks to popup-trigger keys, capped settled Studio `PetStageRig` to 30fps, memoized `DesktopPetCard`, and gated idle Living Stage `socialTimer`.
+  - Cached static `PetArtCache` asset roots & 30s bundled-asset rechecks in macOS Swift (eliminating 120 Hz main-thread `ProcessInfo.environment` / symlink resolution), enabled `allowsNextDrawableTimeout = true`, paused global mouse monitors while occluded, guarded redundant `setHoverZoneEnabled`, and added a 45s second-stage `AVAudioEngine.stop()` to release CoreAudio HAL / AirPods on extended silence.
+- **High-Craft Elevation, Zero-CDP Native Parity, Typography & UI Refinement (`studio-theme.ts`, `native-theme-plugin.ts`, `preset-syntax.ts`, `css-compiler.ts`, `css-editorial.ts`, `host-css-layers.ts`, `typography.ts`, `typography-presets.ts`, `shadow-theme.ts`, `scene-popover-*`, `footer-hud-styles.ts`, `AtelierTab.tsx`, `App.tsx`, `styles-*.ts`):**
+  - Fixed Studio Light-mode high-key elevation inversion so cards lift positively above canvas across all 23 light presets (`s3` over `s2` in layered mode; upward `#fff 68%` porcelain lift in flat light mode), and upgraded zero-CDP native themes (`themes/*.json`) with surface-tinted OKLCH borders, flat-preset monolithic sidebar parity, and AA contrast-guarded syntax palettes.
+  - Preserved rich dual-tone `proseAccent: 'balanced'` optics while unifying rounded user-message bubbles with a subtle dual-tone sheen, preserved Light-Flat porcelain composer elevation across all `focusStyle` modes, added edge-aware `data-oasis-at-top` / `data-oasis-at-bottom` scroll feathering so top/bottom lines stay 100% crisp, stopped `.diff-add`/`.diff-del` from overwriting syntax colors, and expanded `prefers-reduced-motion: reduce` globally.
+  - Switched code shaping from `optimizeLegibility` to `auto` (`optimizeSpeed` for `.xterm` / `.monaco-editor`), restored `font-synthesis-weight: auto`, prevented bogus italic `@font-face` emission for non-italic monospace families, split CJK italic `@font-face` weights into `300 400` and `500 700`, unified Shadow DOM glass/motion tokens, upgraded Quick Controls polarity to an explicit `Auto | Light | Dark` radiogroup, raised the Footer HUD font floor to `>= 10.5px`, matched Studio's typography specimen to `s1`, added a boot skeleton & `1px` KPI bay dividers, and arbitrated concurrent recovery banners into a single prioritized strip.
+
+## 简体中文
+
+### 深度调研全栈工程加固、运行时性能飞跃与高定审美精修
+- **安全与进程边界加固（`os-notify.ts`、`proxy-helper.ts`、`proxy-redirect.ts`、`socks5-connect.ts`、`proxy-probe.ts`、`update-installer.ts`、`update-rollback.ts`、`worker-orchestrator.ts`、`process-limits.ts`）：**
+  - Windows 通知改用静态 UTF-16LE `-EncodedCommand` 并经由 `stdin` 传入标题与正文，彻底消除 Unicode 弯引号（`’` U+2019）转义逃逸并在 PowerShell 内部执行 XML 安全转义。
+  - 修复 `createProxyUpdateFetch` 透传 `redirect: 'manual'` 保护代理下的逐跳 GitHub 白名单校验，为 `SHA256SUMS` 校验增加 `64 KiB` 上限，扩展跨源重定向剥离 `x-api-key` / `x-goog-api-key` / `x-sidecar-token` / `*(api_key|token|secret)`，在代理流提前断开时拒绝并抛出 `PROXY_PREMATURE_CLOSE`，并为 IP 字面量 HTTPS 代理补齐目标 IP SAN `checkServerIdentity`。
+  - 升级 `acquireUpdateLock` 为原子硬链接锁 + `{ pid, nonce, tsMs }` 所有权校验（不支持硬链接的文件系统自动回退 `wx`），将 `ExternalWorkerOrchestrator.dispose()` 改为异步等待在途任务收尾后再关闭 SQLite，并补齐 Windows `taskkill /PID ... /T /F` 子进程树终止。
+- **主线程、SQLite 流式扫描与 macOS 原生待机省电（`ro-sqlite.ts`、`conversation-summaries.ts`、`aggregator.ts`、`oasis-db.ts`、`composer-dom-running.ts`、`shiki-harmonizer.ts`、`flat-shell-seam.ts`、`composer-stage-input.ts`、`PetStageRig.tsx`、`DesktopPetCard.tsx`、`living-stage.ts`、`native/audio-macos/*.swift`）：**
+  - `ro-sqlite.ts` 全量与增量读取切换至 `.iterate()` 流式迭代（消除 700 MB 库 `264 MB` BLOB 堆尖峰并提速约 28 倍），增量模式补扫索引化 `step_type = 23` 防止历史压缩更新漏检；`conversation-summaries.ts` 缓存合并 `Map` 引用，`aggregator.ts` 改为单次批量水印查询（`listScanWatermarkStamps`）与单次 DB/WAL `statSync`。
+  - `detectComposerRunningTaskCount` 改用输入框祖先兄弟剪枝遍历（跳过长对话正文子树），`shiki-harmonizer.ts` 增加同根同极性早退与 `.shiki` 定向增量监听，`flat-shell-seam.ts` 移除稳态 250ms 重扫 TTL，按键避让仅响应浮层触发键，Studio `PetStageRig` 稳态封顶 30fps、`DesktopPetCard` 引入 `memo`、Living Stage 社交定时器接入活跃窗口门控。
+  - macOS 原生端静态缓存 `PetArtCache` 资产根目录并将内置素材重检拉长至 30s（消除 120 Hz 主线程环境变量拷贝与符号链接解析），开启 `allowsNextDrawableTimeout = true`，窗口遮挡时自动暂停全局鼠标监听，并在静音 45s 后二级 `AVAudioEngine.stop()` 彻底释放 CoreAudio HAL 与 AirPods 音频通道。
+- **正向浅色景深、零 CDP 原生主题齐平、排版精进与界面减噪精修（`studio-theme.ts`、`native-theme-plugin.ts`、`preset-syntax.ts`、`css-compiler.ts`、`css-editorial.ts`、`host-css-layers.ts`、`typography.ts`、`typography-presets.ts`、`shadow-theme.ts`、`scene-popover-*`、`footer-hud-styles.ts`、`AtelierTab.tsx`、`App.tsx`、`styles-*.ts`）：**
+  - 修复全部 23 套浅色主题在 Studio 中的高调明度倒挂（分层模式 `s3` 卡片干净浮于 `s2` 画布之上，扁平浅色改用 `#fff 68%` 瓷白正向托起），同步升级零 CDP 原生主题包（`themes/*.json`）支持 OKLCH 表面染色边框、扁平主题侧栏一体化与语法 AA 对比度护栏。
+  - 保留 `proseAccent: 'balanced'` 丰润的双色光学层次与呼吸感，同时将用户气泡升级为完整圆角 + 轻盈双色光学光泽；全模式保持浅色扁平瓷感输入底座、新增滚边感知 `data-oasis-at-top` / `data-oasis-at-bottom` 羽化避免首末行发虚、移除 `.diff-add`/`.diff-del` 对代码语法高亮色的破坏性覆写，并全面补全 `prefers-reduced-motion: reduce`。
+  - 代码排版由 `optimizeLegibility` 切换为 `auto`（`.xterm` / `.monaco-editor` 使用 `optimizeSpeed`），恢复 `font-synthesis-weight: auto`，杜绝为无斜体等宽字体生成无效 `@font-face`，拆分中文斜体 `300 400` / `500 700` 字重；统一 Shadow DOM 玻璃与动效令牌，Quick Controls 明暗模式升级为三段式 `Auto | Light | Dark` 单选组，底栏 HUD 字号全面提升至 `>= 10.5px`，Studio 排版样本对齐 `s1` 主画布、补齐启动骨架屏与 `1px` KPI 分隔线，并将并发恢复横幅仲裁为单条优先级提示。
+
 ## 2.39.2 (2026-12-31)
 
 ## English

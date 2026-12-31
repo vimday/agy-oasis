@@ -97,12 +97,12 @@ describe('v2.29.0 Wave 1: Light visualizers, flat focus/perf, i18n, OS notify, W
 
   it('dispatches cross-platform OS notifications when OasisAudioCompanion is unavailable', () => {
     const calls = [];
-    const execFn = (file, args) => calls.push({ file, args });
+    const execFn = (file, args, stdin) => calls.push({ file, args, stdin });
 
     assert.equal(sendCrossPlatformNotification('Build <OK>', 'All & green', { platform: 'win32', execFn }), true);
     assert.equal(calls.at(-1).file, 'powershell.exe');
-    assert.match(calls.at(-1).args.join(' '), /Build &lt;OK&gt;/);
-    assert.match(calls.at(-1).args.join(' '), /All &amp; green/);
+    assert.ok(calls.at(-1).args.includes('-EncodedCommand'), 'Windows toast must use static -EncodedCommand with stdin');
+    assert.equal(calls.at(-1).stdin, 'Build <OK>\nAll & green\n');
 
     assert.equal(sendCrossPlatformNotification('WSL Alert', 'Done', { platform: 'linux', env: { WSL_DISTRO_NAME: 'Ubuntu' }, execFn }), true);
     assert.equal(calls.at(-1).file, 'powershell.exe');

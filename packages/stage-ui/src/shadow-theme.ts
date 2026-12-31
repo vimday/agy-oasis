@@ -33,6 +33,12 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-err-fg:var(--error,#dc2626);
   --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#6366f1));
   --oasis-unread-bg:var(--warning,#a16207);--oasis-unread-fg:#ffffff;
+  --oasis-pop-bg:var(--oasis-glass-bg,color-mix(in srgb,var(--oasis-opaque-surface) 88%,transparent));
+  --oasis-pop-filter:var(--oasis-glass-filter,blur(20px) saturate(145%));
+  --oasis-motion-ease:var(--oasis-ease,cubic-bezier(.22,1,.36,1));
+  --oasis-motion-press:var(--oasis-dur-press,120ms);
+  --oasis-motion-panel:var(--oasis-dur-panel,210ms);
+  --oasis-focus-ring:0 0 0 1px var(--oasis-accent),0 0 0 3.5px color-mix(in srgb,var(--oasis-accent) 20%,transparent);
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
@@ -57,6 +63,8 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-err-fg:var(--error,#f07178);
   --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#b08df8));
   --oasis-unread-bg:var(--warning,#e0a33b);--oasis-unread-fg:#111521;
+  --oasis-pop-bg:var(--oasis-glass-bg,color-mix(in srgb,var(--oasis-opaque-surface) 84%,transparent));
+  --oasis-pop-filter:var(--oasis-glass-filter,blur(20px) saturate(145%));
 }
 `;
 
@@ -119,23 +127,9 @@ export function detectNativeHostLang(
 }
 
 const NATIVE_HOST_VAR_KEYS = [
-  '--background',
-  '--foreground',
-  '--card',
-  '--popover',
-  '--popover-foreground',
-  '--sidebar',
-  '--secondary',
-  '--muted-foreground',
-  '--border',
-  '--primary',
-  '--primary-foreground',
-  '--accent',
-  '--success',
-  '--warning',
-  '--error',
-  '--font-sans',
-  '--font-mono',
+  '--background', '--foreground', '--card', '--popover', '--popover-foreground', '--sidebar',
+  '--secondary', '--muted-foreground', '--border', '--primary', '--primary-foreground', '--accent',
+  '--success', '--warning', '--error', '--font-sans', '--font-mono',
 ] as const;
 
 export function readNativeHostAppearance(

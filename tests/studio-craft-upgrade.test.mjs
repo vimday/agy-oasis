@@ -86,19 +86,26 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
         assert.equal(st.flat, true, `${preset.id}: studio flat flag`);
         assert.equal(st.vars['--oasis-rail-bg'], tokens.surfaces.s1, `${preset.id}: monolithic flat rail matches canvas s1`);
         assert.equal(st.vars['--oasis-s0'], tokens.surfaces.s1, `${preset.id}: monolithic flat page matches canvas s1`);
-        assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #[0-9A-F]{6} 3\.[25]%, #[0-9A-F]{6}\)$/i, `${preset.id}: whisper-flat card surface`);
+        if (isDark) {
+          assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #[0-9A-F]{6} 3\.2%, #[0-9A-F]{6}\)$/i, `${preset.id}: dark whisper-flat card surface`);
+        } else {
+          assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #fff 68%, #[0-9A-F]{6}\)$/i, `${preset.id}: light porcelain flat card lift`);
+        }
         assert.equal(st.vars['--oasis-card-shadow'], 'none', `${preset.id}: flat preset clears card shadow`);
         assert.equal(st.vars['--oasis-card-border'], 'transparent', `${preset.id}: flat preset clears card border`);
         assert.equal(st.vars['--oasis-hi-edge'], '0 0 0 0 transparent', `${preset.id}: valid CSS shadow token prevents IACVT`);
         assert.equal(st.vars['--oasis-b1'], tokens.borders.b1, `${preset.id}: preserves --oasis-b1 for charts & controls`);
       } else {
-        assert.equal(st.vars['--oasis-s1'], tokens.surfaces.s2);
+        const lightHighKey = !isDark && themeEngine.hexToOklch(tokens.surfaces.s2).l < themeEngine.hexToOklch(tokens.surfaces.s1).l;
+        assert.equal(st.vars['--oasis-s0'], lightHighKey ? tokens.surfaces.s2 : tokens.surfaces.s1);
+        assert.equal(st.vars['--oasis-s1'], lightHighKey ? tokens.surfaces.s3 : tokens.surfaces.s2);
         if (isDark) {
           assert.equal(st.vars['--oasis-s2'], tokens.surfaces.s3);
           assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 11%, #[0-9A-F]{6}\)$/i);
           assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s3);
         } else {
-          assert.match(st.vars['--oasis-s2'], /^color-mix\(in srgb, #[0-9A-F]{6} 4\.5%, #[0-9A-F]{6}\)$/i);
+          assert.ok(themeEngine.hexToOklch(st.vars['--oasis-s1']).l >= themeEngine.hexToOklch(st.vars['--oasis-s0']).l, `${preset.id}: light card must lift above canvas`);
+          assert.equal(st.vars['--oasis-s2'], lightHighKey ? tokens.surfaces.s1 : `color-mix(in srgb, ${tokens.inks.foreground} 4.5%, ${tokens.surfaces.s2})`);
           assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 9%, #[0-9A-F]{6}\)$/i);
           assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s4);
         }
@@ -395,7 +402,8 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.match(fullStyles.STUDIO_FULL_LAYOUT_STYLES, /\.oasis-connection\[data-online="true"\][^}]*background:\s*transparent/s);
     assert.match(pageStyles.STUDIO_PAGE_STYLES, /\[data-native="true"\]\[data-oasis-scheme="dark"\]\s+\.oasis-focus[^}]*--lake:\s*color-mix\(/s);
     assert.match(stageUi.POPOVER_CSS, /border-radius:14px/);
-    assert.match(stageUi.POPOVER_CSS, /backdrop-filter:blur\(20px\)/);
+    assert.match(stageUi.POPOVER_CSS, /backdrop-filter:var\(--oasis-pop-filter\)/);
+    assert.match(stageUi.POPOVER_CSS, /blur\(20px\)/);
     assert.match(stageUi.COMMAND_PALETTE_CSS, /backdrop-filter:blur\(24px\)/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /text-transform:\s*uppercase/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /box-shadow:\s*inset 2px 0 0/);

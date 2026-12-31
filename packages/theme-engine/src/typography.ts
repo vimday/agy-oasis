@@ -99,11 +99,14 @@ function italicWeightLocals(fam: string, weight: 300 | 400 | 500 | 600 | 700): s
  * so Chromium never synthesizes ugly slanted FiraCode on Shiki/Monaco/Prism/Markdown italics.
  */
 const CURSIVE_ITALIC_HINT_RE = /(?:maple|victor|cascadia|operator|monaspace|fantasque|cartograph|dank|italic)/i;
+const NO_ITALIC_MONO_RE = /^fira\s*code\b/i;
 
 export function buildGhosttyCompositeFontFace(opts: TypographyOptions): string {
   const mono = firstNamedFamily(opts.monoFontFamily);
   const second = opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '';
-  const italic = firstNamedFamily(opts.italicFontFamily) || (second && CURSIVE_ITALIC_HINT_RE.test(second) ? second : '') || mono;
+  const italic = firstNamedFamily(opts.italicFontFamily)
+    || (second && CURSIVE_ITALIC_HINT_RE.test(second) ? second : '')
+    || (mono && !NO_ITALIC_MONO_RE.test(mono) ? mono : '');
   if (!italic || (opts.italicComments === false && !opts.italicKeywords)) return '';
   const faces: string[] = [];
   if (mono) {
@@ -267,13 +270,14 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
-  const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : ';font-synthesis-style:auto';
+  const hasExplicitItalic = Boolean(opts.italicFontFamily?.trim());
+  const italicSynthDecl = hasExplicitItalic ? ';font-synthesis-style:none' : ';font-synthesis-style:auto';
   // Respect the user's explicit fontThicken toggle faithfully across all displays & polarities
   // (critical for crisp macOS Retina CJK & code bone structure when enabled).
   const smoothDecl = opts.fontThicken
     ? '-webkit-font-smoothing:subpixel-antialiased;'
     : '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
-  const featBase = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothDecl}`;
+  const featBase = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;font-synthesis-weight:auto;font-synthesis-style:${hasExplicitItalic ? 'none' : 'auto'};text-rendering:auto;${smoothDecl}`;
   const featDecl = `${featBase}letter-spacing:0!important;`;
   const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothDecl.slice(0, -1)}${italicSynthDecl}`;
   const uiFontRule = effectiveUiFont
@@ -288,6 +292,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(uiFontRule ? [uiFontRule] : []),
     // Low-specificity :where() lets italic comment/keyword rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
+    `${rootSel} :is(.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-diff-editor .view-lines){text-rendering:optimizeSpeed}`,
     ...(opts.fontThicken
       ? [`${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]){-webkit-font-smoothing:subpixel-antialiased}`]
       : []),

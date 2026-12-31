@@ -36,8 +36,13 @@ async function checkHttp2AlpnViaProxy(
     return await new Promise<boolean>((resolve) => {
       let done = false;
       const cleanHost = parsed.hostname.replace(/^\[|\]$/g, '');
+      const isIp = net.isIP(cleanHost) !== 0;
       const tlsSock = tls.connect({
-        socket: sock!, servername: net.isIP(cleanHost) === 0 ? cleanHost : undefined, ALPNProtocols: ['h2'],
+        socket: sock!,
+        ...(isIp
+          ? { checkServerIdentity: (_h, cert) => tls.checkServerIdentity(cleanHost, cert) }
+          : { servername: cleanHost }),
+        ALPNProtocols: ['h2'],
       });
       const finish = (ok: boolean) => {
         if (done) return;

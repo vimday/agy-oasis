@@ -267,23 +267,7 @@ export function OasisEmbeddedApp({
           <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
             <SearchTarget.Provider value={target}>
               <div class="oasis-page" key={page}>
-                {!connected && connectStalled && (
-                  <div class="oasis-recovery-banner" role="status">
-                    <div class="oasis-recovery-meta">
-                      <strong class="oasis-recovery-title">{t('oasis.studio.reconnecting', 'Reconnecting to sidecar…')}</strong>
-                      <span class="oasis-recovery-desc">{t('oasis.studio.unavailable', 'Waiting for Oasis daemon response')}</span>
-                    </div>
-                    <div class="oasis-recovery-actions">
-                      <button type="button" class="oasis-btn sm primary" onClick={() => {
-                        setConnectStalled(false);
-                        void studioApi.getSnapshot().then((s) => { if (mountedRef.current && s) { setSnapshot(s); setOnline(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } });
-                      }}>{t('oasis.action.refresh', 'Retry')}</button>
-                    </div>
-                  </div>
-                )}
-                {connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false)) && (() => {
-                  const diag = getPowerDiagLabels(effectiveLang);
-                  const proxyOnly = snapshot.health.cdpConnected && snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false;
+                {(() => {
                   const triggerRelaunch = () => {
                     if (relaunching) return;
                     setRelaunching(true);
@@ -292,43 +276,57 @@ export function OasisEmbeddedApp({
                       .catch((e) => { if (mountedRef.current) flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')); })
                       .finally(() => { if (mountedRef.current) setRelaunching(false); });
                   };
+                  const banners: Array<{ title: string; desc: string; cta: string; secondary?: { label: string; onClick: () => void }; onClick: () => void; disabled?: boolean }> = [];
+                  if (!connected && connectStalled) {
+                    banners.push({
+                      title: t('oasis.studio.reconnecting', 'Reconnecting to sidecar…'), desc: t('oasis.studio.unavailable', 'Waiting for Oasis daemon response'), cta: t('oasis.action.refresh', 'Retry'),
+                      onClick: () => { setConnectStalled(false); void studioApi.getSnapshot().then((s) => { if (mountedRef.current && s) { setSnapshot(s); setOnline(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } }); },
+                    });
+                  }
+                  if (connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false))) {
+                    const diag = getPowerDiagLabels(effectiveLang), proxyOnly = snapshot.health.cdpConnected && snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false;
+                    banners.push({
+                      title: proxyOnly ? `${t('oasis.power.proxy', 'Non-TUN Proxy')} · ${t('oasis.power.pendingRelaunch', 'Pending Relaunch')}` : diag.cdpDetachedTitle,
+                      desc: proxyOnly ? diag.proxyPendingHint : diag.cdpDetachedHint,
+                      secondary: !snapshot.health.autoRelaunchHost && page !== 'health' ? { label: diag.autoRecoverCta, onClick: () => navigate('health') } : undefined,
+                      cta: relaunching ? t('oasis.mode.saving', 'Saving…') : snapshot.proxy.enabled ? t('oasis.power.proxyRelaunch', 'Relaunch with Proxy') : diag.relaunchCdp,
+                      onClick: triggerRelaunch, disabled: relaunching,
+                    });
+                  }
+                  if (connected && snapshot.accountsAutoSwitch?.pendingSwitchLabel) {
+                    banners.push({
+                      title: t('oasis.power.switchQueued', 'Switch queued'), desc: t('oasis.accounts.deferredBanner', undefined, { label: snapshot.accountsAutoSwitch.pendingSwitchLabel }),
+                      cta: t('oasis.accounts.relaunchNow'), onClick: triggerRelaunch, disabled: relaunching,
+                    });
+                  }
+                  const top = banners[0];
+                  if (!top) return null;
                   return (
                     <div class="oasis-recovery-banner" role="status">
                       <div class="oasis-recovery-meta">
                         <strong class="oasis-recovery-title">
-                          {proxyOnly ? `${t('oasis.power.proxy', 'Non-TUN Proxy')} · ${t('oasis.power.pendingRelaunch', 'Pending Relaunch')}` : diag.cdpDetachedTitle}
+                          {top.title}
+                          {banners.length > 1 && <span class="oasis-recovery-more" style={{ marginInlineStart: '8px' }}>+{banners.length - 1}</span>}
                         </strong>
-                        <span class="oasis-recovery-desc">{proxyOnly ? diag.proxyPendingHint : diag.cdpDetachedHint}</span>
+                        <span class="oasis-recovery-desc">{top.desc}</span>
                       </div>
                       <div class="oasis-recovery-actions">
-                        {!snapshot.health.autoRelaunchHost && page !== 'health' && (
-                          <button type="button" class="oasis-btn sm ghost" onClick={() => navigate('health')}>{diag.autoRecoverCta}</button>
-                        )}
-                        <button type="button" class="oasis-btn sm primary" disabled={relaunching} onClick={triggerRelaunch}>
-                          {relaunching ? t('oasis.mode.saving', 'Saving…') : snapshot.proxy.enabled ? t('oasis.power.proxyRelaunch', 'Relaunch with Proxy') : diag.relaunchCdp}
-                        </button>
+                        {top.secondary && <button type="button" class="oasis-btn sm ghost" onClick={top.secondary.onClick}>{top.secondary.label}</button>}
+                        <button type="button" class="oasis-btn sm primary" disabled={top.disabled} onClick={top.onClick}>{top.cta}</button>
                       </div>
                     </div>
                   );
                 })()}
-                {connected && snapshot.accountsAutoSwitch?.pendingSwitchLabel && (
-                  <div class="oasis-recovery-banner" role="status">
-                    <div class="oasis-recovery-meta">
-                      <strong class="oasis-recovery-title">{t('oasis.power.switchQueued', 'Switch queued')}</strong>
-                      <span class="oasis-recovery-desc">{t('oasis.accounts.deferredBanner', undefined, { label: snapshot.accountsAutoSwitch.pendingSwitchLabel })}</span>
-                    </div>
-                    <div class="oasis-recovery-actions">
-                      <button type="button" class="oasis-btn sm primary" disabled={relaunching} onClick={() => {
-                        if (relaunching) return;
-                        setRelaunching(true);
-                        void studioApi.relaunch().then((r) => { if (mountedRef.current) flashNotice(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')); }).catch((e) => { if (mountedRef.current) flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')); }).finally(() => { if (mountedRef.current) setRelaunching(false); });
-                      }}>{t('oasis.accounts.relaunchNow')}</button>
-                    </div>
+                {connected === null && !externalSnapshot && !paused && (page === 'live' || page === 'stats') ? (
+                  <div class="oasis-boot-skeleton" role="status" aria-label={t('oasis.status.connecting')}>
+                    <div class="oasis-skel-card"><span class="oasis-skel-bar sm" /><span class="oasis-skel-bar lg" /><span class="oasis-skel-bar" /></div>
+                    <div class="oasis-skel-card"><span class="oasis-skel-bar sm" /><span class="oasis-skel-bar lg" /><span class="oasis-skel-bar" /></div>
                   </div>
-                )}
-                {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
-                {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={effectiveDark} accentRgb={accentRgb} hostActions={hostActions} />}
-                {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} onStatus={flashNotice} hostActions={hostActions} />}
+                ) : <>
+                  {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
+                  {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={effectiveDark} accentRgb={accentRgb} hostActions={hostActions} />}
+                  {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} onStatus={flashNotice} hostActions={hostActions} />}
+                </>}
                 {page === 'atelier' && <AtelierTab {...props} isDark={nativeDark} revealPreset={preset} onRevealed={() => setPreset(null)} onLiveTheme={setLiveThemeDraft} />}
                 {page === 'stage' && <StageControlsTab t={t} writes={stageWrites} isDark={effectiveDark} />}
                 {isSetting(page) && <PowerSettingsTab {...props} section={page} />}

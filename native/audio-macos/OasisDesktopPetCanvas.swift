@@ -131,6 +131,7 @@ final class PetCanvasView: NSView {
     }
 
     func setHoverZoneEnabled(_ enabled: Bool) {
+        if hoverZone.trackingEnabled == enabled && hoverZone.isHidden == !enabled { return }
         hoverZone.trackingEnabled = enabled
         hoverZone.isHidden = !enabled
         if enabled { syncHoverZoneFrame() }

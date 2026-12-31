@@ -2554,7 +2554,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.ok(joined.includes('Open Oasis') && joined.includes('Stage') && joined.includes('Sidecar') && joined.includes('×'), 'Provide direct Stage & Sidecar launch buttons and a close control');
         assert.ok(!joined.includes('Export MD'), 'No export button inside quick popover');
         assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && /transform:scale\(\.9[678]\)/.test(stageUi.POPOVER_CSS), 'Popover CSS includes a short micro-entrance and tactile press scale');
-        assert.ok(stageUi.HUD_CSS.includes('140ms cubic-bezier(.2,.8,.2,1)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
+        assert.ok(stageUi.HUD_CSS.includes('var(--oasis-motion-press) var(--oasis-motion-ease)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
         assert.ok(stageUi.CTX_POP_CSS.includes('@keyframes oasisPopIn') && stageUi.CTX_POP_CSS.includes('transition:width 320ms'), 'Context breakdown popover includes 140ms entrance and smooth bar fill transition');
         assert.ok(!joined.includes('Reset to Native'), 'Must NOT render redundant Reset to Native button pair');
         ctrl.toggle(null);

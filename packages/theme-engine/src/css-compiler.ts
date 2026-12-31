@@ -4,7 +4,7 @@ import { buildEditorialHeadingsCss, buildProseAccentCss, solveProseAccentTokens 
 import {
   buildAmbientWashCss, buildSpatialGlassCss, buildVscodeExtraEntries, resolveGlassMaterial, THEME_DIFF_AND_DIALOG_CSS,
 } from './host-css-layers.js';
-import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
+import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, rgbToHex, solveContrastOklch } from './oklch.js';
 import {
   applySyntaxStyle, resolvePresetSyntax, resolveSurfaceStyle,
   THEME_EDITORIAL_CSS, THEME_FLAT_CSS, THEME_FRAMED_CSS, THEME_HAIRLINE_CSS,
@@ -68,10 +68,12 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
   const mediumWeight = clamp(Math.round((typography.mediumWeight * weightScale) / 50) * 50, 300, 800);
 
   const isDark = tokens.mode === 'dark';
+  const mixHex = (aH: string, w: number, bH: string) => { const a = parseHexColor(aH), c = parseHexColor(bH); return rgbToHex({ r: Math.round(a.r * w + c.r * (1 - w)), g: Math.round(a.g * w + c.g * (1 - w)), b: Math.round(a.b * w + c.b * (1 - w)) }); };
   const codeBg = isDark ? `color-mix(in srgb, ${s.s2} 84%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 52%, ${s.s2})`;
-  const { glassBg, glassHi } = resolveGlassMaterial(s.s4, isDark, options.glassMaterial);
+  const codeBgHex = isDark ? mixHex(s.s2, 0.84, s.s1) : mixHex(s.s0, 0.52, s.s2);
+  const { glassBg, glassFilter, glassHi } = resolveGlassMaterial(s.s4, isDark, options.glassMaterial);
   const rawSyn = resolvePresetSyntax(options.themeId, isDark, tokens.syntax);
-  const syn = applySyntaxStyle(rawSyn, options.syntaxStyle, s.s1, inks.foreground, inks.mutedForeground, accent.primary, isDark);
+  const syn = applySyntaxStyle(rawSyn, options.syntaxStyle, codeBgHex, inks.foreground, inks.mutedForeground, accent.primary, isDark);
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,
@@ -89,7 +91,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['hover', i.hover], ['hover-solid', i.hoverSolid], ['menu-hover', i.menuHover],
     ['pill-bg', i.pillBg], ['bubble-bg', bubbleBg], ['bubble-border', i.bubbleBorder],
     ['card-shadow', i.cardShadow], ['shadow-float', i.floatShadow],
-    ['glass-bg', glassBg], ['glass-hi', glassHi], ['code-bg', codeBg],
+    ['glass-bg', glassBg], ['glass-hi', glassHi], ['glass-filter', glassFilter], ['code-bg', codeBg],
     ['code-ink', proseTok.codeInk], ['thought-ink', proseTok.thoughtInk], ['heading-tint', proseTok.headingTint],
     ['marker-ink', proseTok.markerInk], ['rail-end', proseTok.railEnd],
     ['syn-comment', syn.comment], ['syn-keyword', syn.keyword], ['syn-string', syn.string],
@@ -253,14 +255,15 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     : surfaceStyle === 'hairline' ? THEME_HAIRLINE_CSS
       : surfaceStyle === 'framed' ? THEME_FRAMED_CSS : '';
   const focusStyle = options.composerFocusStyle ?? 'auto';
-  const restShadow = surfaceStyle === 'flat' || surfaceStyle === 'hairline' ? 'none' : 'var(--oasis-hi),var(--oasis-card-shadow)';
+  const lightFlatPorcelain = surfaceStyle === 'flat' && tokens.mode === 'light' && options.glassMaterial !== 'opaque';
+  const restShadow = lightFlatPorcelain ? 'inset 0 1px 0 rgba(255,255,255,.92),0 6px 20px -12px rgba(15,23,42,.09)' : (surfaceStyle === 'flat' || surfaceStyle === 'hairline' ? 'none' : 'var(--oasis-hi),var(--oasis-card-shadow)');
   const pRest = 'linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent) 16%,color-mix(in srgb,var(--oasis-beam-1) 54%,transparent) 42%,color-mix(in srgb,var(--oasis-beam-2) 54%,transparent) 68%,color-mix(in srgb,var(--oasis-beam-3) 48%,transparent) 86%,transparent calc(100% - 8px))';
   const pFocus = 'linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))';
-  const fLineBase = surfaceStyle === 'flat' ? 'border-color:transparent!important' : `border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important`;
-  const lightFlatSheen = surfaceStyle === 'flat' && tokens.mode === 'light' && options.glassMaterial !== 'opaque' ? ',inset 0 1px 0 rgba(255,255,255,.94),0 4px 18px -6px rgba(15,23,42,.08)' : '';
+  const fLineBase = surfaceStyle === 'flat' ? `border-color:transparent!important${lightFlatPorcelain ? `;box-shadow:${restShadow}!important` : ''}` : `border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important`;
+  const lightFlatSheen = lightFlatPorcelain ? `,${restShadow}` : '';
   const focusCss = focusStyle === 'none'
     ? surfaceStyle === 'flat'
-      ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important}`
+      ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:${restShadow}!important}`
       : `${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important}`
     : focusStyle === 'ring'
       ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important}\n`
@@ -275,16 +278,10 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     THEME_EDITORIAL_CSS.replaceAll('__R__', R),
     buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash, options.themeId, Boolean(options.surfaceGrain)),
     compileTypographyRules(R, {
-      fontFamily: options.fontFamily,
-      monoFontFamily: options.monoFontFamily,
-      italicFontFamily: options.italicFontFamily,
-      codeFontSizePx: options.codeFontSizePx,
-      ligatures: options.ligatures,
-      fontFeatures: options.fontFeatures,
-      italicComments: options.italicComments,
-      italicKeywords: options.italicKeywords,
-      fontThicken: options.fontThicken,
-      applyMonoToUi: options.applyMonoToUi,
+      fontFamily: options.fontFamily, monoFontFamily: options.monoFontFamily, italicFontFamily: options.italicFontFamily,
+      codeFontSizePx: options.codeFontSizePx, ligatures: options.ligatures, fontFeatures: options.fontFeatures,
+      italicComments: options.italicComments, italicKeywords: options.italicKeywords,
+      fontThicken: options.fontThicken, applyMonoToUi: options.applyMonoToUi,
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',

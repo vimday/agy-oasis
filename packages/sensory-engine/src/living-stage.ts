@@ -198,10 +198,13 @@ export class LivingStageEngine {
       const el = this.actorEls[i], slot = slots[i];
       if (!el || !slot) continue;
       const ov = this.tempOverrides[i], edge = ov ? 'top' : slot.edge, xPct = relaxedX[i] ?? ov?.xPct ?? slot.xPct, flip = ov ? ov.flip : slot.flip;
-      el.setAttribute('data-edge', edge); el.setAttribute('data-xpct', xPct.toFixed(2)); el.setAttribute('data-flip', flip ? '1' : '0');
-      el.style.left = edge === 'left' ? '-24px' : edge === 'right' ? 'calc(100% + 24px)' : `${xPct.toFixed(2)}%`;
-      el.style.top = edge === 'top' ? `${topFootY}px` : `${slot.yPct}%`;
-      if (i === 0) el.querySelector('.oasis-ls-prop')?.setAttribute('data-inward', (xPct > 52) !== flip ? '1' : '0');
+      const xStr = xPct.toFixed(2), flipStr = flip ? '1' : '0', nextLeft = edge === 'left' ? '-24px' : edge === 'right' ? 'calc(100% + 24px)' : `${xStr}%`, nextTop = edge === 'top' ? `${topFootY}px` : `${slot.yPct}%`;
+      if (el.getAttribute('data-edge') !== edge) el.setAttribute('data-edge', edge);
+      if (el.getAttribute('data-xpct') !== xStr) el.setAttribute('data-xpct', xStr);
+      if (el.getAttribute('data-flip') !== flipStr) el.setAttribute('data-flip', flipStr);
+      if (el.style.left !== nextLeft) el.style.left = nextLeft;
+      if (el.style.top !== nextTop) el.style.top = nextTop;
+      if (i === 0) { const p = el.querySelector('.oasis-ls-prop'), iw = (xPct > 52) !== flip ? '1' : '0'; if (p && p.getAttribute('data-inward') !== iw) p.setAttribute('data-inward', iw); }
     }
   }
 
@@ -283,20 +286,17 @@ export class LivingStageEngine {
   }
 
   private syncBackgroundTimers(s: LivingStageState): void {
-    const visible = !this.doc.hidden, squad = resolveStageSquad(s);
-    if (visible && s.socialTheater && !s.muted && squad.length >= 2) this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
+    const visible = !this.doc.hidden, squad = resolveStageSquad(s), activeWindow = s.status !== 'idle' || Date.now() - this.lastActiveMs < 60_000;
+    if (visible && s.socialTheater && !s.muted && squad.length >= 2 && activeWindow) this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
     else if (this.socialTimer !== null) { clearTimeout(this.socialTimer); this.socialTimer = null; }
     const hasVector = squad.some((id) => isVectorCompanionId(id)), isBusy = s.entityMode !== 'off' && (s.status === 'working' || s.status === 'reading');
     const wantPawSync = visible && !s.muted && s.visualizerMode === 'piano' && isBusy;
     const wantVecWork = visible && hasVector && isBusy && !this.actorEls[0]?.getAttribute('data-portrait');
     if ((wantPawSync || wantVecWork) && this.pawTimer === null) {
       this.pawTimer = setInterval(() => {
-        const cur = this.state;
-        if (!cur || this.doc.hidden) return;
+        const cur = this.state; if (!cur || this.doc.hidden) return;
         const busy = cur.entityMode !== 'off' && (cur.status === 'working' || cur.status === 'reading');
-        if (busy && !this.actorEls[0]?.getAttribute('data-portrait') && isVectorCompanionId(resolveStageSquad(cur)[0])) {
-          this.vectorPhase = (this.vectorPhase + 1) % 24; this.renderActorAt(0, cur, this.poses[0] ?? 'working');
-        }
+        if (busy && !this.actorEls[0]?.getAttribute('data-portrait') && isVectorCompanionId(resolveStageSquad(cur)[0])) { this.vectorPhase = (this.vectorPhase + 1) % 24; this.renderActorAt(0, cur, this.poses[0] ?? 'working'); }
         if (!busy || cur.muted || cur.visualizerMode !== 'piano') return;
         const xPct = Number.parseFloat(this.actorEls[0]?.getAttribute('data-xpct') || '50') || 50, jitter = ((this.sceneSeq++ % 3) - 1) * 0.03;
         this.callbacks.onPulse?.({ kind: 'petPaw', xRatio: Math.max(0.05, Math.min(0.95, xPct / 100 + jitter)), intensity: 0.44 });
@@ -305,7 +305,7 @@ export class LivingStageEngine {
     this.matrix.syncActive(visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting'), () => {
       if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle');
     });
-    const wantBlink = visible && !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && (s.status !== 'idle' || Date.now() - this.lastActiveMs < 60_000) && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
+    const wantBlink = visible && !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && activeWindow && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null; if (!this.state || this.doc.hidden) return;

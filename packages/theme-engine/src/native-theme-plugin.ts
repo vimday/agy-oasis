@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { clamp, contrastRatio, generateThemeTokens, hexToOklch, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
-import { resolvePresetSyntax } from './preset-syntax.js';
+import { clamp, contrastRatio, generateThemeTokens, hexToOklch, oklchToHex, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
+import { applySyntaxStyle, isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
 import { getThemePreset, resolvePresetSeedForMode, resolveSeedFromPreset } from './presets.js';
 import type { OklchThemeSeed, ThemeMode, ThemePresetId } from './types.js';
 
@@ -183,21 +183,27 @@ export function buildNativeAntigravityTheme(
   const baseSeed = resolvePresetSeedForMode(presetId, mode);
   const seed = seedOverrides ? { ...resolveSeedFromPreset(presetId, { ...baseSeed, ...seedOverrides }), mode } : { ...baseSeed, mode };
   const tokens = generateThemeTokens(seed);
-  const syn = resolvePresetSyntax(presetId, isDark, tokens.syntax);
-
+  const isFlat = isFlatMaterialPreset(presetId);
   const background = opaqueHex(tokens.surfaces.s1);
-  const sidebar = opaqueHex(tokens.surfaces.s0);
+  const sidebar = isFlat ? background : opaqueHex(tokens.surfaces.s0);
   const card = opaqueHex(tokens.surfaces.s2);
   const cardStrong = opaqueHex(tokens.surfaces.s3);
   const foreground = opaqueHex(tokens.inks.foreground);
   const primary = opaqueHex(tokens.accent.primary);
+  const rawSyn = resolvePresetSyntax(presetId, isDark, tokens.syntax);
+  const syn = applySyntaxStyle(rawSyn, 'preset', background, foreground, tokens.inks.mutedForeground, primary, isDark);
   const primaryForeground = ensureNativePrimaryFg(primary, tokens.accent.primaryForeground);
   const codeForeground = ensureAaAgainst(background, card, tokens.inks.secondaryForeground, isDark, 4.5);
   const link = ensureAaAgainst(background, card, tokens.accent.link, isDark, 4.5);
   const success = ensureAaAgainst(background, card, tokens.status.success, isDark, 4.5);
   const warning = ensureAaAgainst(background, card, tokens.status.warning, isDark, 4.5);
   const error = ensureAaAgainst(background, card, tokens.status.error, isDark, 4.5);
-  const borderBase = isDark ? '#EEF2FF' : '#151822';
+  const surfOk = hexToOklch(background);
+  const borderBase = oklchToHex(isDark
+    ? { l: 0.94, c: Math.min(surfOk.c * 0.9, 0.018), h: surfOk.h }
+    : { l: 0.24, c: Math.min(surfOk.c * 1.1, 0.022), h: surfOk.h });
+  const borderAlpha = isFlat ? (isDark ? 0.03 : 0.035) : (isDark ? 0.08 : 0.09);
+  const cardBorderAlpha = isFlat ? (isDark ? 0.03 : 0.04) : (isDark ? 0.10 : 0.11);
   const rawLabel = customLabel?.trim() || nativeThemeLabel(presetId);
   const safeLabel = RESERVED_ANTIGRAVITY_THEME_LABELS.has(rawLabel) ? `Oasis ${rawLabel}` : rawLabel;
 
@@ -214,16 +220,16 @@ export function buildNativeAntigravityTheme(
       sidebar,
       card,
       homeGlow: hexWithAlpha(primary, isDark ? 0.16 : 0.10),
-      border: hexWithAlpha(borderBase, isDark ? 0.08 : 0.09),
-      cardBorder: hexWithAlpha(borderBase, isDark ? 0.10 : 0.11),
+      border: hexWithAlpha(borderBase, borderAlpha),
+      cardBorder: hexWithAlpha(borderBase, cardBorderAlpha),
       link,
       success,
       warning,
       error,
       sidebarStrong: sidebar,
       cardStrong,
-      borderStrong: hexWithAlpha(borderBase, isDark ? 0.16 : 0.18),
-      cardBorderStrong: hexWithAlpha(borderBase, isDark ? 0.20 : 0.22),
+      borderStrong: hexWithAlpha(borderBase, isFlat ? (isDark ? 0.07 : 0.08) : (isDark ? 0.16 : 0.18)),
+      cardBorderStrong: hexWithAlpha(borderBase, isFlat ? (isDark ? 0.09 : 0.10) : (isDark ? 0.20 : 0.22)),
     },
     syntax: {
       comment: opaqueHex(syn.comment),

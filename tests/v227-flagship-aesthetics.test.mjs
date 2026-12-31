@@ -119,9 +119,9 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
       '--vscode-terminal-ansiBlack:', '--vscode-terminal-ansiBrightCyan:', '--vscode-editorLineNumber-foreground:',
       '--vscode-gitDecoration-modifiedResourceForeground:', '--shiki-token-keyword:', '--destructive-foreground:',
       '[data-oasis-syn="keyword"]', '.tok-comment', '[role="dialog"]', 'accent-color:var(--primary)',
-      'font-synthesis-weight:none', 'text-wrap:balance', 'text-autospace:normal',
+      'font-synthesis-weight:auto', 'text-wrap:balance', 'text-autospace:normal',
       'backdrop-filter:blur(10px) saturate(120%)!important', '10.5%', '7.4%',
-      'mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important',
+      'mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important',
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
@@ -144,7 +144,7 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 5%'), 'Dark flat inline code stays zero-border silk capsule');
     assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{animation:none!important;box-shadow:none!important;border-color:transparent!important}'), 'Flat mode strips boxy 4-sided frame from Running sidebar rows while keeping left pulse rail');
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
-    // Default auto mode enables multicolored prismatic bottom line whenever outer ring is absent (both flat & layered)
+    // Default auto mode enables whisper multicolored bottom bar when outer ring is absent (both flat & layered)
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card:focus-within{border-color:transparent!important;background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'), 'flat auto enables full prismatic bottom bar on focus when outer ring absent');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"])'));
@@ -190,7 +190,7 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     }).css;
     assert.ok(cssPrismLight.includes('radial-gradient(ellipse 68% 220px at 26% -30px'), 'Light mode subtle emits dual-focal atmospheric mesh');
     assert.ok(cssPrismLight.includes('radial-gradient(ellipse 58% 240px at 82% 96%'), 'Dual-focal lower-right counter-glow emitted');
-    assert.ok(cssPrismLight.includes('mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important'), 'Native CSS mask-image top/bottom scroll feathering');
+    assert.ok(cssPrismLight.includes('mask-image:linear-gradient(to bottom,transparent 0,#000 var(--oasis-ft-t,18px),#000 calc(100% - var(--oasis-ft-b,14px)),transparent 100%)!important'), 'Native CSS mask-image top/bottom scroll feathering');
     assert.ok(cssPrismLight.includes('color-mix(in srgb,#fff 82%,var(--oasis-s1))!important'), 'Light porcelain floating composer dock');
     assert.ok(cssPrismLight.includes('inset 0 1px 0 rgba(255,255,255,.80)!important'), 'Light flat micro-porcelain highlight');
     assert.ok(cssPrismLight.includes('[data-oasis-scheme="light"]'), 'Light porcelain inline code chip styling emitted');

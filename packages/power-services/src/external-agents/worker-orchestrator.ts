@@ -17,47 +17,15 @@ import {
 const TERMINAL_STATUSES = new Set<ExternalWorkerStatus>(['completed', 'failed', 'aborted', 'timeout', 'stale']);
 
 export interface RunExternalWorkerOptions {
-  workerId?: string;
-  target?: string;
-  backend?: string;
-  prompt: string;
-  cwd?: string;
-  ownerConversationId?: string;
-  role?: string;
-  permission?: WorkerPermission;
-  permissionCeiling?: WorkerPermission;
-  model?: string;
-  reasoningEffort?: string;
-  sessionId?: string;
-  ephemeral?: boolean;
-  timeoutMs?: number;
-  idleTimeoutMs?: number;
-  maxConcurrentWorkers?: number;
+  workerId?: string; target?: string; backend?: string; prompt: string; cwd?: string;
+  ownerConversationId?: string; role?: string; permission?: WorkerPermission; permissionCeiling?: WorkerPermission;
+  model?: string; reasoningEffort?: string; sessionId?: string; ephemeral?: boolean;
+  timeoutMs?: number; idleTimeoutMs?: number; maxConcurrentWorkers?: number;
   onProgress?: (event: WorkerProgressEvent) => void;
 }
-
-export interface WaitWorkersOptions {
-  workerIds: ReadonlyArray<string>;
-  until?: 'any' | 'all';
-  waitMs?: number;
-  pollIntervalMs?: number;
-  signal?: AbortSignal;
-}
-
-export interface WaitWorkersResult {
-  ok: boolean;
-  timedOut: boolean;
-  workers: ExternalWorkerRecord[];
-  completedIds: string[];
-  pendingIds: string[];
-  missingIds?: string[];
-}
-
-interface InFlightWorker {
-  record: ExternalWorkerRecord;
-  controller: AbortController;
-  done: Promise<ExternalWorkerRecord>;
-}
+export interface WaitWorkersOptions { workerIds: ReadonlyArray<string>; until?: 'any' | 'all'; waitMs?: number; pollIntervalMs?: number; signal?: AbortSignal; }
+export interface WaitWorkersResult { ok: boolean; timedOut: boolean; workers: ExternalWorkerRecord[]; completedIds: string[]; pendingIds: string[]; missingIds?: string[]; }
+interface InFlightWorker { record: ExternalWorkerRecord; controller: AbortController; done: Promise<ExternalWorkerRecord>; }
 
 export class ExternalWorkerOrchestrator {
   private readonly backends: Map<string, WorkerBackend>;
@@ -340,8 +308,20 @@ export class ExternalWorkerOrchestrator {
     return true;
   }
 
-  dispose(): void {
-    for (const [id] of this.inflight) this.cancelWorker(id);
+  async dispose(waitMs = 2400): Promise<void> {
+    const pending: Promise<unknown>[] = [];
+    for (const [id, entry] of this.inflight) {
+      pending.push(entry.done);
+      this.cancelWorker(id);
+    }
+    if (!pending.length) return;
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, Math.max(50, waitMs));
+        t.unref?.();
+      }),
+    ]);
     this.inflight.clear();
   }
 }

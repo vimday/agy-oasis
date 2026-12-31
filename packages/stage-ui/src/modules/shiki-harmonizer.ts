@@ -67,31 +67,44 @@ function readSpanColor(sp: HTMLElement, isDark: boolean): string {
   return (isDark ? getProp('--shiki-dark') : getProp('--shiki-light')) || getProp('--shiki-dark') || getProp('--shiki-light') || '';
 }
 
+const SHIKI_BLOCK_SEL = 'pre.shiki, pre[class*="shiki"], .shiki';
+
+function scanBlock(block: Element, isDark: boolean): void {
+  if (isOasisInternalNode(block)) return;
+  const spans = block.querySelectorAll('span[style*="color"], span[style*="--shiki"]');
+  for (let j = 0; j < spans.length; j++) {
+    const sp = spans[j] as HTMLElement;
+    const color = readSpanColor(sp, isDark);
+    const txt = sp.textContent || '';
+    const key = `${color}|${txt}`;
+    if (sp.getAttribute(SYN_KEY_ATTR) === key) continue;
+    sp.setAttribute(SYN_KEY_ATTR, key);
+    if (!color) { sp.removeAttribute(SYN_ATTR); continue; }
+    const role = classifyShikiSpan(color, txt, sp.style?.fontStyle === 'italic');
+    if (role) sp.setAttribute(SYN_ATTR, role);
+    else sp.removeAttribute(SYN_ATTR);
+  }
+}
+
 function scanContainer(root: ParentNode, isDark = true): void {
-  const blocks = root.querySelectorAll('pre.shiki, pre[class*="shiki"], .shiki');
+  if (typeof (root as Element).matches === 'function' && (root as Element).matches(SHIKI_BLOCK_SEL)) {
+    scanBlock(root as Element, isDark);
+    return;
+  }
+  const blocks = root.querySelectorAll(SHIKI_BLOCK_SEL);
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
-    if (!block || isOasisInternalNode(block)) continue;
-    const spans = block.querySelectorAll('span[style*="color"], span[style*="--shiki"]');
-    for (let j = 0; j < spans.length; j++) {
-      const sp = spans[j] as HTMLElement;
-      const color = readSpanColor(sp, isDark);
-      const txt = sp.textContent || '';
-      const key = `${color}|${txt}`;
-      if (sp.getAttribute(SYN_KEY_ATTR) === key) continue;
-      sp.setAttribute(SYN_KEY_ATTR, key);
-      if (!color) { sp.removeAttribute(SYN_ATTR); continue; }
-      const role = classifyShikiSpan(color, txt, sp.style?.fontStyle === 'italic');
-      if (role) sp.setAttribute(SYN_ATTR, role);
-      else sp.removeAttribute(SYN_ATTR);
-    }
+    if (block) scanBlock(block, isDark);
   }
 }
 
 interface ShikiState {
   root: Element;
+  isDark: boolean;
   mo: MutationObserver | null;
   timer: ReturnType<typeof setTimeout> | null;
+  dirtyBlocks: Set<Element>;
+  dirtyContainers: Set<Element>;
 }
 
 const shikiByDoc = new WeakMap<Document, ShikiState>();
@@ -117,6 +130,9 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
   }
   const target = rootEl ?? doc.querySelector('[data-testid="conversation-view"]') ?? doc.body;
   if (!target) return;
+  const schemeIsDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
+  const prev = shikiByDoc.get(doc);
+  if (prev && prev.root === target && prev.isDark === schemeIsDark) return;
   const scanAll = (main: Element) => {
     const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
     scanContainer(main, isDark);
@@ -124,18 +140,42 @@ export function syncShikiHarmonizer(doc: Document, enabled: boolean, rootEl?: El
     if (art && art !== main && !main.contains(art)) scanContainer(art, isDark);
   };
   scanAll(target);
-  const prev = shikiByDoc.get(doc);
-  if (typeof MutationObserver !== 'function' || prev?.root === target) return;
+  if (prev && prev.root === target) { prev.isDark = schemeIsDark; return; }
+  if (typeof MutationObserver !== 'function') return;
   if (prev) {
     if (prev.timer !== null) clearTimeout(prev.timer);
     prev.mo?.disconnect();
   }
-  const st: ShikiState = { root: target, mo: null, timer: null };
+  const st: ShikiState = { root: target, isDark: schemeIsDark, mo: null, timer: null, dirtyBlocks: new Set(), dirtyContainers: new Set() };
+  const collectShikiTarget = (node: Node | null): boolean => {
+    if (!node || isOasisInternalNode(node)) return false;
+    const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+    if (!el || isOasisInternalNode(el)) return false;
+    const hit = typeof el.closest === 'function' ? el.closest(SHIKI_BLOCK_SEL) : null;
+    if (hit) { st.dirtyBlocks.add(hit); return true; }
+    if (node.nodeType === 1 && typeof el.querySelector === 'function' && el.querySelector(SHIKI_BLOCK_SEL)) {
+      st.dirtyContainers.add(el);
+      return true;
+    }
+    return false;
+  };
   st.mo = new MutationObserver((records) => {
-    if (st.timer !== null || !records.some((r) => !isOasisInternalNode(r.target))) return;
+    let found = false;
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i]!;
+      if (collectShikiTarget(r.target)) found = true;
+      for (let j = 0; j < r.addedNodes.length; j++) if (collectShikiTarget(r.addedNodes[j]!)) found = true;
+    }
+    if (!found || st.timer !== null) return;
     st.timer = setTimeout(() => {
       st.timer = null;
-      if (st.root.isConnected) scanAll(st.root);
+      if (!st.root.isConnected) return;
+      const isDark = doc.documentElement?.getAttribute?.('data-oasis-scheme') !== 'light';
+      st.isDark = isDark;
+      for (const b of st.dirtyBlocks) if (b.isConnected) scanBlock(b, isDark);
+      for (const c of st.dirtyContainers) if (c.isConnected) scanContainer(c, isDark);
+      st.dirtyBlocks.clear();
+      st.dirtyContainers.clear();
     }, 48);
   });
   st.mo.observe(target, { childList: true, subtree: true, characterData: true });

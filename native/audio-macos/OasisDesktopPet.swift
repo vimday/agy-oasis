@@ -1046,10 +1046,16 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             let occluded = self.panel?.occlusionState.contains(.visible) != true
             self.localClip.occluded = occluded
             self.occludedSince = occluded ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
-            if occluded && self.physicsState.continuousWalk {
-                self.physicsState.cancelLocomotion()
+            if occluded {
+                if self.physicsState.continuousWalk { self.physicsState.cancelLocomotion() }
+                self.passthrough.stop()
+            } else {
+                self.passthrough.start { [weak self] screenPt in
+                    self?.syncCursorPassthrough(screenPoint: screenPt)
+                }
+                self.refreshMousePassthroughNow()
+                self.renderCurrentFrame()
             }
-            if self.state.character == "joi" { self.renderCurrentFrame() }
             self.reconcileTimers()
         }
         installDisplaySleepObserversIfNeeded()

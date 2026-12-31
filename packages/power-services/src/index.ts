@@ -285,7 +285,7 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
       buildHostEditResendExpression,
     },
     async dispose(): Promise<void> {
-      orchestrator.dispose();
+      await orchestrator.dispose().catch(() => {});
       wakeup.stopReconciliationLoop();
       proxyFetch.destroy();
       ssh.closeAll();

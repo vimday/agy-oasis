@@ -198,7 +198,10 @@ export function createComposerStageInputController(opts: {
         );
       }
 
-      scheduleYieldCheck();
+      const k = e.key;
+      if (k === '/' || k === '@' || k === 'Escape' || k === 'Enter' || k === 'Tab' || k === 'Backspace') {
+        scheduleYieldCheck();
+      }
     };
 
     compStartListener = (e: CompositionEvent) => {

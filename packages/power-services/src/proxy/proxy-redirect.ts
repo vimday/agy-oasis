@@ -10,7 +10,7 @@ export const HARD_MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 export const MAX_PROXY_REDIRECT_HOPS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
+const SENSITIVE_REDIRECT_HEADER_RE = /^(?:authorization|cookie|proxy-authorization|x-api-key|x-goog-api-key|api-key|x-auth-token|x-sidecar-token)$|(?:api[-_]?key|token|secret)$/i;
 const BODY_HEADERS = new Set(['content-length', 'content-type', 'content-encoding', 'content-language', 'content-location', 'transfer-encoding']);
 
 export type ProxyHeadersInput = Record<string, string> | Headers | Array<[string, string]>;
@@ -148,7 +148,7 @@ export function prepareRedirectRequest(params: {
   for (const [key, value] of Object.entries(params.headers)) {
     const lower = key.toLowerCase();
     if (lower === 'host') continue;
-    if (crossOrigin && SENSITIVE_REDIRECT_HEADERS.has(lower)) continue;
+    if (crossOrigin && SENSITIVE_REDIRECT_HEADER_RE.test(lower)) continue;
     if (convertToGet && BODY_HEADERS.has(lower)) continue;
     nextHeaders[key] = value;
   }
@@ -175,43 +175,52 @@ export function wrapIncomingMessage(
   let chunks: Promise<Buffer> | null = null;
   let webBody: ReadableStream<Uint8Array> | null = null;
 
+  const prematureErr = () => createCodedError('PROXY_PREMATURE_CLOSE', 'Proxied response stream closed prematurely');
   const readAll = (): Promise<Buffer> => {
     if (chunks) return chunks;
     if (streamErr) return Promise.reject(streamErr);
     if (res.readableEnded) return Promise.resolve(Buffer.alloc(0));
+    if (res.destroyed) return Promise.reject(prematureErr());
     chunks = new Promise<Buffer>((resolve, reject) => {
       const list: Buffer[] = [];
-      let total = 0;
-      const onData = (c: Buffer) => {
-        total += c.length;
-        if (total > maxBytes) { res.off('data', onData); res.destroy(); reject(bodyTooLargeError(maxBytes)); return; }
-        list.push(c);
+      let total = 0, settled = false;
+      const finish = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        res.off('data', onData); res.off('end', onEnd); res.off('error', onErr); res.off('close', onClose);
+        if (err) reject(err); else resolve(Buffer.concat(list));
       };
-      res.on('data', onData);
-      res.once('end', () => resolve(Buffer.concat(list)));
-      res.once('error', reject);
+      const onData = (c: Buffer) => { total += c.length; if (total > maxBytes) { res.destroy(); finish(bodyTooLargeError(maxBytes)); return; } list.push(c); };
+      const onEnd = () => finish(); const onErr = (e: Error) => finish(e);
+      const onClose = () => finish(res.complete ? undefined : prematureErr());
+      res.on('data', onData); res.once('end', onEnd); res.once('error', onErr); res.once('close', onClose);
     });
     return chunks;
   };
-
   const status = res.statusCode ?? 0;
   return {
     ok: status >= 200 && status < 300, status, statusText: res.statusMessage ?? '', headers, url: finalUrl,
     get body(): ReadableStream<Uint8Array> | null {
       if (!webBody) {
         res.off('error', onPassiveErr);
-        let streamedBytes = 0;
+        let streamedBytes = 0, closed = false;
         webBody = new ReadableStream<Uint8Array>({
           start(controller) {
+            const endStream = (err?: Error) => { if (closed) return; closed = true; done(); if (err) controller.error(err); else controller.close(); };
+            if (streamErr) { endStream(streamErr); return; }
+            if (res.readableEnded) { endStream(); return; }
+            if (res.destroyed) { endStream(prematureErr()); return; }
             res.on('data', (chunk: Buffer) => {
+              if (closed) return;
               streamedBytes += chunk.length;
-              if (streamedBytes > maxBytes) { res.destroy(); controller.error(bodyTooLargeError(maxBytes)); return; }
+              if (streamedBytes > maxBytes) { res.destroy(); endStream(bodyTooLargeError(maxBytes)); return; }
               controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
             });
-            res.once('end', () => { done(); controller.close(); });
-            res.once('error', (err) => { done(); controller.error(err); });
+            res.once('end', () => endStream());
+            res.once('error', (err) => endStream(err));
+            res.once('close', () => endStream(res.complete ? undefined : prematureErr()));
           },
-          cancel() { res.destroy(); done(); },
+          cancel() { closed = true; res.destroy(); done(); },
         });
       }
       return webBody;
@@ -233,17 +242,13 @@ export function wrapDirectResponse(
       text: () => res.text(), json: <T = unknown>() => res.json() as Promise<T>, arrayBuffer: () => res.arrayBuffer(),
     };
   }
-  let finished = false;
-  let wrappedBody: ReadableStream<Uint8Array> | null = null;
-  let readPromise: Promise<Buffer> | null = null;
+  let finished = false, wrappedBody: ReadableStream<Uint8Array> | null = null, readPromise: Promise<Buffer> | null = null;
   const finish = () => { if (!finished) { finished = true; onDone(); } };
-
   const readBounded = (): Promise<Buffer> => {
     if (readPromise) return readPromise;
     const reader = res.body!.getReader();
     readPromise = (async () => {
-      const parts: Buffer[] = [];
-      let total = 0;
+      const parts: Buffer[] = []; let total = 0;
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -257,13 +262,11 @@ export function wrapDirectResponse(
     })();
     return readPromise;
   };
-
   return {
     ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers, url: finalUrl,
     get body() {
       if (!wrappedBody) {
-        const reader = res.body!.getReader();
-        let streamedBytes = 0;
+        const reader = res.body!.getReader(); let streamedBytes = 0;
         wrappedBody = new ReadableStream<Uint8Array>({
           async pull(c) {
             try {

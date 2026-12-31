@@ -68,26 +68,53 @@ export function detectComposerRunningTaskCount(
       root = parent;
     }
   }
-  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  if (!root) return 0;
   const minTop = Math.max(0, cardRect.top - 320);
-  const nodes = root.querySelectorAll('button, [role="button"], span, div, p');
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const el = nodes[i];
-    if (!el || el === card || isOasisInternalNode(el) || typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) continue;
-    if (typeof card.contains === 'function' && card.contains(el)) continue;
-    if (!isShallowTaskStripNode(el)) continue;
-    const raw = (el.textContent || '').trim();
-    if (!raw || raw.length > 48) continue;
-    const m = RUNNING_TASKS_TEXT_RE.exec(raw);
-    if (!m) continue;
-    if (typeof el.closest === 'function' && el.closest(TASK_STRIP_EXCLUDED)) continue;
-    if (!isVisibleHostElement(el, win)) continue;
-    const r = el.getBoundingClientRect();
-    if (!r || r.width < 20 || r.height < 8 || r.height > 44) continue;
-    if (r.bottom <= 0 || r.bottom > cardRect.top + 12 || r.top < minTop) continue;
-    if (r.right <= cardRect.left || r.left >= cardRect.right) continue;
-    const n = Number(m[1] || m[2] || m[3] || m[4]);
-    if (Number.isFinite(n) && n >= 1) return Math.min(10, Math.round(n));
+  const visited = new Set<Element>();
+  let budget = 160;
+  const scanSubtree = (el: Element): number => {
+    if (budget <= 0 || visited.has(el) || el === card || isOasisInternalNode(el)) return 0;
+    if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return 0;
+    if (typeof card.contains === 'function' && card.contains(el)) return 0;
+    visited.add(el);
+    budget--;
+    if (typeof el.matches === 'function' && el.matches(TASK_STRIP_EXCLUDED)) return 0;
+    if (isShallowTaskStripNode(el)) {
+      const raw = (el.textContent || '').trim();
+      if (raw && raw.length <= 48) {
+        const m = RUNNING_TASKS_TEXT_RE.exec(raw);
+        if (m && !(typeof el.closest === 'function' && el.closest(TASK_STRIP_EXCLUDED)) && isVisibleHostElement(el, win)) {
+          const r = el.getBoundingClientRect();
+          if (r && r.width >= 20 && r.height >= 8 && r.height <= 44 && r.bottom > 0 && r.bottom <= cardRect.top + 12 && r.top >= minTop && r.right > cardRect.left && r.left < cardRect.right) {
+            const n = Number(m[1] || m[2] || m[3] || m[4]);
+            if (Number.isFinite(n) && n >= 1) return Math.min(10, Math.round(n));
+          }
+        }
+      }
+      return 0;
+    }
+    const kids = el.children;
+    if (!kids || kids.length === 0 || kids.length > 32) return 0;
+    const br = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+    if (br && br.height > 0 && (br.bottom <= minTop || br.top > cardRect.top + 12)) return 0;
+    for (let i = kids.length - 1; i >= 0 && budget > 0; i--) {
+      const found = scanSubtree(kids[i]!);
+      if (found > 0) return found;
+    }
+    return 0;
+  };
+  // Walk composer ancestor siblings upward to `root` in reverse order, skipping prose/message subtrees.
+  for (let cur: Element | null = card; cur && cur !== root && budget > 0; cur = cur.parentElement) {
+    const parent: Element | null = cur.parentElement;
+    if (!parent) break;
+    const kids: HTMLCollection = parent.children;
+    if (!kids) continue;
+    for (let i = kids.length - 1; i >= 0 && budget > 0; i--) {
+      const sib: Element = kids[i]!;
+      if (sib === cur) continue;
+      const found = scanSubtree(sib);
+      if (found > 0) return found;
+    }
   }
   return 0;
 }

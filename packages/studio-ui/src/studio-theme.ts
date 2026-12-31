@@ -67,24 +67,30 @@ export function resolveStudioThemeState(
   const flat = surfaceStyle === 'flat';
   const hairline = surfaceStyle === 'hairline';
   const framed = surfaceStyle === 'framed';
+  const lightHighKey = !isDark && hexToOklch(s.s2).l < hexToOklch(s.s1).l;
+  const pageBg = flat ? s.s1 : lightHighKey ? s.s2 : s.s1;
   const rawSyn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
-  const syn = applySyntaxStyle(rawSyn, theme.syntaxStyle, s.s1, inks.foreground, inks.mutedForeground, accent.primary, isDark);
+  const syn = applySyntaxStyle(rawSyn, theme.syntaxStyle, pageBg, inks.foreground, inks.mutedForeground, accent.primary, isDark);
   const cardShadow = (flat || hairline) ? 'none' : `${b.hi}, ${i.cardShadow}`;
   const flatZeroShadow = '0 0 0 0 transparent';
-  const flatCard = `color-mix(in srgb, ${inks.foreground} ${isDark ? 3.2 : 3.5}%, ${s.s1})`;
+  const flatCard = isDark
+    ? `color-mix(in srgb, ${inks.foreground} 3.2%, ${s.s1})`
+    : `color-mix(in srgb, #fff 68%, ${s.s1})`;
   const flatCtrl = `color-mix(in srgb, ${inks.foreground} ${isDark ? 6.2 : 5.8}%, ${s.s1})`;
   const flatHover = `color-mix(in srgb, ${inks.foreground} ${isDark ? 10 : 8.5}%, ${s.s1})`;
+  const layeredCard = lightHighKey ? s.s3 : s.s2;
+  const layeredCtrl = isDark ? s.s3 : lightHighKey ? s.s1 : `color-mix(in srgb, ${inks.foreground} 4.5%, ${s.s2})`;
   const glassOp = theme.glassMaterial === 'opaque' ? 100 : theme.glassMaterial === 'subtle' ? (isDark ? 92 : 95) : (isDark ? 84 : 88);
   const vars: Record<string, string> = {
     'color-scheme': tokens.mode,
-    /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`);
-       in flat mode, rail + page fuse onto one monolithic S1 canvas with whisper-tonal cards. */
+    /* Positive light-mode elevation polarity: on high-key light themes where s2 < s1,
+       Studio seats cards (s3) cleanly ABOVE a softly recessed canvas (s2) instead of sinking them. */
     '--oasis-rail-bg': flat ? s.s1 : s.s0,
-    '--oasis-s0': s.s1,
-    '--oasis-s1': flat ? flatCard : s.s2,
-    '--oasis-s2': flat ? flatCtrl : (isDark ? s.s3 : `color-mix(in srgb, ${inks.foreground} 4.5%, ${s.s2})`),
+    '--oasis-s0': pageBg,
+    '--oasis-s1': flat ? flatCard : layeredCard,
+    '--oasis-s2': flat ? flatCtrl : layeredCtrl,
     '--oasis-s3': s.s4,
-    '--oasis-s4': flat ? flatHover : `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
+    '--oasis-s4': flat ? flatHover : `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${layeredCard})`,
     '--oasis-b1': b.b1,
     '--oasis-b2': b.b2,
     '--oasis-card-border': flat ? 'transparent' : framed ? b.b2 : b.b1,
@@ -111,8 +117,8 @@ export function resolveStudioThemeState(
     '--oasis-glass': glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
     '--sidebar': flat ? s.s1 : s.s0,
-    '--background': s.s1,
-    '--card': flat ? flatCard : s.s2,
+    '--background': pageBg,
+    '--card': flat ? flatCard : layeredCard,
     '--popover': s.s4,
     '--foreground': inks.foreground,
     '--muted-foreground': inks.mutedForeground,

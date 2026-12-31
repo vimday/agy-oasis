@@ -79,7 +79,7 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     }).css;
 
     // fontThicken: true faithfully activates subpixel-antialiased on Dark Retina too (never silently disabled)
-    assert.ok(css.includes('text-rendering:optimizeLegibility;-webkit-font-smoothing:subpixel-antialiased;'), 'fontThicken:true activates subpixel-antialiased on code surfaces');
+    assert.ok(css.includes('text-rendering:auto;-webkit-font-smoothing:subpixel-antialiased;'), 'fontThicken:true activates subpixel-antialiased on code surfaces');
     assert.ok(css.includes('data-testid="agent-response"],[data-testid="artifact-view"]){-webkit-font-smoothing:subpixel-antialiased}'), 'fontThicken:true preserves crisp CJK prose strokes');
     const cssThin = themeEngine.compileSeedToCss(prismDarkSeed, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, fontThicken: false,
