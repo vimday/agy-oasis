@@ -173,19 +173,23 @@ export class ExternalWorkerOrchestrator {
       summary?: string,
       error?: string,
     ): Promise<ExternalWorkerRecord> => {
-      if (ownerConversationId && !this.disposing) {
-        const { record: doneRec } = await this.wakeup.completeWorker(workerId, { status, summary, error });
-        return doneRec;
+      try {
+        if (ownerConversationId && !this.disposing) {
+          const { record: doneRec } = await this.wakeup.completeWorker(workerId, { status, summary, error });
+          return doneRec;
+        }
+        const updated: ExternalWorkerRecord = {
+          ...(this.store.getWorker(workerId) ?? record),
+          status,
+          summary: summary ? redactSensitiveText(summary).slice(0, 1200) : undefined,
+          error: error ? redactSensitiveText(error).slice(0, 400) : undefined,
+          updatedAtMs: this.now(),
+        };
+        this.store.upsertWorker(updated);
+        return updated;
+      } catch {
+        return { ...record, status, error: error ? redactSensitiveText(error).slice(0, 400) : undefined, updatedAtMs: this.now() };
       }
-      const updated: ExternalWorkerRecord = {
-        ...(this.store.getWorker(workerId) ?? record),
-        status,
-        summary: summary ? redactSensitiveText(summary).slice(0, 1200) : undefined,
-        error: error ? redactSensitiveText(error).slice(0, 400) : undefined,
-        updatedAtMs: this.now(),
-      };
-      this.store.upsertWorker(updated);
-      return updated;
     };
 
     const done = Promise.resolve()

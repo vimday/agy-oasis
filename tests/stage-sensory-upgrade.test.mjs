@@ -765,8 +765,9 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
       globalThis.clearTimeout = origClearTimeout;
     }
 
-    // Beam overlap dim rule in STAGE_OVERLAY_CSS
-    assert.match(stageUi.STAGE_OVERLAY_CSS, /\.oasis-stage-shell\[data-beam-active="1"\] \.oasis-ring-wrap\{opacity:\.46\}/);
+    // Beam overlap yield rule in STAGE_OVERLAY_CSS (yields cleanly to beam unless Spotlight is active)
+    assert.match(stageUi.STAGE_OVERLAY_CSS, /\.oasis-stage-shell\[data-beam-active="1"\] \.oasis-ring-wrap\{opacity:0\}/);
+    assert.match(stageUi.STAGE_OVERLAY_CSS, /\.oasis-stage-shell\[data-beam-active="1"\] \.oasis-ring-wrap:has\(\[data-spotlight="1"\]\)\{opacity:1\}/);
   });
 
   it('P1-9: resyncs DPR on display change, honors fpsCap:60 cadence, tightens borderless top fade to 4%, and hardens macOS Companion Swift', (t) => {

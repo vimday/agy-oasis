@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import type { AcousticVoice, AmbientSoundscape, PianoMelodyLoopMode, PianoMode } from '../types.js';
+import { useRangeCommit } from './AppearanceSession.js';
 import type { PianoPlaygroundProps } from './PianoPlayground.js';
 import { PIANO_MODES, PIANO_VOICES } from './piano-playground-meta.js';
 
@@ -14,6 +16,13 @@ export function PianoOptions({ snapshot, onVoiceChange, onSensoryChange, t }:
   Pick<PianoPlaygroundProps, 'snapshot' | 'onVoiceChange' | 'onSensoryChange' | 't'>) {
   const { pianoMode = 'off', pianoMelodyLoop: melodyLoop = 'repeat', nativeAudioAvailable: nativeAvail,
     pianoTypingMode = 'melody', ambientSoundscape = 'off', ambientVolume = 0.28 } = snapshot.sensory ?? {};
+  const [volDraft, setVolDraft] = useState(ambientVolume);
+  useEffect(() => { setVolDraft(ambientVolume); }, [ambientVolume]);
+  const volRef = useRef(volDraft);
+  volRef.current = volDraft;
+  const volRange = useRangeCommit(() => {
+    if (Math.abs(volRef.current - ambientVolume) > 1e-4) onSensoryChange({ ambientVolume: volRef.current });
+  }, ambientSoundscape !== 'off');
   const isMelody = pianoTypingMode === 'melody';
   return (
     <>
@@ -29,10 +38,11 @@ export function PianoOptions({ snapshot, onVoiceChange, onSensoryChange, t }:
           <label class="oasis-stage-level">
             <span class="oasis-field-label">{t('oasis.ambient.volume')}</span>
             <span class="oasis-stage-range oasis-slider">
-              <input type="range" min="0" max="1" step="0.05" value={ambientVolume}
-                aria-valuetext={`${Math.round(ambientVolume * 100)}%`}
-                onInput={(e) => onSensoryChange({ ambientVolume: e.currentTarget.valueAsNumber })} />
-              <span class="oasis-mono">{Math.round(ambientVolume * 100)}%</span>
+              <input type="range" min="0" max="1" step="0.05" value={volDraft}
+                aria-valuetext={`${Math.round(volDraft * 100)}%`}
+                onInput={(e) => { const v = e.currentTarget.valueAsNumber; volRef.current = v; setVolDraft(v); }}
+                {...volRange(0)} />
+              <span class="oasis-mono">{Math.round(volDraft * 100)}%</span>
             </span>
           </label>
         )}

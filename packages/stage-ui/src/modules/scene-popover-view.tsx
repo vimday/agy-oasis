@@ -44,7 +44,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
     }} role="dialog" aria-modal="false" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key !== 'Tab') return;
-        const focusable = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+        const focusable = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]),[href]:not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]):not([tabindex="-1"]),textarea:not([disabled]):not([tabindex="-1"]),[tabindex]:not([tabindex="-1"])'));
         if (!focusable.length) return;
         const root = e.currentTarget.getRootNode?.() as { activeElement?: Element | null } | undefined;
         const cur = root?.activeElement ?? document.activeElement;

@@ -37,21 +37,31 @@ export interface UsageTelemetryTotals {
   p50TtftMs: number | null; p90TtftMs: number | null; cost: number; missing: number;
 }
 
+function addSpeedSample(r: RequestLogItem, acc: { tpsSum: number; tpsCount: number; spdOut: number; spdSec: number }): number | null {
+  if (r.role === 'compaction' || r.role === 'checkpoint') return null;
+  const spd = measurement(r.tps);
+  if (spd === null) return null;
+  acc.tpsSum += spd; acc.tpsCount += 1;
+  if (r.outputTokens > 0) {
+    const sec = r.streamingMs && r.streamingMs > 0 ? r.streamingMs / 1000 : r.durationMs && r.durationMs > 0 ? r.durationMs / 1000 : r.outputTokens / spd;
+    if (sec > 0) { acc.spdOut += r.outputTokens; acc.spdSec += sec; }
+  }
+  return spd;
+}
+
 export function computeUsageTelemetry(rows: readonly RequestLogItem[]): UsageTelemetryTotals {
-  let tokens = 0, cacheRead = 0, freshIn = 0, output = 0, thinking = 0, reply = 0, cost = 0, missing = 0;
-  let tpsSum = 0, tpsCount = 0, peakTps: number | null = null;
+  let tokens = 0, cacheRead = 0, freshIn = 0, output = 0, thinking = 0, reply = 0, cost = 0, missing = 0, peakTps: number | null = null;
+  const spdAcc = { tpsSum: 0, tpsCount: 0, spdOut: 0, spdSec: 0 };
   const ttfts: number[] = [];
   for (const r of rows) {
     tokens += requestTokens(r); cacheRead += r.cacheReadTokens; freshIn += r.inputTokens; output += r.outputTokens;
     const th = r.thinkingTokens && r.thinkingTokens > 0 ? r.thinkingTokens : 0;
-    thinking += th;
-    reply += r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - th);
+    thinking += th; reply += r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - th);
     const price = requestCost(r);
     if (price === null) missing++; else cost += price;
-    const spd = measurement(r.tps);
-    if (spd !== null) { tpsSum += spd; tpsCount++; if (peakTps === null || spd > peakTps) peakTps = spd; }
-    const ttft = measurement(r.ttftMs);
-    if (ttft !== null) ttfts.push(ttft);
+    const spd = addSpeedSample(r, spdAcc);
+    if (spd !== null && (peakTps === null || spd > peakTps)) peakTps = spd;
+    if (r.role !== 'compaction' && r.role !== 'checkpoint') { const ttft = measurement(r.ttftMs); if (ttft !== null) ttfts.push(ttft); }
   }
   ttfts.sort((a, b) => a - b);
   const totalIn = freshIn + cacheRead;
@@ -59,7 +69,7 @@ export function computeUsageTelemetry(rows: readonly RequestLogItem[]): UsageTel
     count: rows.length, tokens, cacheRead, freshIn, output, thinking, reply,
     cachePct: totalIn > 0 ? (cacheRead / totalIn) * 100 : null,
     thinkingPct: output > 0 && thinking > 0 ? (thinking / output) * 100 : null,
-    avgTps: tpsCount > 0 ? tpsSum / tpsCount : null, peakTps,
+    avgTps: spdAcc.spdSec > 0 ? spdAcc.spdOut / spdAcc.spdSec : (spdAcc.tpsCount > 0 ? spdAcc.tpsSum / spdAcc.tpsCount : null), peakTps,
     p50TtftMs: percentile(ttfts, 0.5), p90TtftMs: percentile(ttfts, 0.9), cost, missing,
   };
 }
@@ -77,7 +87,7 @@ export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries
     backendId: string; displayCounts: Map<string, number>; requested: Set<string>;
     enumTag: string; enumFull: string; isVariant: boolean; hasExactMeta: boolean;
     requests: number; totalTokens: number; cache: number; totalIn: number; out: number; think: number;
-    tpsSum: number; tpsCount: number; ttfts: number[];
+    tpsSum: number; tpsCount: number; spdOut: number; spdSec: number; ttfts: number[];
   }>();
   const byDisplay = new Map<string, { backends: Set<string>; enums: Set<string> }>();
   let grandTotal = 0;
@@ -89,7 +99,7 @@ export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries
     if (!cur) {
       cur = {
         backendId: id.backendId, displayCounts: new Map(), requested: new Set(), enumTag: id.enumTag, enumFull: id.enumFull, isVariant: id.isVariant, hasExactMeta: exactMeta,
-        requests: 0, totalTokens: 0, cache: 0, totalIn: 0, out: 0, think: 0, tpsSum: 0, tpsCount: 0, ttfts: [],
+        requests: 0, totalTokens: 0, cache: 0, totalIn: 0, out: 0, think: 0, tpsSum: 0, tpsCount: 0, spdOut: 0, spdSec: 0, ttfts: [],
       };
       byKey.set(key, cur);
     }
@@ -102,8 +112,8 @@ export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries
     if (id.isVariant) cur.isVariant = true;
     if (exactMeta) cur.hasExactMeta = true;
     cur.displayCounts.set(r.model, (cur.displayCounts.get(r.model) ?? 0) + 1);
-    const spd = measurement(r.tps); if (spd !== null) { cur.tpsSum += spd; cur.tpsCount += 1; }
-    const ttft = measurement(r.ttftMs); if (ttft !== null) cur.ttfts.push(ttft);
+    addSpeedSample(r, cur);
+    if (r.role !== 'compaction' && r.role !== 'checkpoint') { const ttft = measurement(r.ttftMs); if (ttft !== null) cur.ttfts.push(ttft); }
     if (r.model && (id.backendId || r.modelEnum != null)) {
       let disp = byDisplay.get(r.model);
       if (!disp) { disp = { backends: new Set(), enums: new Set() }; byDisplay.set(r.model, disp); }
@@ -119,7 +129,7 @@ export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries
     return {
       key, backendId: g.backendId, displayName, requestedId, enumTag: g.enumTag, enumFull: g.enumFull, isVariant: g.isVariant, hasExactMeta: g.hasExactMeta,
       requests: g.requests, totalTokens: g.totalTokens, sharePct: grandTotal > 0 ? (g.totalTokens / grandTotal) * 100 : 0,
-      avgTps: g.tpsCount > 0 ? g.tpsSum / g.tpsCount : null, p50TtftMs: percentile(g.ttfts, 0.5),
+      avgTps: g.spdSec > 0 ? g.spdOut / g.spdSec : (g.tpsCount > 0 ? g.tpsSum / g.tpsCount : null), p50TtftMs: percentile(g.ttfts, 0.5),
       cachePct: g.totalIn > 0 ? (g.cache / g.totalIn) * 100 : null, thinkingPct: g.out > 0 && g.think > 0 ? (g.think / g.out) * 100 : null,
     };
   }).sort((a, b) => b.requests - a.requests || b.totalTokens - a.totalTokens);
@@ -133,14 +143,11 @@ export function summarizeExactModels(rows: readonly RequestLogItem[]): { entries
 
 function copyLocale(snapshot: StudioSnapshot) {
   const loc = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang);
-  const zh = loc === 'zh-CN' || loc === 'zh-TW';
-  const tw = loc === 'zh-TW';
-  return (en: string, cn: string) => (zh ? (tw ? toZhTw(cn) : cn) : en);
+  return (en: string, cn: string) => (loc === 'zh-TW' ? toZhTw(cn) : loc === 'zh-CN' ? cn : en);
 }
 
 async function copyText(text: string, t: TranslatorFn, onStatus?: (msg: string) => void) {
-  const ok = await copyStudioText(text);
-  onStatus?.(ok ? t('oasis.error.copied') + ' · ' + text : t('oasis.studio.copyFailed'));
+  onStatus?.((await copyStudioText(text)) ? `${t('oasis.error.copied')} · ${text}` : t('oasis.studio.copyFailed'));
 }
 
 export function UsageKpiDeck({ totals, snapshot, t }: { totals: UsageTelemetryTotals; snapshot: StudioSnapshot; t: TranslatorFn }) {
@@ -217,7 +224,6 @@ export function ModelIdentityMatrix({ rows, snapshot, activeKey, onSelectBackend
       <div class="oasis-matrix-list">
         {entries.slice(0, 8).map((entry) => {
           const selected = activeKey === entry.key;
-
           return (
             <div key={entry.key} class="oasis-matrix-item" data-active={String(selected)} data-variant={String(entry.isVariant)}>
               <button type="button" class="oasis-matrix-row" aria-pressed={selected}
@@ -264,12 +270,9 @@ export function RequestDetailTelemetry({ r, snapshot, sortBy, latency, speed, an
   const totalTok = Math.max(1, requestTokens(r));
   const thinkTok = r.thinkingTokens && r.thinkingTokens > 0 ? r.thinkingTokens : 0;
   const replyTok = r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - thinkTok);
-  const pCache = (r.cacheReadTokens / totalTok) * 100;
-  const pFresh = (r.inputTokens / totalTok) * 100;
-  const pThink = (thinkTok / totalTok) * 100;
-  const pReply = (replyTok / totalTok) * 100;
-  const ttft = measurement(r.ttftMs) ?? 0;
-  const stream = measurement(r.streamingMs ?? 0) ?? 0;
+  const pCache = (r.cacheReadTokens / totalTok) * 100, pFresh = (r.inputTokens / totalTok) * 100;
+  const pThink = (thinkTok / totalTok) * 100, pReply = (replyTok / totalTok) * 100;
+  const ttft = measurement(r.ttftMs) ?? 0, stream = measurement(r.streamingMs ?? 0) ?? 0;
   const totalDur = measurement(r.durationMs ?? 0) ?? (ttft + stream);
   const showWaterfall = totalDur > 0 && (ttft > 0 || stream > 0);
   const ttftPct = showWaterfall ? Math.min(100, (ttft / totalDur) * 100) : 0;

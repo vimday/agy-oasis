@@ -13,7 +13,8 @@ ${SHADOW_POLARITY_CSS}
 .oasis-stage-shell{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible}
 .oasis-beam-canvas{position:absolute;pointer-events:none;z-index:1}
 .oasis-ring-wrap{position:absolute;inset:-2px;z-index:1;pointer-events:none;overflow:visible;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease)}
-.oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap{opacity:.46}
+.oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap{opacity:0}
+.oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap:has([data-spotlight="1"]){opacity:1}
 .oasis-piano-wrap{position:absolute;left:0;top:calc(var(--oasis-deck-lift,0px) * -1);width:100%;height:0;overflow:visible;z-index:2;pointer-events:none;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease),transform var(--oasis-motion-press) var(--oasis-motion-ease),top var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-piano-canvas{position:absolute;left:0;bottom:0;display:block;pointer-events:none}
 .oasis-piano-canvas[data-interactive="1"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(${PIANO_KEYBED_TOP}px var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
@@ -44,9 +45,15 @@ export function needsAnyStageVisual(s: StageState): boolean {
 export function resolveStageBottomReservePx(s: StageState, suppressed: boolean, yielded: boolean): number {
   if (suppressed || yielded) return 0;
   const pm = s.config.sensory.pianoMode;
-  if (pm === 'band' || pm === 'duel' || isExtraStageMode(pm)) return 60;
-  if (pm === 'melodyhop') return 46;
-  if (pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk') return 34;
-  if (pm === 'spectrum' || pm === 'pulse') return 18;
-  return s.config.sensory.entityMode !== 'off' ? 42 : 0;
+  const hasEnt = s.config.sensory.entityMode !== 'off';
+  const visPx = pm === 'band' || pm === 'duel' || isExtraStageMode(pm) ? 60
+    : pm === 'melodyhop' ? 46
+      : pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk' ? 34
+        : pm === 'spectrum' || pm === 'pulse' ? 18 : 0;
+  if (!hasEnt) return visPx;
+  const entPx = pm === 'band' || pm === 'duel' || isExtraStageMode(pm) ? 86
+    : pm === 'melodyhop' ? 72
+      : pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk' ? 59
+        : pm === 'spectrum' || pm === 'pulse' ? 46 : 42;
+  return Math.max(visPx, entPx);
 }

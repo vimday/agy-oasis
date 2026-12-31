@@ -271,8 +271,12 @@ export async function swapStagedPlugin(opts: {
   const staging = path.join(oasisHome, 'staging');
   fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
   fs.mkdirSync(staging, { recursive: true, mode: 0o700 });
-  const sameVolume = fs.statSync(staging).dev === fs.statSync(parent).dev;
-  const tx = fs.mkdtempSync(path.join(sameVolume ? staging : path.dirname(parent), rollback ? '.agy-oasis-rb-' : '.agy-oasis-upd-'));
+  const realParent = fs.realpathSync(parent);
+  const parentDev = fs.statSync(realParent).dev;
+  const sameVolume = fs.statSync(staging).dev === parentDev;
+  const txBase = sameVolume ? staging : path.dirname(realParent);
+  if (!sameVolume && fs.statSync(txBase).dev !== parentDev) throw new Error(`Staging and ${realParent} are on different volumes`);
+  const tx = fs.mkdtempSync(path.join(txBase, rollback ? '.agy-oasis-rb-' : '.agy-oasis-upd-'));
   const staged = path.join(tx, rollback ? 'restore' : OASIS_PLUGIN_NAME);
   const backup = path.join(tx, rollback ? 'displaced' : 'previous');
   const pause = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
@@ -283,19 +287,20 @@ export async function swapStagedPlugin(opts: {
     opts.prepare(staged);
     if (restorableVersion(staged) !== version) throw new Error('Incomplete staged Oasis plugin');
     assertSafePluginDir(pluginDir);
-    const existing = fs.existsSync(pluginDir);
-    const hasFiles = existing && fs.readdirSync(pluginDir).length > 0;
-    if (existing) await renameWithWinRetry(pluginDir, backup);
+    const existing = fs.existsSync(pluginDir), hasFiles = existing && fs.readdirSync(pluginDir).length > 0;
+    let interrupted: NodeJS.Signals | null = null;
+    const onSig = (sig: NodeJS.Signals) => { interrupted = sig; if (existing && !fs.existsSync(pluginDir) && fs.existsSync(backup)) { try { fs.renameSync(backup, pluginDir); } catch {} } };
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, onSig);
     try {
+      if (existing) await renameWithWinRetry(pluginDir, backup);
       if (existing && pause > 0) await delay(pause);
+      if (interrupted) throw new Error(`Swap interrupted by ${interrupted}`);
       await renameWithWinRetry(staged, pluginDir);
     } catch (err) {
-      if (existing && !fs.existsSync(pluginDir)) {
-        try { await renameWithWinRetry(backup, pluginDir); } catch {}
-      }
+      if (existing && !fs.existsSync(pluginDir)) { try { await renameWithWinRetry(backup, pluginDir); } catch {} }
       if (fs.existsSync(backup)) throw new Error(`Swap failed. Original plugin retained at ${backup}`, { cause: err });
       throw err;
-    }
+    } finally { for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.off(sig, onSig); }
     saved = !hasFiles || await saveRollbackSlot(oasisHome, backup, fromVersion, version);
     if (!saved) message += `. Could not save rollback snapshot. Original plugin retained at ${backup}`;
   } finally {

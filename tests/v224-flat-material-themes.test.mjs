@@ -108,7 +108,7 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     assert.ok(flatCss.includes('box-shadow:inset 0 -2px 0 var(--primary)!important'), 'active tab 2px bottom accent underline');
     assert.ok(flatCss.includes('border-radius:0 6px 6px 0!important;box-shadow:inset 2px 0 0 var(--primary)!important'), 'straight 2px left sidebar accent bar');
     assert.ok(flatCss.includes('--oasis-row-bg:color-mix(in srgb,var(--primary) 6.8%,var(--oasis-s1))!important'), 'selected sidebar row syncs --oasis-row-bg on monolithic S1');
-    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'), 'prismatic inset composer focus underline when outer ring absent');
+    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),var(--oasis-beam-0) 14%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))!important'), 'prismatic inset composer focus underline when outer ring absent');
 
     // High-Contrast bordered override on flat preset cleanly omits THEME_FLAT_CSS
     const borderedCss = themeEngine.compileSeedToCss(palenight.seed, {

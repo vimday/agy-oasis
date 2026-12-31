@@ -75,6 +75,7 @@ export function PowerAccountsProxySection({
       setThreshold(null);
       onLocalPatch({
         accountsAutoSwitch: {
+          ...snapshot.accountsAutoSwitch,
           enabled: nextEnabled,
           thresholdPct: clamped,
           cooldownMinutes: snapshot.accountsAutoSwitch?.cooldownMinutes ?? 2,

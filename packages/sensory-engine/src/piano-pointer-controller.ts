@@ -86,7 +86,8 @@ export function bindPianoCanvasPointer(
         if (typeof hit !== 'string') opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
         if (m === 'band') {
           activeGlidePointerId = e.pointerId;
-          lastGlideSlot = typeof hit !== 'string' && 'memberIdx' in hit ? Number((hit as { memberIdx?: number }).memberIdx ?? -1) : -1;
+          const slots = Math.max(1, host.physics.band.activeCount);
+          lastGlideSlot = Math.min(slots - 1, Math.floor(xRatio * slots));
           try { canvas.setPointerCapture?.(e.pointerId); } catch {}
         }
       } else {

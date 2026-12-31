@@ -134,7 +134,7 @@ export function buildProseAccentCss(
   const bubbleBg = isFlat
     ? isDark
       ? `background-color:color-mix(in srgb,var(--primary) 6.5%,color-mix(in srgb,var(--foreground) 3.4%,var(--oasis-s1)))!important;`
-      : `background-color:color-mix(in srgb,var(--primary) 4.2%,color-mix(in srgb,#fff 56%,var(--oasis-s1)))!important;`
+      : `background-color:color-mix(in srgb,var(--primary) 6.5%,color-mix(in srgb,var(--foreground) 3.2%,var(--oasis-s1)))!important;`
     : isDark
       ? `background-color:color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))!important;`
       : `background-color:var(--oasis-bubble-bg)!important;`;

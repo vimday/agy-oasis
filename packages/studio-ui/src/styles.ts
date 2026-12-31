@@ -252,7 +252,7 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"] .oasis-card { border-radius: var(--oasis-r-md); }
 .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0)); border-radius: 0 6px 6px 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
 .oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
-.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }
+.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border: 0; border-bottom: 1px solid var(--oasis-b1); border-radius: 0; box-shadow: none; padding: 0; }
 .oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"] { background: transparent; border-color: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
 .oasis-shell[data-surface="hairline"] .oasis-card { box-shadow: none; }
 .oasis-shell[data-surface="framed"] :is(.oasis-rail, .oasis-header) { border-color: var(--oasis-b2); }

@@ -133,7 +133,7 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
 
     const rigSrc = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/components/PetStageRig.tsx'), 'utf8');
     assert.match(rigSrc, /wakeRef\.current\?\.\(props\.talk\)/);
-    assert.match(rigSrc, /blinkEl\?\.addEventListener\('load', repaint\)/);
+    assert.match(rigSrc, /host\.addEventListener\('load', onImgLoad, true\)/);
 
     const visSrc = fs.readFileSync(path.join(process.cwd(), 'packages/studio-ui/src/components/PetSpecimenVisual.tsx'), 'utf8');
     assert.match(visSrc, /clipPath: `inset\(\$\{\(eyeSplitRatio\(id, variant\) \* 100\)\.toFixed\(1\)\}% 0 0 0\)`/);

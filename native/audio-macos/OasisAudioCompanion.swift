@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.40.2"
+private let companionVersion = "2.40.3"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -133,9 +133,9 @@ final class NativePianoSampler: @unchecked Sendable {
         guard let eng = engine, let smp = sampler, isSoundBankLoaded else { return nil }
         eng.mainMixerNode.outputVolume = outputVolume
         if needsEngineRestart || !eng.isRunning {
-            let bankReady = !needsEngineRestart || loadBank(into: smp)
-            if !bankReady || (try? eng.start()) == nil {
-                // Rebuild graph once if AirPods/output format changed while stopped or paused.
+            let needRebuild = needsEngineRestart || (try? eng.start()) == nil
+            if needRebuild {
+                // Rebuild graph on route/format change or failed start so connections bind the new output sample rate.
                 tearDownEngineLocked()
                 guard let rebuilt = buildEngineLocked(), let freshEng = engine else { return nil }
                 freshEng.mainMixerNode.outputVolume = outputVolume
@@ -340,7 +340,10 @@ private func dispatchNativeNotification(title: String, body: String, sound: Stri
         if (try? proc.run()) != nil {
             if done.wait(timeout: .now() + .seconds(2)) == .timedOut, proc.isRunning {
                 proc.terminate()
-                proc.waitUntilExit()
+                if done.wait(timeout: .now() + .milliseconds(250)) == .timedOut, proc.isRunning {
+                    kill(proc.processIdentifier, SIGKILL)
+                    _ = done.wait(timeout: .now() + .milliseconds(250))
+                }
             }
         }
     }

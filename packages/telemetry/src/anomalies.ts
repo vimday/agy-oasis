@@ -136,8 +136,9 @@ export function annotateModelRoutingSwitches(
 ): Map<string, ModelRoutingSwitch> {
   const switches = new Map<string, ModelRoutingSwitch>();
   const buckets = new Map<string, StoredRequestEvent[]>();
+  const respOf = (r: StoredRequestEvent) => r.responseModelFull?.trim() || r.responseModel?.trim() || '';
   for (const r of requests) {
-    if (!r.id || isAuxiliaryRequest(r) || !r.responseModel?.trim() || !r.conversationId) continue;
+    if (!r.id || isAuxiliaryRequest(r) || !respOf(r) || !r.conversationId) continue;
     const key = `${r.conversationId}::${modelIdentity(r.model).id}`;
     let list = buckets.get(key);
     if (!list) { list = []; buckets.set(key, list); }
@@ -151,8 +152,8 @@ export function annotateModelRoutingSwitches(
     for (let i = 1; i < list.length; i++) {
       const prev = list[i - 1];
       const cur = list[i];
-      const prevResp = prev.responseModel!.trim();
-      const curResp = cur.responseModel!.trim();
+      const prevResp = respOf(prev);
+      const curResp = respOf(cur);
       if (prevResp !== curResp && normalizeModelName(prevResp) !== normalizeModelName(curResp)) {
         const nearAccountSwitch =
           Boolean(prev.accountEmail && cur.accountEmail && prev.accountEmail !== cur.accountEmail) ||

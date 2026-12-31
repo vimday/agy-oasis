@@ -26,24 +26,62 @@ function isPrivateIpv4(ip: string): boolean {
   return false;
 }
 
+function parseIpv6Bytes(ip: string): Uint8Array | null {
+  const halves = ip.split('::');
+  if (halves.length > 2) return null;
+  const parseSide = (s: string): number[] | null => {
+    if (!s) return [];
+    const groups = s.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i]!;
+      if (g.includes('.') && i === groups.length - 1) {
+        const v4 = g.split('.').map(Number);
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push((v4[0]! << 8) | v4[1]!, (v4[2]! << 8) | v4[3]!);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(g)) return null;
+        out.push(Number.parseInt(g, 16));
+      }
+    }
+    return out;
+  };
+  const left = parseSide(halves[0]!);
+  const right = halves.length === 2 ? parseSide(halves[1]!) : [];
+  if (!left || !right) return null;
+  const missing = 8 - (left.length + right.length);
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return null;
+  const words = [...left, ...new Array<number>(missing).fill(0), ...right];
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 8; i++) { bytes[i * 2] = (words[i]! >> 8) & 0xff; bytes[i * 2 + 1] = words[i]! & 0xff; }
+  return bytes;
+}
+
+function isPrivateIpv6Bytes(b: Uint8Array): boolean {
+  const allZeroPrefix = (n: number) => { for (let i = 0; i < n; i++) if (b[i] !== 0) return false; return true; };
+  if (allZeroPrefix(16)) return true; // ::
+  if (allZeroPrefix(15) && b[15] === 1) return true; // ::1
+  if (allZeroPrefix(12)) return true; // ::/96 (IPv4-compatible, e.g. ::127.0.0.1 / ::169.254.169.254)
+  if (allZeroPrefix(10) && b[10] === 0xff && b[11] === 0xff) return isPrivateIpv4(`${b[12]}.${b[13]}.${b[14]}.${b[15]}`); // ::ffff:0:0/96
+  if (allZeroPrefix(8) && b[8] === 0xff && b[9] === 0xff && b[10] === 0 && b[11] === 0) return true; // ::ffff:0:0:0/96 SIIT
+  if ((b[0]! & 0xfe) === 0xfc) return true; // fc00::/7 ULA
+  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0xc0) return true; // fec0::/10 site-local
+  if (b[0] === 0xff) return true; // ff00::/8 multicast
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) return true; // 64:ff9b::/96 & 64:ff9b:1::/48 NAT64
+  if (b[0] === 0x01 && b[1] === 0x00 && b[2] === 0 && b[3] === 0 && b[4] === 0 && b[5] === 0 && b[6] === 0 && b[7] === 0) return true; // 100::/64 discard
+  if (b[0] === 0x20 && b[1] === 0x02) return true; // 2002::/16 6to4
+  if (b[0] === 0x20 && b[1] === 0x01 && ((b[2] === 0 && b[3] === 0) || (b[2] === 0x0d && b[3] === 0xb8))) return true; // Teredo / doc
+  return false;
+}
+
 export function isPrivateIpAddress(rawIp: string): boolean {
   const ip = rawIp.trim().replace(/^\[|\]$/g, '').split('%')[0]!.toLowerCase();
   const family = net.isIP(ip);
   if (family === 4) return isPrivateIpv4(ip);
   if (family === 6) {
-    if (ip === '::' || ip === '::1') return true;
-    const mappedV4 = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
-    if (mappedV4) return isPrivateIpv4(mappedV4[1]!);
-    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
-    if (mappedHex) {
-      const hi = Number.parseInt(mappedHex[1]!, 16);
-      const lo = Number.parseInt(mappedHex[2]!, 16);
-      return isPrivateIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
-    }
-    if (/^(?:fc|fd|fe[89ab]|ff|64:ff9b(?::1)?:|2002:|2001:(?:0{0,4}:|db8:)|100::)/i.test(ip)) {
-      return true;
-    }
-    return false;
+    const bytes = parseIpv6Bytes(ip);
+    return !bytes || isPrivateIpv6Bytes(bytes);
   }
   return true;
 }

@@ -9,7 +9,7 @@ import { AnchorRegistry, isOasisInternalNode } from './anchor-registry.js';
 import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
 import { observeHostLayout } from './host-layout.js';
-import { clearFlatShellSeamMarkers, syncFlatShellSeamMarkers, syncScrollFeatherMarker } from './modules/flat-shell-seam.js';
+import { clearFlatShellSeamMarkers, clearStageBottomReserve, syncFlatShellSeamMarkers, syncScrollFeatherMarker } from './modules/flat-shell-seam.js';
 import type { NativePageController } from './modules/native-page.js';
 import { resolveActiveConversationId } from './native-session-ops.js';
 import {
@@ -226,6 +226,7 @@ export class StageRuntime {
     for (const mod of this.modules) { if (this.mounted.has(mod.id)) { try { mod.dispose(); } catch {} } }
     this.mounted.clear(); this.floating.dispose(); this.toastCtrl.dispose();
     clearFlatShellSeamMarkers(this.doc);
+    clearStageBottomReserve(this.doc);
     this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
     this.hostHandles.typographyHandle?.dispose(); this.hostHandles.typographyHandle = null; this.hostHandles.lastTypoHash = '';
     this.hostHandles.domTranslator?.dispose(); this.hostHandles.domTranslator = null;

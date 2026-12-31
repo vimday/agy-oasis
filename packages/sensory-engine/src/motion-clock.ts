@@ -279,19 +279,19 @@ export class OasisMotionClock {
   private ensureListeners(): void {
     if (this.listenersBound || !this.doc) return;
     this.listenersBound = true;
-    this.doc.addEventListener('visibilitychange', this.onGlobalWake);
-    this.win?.addEventListener('focus', this.onGlobalWake);
-    this.win?.addEventListener('blur', this.onGlobalWake);
-    this.win?.addEventListener('resize', this.onGlobalWake, { passive: true });
+    this.doc.addEventListener?.('visibilitychange', this.onGlobalWake);
+    this.win?.addEventListener?.('focus', this.onGlobalWake);
+    this.win?.addEventListener?.('blur', this.onGlobalWake);
+    this.win?.addEventListener?.('resize', this.onGlobalWake, { passive: true });
   }
 
   private unbindListeners(): void {
     if (!this.listenersBound || !this.doc) return;
     this.listenersBound = false;
-    this.doc.removeEventListener('visibilitychange', this.onGlobalWake);
-    this.win?.removeEventListener('focus', this.onGlobalWake);
-    this.win?.removeEventListener('blur', this.onGlobalWake);
-    this.win?.removeEventListener('resize', this.onGlobalWake);
+    this.doc.removeEventListener?.('visibilitychange', this.onGlobalWake);
+    this.win?.removeEventListener?.('focus', this.onGlobalWake);
+    this.win?.removeEventListener?.('blur', this.onGlobalWake);
+    this.win?.removeEventListener?.('resize', this.onGlobalWake);
   }
 
   private observeTarget(target: Element, id: string): void {

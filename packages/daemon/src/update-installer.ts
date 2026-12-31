@@ -93,7 +93,7 @@ export function validateAndDecodeReleaseBundle(
     files.push({ path: item.path, sha256: item.sha256, executable: Boolean(item.executable), bytes });
   }
   for (const req of REQUIRED_RELEASE_FILES) {
-    if (!seen.has(req.toLowerCase())) throw new Error(`Release bundle missing required file: ${req}`);
+    if (!files.some((f) => f.path === req)) throw new Error(`Release bundle missing required file: ${req}`);
   }
   const readJsonEntry = (p: string) => JSON.parse(files.find((f) => f.path === p)!.bytes.toString('utf8')) as Record<string, unknown>;
   const manifest = readJsonEntry('plugin.json');

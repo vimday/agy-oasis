@@ -351,15 +351,15 @@ void hook_parse_payload(const char *input, HookEvent *ev) {
             (void)decode_json_string(p, ev->hook_event_name, sizeof(ev->hook_event_name));
         } else if (key_equals(k_start, k_len, "conversationId") || key_equals(k_start, k_len, "conversation_id")) {
             (void)decode_json_string(p, ev->conversation_id, sizeof(ev->conversation_id));
-        } else if (key_equals(k_start, k_len, "transcriptPath")) {
+        } else if (key_equals(k_start, k_len, "transcriptPath") || key_equals(k_start, k_len, "transcript_path")) {
             (void)decode_json_string(p, ev->transcript_path, sizeof(ev->transcript_path));
-        } else if (key_equals(k_start, k_len, "artifactDirectoryPath")) {
+        } else if (key_equals(k_start, k_len, "artifactDirectoryPath") || key_equals(k_start, k_len, "artifact_directory_path")) {
             (void)decode_json_string(p, ev->artifact_dir_path, sizeof(ev->artifact_dir_path));
-        } else if (key_equals(k_start, k_len, "modelName")) {
+        } else if (key_equals(k_start, k_len, "modelName") || key_equals(k_start, k_len, "model_name")) {
             (void)decode_json_string(p, ev->model_name, sizeof(ev->model_name));
         } else if (key_equals(k_start, k_len, "cwd")) {
             (void)decode_json_string(p, ev->cwd, sizeof(ev->cwd));
-        } else if (key_equals(k_start, k_len, "toolCall")) {
+        } else if (key_equals(k_start, k_len, "toolCall") || key_equals(k_start, k_len, "tool_call")) {
             if (*p == '{') {
                 parse_tool_call_object(p, ev);
             }
@@ -369,11 +369,11 @@ void hook_parse_payload(const char *input, HookEvent *ev) {
         } else if ((key_equals(k_start, k_len, "toolCallId") || key_equals(k_start, k_len, "tool_call_id"))
                    && ev->tool_id[0] == '\0') {
             (void)decode_json_string(p, ev->tool_id, sizeof(ev->tool_id));
-        } else if (key_equals(k_start, k_len, "stepIdx")) {
+        } else if (key_equals(k_start, k_len, "stepIdx") || key_equals(k_start, k_len, "step_idx")) {
             ev->has_step_idx = parse_json_int64(p, &ev->step_idx) && ev->step_idx >= 0;
-        } else if (key_equals(k_start, k_len, "invocationNum")) {
+        } else if (key_equals(k_start, k_len, "invocationNum") || key_equals(k_start, k_len, "invocation_num")) {
             ev->has_invocation_num = parse_json_int64(p, &ev->invocation_num) && ev->invocation_num >= 0;
-        } else if (key_equals(k_start, k_len, "executionNum")) {
+        } else if (key_equals(k_start, k_len, "executionNum") || key_equals(k_start, k_len, "execution_num")) {
             ev->has_execution_num = parse_json_int64(p, &ev->execution_num) && ev->execution_num >= 0;
         } else if (key_equals(k_start, k_len, "error")) {
             parse_top_level_error(p, ev);

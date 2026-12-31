@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useRangeCommit } from './AppearanceSession.js';
 import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
 import {
   parseOpenTypeFeatures, resolveTypographyVars, solveProseAccentTokens, TYPOGRAPHY_PRESETS,
@@ -151,6 +152,11 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
     [activePresetId, discovery],
   );
 
+  const codeSizeRef = useRef(codeSizeDraft);
+  codeSizeRef.current = codeSizeDraft;
+  const codeSizeRange = useRangeCommit(() => {
+    if (codeSizeRef.current !== (theme.codeFontSizePx ?? 0)) onChange({ codeFontSizePx: codeSizeRef.current });
+  });
   return (
     <section class="oasis-card oasis-typo-card">
       <div class="oasis-card-head">
@@ -225,8 +231,8 @@ export function AtelierTypographyCard({ theme, tokens, proseAccent, isDark, synt
           <span class="oasis-field-label" style={{ margin: 0 }}>{t('oasis.typo.codeSize')}</span>
           <input type="range" min={9} max={24} step={1} value={codeSizeDraft >= 10 ? codeSizeDraft : 9}
             aria-valuetext={codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}
-            onInput={(e) => { const v = Number(e.currentTarget.value); setCodeSizeDraft(v <= 9 ? 0 : v); }}
-            onChange={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; setCodeSizeDraft(px); onChange({ codeFontSizePx: px }); }} />
+            onInput={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; codeSizeRef.current = px; setCodeSizeDraft(px); }}
+            {...codeSizeRange(0)} />
           <span class="oasis-mono">{codeSizeDraft >= 10 ? `${codeSizeDraft}px` : t('oasis.typo.auto')}</span>
         </label>
         <datalist id={listId}>

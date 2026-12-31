@@ -92,26 +92,27 @@ function drawMusician(
   ctx.fillStyle = rgba(main, 0.94);
 
   if (m.role === 'keys') {
-    drawHoloTerminal(ctx, 4.5, -24 - m.play * 1.1, 14.5, 10, p, act, cyan, mint);
+    const f = dir;
+    drawHoloTerminal(ctx, f > 0 ? 4.5 : -19, -24 - m.play * 1.1, 14.5, 10, p, act, cyan, mint);
     st(rgba(main, 0.94), 1.75, () => {
-      ln(1.5, 0, 2.8, -8.6); ln(11.8, 0, 10.6, -8.6); ln(0.4, -8.6, 13, -8.6);
-      ln(-5.6, 0, -4.4, -7.6); ln(-2.2, 0, -3.2, -7.6);
-      ln(-3.8, -7.6, -2.2, -15.2 + headbang * 0.5);
+      ln(f * 1.5, 0, f * 2.8, -8.6); ln(f * 11.8, 0, f * 10.6, -8.6); ln(f * 0.4, -8.6, f * 13, -8.6);
+      ln(-f * 5.6, 0, -f * 4.4, -7.6); ln(-f * 2.2, 0, -f * 3.2, -7.6);
+      ln(-f * 3.8, -7.6, -f * 2.2, -15.2 + headbang * 0.5);
     });
     st(rgba(core, 0.92), 1.45, () => {
-      if (hf || toss) { ln(-2.2, -13.4, dir * 7.8, -20.5); ln(-2.4, -13.2, 3.6, -9.8); }
-      else if (caught) { ln(-2.2, -13.4, dir * 6.5, -18.8); ln(-2.4, -13.2, dir * 4.5, -17.2); }
-      else { ln(-2.6, -13.4 + headbang * 0.35, 3.8, -9.6 - Math.abs(rapid) * 0.65); ln(-1.8, -13 + headbang * 0.35, 7.6, -9.4 - Math.abs(rapidAlt) * 0.65); }
+      if (hf || toss) { ln(-f * 2.2, -13.4, f * 7.8, -20.5); ln(-f * 2.4, -13.2, f * 3.6, -9.8); }
+      else if (caught) { ln(-f * 2.2, -13.4, f * 6.5, -18.8); ln(-f * 2.4, -13.2, f * 4.5, -17.2); }
+      else { ln(-f * 2.6, -13.4 + headbang * 0.35, f * 3.8, -9.6 - Math.abs(rapid) * 0.65); ln(-f * 1.8, -13 + headbang * 0.35, f * 7.6, -9.4 - Math.abs(rapidAlt) * 0.65); }
     });
-    st(rgba(core, 0.78 + m.play * 0.2), 1.45, () => ln(9.0, -8.9, 12.2, -14.4));
-    st(rgba(trim, 0.65 + m.play * 0.3), 2, () => ln(1.6, -9.4, 8.4, -9.4));
-    const hx = -1.6, hy = -18.2 + headbang * 0.75;
+    st(rgba(core, 0.78 + m.play * 0.2), 1.45, () => ln(f * 9.0, -8.9, f * 12.2, -14.4));
+    st(rgba(trim, 0.65 + m.play * 0.3), 2, () => ln(f * 1.6, -9.4, f * 8.4, -9.4));
+    const hx = -f * 1.6, hy = -18.2 + headbang * 0.75;
     ctx.beginPath(); ctx.arc(hx, hy, 2.7, 0, Math.PI * 2); ctx.fill();
-    st(rgba(core, 0.92), 1.3, () => ln(hx - 0.5 * dir, hy - 0.2, hx + 2.6 * dir, hy - 0.4));
+    st(rgba(core, 0.92), 1.3, () => ln(hx - 0.5 * f, hy - 0.2, hx + 2.6 * f, hy - 0.4));
     st(rgba(cyan, 0.72), 1.15, () => ctx.arc(hx, hy, 3.5, Math.PI * 1.0, Math.PI * 2.0));
   } else if (m.role === 'guitar' || m.role === 'bass' || m.role === 'keytar') {
     const neckLen = m.role === 'bass' ? 12 : m.role === 'keytar' ? 9.5 : 10.4;
-    if (m.role === 'bass') drawHoloTerminal(ctx, 7.6, -22, 11, 8, p + 1.5, act, cyan, mint);
+    if (m.role === 'bass') drawHoloTerminal(ctx, dir > 0 ? 7.6 : -18.6, -22, 11, 8, p + 1.5, act, cyan, mint);
     ctx.rotate(dir * (0.06 + m.play * 0.16) + sway + (swapping ? dir * 0.14 : 0));
     st(rgba(main, 0.94), 1.75, () => {
       ln(-4.6, 0, -0.8, -8.2); ln(4.6, 0, 0.8, -8.2);
@@ -232,24 +233,33 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   if (s.bubbles.length) {
     const statusWidth = measure(status);
     ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
+    const sep = ' → ', sepW = measure(sep);
     const widths = s.bubbles.map((b) => measure(b.text));
-    const total = widths.reduce((sum, w) => sum + w, 0) + (widths.length > 1 ? gap : 0);
+    const total = widths.reduce((sum, w) => sum + w, 0) + (widths.length > 1 ? sepW : 0);
     showStatus = showStatus && total + statusWidth + gap <= innerW;
     const free = innerW - (showStatus ? statusWidth + gap : 0);
     const anchor = s.bubbles.reduce((sum, b) => sum + s.members[b.memberIdx]!.x, 0) / Math.max(1, widths.length);
-    let left = inset + Math.max(0, Math.min(free - total, anchor * innerW - total / 2));
+    const stacked = total > free && s.bubbles.length > 1;
+    let left = inset + Math.max(0, Math.min(free - Math.min(free, total), anchor * innerW - Math.min(free, total) / 2));
     ctx.textAlign = 'left';
     ctx.shadowColor = isDark ? 'rgba(8,12,18,0.88)' : 'rgba(255,255,255,0.9)';
     ctx.shadowBlur = 5;
     for (let i = 0; i < s.bubbles.length; i++) {
       const b = s.bubbles[i]!;
       if (b.delayMs > 0) continue;
-      if (total > free && s.bubbles[i + 1]?.delayMs === 0) continue;
+      if (stacked) {
+        const showReply = s.bubbles[0]!.ageMs >= 900 && s.bubbles[1]!.delayMs === 0;
+        if ((i === 0 && showReply) || (i === 1 && !showReply)) continue;
+      } else if (i === 1 && s.bubbles[0] && s.bubbles[0].delayMs === 0) {
+        const availSep = Math.max(0, inset + free - left);
+        if (availSep > sepW) { ctx.fillStyle = rgba(ink, 0.45); ctx.fillText(sep, left, 11, availSep); left += sepW; }
+      }
       const p = b.ageMs / b.maxMs;
-      const alpha = Math.min(1, p / 0.09, (1 - p) / 0.12);
-      ctx.fillStyle = rgba(b.gold ? highlight : ink, Math.min(1, alpha * 0.98));
-      ctx.fillText(b.text, left, 11, free);
-      left += widths[i]! + gap;
+      const alpha = Math.min(1, p / 0.09, (1 - p) / 0.12) * (i === 1 ? 0.84 : 0.98);
+      const avail = Math.max(20, inset + free - left);
+      ctx.fillStyle = rgba(b.gold ? highlight : ink, Math.min(1, alpha));
+      ctx.fillText(b.text, left, 11, avail);
+      left += widths[i]!;
     }
     ctx.shadowBlur = 0;
   }
@@ -257,7 +267,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
     ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
     ctx.textAlign = 'right';
     ctx.fillStyle = rgba(s.encoreFlash > 0.25 || hoverRole ? highlight : ink, 0.84 + s.energy * 0.14);
-    ctx.fillText(status, inset + innerW, 11);
+    ctx.fillText(status, inset + innerW, 11, innerW);
   }
   ctx.restore();
 }

@@ -178,7 +178,7 @@ export const STUDIO_PAGE_STYLES = `
   color: var(--oasis-fg); font-variant-numeric: tabular-nums; letter-spacing: -.03em; white-space: nowrap;
 }
 .oasis-kpi-bay[data-tone="tokens"] .oasis-kv-val { color: var(--oasis-accent); }
-.oasis-kpi-bay[data-health="low"] .oasis-kpi-sub { color: var(--oasis-warn); }
+.oasis-kpi-bay[data-health="low"] .oasis-kv-val, .oasis-kpi-bay[data-health="low"] .oasis-kpi-sub { color: var(--oasis-warn); }
 .oasis-kpi-sub { font: 400 11.5px/1.4 var(--oasis-font); color: var(--oasis-fg3); font-variant-numeric: tabular-nums; }
 .oasis-page .oasis-explorer .oasis-query {
   padding: 0; border-radius: 0; background: transparent; border: 0; box-shadow: none; gap: 10px;

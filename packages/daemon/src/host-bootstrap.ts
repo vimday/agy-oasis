@@ -1,4 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
+import { win32 as win32Path } from 'node:path';
 import { promisify } from 'node:util';
 import {
   ColdStartCircuitBreaker,
@@ -107,8 +108,9 @@ export function detectHostProcessInfo(
       return best ?? { ageSec: null };
     }
     if (platform === 'win32') {
+      const psExe = win32Path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
       const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Sort-Object CreationDate -Descending | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
-      const out = execFn('powershell.exe', ['-NoProfile', '-Command', script], {
+      const out = execFn(psExe, ['-NoProfile', '-Command', script], {
         encoding: 'utf8', timeout: 2500, windowsHide: true,
       }).trim();
       if (!out) return { ageSec: null };
@@ -159,8 +161,9 @@ export async function detectHostProcessInfoAsync(
       return best ?? { ageSec: null };
     }
     if (platform === 'win32') {
+      const psExe = win32Path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
       const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Sort-Object CreationDate -Descending | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
-      const out = (await run('powershell.exe', ['-NoProfile', '-Command', script], 2500, true)).trim();
+      const out = (await run(psExe, ['-NoProfile', '-Command', script], 2500, true)).trim();
       if (!out) return { ageSec: null };
       const [rawAge, rawExe, ...rest] = out.split('|');
       const age = Number.parseInt(rawAge ?? '', 10);

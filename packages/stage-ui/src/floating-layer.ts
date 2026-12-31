@@ -23,6 +23,7 @@ export interface FloatingLayerEntry {
   readonly isModal?: boolean;
   getHost: () => HTMLElement | null;
   getAnchor?: () => HTMLElement | null;
+  getAnchors?: () => readonly (HTMLElement | null)[];
   canClose?: () => boolean;
   onClose: () => void;
 }
@@ -198,10 +199,10 @@ export class FloatingLayerManager {
       const entry = this.entries.get(id);
       if (!entry || entry.isModal) continue;
       const host = entry.getHost();
-      const anchor = entry.getAnchor?.() ?? null;
+      const anchors = entry.getAnchors ? entry.getAnchors() : [entry.getAnchor?.() ?? null];
       const isNode = typeof Node !== 'undefined' && e.target instanceof Node;
       const insideHost = Boolean(host && (path.includes(host) || (isNode && host.contains(e.target as Node))));
-      const insideAnchor = Boolean(anchor && (path.includes(anchor) || (isNode && anchor.contains(e.target as Node))));
+      const insideAnchor = anchors.some((a) => Boolean(a && (path.includes(a) || (isNode && a.contains(e.target as Node)))));
       if (!insideHost && !insideAnchor) {
         this.close(id);
       }

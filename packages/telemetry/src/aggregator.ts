@@ -172,8 +172,10 @@ export class TelemetryAggregator {
       }
 
       dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      const liveForSource = new Set<string>();
       for (const item of dbFiles.slice(0, maxPerSource)) {
         if (cutoffMs > 0 && item.mtimeMs < cutoffMs - 86_400_000) continue; // Grace applies to file discovery only.
+        liveForSource.add(item.cid);
         databasesInspected++;
         const { walStamp, mainStamp } = item;
         const currentStamp = walStamp === null ? null : `${mainStamp}|${walStamp}`;
@@ -240,7 +242,7 @@ export class TelemetryAggregator {
           dbPath: item.dbPath,
           mtimeMs: item.mtimeMs,
           decoded,
-          events,
+          events: cutoffMs > 0 ? persisted : events,
           summaryRow: this.summaryRows.get(item.cid) ?? null,
         });
         this.conversationIndex.set(`${src.source}:${item.cid}`, summary);
@@ -254,6 +256,17 @@ export class TelemetryAggregator {
             summary,
           });
         }
+      }
+      // Evict deleted or >retention-window conversations for this scanned source.
+      const prefix = `${src.source}:`;
+      for (const [idxKey, existing] of Array.from(this.conversationIndex.entries())) {
+        if (!idxKey.startsWith(prefix)) continue;
+        if (liveForSource.has(existing.conversationId)) continue;
+        if (dbFiles.length >= maxPerSource && existing.mtimeMs >= (cutoffMs || 0)) continue;
+        this.conversationIndex.delete(idxKey);
+        const wmKey = `${src.canonPath}::${existing.conversationId}`;
+        this.memoryWatermarks.delete(wmKey); this.hydratedWatermarks.delete(wmKey); this.db?.deleteScanWatermark(wmKey);
+        summariesChanged = true;
       }
     }
 

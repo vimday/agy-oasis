@@ -278,7 +278,8 @@ export class AnchorRegistry {
   }
 
   private findActiveTakeoverCard(rawCard: HTMLElement | null): HTMLElement | null {
-    const explicit = this.doc.querySelectorAll(`${COMPOSER_STACK_SEL},${REVIEW_BAR_SEL}`);
+    const scope: ParentNode = rawCard?.closest?.('[data-testid="conversation-view"]') ?? this.doc;
+    const explicit = scope.querySelectorAll(`${COMPOSER_STACK_SEL},${REVIEW_BAR_SEL}`);
     const rawRect = rawCard?.getBoundingClientRect() ?? null;
     let best: HTMLElement | null = null;
     let bestTop = Infinity;
@@ -287,16 +288,20 @@ export class AnchorRegistry {
       if (!isVisibleCardBox(c, this.win)) continue;
       const isReview = typeof c.matches === 'function' && c.matches(REVIEW_BAR_SEL);
       if (isReview) {
-        // Only lift standalone/sticky review bars, never normal-flow transcript items (anti-oscillation).
+        // Only lift standalone/sticky review bars, never normal-flow scroll items (theme-independent anti-oscillation).
         const cs = this.win.getComputedStyle(c);
-        const insideScroll = Boolean(c.closest('[data-oasis-stage-vp],[data-oasis-scroll-feather="1"]'));
+        let insideScroll = false;
+        for (let p = c.parentElement, d = 0; p && d < 12 && p !== scope && p !== this.doc.body; p = p.parentElement, d++) {
+          const ov = this.win.getComputedStyle(p).overflowY;
+          if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { insideScroll = true; break; }
+        }
         if (insideScroll && cs.position !== 'sticky') continue;
       }
       const cr = c.getBoundingClientRect();
       if (rawRect && rawRect.width > 0) {
         const overlap = Math.min(cr.right, rawRect.right) - Math.max(cr.left, rawRect.left);
         const maxGap = isReview ? 28 : 96;
-        if (overlap < rawRect.width * 0.45 || cr.top >= rawRect.bottom || cr.bottom < rawRect.top - maxGap) continue;
+        if (overlap < rawRect.width * 0.45 || cr.top >= rawRect.top || cr.bottom < rawRect.top - maxGap) continue;
       }
       if (cr.top < bestTop) { bestTop = cr.top; best = c; }
     }

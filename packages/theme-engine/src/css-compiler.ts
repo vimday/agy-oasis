@@ -257,8 +257,8 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const focusStyle = options.composerFocusStyle ?? 'auto';
   const lightFlatPorcelain = surfaceStyle === 'flat' && tokens.mode === 'light' && options.glassMaterial !== 'opaque';
   const restShadow = lightFlatPorcelain ? 'inset 0 1px 0 rgba(255,255,255,.92),0 6px 20px -12px rgba(15,23,42,.09)' : (surfaceStyle === 'flat' || surfaceStyle === 'hairline' ? 'none' : 'var(--oasis-hi),var(--oasis-card-shadow)');
-  const pRest = 'linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent) 16%,color-mix(in srgb,var(--oasis-beam-1) 54%,transparent) 42%,color-mix(in srgb,var(--oasis-beam-2) 54%,transparent) 68%,color-mix(in srgb,var(--oasis-beam-3) 48%,transparent) 86%,transparent calc(100% - 8px))';
-  const pFocus = 'linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))';
+  const pRest = 'linear-gradient(90deg,transparent var(--oasis-r-xl,16px),color-mix(in srgb,var(--oasis-beam-0) 48%,transparent) 16%,color-mix(in srgb,var(--oasis-beam-1) 54%,transparent) 42%,color-mix(in srgb,var(--oasis-beam-2) 54%,transparent) 68%,color-mix(in srgb,var(--oasis-beam-3) 48%,transparent) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))';
+  const pFocus = 'linear-gradient(90deg,transparent var(--oasis-r-xl,16px),var(--oasis-beam-0) 14%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))';
   const fLineBase = surfaceStyle === 'flat' ? `border-color:transparent!important${lightFlatPorcelain ? `;box-shadow:${restShadow}!important` : ''}` : `border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important`;
   const lightFlatSheen = lightFlatPorcelain ? `,${restShadow}` : '';
   const focusCss = focusStyle === 'none'

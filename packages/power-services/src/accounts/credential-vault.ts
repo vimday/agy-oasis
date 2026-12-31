@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, win32 as win32Path } from 'node:path';
 import { createCodedError, resolveEffectiveOasisHome, zeroBuffer } from '../shared/security.js';
 import { MemoryCredentialVault, SshRemoteEnvelopeVault } from './ssh-envelope-vault.js';
 import type { CredentialMeta, CredentialVault, VaultAdapterKind, VaultCapability, VaultWriteResult } from './types.js';
@@ -118,12 +118,16 @@ export class DarwinKeychainVault implements CredentialVault {
   }
 }
 
+function resolveWinPowerShellExe(env: NodeJS.ProcessEnv = process.env): string {
+  return win32Path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
 export class Win32CredmanVault implements CredentialVault {
   readonly kind: VaultAdapterKind;
   private readonly run: CommandRunner;
   private readonly psExe: string;
 
-  constructor(kind: 'win32-credman' | 'wsl-wincred' = 'win32-credman', psExe = 'powershell.exe', runCommand: CommandRunner = runVaultCommand) {
+  constructor(kind: 'win32-credman' | 'wsl-wincred' = 'win32-credman', psExe = resolveWinPowerShellExe(), runCommand: CommandRunner = runVaultCommand) {
     this.kind = kind;
     this.psExe = psExe;
     this.run = runCommand;
@@ -205,7 +209,9 @@ export class LinuxSecretServiceVault implements CredentialVault {
 
   capability(): VaultCapability {
     const supported = process.platform === 'linux' && hasBinarySync('secret-tool', ['--version']);
-    return { adapter: this.kind, supported, available: supported };
+    const uid = typeof process.getuid === 'function' ? process.getuid() : -1;
+    const hasBus = Boolean(process.env.DBUS_SESSION_BUS_ADDRESS || (uid >= 0 && existsSync(`/run/user/${uid}/bus`)));
+    return { adapter: this.kind, supported, available: supported && hasBus };
   }
 
   async read(target: string): Promise<Buffer | null> {
@@ -267,7 +273,7 @@ export function createCredentialVault(options: CredentialVaultOptions = {}): Cre
     case 'darwin-keychain':
       return new DarwinKeychainVault(options.runCommand);
     case 'win32-credman':
-      return new Win32CredmanVault('win32-credman', 'powershell.exe', options.runCommand);
+      return new Win32CredmanVault('win32-credman', resolveWinPowerShellExe(env), options.runCommand);
     case 'wsl-wincred':
       return new Win32CredmanVault('wsl-wincred', options.wslPowerShellExe || 'powershell.exe', options.runCommand);
     case 'linux-secret-service':

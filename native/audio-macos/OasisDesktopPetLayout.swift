@@ -47,7 +47,11 @@ extension OasisDesktopPetPanel {
             if !self.drainLatestStateOnMainIfNeeded() && self.state.visible {
                 self.applyOnMain(self.state)
             }
-            self.scheduleSpaceOcclusionRecheck()
+            if self.state.visible {
+                self.scheduleSpaceOcclusionRecheck()
+            } else {
+                self.removeDisplaySleepObservers()
+            }
         }
         screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
         systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)

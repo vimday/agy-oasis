@@ -151,7 +151,7 @@ export function extractRequestEvents(
       accountEmail: meta.accountEmail ?? '', projectName, projectPath,
       model: g.modelName, responseModel: g.responseModel, responseModelFull: g.responseModelFull,
       requestedModel: g.requestedModel, modelEnumName: g.modelEnumName,
-      modelEnum: g.modelEnum && AMBIGUOUS_DISPLAY_MODEL_ENUMS.has(g.modelEnum) ? g.modelEnum : g.modelEnum,
+      modelEnum: g.modelEnum,
       apiProvider: g.apiProvider && g.apiProvider !== 24 ? g.apiProvider : null,
       serviceTier: g.serviceTier, role, kind: '', stepIndex, timestampMs,
       inputTokens: g.inputTokens, cacheReadTokens: g.cacheReadTokens, outputTokens: g.outputTokens,

@@ -204,7 +204,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
   desktopPetSync = createDesktopPetSync({
     settings, db, paths, audioBridge, hookReceiver, aggregator, focusChronometer, getWorkspaceRoots,
-    getExternalWorkers: () => power.externalAgents.orchestrator.listWorkers(), getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
+    getExternalWorkers: () => power.externalAgents.orchestrator.listWorkers({ status: 'running' }), getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
     getMarketSnapshot: () => { const c = settings.getConfig(); return marketBridge.getLatest(c.telemetry, c.desktopPet); }, getHostAppearance: () => hostAppearance, onBondChanged: () => scheduleBroadcastDiff(), env,
     onFocusHost: (cid) => { sseHub.broadcastEvent('host.focus', { conversationId: cid ?? null }); void focusHostConversation(targetManager, hubActiveCascades, cid, diagnostics); },
     onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),

@@ -201,8 +201,14 @@ export function OasisEmbeddedApp({
     navigate('atelier');
   };
   const reveal = (id: string) => {
-    rememberSessions({ filter: 'all', expandedId: id, reveal: true });
-    navigate('live', true);
+    if (snapshot.sessions.some((s) => s.conversationId === id)) {
+      rememberSessions({ filter: 'all', expandedId: id, reveal: true });
+      navigate('live', true);
+    } else if (hostActions?.openConversation) {
+      void hostActions.openConversation(id);
+    } else {
+      inspect(id);
+    }
   };
   const inspect = (id: string) => {
     rememberRequests({ ...defaultRequests, session: id });

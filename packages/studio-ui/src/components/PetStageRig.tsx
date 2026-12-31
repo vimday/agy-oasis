@@ -113,14 +113,13 @@ export function PetStageRig(props: Props) {
       update(visible);
     });
     observer?.observe(host);
-    const idleImg = getIdleImg();
-    const blinkEl = host.querySelector<HTMLImageElement>('img.blink');
-    const talkEl = host.querySelector<HTMLImageElement>('img.talk');
+    const onImgLoad = (event: Event) => {
+      const el = event.target as HTMLElement | null;
+      if (el?.tagName === 'IMG') update(!el.classList.contains('blink') && !el.classList.contains('talk'));
+    };
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', wake);
-    idleImg?.addEventListener('load', wake);
-    blinkEl?.addEventListener('load', repaint);
-    talkEl?.addEventListener('load', repaint);
+    host.addEventListener('load', onImgLoad, true);
     const target = host.parentElement ?? host;
     target.addEventListener('pointerenter', wake);
     target.addEventListener('pointermove', wake);
@@ -135,9 +134,7 @@ export function PetStageRig(props: Props) {
       observer?.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', wake);
-      idleImg?.removeEventListener('load', wake);
-      blinkEl?.removeEventListener('load', repaint);
-      talkEl?.removeEventListener('load', repaint);
+      host.removeEventListener('load', onImgLoad, true);
       target.removeEventListener('pointerenter', wake);
       target.removeEventListener('pointermove', wake);
       target.removeEventListener('pointerdown', wake);

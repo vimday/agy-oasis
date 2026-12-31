@@ -111,7 +111,7 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
           <span>{temperamentChipLabel(curTemp, copy)}</span>
         </button>
       )}
-      <button type="button" class="oasis-qchip" data-utility="proxy" aria-pressed={proxyManual}
+      <button type="button" class="oasis-qchip" data-utility="proxy" data-active={proxyManual ? '1' : '0'}
         onClick={() => onOpenPage ? onOpenPage('proxy') : ctx.openNativePage('proxy')}>
         <i aria-hidden="true" />
         <span>{proxyChipLabel(proxy.mode, copy, t('oasis.power.auto'))}</span>

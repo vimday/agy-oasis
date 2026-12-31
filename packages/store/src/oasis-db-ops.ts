@@ -135,11 +135,15 @@ export function runPruneRetention(
   transaction(() => {
     stmt('DELETE FROM hook_events WHERE id NOT IN (SELECT id FROM hook_events ORDER BY id DESC LIMIT ?)').run(maxHooks);
     stmt('DELETE FROM translation_cache WHERE cache_key NOT IN (SELECT cache_key FROM translation_cache ORDER BY last_used_at_ms DESC LIMIT ?)').run(maxTranslations);
+    stmt('DELETE FROM title_cache WHERE conversation_id NOT IN (SELECT conversation_id FROM title_cache ORDER BY updated_at_ms DESC LIMIT ?)').run(maxTranslations);
     if (maxAgeDays > 0) {
       const cutoffMs = telemetryCutoffMs(nowMs, maxAgeDays);
       stmt('DELETE FROM request_events WHERE timestamp_ms < ?').run(cutoffMs);
       stmt('DELETE FROM hook_events WHERE ts_ms < ?').run(cutoffMs);
       stmt('DELETE FROM quota_samples WHERE last_at_ms < ?').run(cutoffMs);
+      const wmInferredCutoff = telemetryCutoffMs(nowMs, Math.max(maxAgeDays * 6, 180));
+      stmt(`DELETE FROM scan_watermarks WHERE (last_scanned_at_ms < ? AND extra_json NOT LIKE '%"inferredDates"%') OR last_scanned_at_ms < ?`).run(cutoffMs, wmInferredCutoff);
+      stmt(`DELETE FROM external_workers WHERE status NOT IN ('running','queued','pending') AND COALESCE(finished_at_ms, updated_at_ms, created_at_ms) < ?`).run(cutoffMs);
     }
   });
 }
@@ -154,11 +158,19 @@ export function getExternalWorkerRow(stmt: StmtFn, workerId: string): StoredExte
   return row ? mapExternalWorkerRow(row) : null;
 }
 
-export function listExternalWorkerRows(stmt: StmtFn, ownerConversationId?: string): StoredExternalWorker[] {
-  const rows = ownerConversationId
-    ? stmt('SELECT * FROM external_workers WHERE owner_conversation_id = ? ORDER BY created_at_ms DESC').all(ownerConversationId)
-    : stmt('SELECT * FROM external_workers ORDER BY created_at_ms DESC').all();
+export function listExternalWorkerRows(stmt: StmtFn, ownerConversationId?: string, status?: string): StoredExternalWorker[] {
+  const rows = ownerConversationId && status
+    ? stmt('SELECT * FROM external_workers WHERE owner_conversation_id = ? AND status = ? ORDER BY created_at_ms DESC').all(ownerConversationId, status)
+    : ownerConversationId
+      ? stmt('SELECT * FROM external_workers WHERE owner_conversation_id = ? ORDER BY created_at_ms DESC').all(ownerConversationId)
+      : status
+        ? stmt('SELECT * FROM external_workers WHERE status = ? ORDER BY created_at_ms DESC').all(status)
+        : stmt('SELECT * FROM external_workers ORDER BY created_at_ms DESC').all();
   return rows.map(mapExternalWorkerRow);
+}
+
+export function deleteScanWatermarkRow(stmt: StmtFn, sourceKey: string): void {
+  stmt('DELETE FROM scan_watermarks WHERE source_key = ?').run(sourceKey);
 }
 
 export function getScanWatermarkRow(stmt: StmtFn, sourceKey: string): StoredScanWatermark | null {

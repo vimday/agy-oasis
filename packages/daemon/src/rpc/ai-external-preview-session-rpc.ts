@@ -329,8 +329,11 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
 
   registerTypedRpc(registry, 'session.compact', async ({ conversationId }, ctx) => {
     const tm = deps.getTargetManager();
-    const targetId = resolveHubTargetId(tm, ctx.targetId, conversationId, deps.hubActiveCascades);
-    if (!tm || !targetId) return { ok: false };
+    if (!tm) return { ok: false };
+    const targetId = conversationId
+      ? tm.getAttachedHubIds().find((id) => deps.hubActiveCascades?.get(id) === conversationId) ?? null
+      : resolveHubTargetId(tm, ctx.targetId, undefined, deps.hubActiveCascades);
+    if (!targetId) return { ok: false };
     const res = await tm.evaluateTarget(
       targetId,
       `(() => { try { const st = globalThis.__OasisStage; if (typeof st?.triggerCompact === 'function') { st.triggerCompact(); return true; } if (typeof st?.runtime?.triggerCompact === 'function') { st.runtime.triggerCompact(); return true; } } catch {} return false; })()`,

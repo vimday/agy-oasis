@@ -5,10 +5,11 @@ const A_FEATHER = 'data-oasis-scroll-feather';
 const A_AT_TOP = 'data-oasis-at-top';
 const A_AT_BOT = 'data-oasis-at-bottom';
 const A_STAGE_VP = 'data-oasis-stage-vp';
+const A_STAGE_SPACER = 'data-oasis-stage-spacer';
 const STAGE_RESERVE_STYLE = 'style[data-oasis-stage-reserve="1"]';
 interface FeatherHandle { cleanup: () => void; ro: ResizeObserver | null; child: Element | null; }
 const featherCleanupByEl = new WeakMap<Element, FeatherHandle>();
-const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; px: number; rev: boolean }>();
+const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; spacer: Element | null; px: number; rev: boolean }>();
 const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
 const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
 const MSG_SEL = '[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
@@ -141,16 +142,15 @@ function bindFeatherEdges(el: Element, doc: Document): void {
   featherCleanupByEl.set(el, handle);
 }
 
-export function findConversationScrollViewports(doc: Document | null | undefined, win: Window | null | undefined): Element[] {
+export function findConversationScrollViewports(doc: Document | null | undefined, win: Window | null | undefined, scope?: Element | null): Element[] {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return [];
-  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
-  const found = new Set<Element>();
-  const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
-  for (const v of views) {
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null, found = new Set<Element>();
+  for (const v of scope ? [scope] : Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'))) {
     if (isSkipped(v, doc)) continue;
-    const sample = v.querySelector(MSG_SEL);
-    for (let cur = sample?.parentElement ?? null, h = 0; cur && h < 12 && cur !== v && cur !== doc.body; h++, cur = cur.parentElement) {
+    for (let cur = v.querySelector(MSG_SEL)?.parentElement ?? null, h = 0; cur && h < 12 && cur !== v && cur !== doc.body; h++, cur = cur.parentElement) {
       if (isSkipped(cur, doc) || cur.querySelector(BLOCK_FEATHER_SEL)) continue;
+      const cr = typeof cur.getBoundingClientRect === 'function' ? cur.getBoundingClientRect() : null;
+      if (cr && cr.width <= 0 && cr.height <= 0 && !((cur as HTMLElement).clientHeight > 0)) continue;
       const ov = getCS?.(cur)?.overflowY || '';
       if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { found.add(cur); break; }
     }
@@ -161,14 +161,11 @@ export function findConversationScrollViewports(doc: Document | null | undefined
 export function clearStageBottomReserve(doc?: Document | null): void {
   if (!doc) return;
   const prev = stageReserveByDoc.get(doc);
-  if (prev?.vp) prev.vp.removeAttribute(A_STAGE_VP);
+  prev?.vp?.removeAttribute(A_STAGE_VP); prev?.spacer?.removeAttribute(A_STAGE_SPACER);
   stageReserveByDoc.delete(doc);
-  if (typeof doc.querySelectorAll === 'function') {
-    const tagged = doc.querySelectorAll(`[${A_STAGE_VP}]`);
-    for (let i = 0; i < tagged.length; i++) tagged[i]?.removeAttribute(A_STAGE_VP);
-    const styles = doc.querySelectorAll(STAGE_RESERVE_STYLE);
-    for (let i = 0; i < styles.length; i++) styles[i]?.parentNode?.removeChild(styles[i]!);
-  }
+  if (typeof doc.querySelectorAll !== 'function') return;
+  for (const n of Array.from(doc.querySelectorAll(`[${A_STAGE_VP}],[${A_STAGE_SPACER}]`))) { n.removeAttribute(A_STAGE_VP); n.removeAttribute(A_STAGE_SPACER); }
+  for (const s of Array.from(doc.querySelectorAll(STAGE_RESERVE_STYLE))) s.parentNode?.removeChild(s);
 }
 
 /**
@@ -181,34 +178,43 @@ export function syncStageBottomReserve(
   win: Window | null | undefined,
   rawPx: number,
   topAnchorRect?: DOMRect | null,
+  anchorEl?: Element | null,
 ): void {
   if (!doc?.body) return;
   if (!Number.isFinite(rawPx) || rawPx <= 0) { clearStageBottomReserve(doc); return; }
-  const vp = findConversationScrollViewports(doc, win)[0] ?? null;
+  const scope = anchorEl && typeof anchorEl.closest === 'function' ? anchorEl.closest('[data-testid="conversation-view"],.agy-sheet') : null;
+  const vp = (scope ? findConversationScrollViewports(doc, win, scope)[0] : null) ?? findConversationScrollViewports(doc, win)[0] ?? null;
   if (!vp) { clearStageBottomReserve(doc); return; }
   const vpRect = typeof vp.getBoundingClientRect === 'function' ? vp.getBoundingClientRect() : null;
-  const naturalGap = topAnchorRect && vpRect && vpRect.height > 0 ? Math.max(0, Math.round(topAnchorRect.top - vpRect.bottom)) : 0;
+  const rawGap = topAnchorRect && vpRect && vpRect.height > 0 ? Math.round(topAnchorRect.top - vpRect.bottom) : 0;
+  const signedGap = vpRect && vpRect.height > 0 ? Math.max(-Math.round(vpRect.height * 0.5), rawGap) : Math.max(0, rawGap);
   const cs = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle(vp) : null;
   const existingPad = parseFloat(cs?.paddingBottom || '') || 0;
-  const pad = Math.max(0, Math.round(rawPx - naturalGap - existingPad));
+  const pad = Math.max(0, Math.round(rawPx - signedGap - existingPad));
   if (pad <= 0) { clearStageBottomReserve(doc); return; }
   const rev = cs?.flexDirection === 'column-reverse';
+  const rowOrGrid = Boolean(cs && ((cs.display?.includes('flex') && (!cs.flexDirection || cs.flexDirection === 'row' || cs.flexDirection === 'row-reverse')) || cs.display?.includes('grid')));
+  const spacer = rowOrGrid && vp.children?.length === 1 && vp.firstElementChild ? vp.firstElementChild : vp;
+  const vpAttr = spacer !== vp ? 'pad' : (rev ? 'rev' : '1');
   const prev = stageReserveByDoc.get(doc);
-  if (prev && prev.vp === vp && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === (rev ? 'rev' : '1')) return;
+  if (prev && prev.vp === vp && prev.spacer === spacer && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === vpAttr) return;
   if (prev?.vp && prev.vp !== vp) prev.vp.removeAttribute(A_STAGE_VP);
+  if (prev?.spacer && prev.spacer !== spacer) prev.spacer.removeAttribute(A_STAGE_SPACER);
   const h = vp as HTMLElement;
-  const wasPinnedBottom = !rev && (Number(h.scrollHeight) || 0) - (Number(h.clientHeight) || 0) - (Number(h.scrollTop) || 0) <= 6;
+  const sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
+  const wasPinnedBottom = !rev && sh > ch + 2 && sh - ch - st <= 6;
   const prevPx = prev && prev.vp === vp ? prev.px : 0;
-  vp.setAttribute(A_STAGE_VP, rev ? 'rev' : '1');
+  vp.setAttribute(A_STAGE_VP, vpAttr);
+  if (spacer !== vp) spacer.setAttribute(A_STAGE_SPACER, '1'); else vp.removeAttribute(A_STAGE_SPACER);
   let styleEl = typeof doc.querySelector === 'function' ? doc.querySelector(STAGE_RESERVE_STYLE) : null;
-  const css = `:root{--oasis-stage-pad:${pad}px}[${A_STAGE_VP}="1"]::after{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}="rev"]::before{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}]{scroll-padding-bottom:var(--oasis-stage-pad,0px)}`;
+  const css = `:root{--oasis-stage-pad:${pad}px}[${A_STAGE_VP}="1"]::after,[${A_STAGE_SPACER}="1"]::after{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}="rev"]::before{content:"";display:block;flex:0 0 auto;width:100%;height:var(--oasis-stage-pad,0px);pointer-events:none}[${A_STAGE_VP}]{scroll-padding-bottom:var(--oasis-stage-pad,0px)}`;
   if (!styleEl && typeof doc.createElement === 'function') {
     styleEl = doc.createElement('style');
     styleEl.setAttribute('data-oasis-stage-reserve', '1');
     (doc.head ?? doc.documentElement ?? doc.body).appendChild(styleEl);
   }
   if (styleEl && styleEl.textContent !== css) styleEl.textContent = css;
-  stageReserveByDoc.set(doc, { vp, px: pad, rev });
+  stageReserveByDoc.set(doc, { vp, spacer, px: pad, rev });
   if (wasPinnedBottom && pad > prevPx && typeof h.scrollTop === 'number') h.scrollTop += pad - prevPx;
 }
 

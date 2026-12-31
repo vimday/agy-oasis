@@ -6,7 +6,7 @@ import { countRequestEvents, pendingFocusRequests, queryRequestEvents, queryUsag
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import { safeJsonParse } from './oasis-db-rows.js';
 import {
-  appendAccountTimelineRow, getExternalWorkerRow, getFocusDailyRow, getScanWatermarkRow,
+  appendAccountTimelineRow, deleteScanWatermarkRow, getExternalWorkerRow, getFocusDailyRow, getScanWatermarkRow,
   getTitleCacheRow, getTranslationRow, insertHookEventRow, listAccountMetaRows,
   listAccountTimelineRows, listExternalWorkerRows, listFocusDailyRows, listHookEventRows,
   listQuotaSampleRows, listQuotaSnapshotRows, listScanWatermarkRows, listScanWatermarkStampMap, putTitleCacheRow,
@@ -214,9 +214,10 @@ export class OasisDb {
   }
   upsertExternalWorker(w: StoredExternalWorker): void { upsertExternalWorkerRow((q) => this.stmt(q), w); }
   getExternalWorker(workerId: string): StoredExternalWorker | null { return getExternalWorkerRow((q) => this.stmt(q), workerId); }
-  listExternalWorkers(ownerConversationId?: string): StoredExternalWorker[] { return listExternalWorkerRows((q) => this.stmt(q), ownerConversationId); }
+  listExternalWorkers(ownerConversationId?: string, status?: string): StoredExternalWorker[] { return listExternalWorkerRows((q) => this.stmt(q), ownerConversationId, status); }
   getScanWatermark(sourceKey: string): StoredScanWatermark | null { return getScanWatermarkRow((q) => this.stmt(q), sourceKey); }
   listScanWatermarks(): StoredScanWatermark[] { return listScanWatermarkRows((q) => this.stmt(q)); }
   listScanWatermarkStamps(): Map<string, string> { return listScanWatermarkStampMap((q) => this.stmt(q)); }
   setScanWatermark(wm: StoredScanWatermark): void { setScanWatermarkRow((q) => this.stmt(q), wm); }
+  deleteScanWatermark(sourceKey: string): void { deleteScanWatermarkRow((q) => this.stmt(q), sourceKey); }
 }

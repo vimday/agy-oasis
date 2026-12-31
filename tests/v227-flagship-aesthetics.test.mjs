@@ -145,8 +145,8 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{animation:none!important;box-shadow:none!important;border-color:transparent!important}'), 'Flat mode strips boxy 4-sided frame from Running sidebar rows while keeping left pulse rail');
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
     // Default auto mode enables whisper multicolored bottom bar when outer ring is absent (both flat & layered)
-    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
-    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card:focus-within{border-color:transparent!important;background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'), 'flat auto enables full prismatic bottom bar on focus when outer ring absent');
+    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
+    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card:focus-within{border-color:transparent!important;background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),var(--oasis-beam-0) 14%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))!important'), 'flat auto enables full prismatic bottom bar on focus when outer ring absent');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"])'));
     assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog'));
 
@@ -167,12 +167,12 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     const cssLayeredAuto = themeEngine.compileSeedToCss(baseSeed, {
       themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'auto',
     }).css;
-    assert.ok(cssLayeredAuto.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'layered auto also enables multicolored bottom bar when outer ring absent');
+    assert.ok(cssLayeredAuto.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'layered auto also enables multicolored bottom bar when outer ring absent');
     assert.ok(cssLayeredAuto.includes('[data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}'), 'strict mutual exclusion when outer ring active');
     const cssLayeredLine = themeEngine.compileSeedToCss(baseSeed, {
       themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'line',
     }).css;
-    assert.ok(cssLayeredLine.includes('background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'));
+    assert.ok(cssLayeredLine.includes('background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),var(--oasis-beam-0) 14%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))!important'));
     assert.ok(cssLayeredLine.includes('[data-oasis-ring="1"] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}'));
 
     // Hairline surface rules applied

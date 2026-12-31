@@ -126,6 +126,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
           surfaceStyle => ({ surfaceStyle, flatBorderless: surfaceStyle === 'flat' }))}
         {segment('oasis.theme.composerFocus', COMPOSER_FOCUS_STYLES, curFocus, FOCUS_KEYS, composerFocusStyle => ({ composerFocusStyle }))}
         {segment('oasis.theme.glassMaterial', GLASS_MATERIALS, curGlass, GLASS_KEYS, glassMaterial => ({ glassMaterial }))}
+        <div style={{ borderTop: '1px solid var(--oasis-b1)', margin: '2px 0' }} aria-hidden="true" />
         {segment('oasis.theme.ambientWash', AMBIENT_WASHES, curWash, WASH_KEYS, ambientWash => ({ ambientWash }))}
         {segment('oasis.theme.syntaxStyle', SYNTAX_STYLES, curSyn, SYN_KEYS, syntaxStyle => ({ syntaxStyle }))}
         {segment('oasis.theme.proseAccent', PROSE_ACCENTS, curProse, PROSE_KEYS, proseAccent => ({ proseAccent }))}

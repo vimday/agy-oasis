@@ -171,7 +171,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
       true,
     );
     assert.equal(flatFallback.flat, true, 'flat preset defaults to flat studio mode when flatBorderless is omitted');
-    assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }'));
+    assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border: 0; border-bottom: 1px solid var(--oasis-b1); border-radius: 0; box-shadow: none; padding: 0; }'));
     assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-rail-item[aria-current]:focus-visible'));
     assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"]:focus-visible'));
 

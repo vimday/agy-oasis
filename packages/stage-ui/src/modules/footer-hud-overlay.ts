@@ -118,6 +118,7 @@ export function createFooterHostDock(): FooterHostDock {
   let isOverlay = false, cardVisible = true;
   let positionedHost: HTMLElement | null = null;
   let lastHasTakeover = false;
+  let lastCard: HTMLElement | null = null;
   let ro: ResizeObserver | null = null;
 
   const releasePos = () => {
@@ -168,13 +169,12 @@ export function createFooterHostDock(): FooterHostDock {
       if (remountOnly && handle && handle.host.isConnected && observedToolbar === toolbar) {
         const expectedParent = isOverlay ? ovHost : toolbar;
         if (expectedParent && handle.host.parentElement === expectedParent) {
-          const takeoverMoved = hasTakeover || hasTakeover !== lastHasTakeover;
-          lastHasTakeover = hasTakeover;
-          if (!takeoverMoved && cardVisible) return 'unchanged';
-          return isOverlay && align(ctx, cardVisible || Boolean(card)) ? 'aligned' : 'unchanged';
+          const needAlign = hasTakeover || lastHasTakeover || lastCard !== card;
+          lastHasTakeover = hasTakeover; lastCard = card;
+          return isOverlay && needAlign && align(ctx, cardVisible || Boolean(card)) ? 'aligned' : 'unchanged';
         }
       }
-      lastHasTakeover = hasTakeover;
+      lastHasTakeover = hasTakeover; lastCard = card;
       const keepOverlay = Boolean(handle && handle.host.isConnected && isOverlay && observedToolbar === toolbar && ovHost && handle.host.parentElement === ovHost);
       const useOv = keepOverlay || Boolean(ovHost && ovHost !== toolbar && !toolbar.contains?.(ovHost) && (toolbar.getBoundingClientRect?.().width ?? 0) > 0);
       const parent = useOv ? ovHost! : toolbar;
@@ -225,7 +225,7 @@ export function createFooterHostDock(): FooterHostDock {
     },
     clear(unmount) {
       ro?.disconnect(); ro = null;
-      observedToolbar = null; isOverlay = false; availW = undefined; lastHasTakeover = false;
+      observedToolbar = null; isOverlay = false; availW = undefined; lastHasTakeover = false; lastCard = null;
       releasePos();
       if (handle) { unmount(handle.container); handle.dispose(); handle = null; }
     },

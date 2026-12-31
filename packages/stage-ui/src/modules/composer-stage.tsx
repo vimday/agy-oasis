@@ -27,10 +27,10 @@ export function createComposerStageModule(
   const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
 
   const syncStageReserve = (ctx: StageRuntimeContext, topAnchor?: HTMLElement | null) => {
-    const s = ctx.getState(), parked = ctx.doc.hidden || !mountHandle?.host.isConnected || mountHandle.host.style.display === 'none';
+    const s = ctx.getState(), parked = !mountHandle?.host.isConnected || mountHandle.host.style.display === 'none';
     const px = resolveStageBottomReservePx(s, parked || isStageVisualSuppressed(s), shellEl?.getAttribute('data-yielded') === '1');
     const anchor = topAnchor ?? (observedCard && ctx.anchors.findComposerTopStackCard?.(observedCard)) ?? observedCard;
-    syncStageBottomReserve(ctx.doc, ctx.win, px, anchor?.getBoundingClientRect?.() ?? null);
+    syncStageBottomReserve(ctx.doc, ctx.win, px, anchor?.getBoundingClientRect?.() ?? null, anchor);
   };
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
@@ -104,7 +104,7 @@ export function createComposerStageModule(
     const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
     if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(topStack ?? card, ctx);
     if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; mountHandle.host.style.setProperty('--oasis-deck-lift', `${liftPx}px`); if (!initial && liftToggled) syncEngines(ctx); }
-    syncStageReserve(ctx, topStack ?? card);
+    if (initial || posMoved || sizeChanged) syncStageReserve(ctx, topStack ?? card);
     if (sizeChanged) {
       lastSizeKey = sizeKey;
       const padX = Math.max(18, Math.round(r + 4));

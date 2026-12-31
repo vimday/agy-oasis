@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, win32 as win32Path } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   formatLatencyMs,
@@ -50,12 +50,19 @@ async function fetchLiveDiagnostics(live: ServerInfo | null): Promise<Diagnostic
 export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> {
   const env = (io.env ?? process.env) as OasisPathEnv & NodeJS.ProcessEnv;
   const paths = getOasisPaths(env, 'cli');
-  const db = new OasisDb({ dbPath: paths.dbPath });
-  const settings = new SettingsStore({ db, configPath: paths.configPath });
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  const nodeOk = major > 22 || (major === 22 && minor >= 14);
+  let db: OasisDb | null = null;
+  let settings: SettingsStore | null = null;
+  try {
+    db = new OasisDb({ dbPath: paths.dbPath });
+    settings = new SettingsStore({ db, configPath: paths.configPath });
+  } catch {
+    db = null;
+    settings = null;
+  }
   const packs = new PackManager({ packsDir: paths.packsDir });
   try {
-    const [major, minor] = process.versions.node.split('.').map(Number);
-    const nodeOk = major > 22 || (major === 22 && minor >= 14);
     const live = readLiveServerInfo(env);
     const portFile = resolveDevToolsPortFile({ env });
     const cdpPort = readActiveDebugPort(portFile);
@@ -64,7 +71,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const installedPluginDir = env.AGY_OASIS_PLUGIN_DIR || join(userHome, '.gemini', 'config', 'plugins', 'agy-oasis');
     const installedPluginBin = join(installedPluginDir, 'bin');
     const pluginInstalled = existsSync(join(installedPluginDir, 'plugin.json'));
-    const dbVersion = db.getMigrationVersion();
+    const dbVersion = db ? db.getMigrationVersion() : 0;
     const dbOk = dbVersion >= 1;
     const localBinDir = env.AGY_OASIS_BIN_DIR || join(userHome, '.local', 'bin');
     const pathEntries = (env.PATH || '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
@@ -107,7 +114,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const diagnostics = verbose || flags.has('--json') ? await fetchLiveDiagnostics(live) : null;
     const agyCliPath = resolveAgyBinaryPath(undefined, env);
     const lsEndpoint = resolveLanguageServerEndpoint(env);
-    const rawQuota = new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest();
+    const rawQuota = db ? new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest() : null;
     const nowMs = Date.now();
     const bucketLive = (b?: { resetTime?: string | null }) => !b?.resetTime || Number.isNaN(Date.parse(b.resetTime)) || Date.parse(b.resetTime) > nowMs;
     const hasLiveBucket = Boolean(
@@ -117,8 +124,10 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const hooksSockReady = process.platform === 'win32'
       ? Boolean(live)
       : (Boolean(live?.udsPath) || existsSync(paths.hooksSockPath));
-    const updateState = new OasisUpdateService({ db, env }).getState();
-    const autoRelaunchPersisted = settings.getConfig().updates.autoRelaunchHost;
+    const updateState = db
+      ? new OasisUpdateService({ db, env }).getState()
+      : { channel: 'stable' as const, latestVersion: null, updateAvailable: false };
+    const autoRelaunchPersisted = settings ? settings.getConfig().updates.autoRelaunchHost : false;
     const autoRelaunchVetoed = env.AGY_OASIS_NO_AUTO_RELAUNCH === '1';
     const autoRelaunchEffective = hostAutoRelaunchEnabled(env, autoRelaunchPersisted);
     const autoRelaunchSource = autoRelaunchVetoed
@@ -211,7 +220,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     }
     return report.ok ? 0 : 1;
   } finally {
-    db.close();
+    db?.close();
   }
 }
 
@@ -237,7 +246,8 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
     const execOpts = { encoding: 'utf8' as const, timeout: 10_000, env: io.env ?? process.env };
     let agyOut: string;
     if (process.platform === 'win32' && /\.ps1$/i.test(agyBin)) {
-      agyOut = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', agyBin, ...cmdArgs], execOpts);
+      const psExe = win32Path.join((io.env ?? process.env).SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      agyOut = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-File', agyBin, ...cmdArgs], execOpts);
     } else if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
       agyOut = execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...cmdArgs], execOpts);
     } else {
@@ -298,7 +308,8 @@ export function cmdInstallScript(mode: 'install' | 'uninstall', args: string[], 
     io.stderr(`Could not locate ${mode} script. Run from agy-oasis repository root.\n`);
     return 1;
   }
-  const cmd = process.platform === 'win32' ? 'powershell.exe' : 'bash';
+  const psExe = win32Path.join((io.env ?? process.env).SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const cmd = process.platform === 'win32' ? psExe : 'bash';
   const cmdArgs = process.platform === 'win32'
     ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args]
     : [script, ...args];

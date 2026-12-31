@@ -60,11 +60,12 @@ export function classifyShikiSpan(color: string, text: string, italic = false): 
 }
 
 function readSpanColor(sp: HTMLElement, isDark: boolean): string {
+  const getProp = sp.style?.getPropertyValue?.bind(sp.style);
+  const themed = getProp ? ((isDark ? getProp('--shiki-dark') : getProp('--shiki-light')) || '') : '';
+  if (themed) return themed;
   const direct = sp.style?.color;
   if (direct) return direct;
-  const getProp = sp.style?.getPropertyValue?.bind(sp.style);
-  if (!getProp) return '';
-  return (isDark ? getProp('--shiki-dark') : getProp('--shiki-light')) || getProp('--shiki-dark') || getProp('--shiki-light') || '';
+  return getProp ? (getProp('--shiki-dark') || getProp('--shiki-light') || '') : '';
 }
 
 const SHIKI_BLOCK_SEL = 'pre.shiki, pre[class*="shiki"], .shiki';
@@ -76,7 +77,7 @@ function scanBlock(block: Element, isDark: boolean): void {
     const sp = spans[j] as HTMLElement;
     const color = readSpanColor(sp, isDark);
     const txt = sp.textContent || '';
-    const key = `${color}|${txt}`;
+    const key = `${color}|${sp.style?.fontStyle || ''}|${txt}`;
     if (sp.getAttribute(SYN_KEY_ATTR) === key) continue;
     sp.setAttribute(SYN_KEY_ATTR, key);
     if (!color) { sp.removeAttribute(SYN_ATTR); continue; }

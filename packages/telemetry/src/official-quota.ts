@@ -4,12 +4,7 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { QuotaSnapshotSchema, type QuotaBucket, type QuotaGroup, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { OasisDb } from '@agy-oasis/store';
-import {
-  fetchLanguageServerQuota,
-  resolveAgyBinaryCandidates,
-  resolveLanguageServerEndpoint,
-  type LsQuotaFetcher,
-} from './ls-quota.js';
+import { fetchLanguageServerQuota, resolveAgyBinaryCandidates, resolveLanguageServerEndpoint, type LsQuotaFetcher } from './ls-quota.js';
 import { annotateSnapshotBurnRates, QuotaBurnTracker, weeklyPaceSummary } from './quota-burn.js';
 
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -138,18 +133,10 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
   const summaryCandidate = String(
     cmdData?.summary ?? cmdData?.message ?? cmdData?.billing_summary ?? (groups.length === 0 && !hasQuotaRows ? responseText : ''),
   ).trim();
-  const isWorkspaceOrPayg =
-    groups.length === 0 &&
-    Boolean(
-      summaryCandidate ||
-        /team|workspace|enterprise|payg|pay[-_\s]?as[-_\s]?you[-_\s]?go|credits|billing/i.test(
-          `${accountPlan} ${summaryCandidate}`,
-        ),
-    );
-
-  if (groups.length === 0 && !isWorkspaceOrPayg) {
-    return null;
-  }
+  const isWorkspaceOrPayg = groups.length === 0 && Boolean(
+    summaryCandidate || /team|workspace|enterprise|payg|pay[-_\s]?as[-_\s]?you[-_\s]?go|credits|billing/i.test(`${accountPlan} ${summaryCandidate}`),
+  );
+  if (groups.length === 0 && !isWorkspaceOrPayg) return null;
 
   return {
     fetchedAt: Math.floor(nowMs),
@@ -189,11 +176,8 @@ function defaultRunAgyUsage(binaryPath: string, timeoutMs: number): Promise<stri
     const isWinScript = isWin && /\.(cmd|bat)$/i.test(binaryPath);
     const cmd = isWinScript ? (process.env.ComSpec || 'cmd.exe') : binaryPath;
     const args = isWinScript ? ['/d', '/s', '/c', binaryPath, 'usage', '--json'] : ['usage', '--json'];
-    execFile(
-      cmd, args,
-      { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env },
-      (error, stdout) => resolvePromise(error || !stdout ? null : String(stdout)),
-    );
+    execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env },
+      (error, stdout) => resolvePromise(error || !stdout ? null : String(stdout)));
   });
 }
 
@@ -272,10 +256,19 @@ export class OfficialQuotaService {
     // Retain the original reset times for refresh scheduling, even after hiding expired buckets.
     const snapshot = structuredClone(this.latest);
     const now = Date.now();
+    const elapsedMin = Math.max(0, (now - snapshot.fetchedAt) / 60_000);
+    const ageBurn = (b: QuotaBucket | null | undefined, is7d: boolean) => {
+      if (!b || (b.etaMinutes == null && b.burnPctPerHour == null)) return;
+      if (elapsedMin > (is7d ? 120 : 15)) { b.etaMinutes = null; b.burnPctPerHour = null; b.willLastUntilReset = null; return; }
+      if (b.etaMinutes != null) b.etaMinutes = Math.max(0, Math.round(b.etaMinutes - elapsedMin));
+    };
     if (bucketExpired(snapshot.primary5h, now)) snapshot.primary5h = null;
+    else ageBurn(snapshot.primary5h, false);
     if (bucketExpired(snapshot.primary7d, now)) snapshot.primary7d = null;
+    else ageBurn(snapshot.primary7d, true);
     for (const group of snapshot.groups) {
       group.buckets = group.buckets.filter((bucket) => !bucketExpired(bucket, now));
+      for (const b of group.buckets) ageBurn(b, /weekly|7d/i.test(b.id) || /weekly|7d/i.test(b.label));
     }
     snapshot.groups = snapshot.groups.filter((group) => group.buckets.length);
     return hasQuotaData(snapshot) ? snapshot : null;

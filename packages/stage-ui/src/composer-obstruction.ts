@@ -78,12 +78,16 @@ export function detectComposerTopObstruction(
   }
 
   // 2. Geometric sibling probe inside composer column (floating agent/context/review bars)
+  const TRANSCRIPT_SEL = '[data-testid="conversation-view"],main,[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
   for (const anchor of [card, card.parentElement]) {
     let prev = anchor?.previousElementSibling ?? null;
     for (let steps = 0; prev && steps < 4; prev = prev.previousElementSibling, steps++) {
       if (!isVisibleHostElement(prev, win)) continue;
       const r = prev.getBoundingClientRect();
-      if (r.height < 24 || r.bottom < cr.top - 16 || r.bottom > cr.top + 8) continue;
+      if (r.height < 24 || r.height > 180 || r.bottom < cr.top - 16 || r.bottom > cr.top + 8) continue;
+      const ov = typeof win.getComputedStyle === 'function' ? (win.getComputedStyle(prev).overflowY || '') : '';
+      if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') continue;
+      if (prev.matches?.(TRANSCRIPT_SEL) || prev.querySelector?.(TRANSCRIPT_SEL)) continue;
       const overlapX = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
       if (overlapX >= cr.width * 0.35 && hasVisibleSurface(prev, win)) {
         return true;

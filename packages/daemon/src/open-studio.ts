@@ -96,12 +96,12 @@ export function resolveHubTargetId(
   if (!targetManager) return null;
   const attachedHubs = targetManager.getAttachedHubIds();
   if (!attachedHubs.length) return null;
-  if (ctxTargetId && ctxTargetId !== 'studio-http' && attachedHubs.includes(ctxTargetId)) {
-    return ctxTargetId;
-  }
   if (conversationId && hubActiveCascades) {
     const byConversation = attachedHubs.find((id) => hubActiveCascades.get(id) === conversationId);
     if (byConversation) return byConversation;
+  }
+  if (ctxTargetId && ctxTargetId !== 'studio-http' && attachedHubs.includes(ctxTargetId)) {
+    return ctxTargetId;
   }
   return attachedHubs.find((id) => Boolean(hubActiveCascades?.get(id))) ?? attachedHubs[0] ?? null;
 }

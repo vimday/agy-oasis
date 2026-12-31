@@ -327,10 +327,11 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-field { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
 .oasis-pet-field .oasis-seg { width: fit-content; max-width: 100%; }
 .oasis-pet-field .oasis-seg button { flex: 0 1 auto; min-width: 0; padding-inline: 11px; font-size: 11.5px; }
+.oasis-pet-specimen > .oasis-pet-composite { width: var(--pet-size, var(--pet-hero, 124px)); height: var(--pet-size, var(--pet-hero, 124px)); }
 @container oasis-stage (max-width: 520px) {
   .oasis-pet-roster, .oasis-pet-roster-ai { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-pet-medallion > :is(img, .oasis-pet-composite) { width: 60px; height: 60px; }
-  .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { width: calc(var(--pet-hero, 124px) * 0.84); height: calc(var(--pet-hero, 124px) * 0.84); }
+  .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { width: calc(var(--pet-size, var(--pet-hero, 124px)) * 0.84); height: calc(var(--pet-size, var(--pet-hero, 124px)) * 0.84); }
   .oasis-pet-controls-grid { display: grid; grid-template-columns: 1fr; }
   .oasis-pet-field .oasis-seg { width: 100%; }
   .oasis-pet-field .oasis-seg button { flex: 1 0 auto; padding-inline: 8px; }

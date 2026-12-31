@@ -94,13 +94,13 @@ export function createFooterHudModule(): StageHostModule {
     const s = ctx.getState();
     const conv = s.activeConversation;
     const anchorRect = (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl ?? dock.handle?.host))?.getBoundingClientRect() ?? null;
-    const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
+    const pos = clampPopoverPosition({ anchorRect, width: 300, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
     const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
     render(
       <ContextBreakdownPopover
         mode={breakdownMode}
-        onModeChange={(next) => { if (breakdownMode !== next) { breakdownMode = next; activeBreakdownAnchor = next === 'cache' ? (cacheBtnEl ?? ctxBtnEl) : (ctxBtnEl ?? cacheBtnEl); paint(ctx); } }}
+        onModeChange={(next) => { if (breakdownMode !== next) { breakdownMode = next; paint(ctx); } }}
         ctxData={conv?.context ?? null} tps={popTps} ttftMs={conv?.avgTtftMs ?? 0} cacheRate={conv?.cacheHitRate ?? 0}
         cacheReadTokens={conv?.totalCacheReadTokens ?? 0} inputTokens={conv?.totalInputTokens ?? 0} outputTokens={conv?.totalOutputTokens ?? 0} turnCount={conv?.turnCount ?? 0}
         speedHistory={s.speedHistory ?? []} cacheHistory={s.cacheHistory ?? []} pos={pos} t={ctx.t}
@@ -291,7 +291,8 @@ export function createFooterHudModule(): StageHostModule {
       </div>,
       mountHandle.container,
     );
-    const canShowBreakdown = s.config.telemetry.hudShowCtx || (layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null);
+    const canShowBreakdown = showCtxChip || showCacheChip;
+    if (breakdownMode === 'cache' && !showCacheChip && showCtxChip) breakdownMode = 'context';
     inPaint = true;
     try { if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown'); if (marketCtrl.isOpen() && (!layout.showMarket || !leadQuote)) marketCtrl.close(ctx); } finally { inPaint = false; }
     paintBreakdownPortal(ctx);
@@ -312,7 +313,7 @@ export function createFooterHudModule(): StageHostModule {
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
         id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
-        getAnchor: () => (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null) ?? ctxBtnEl ?? cacheBtnEl ?? dock.handle?.host ?? null,
+        getAnchors: () => [activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null, ctxBtnEl, cacheBtnEl, dock.handle?.host ?? null],
         onClose: closeBreakdownPortal,
       });
     }

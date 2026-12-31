@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { request } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 as win32Path } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const win = process.platform === 'win32';
@@ -142,7 +142,8 @@ function validate(stage, agy) {
   if (!agy) return;
   const options = { timeout: 30000, stdio: ['ignore', 'ignore', 'inherit'] };
   if (win && !/\.exe$/i.test(agy)) {
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    const psExe = win32Path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-Command',
       '& $env:OASIS_VALIDATOR plugin validate $env:OASIS_STAGE --strict --json; exit $LASTEXITCODE'],
       { ...options, env: { ...env, OASIS_VALIDATOR: agy, OASIS_STAGE: stage } });
   } else {

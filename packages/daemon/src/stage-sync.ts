@@ -279,9 +279,8 @@ async function dispatchStageSyncOnce(
     const expr = buildStageSyncExpression(payload);
     const staleIds = groupNeedsPoses ? ids : ids.filter((id) => lastExprMap.get(id) !== expr);
     if (!staleIds.length) return;
-    if (!hubActiveCascades.size && !groupNeedsPoses && staleIds.length === hubIds.length) {
+    if (byCascade.size === 1 && ids.length > 1 && staleIds.length === ids.length) {
       await targetManager.broadcastEvaluate(expr, 'hub');
-      for (const id of staleIds) lastExprMap.set(id, expr);
       return;
     }
     const results = await Promise.allSettled(staleIds.map((id) => targetManager.evaluateTarget(id, expr)));

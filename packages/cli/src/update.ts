@@ -83,11 +83,24 @@ async function trySidecarApply(
       signal: AbortSignal.timeout(130_000),
     });
     if (res.status === 404 || res.status === 501) return { kind: 'fallback' };
+    if (!res.ok) {
+      let errMsg = `Sidecar update failed (HTTP ${res.status})`;
+      try {
+        const body = (await res.json()) as { error?: string; message?: string };
+        if (body?.error || body?.message) errMsg = body.error || body.message || errMsg;
+      } catch {}
+      return { kind: 'result', result: { ok: false, status: 'failed', targetVersion: version ?? undefined, message: errMsg, error: errMsg } };
+    }
     return { kind: 'result', result: (await res.json()) as ApplyUpdateResult };
   } catch (err) {
-    const code = (err as { cause?: { code?: string }; code?: string } | null)?.cause?.code ?? (err as { code?: string } | null)?.code;
+    const e = err as { name?: string; message?: string; cause?: { code?: string }; code?: string } | null;
+    const code = e?.cause?.code ?? e?.code;
     if (code === 'ECONNREFUSED') return { kind: 'fallback' };
-    return { kind: 'dispatched' };
+    if (code === 'ECONNRESET' || code === 'EPIPE' || code === 'UND_ERR_SOCKET') return { kind: 'dispatched' };
+    const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+      ? 'Sidecar update timed out before completing'
+      : (e?.message || 'Sidecar update request failed');
+    return { kind: 'result', result: { ok: false, status: 'failed', targetVersion: version ?? undefined, message: msg, error: msg } };
   }
 }
 

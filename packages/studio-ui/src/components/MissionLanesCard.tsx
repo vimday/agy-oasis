@@ -21,6 +21,7 @@ export function buildMissionLanes(snapshot: StudioSnapshot): MissionLanesData {
   const attention: MissionLaneItem[] = [];
   const running: MissionLaneItem[] = [];
   const recentDone: MissionLaneItem[] = [];
+  const seenWorkerIds = new Set<string>();
 
   for (const s of snapshot.sessions) {
     const title = s.title || s.conversationId.slice(0, 14);
@@ -32,6 +33,7 @@ export function buildMissionLanes(snapshot: StudioSnapshot): MissionLanesData {
       running.push({ id: `s:${s.conversationId}`, label: title, badge, status: 'running', detail, conversationId: s.conversationId });
     }
     for (const sub of s.subagents) {
+      if (sub.id) seenWorkerIds.add(sub.id);
       const subBadge = sub.kind === 'internal' ? 'SUB' : sub.kind.toUpperCase();
       if (sub.status === 'waiting' || sub.status === 'error') {
         attention.push({
@@ -65,6 +67,7 @@ export function buildMissionLanes(snapshot: StudioSnapshot): MissionLanesData {
   }
 
   for (const w of snapshot.externalWorkers ?? []) {
+    if (w.id && seenWorkerIds.has(w.id)) continue;
     const st = String(w.status ?? '').toLowerCase();
     const badge = w.kind.toUpperCase();
     const id = `w:${w.id || w.target}`;

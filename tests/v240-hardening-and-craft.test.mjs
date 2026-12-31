@@ -26,6 +26,14 @@ const [
   bandRendererMod,
   procLimitsMod,
   stageStylesMod,
+  ruleWebhookMod,
+  openStudioMod,
+  quotaBurnMod,
+  anomaliesMod,
+  credVaultMod,
+  codexMod,
+  usageDeckMod,
+  missionMod,
 ] = await Promise.all([
   loadWorkspaceModule('daemon', 'os-notify'),
   loadWorkspaceModule('daemon', 'rpc/proxy-helper'),
@@ -44,6 +52,14 @@ const [
   loadWorkspaceModule('sensory-engine', 'band-renderer'),
   loadWorkspaceModule('power-services', 'external-agents/process-limits'),
   loadWorkspaceModule('stage-ui', 'modules/composer-stage-styles'),
+  loadWorkspaceModule('daemon', 'rule-webhook'),
+  loadWorkspaceModule('daemon', 'open-studio'),
+  loadWorkspaceModule('telemetry', 'quota-burn'),
+  loadWorkspaceModule('telemetry', 'anomalies'),
+  loadWorkspaceModule('power-services', 'accounts/credential-vault'),
+  loadWorkspaceModule('power-services', 'external-agents/codex-backend'),
+  loadWorkspaceModule('studio-ui', 'components/UsageInsightsDeck'),
+  loadWorkspaceModule('studio-ui', 'components/MissionLanesCard'),
 ]);
 
 describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aesthetic Upgrade', () => {
@@ -514,6 +530,110 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     assert.match(petSwift, /syncOcclusionState\(for: panel, forceRenderIfVisible: true\)/);
     const audioSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisAudioCompanion.swift'), 'utf8');
     assert.match(audioSwift, /self\.engine === eng else \{ return \}/);
-    assert.match(audioSwift, /let bankReady = !needsEngineRestart \|\| loadBank\(into: smp\)/);
+    assert.match(audioSwift, /let needRebuild = needsEngineRestart \|\| \(try\? eng\.start\(\)\) == nil/);
+    assert.match(audioSwift, /kill\(proc\.processIdentifier, SIGKILL\)/);
+  });
+
+  it('closes full-stack v2.40.3 adversarial audit gaps (SSRF IPv6, exact compact, quota jitter, mission dedupe, sparkline %, stage overlap, cursive & Swift)', async (t) => {
+    // 1. SSRF IPv6 16-byte filter blocks IPv4-compatible & SIIT bypasses while allowing public IPv6
+    for (const bad of ['::127.0.0.1', '::7f00:1', '::169.254.169.254', '::a9fe:a9fe', '::ffff:0:127.0.0.1', '::ffff:0:7f00:1']) {
+      assert.equal(ruleWebhookMod.isPrivateIpAddress(bad), true, `must block SSRF IPv6 ${bad}`);
+    }
+    assert.equal(ruleWebhookMod.isPrivateIpAddress('2606:4700:4700::1111'), false);
+
+    // 2. resolveHubTargetId prioritizes conversationId before ctxTargetId; session.compact requires exact match
+    const fakeTm = { getAttachedHubIds: () => ['hub-a', 'hub-b'] };
+    const cascades = new Map([['hub-a', 'conv-a'], ['hub-b', 'conv-b']]);
+    assert.equal(openStudioMod.resolveHubTargetId(fakeTm, 'hub-a', 'conv-b', cascades), 'hub-b');
+    const rpcSrc = fs.readFileSync(path.join(process.cwd(), 'packages/daemon/src/rpc/ai-external-preview-session-rpc.ts'), 'utf8');
+    assert.match(rpcSrc, /tm\.getAttachedHubIds\(\)\.find\(\(id\) => deps\.hubActiveCascades\?\.get\(id\) === conversationId\)/);
+
+    // 3. QuotaBurnTracker tolerates ±120s resetTime jitter & 100%-full anchor transitions
+    const tracker = new quotaBurnMod.QuotaBurnTracker(null);
+    const t0 = 1_750_000_000_000;
+    const p1 = tracker.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 1.0, resetTimeMs: null, nowMs: t0 });
+    assert.equal(p1.length, 1);
+    const p2 = tracker.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 0.92, resetTimeMs: t0 + 18_000_000, nowMs: t0 + 60_000 });
+    assert.equal(p2.length, 2, 'transition from 100% synthetic anchor to concrete resetTime must preserve 2-point curve');
+    const p3 = tracker.observeBucket({ bucketId: '5h', window: '5h', remainingFraction: 0.86, resetTimeMs: t0 + 18_003_000, nowMs: t0 + 120_000 });
+    assert.equal(p3.length, 3, '±3s resetTime jitter must merge into existing burn series');
+
+    // 4. MissionLanes deduplicates session-owned external workers; UsageInsightsDeck weights TPS & skips compaction; anomalies inspects responseModelFull
+    const lanes = missionMod.buildMissionLanes({
+      sessions: [{
+        conversationId: 'c1', title: 'S1', source: 'app', model: 'm1', orbState: 'working',
+        subagents: [{ id: 'wrk-1', kind: 'codex', label: 'Audit', status: 'running' }],
+      }],
+      externalWorkers: [{ id: 'wrk-1', kind: 'codex', target: 'codex', status: 'running', activeCount: 1 }],
+    });
+    assert.equal(lanes.running.filter((x) => x.badge === 'CODEX').length, 1, 'session-owned external worker must not double-render');
+
+    const totals = usageDeckMod.computeUsageTelemetry([
+      { id: '1', model: 'm', role: 'compaction', inputTokens: 100, cacheReadTokens: 0, outputTokens: 10, tps: 900, ttftMs: 50, timestampMs: 1 },
+      { id: '2', model: 'm', role: 'main', inputTokens: 100, cacheReadTokens: 0, outputTokens: 100, tps: 50, streamingMs: 2000, ttftMs: 400, timestampMs: 2 },
+      { id: '3', model: 'm', role: 'main', inputTokens: 100, cacheReadTokens: 0, outputTokens: 900, tps: 150, streamingMs: 6000, ttftMs: 600, timestampMs: 3 },
+    ]);
+    assert.ok(Math.abs(totals.avgTps - 125) < 0.01, `token-weighted avgTps should be 1000/8=125 (got ${totals.avgTps})`);
+    assert.equal(totals.p50TtftMs, 500, 'compaction row must not skew TTFT median');
+
+    const switches = anomaliesMod.annotateModelRoutingSwitches([
+      { id: 'r1', conversationId: 'c1', model: 'Gemini Neon', responseModel: 'gemini-4-neon', responseModelFull: 'gemini-4-neon-control', timestampMs: 1000 },
+      { id: 'r2', conversationId: 'c1', model: 'Gemini Neon', responseModel: 'gemini-4-neon', responseModelFull: 'gemini-4-neon-treatment', timestampMs: 2000 },
+    ]);
+    assert.equal(switches.has('r2'), true, 'variant shift in responseModelFull must trigger model_switch');
+
+    // 5. OasisDb pruneRetention cleans old scan_watermarks & terminal external_workers; status filter works in SQL
+    const tmp = makeTempDir('oasis-v2403-db');
+    t.after(() => rmTempDir(tmp));
+    const db = new storeMod.OasisDb(path.join(tmp, 'oasis.db'));
+    try {
+      const now = Date.now();
+      const old = now - 40 * 86_400_000;
+      db.setScanWatermark({ sourceKey: 'old::c1', stamp: '1|1', lastScannedAtMs: old, extra: {} });
+      db.setScanWatermark({ sourceKey: 'new::c2', stamp: '2|2', lastScannedAtMs: now, extra: {} });
+      db.upsertExternalWorker({ workerId: 'w-old', backend: 'codex', ownerConversationId: 'c1', status: 'completed', createdAtMs: old, updatedAtMs: old, finishedAtMs: old });
+      db.upsertExternalWorker({ workerId: 'w-run', backend: 'codex', ownerConversationId: 'c2', status: 'running', createdAtMs: now, updatedAtMs: now });
+      db.pruneRetention(2000, 4000, 30, now);
+      assert.equal(db.getScanWatermark('old::c1'), null);
+      assert.ok(db.getScanWatermark('new::c2'));
+      assert.equal(db.getExternalWorker('w-old'), null);
+      assert.equal(db.listExternalWorkers(undefined, 'running').length, 1);
+    } finally {
+      db.close();
+    }
+
+    // 6. Sparkline scales % to 0..100, handles NaN & single-point; thought-cursive matches subagents/tasks running; Swift & Win32 guards
+    const popDir = makeTempDir('oasis-v2403-spark-');
+    const popOut = path.join(popDir, 'spark.mjs');
+    t.after(() => rmTempDir(popDir));
+    await esbuild({
+      stdin: { resolveDir: ROOT, contents: "export { h, render } from 'preact'; export { Sparkline } from './packages/stage-ui/src/modules/footer-hud-popover.tsx';" },
+      bundle: true, platform: 'node', format: 'esm', outfile: popOut, tsconfig: path.join(ROOT, 'tsconfig.base.json'),
+    });
+    const { render, h, Sparkline } = await import(pathToFileURL(popOut).href);
+    const restoreDoc = installDocument();
+    const sRoot = new TestElement('div');
+    t.after(() => { render(null, sRoot); restoreDoc(); });
+    render(h(Sparkline, { values: [4, 5, Number.NaN], label: 'Cache', unit: '%' }), sRoot);
+    const linePath = sRoot.all((e) => e.tagName === 'path' && e.getAttribute('fill') === 'none')[0];
+    assert.ok(linePath && !linePath.getAttribute('d').includes('NaN'), 'Sparkline must sanitize NaN');
+    assert.ok(linePath.getAttribute('d').includes('23.2'), '4% cache curve must plot near baseline (y=23.2), not ceiling (y=4)');
+    render(h(Sparkline, { values: [42], label: 'Single', unit: 't/s' }), sRoot);
+    assert.equal(sRoot.all((e) => e.tagName === 'circle').length, 1, 'single-point Sparkline must render visible circle');
+
+    const cursiveSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/thought-cursive.ts'), 'utf8');
+    assert.match(cursiveSrc, /subagents\?\(\?:\\\\s\*\/\\\\s\*tasks\?\)\?\|tasks\?\) running/);
+    assert.match(cursiveSrc, /子代理\(\?:\/任\[務务\]\)\?/);
+    assert.match(cursiveSrc, /r\.type === 'characterData'/);
+
+    const winVault = credVaultMod.createCredentialVault({ adapter: 'win32-credman', env: { SystemRoot: 'C:\\Windows' } });
+    assert.equal(winVault.kind, 'win32-credman');
+    const winLaunch = codexMod.resolveWinCmdLaunch('codex', ['--version'], 'win32', { PATH: '"C:\\Program Files\\nodejs";C:\\Tools' });
+    assert.equal(winLaunch.file, 'codex');
+
+    const portraitSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetPortrait.swift'), 'utf8');
+    assert.match(portraitSwift, /self\.talkPlayer === player else \{ return \}/);
+    const layoutSwift = fs.readFileSync(path.join(process.cwd(), 'native/audio-macos/OasisDesktopPetLayout.swift'), 'utf8');
+    assert.match(layoutSwift, /self\.removeDisplaySleepObservers\(\)/);
   });
 });

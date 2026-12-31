@@ -173,7 +173,7 @@ export function createOasisWakeupStore(db: OasisDb): WakeupStoreAdapter {
       return found ? fromStoredWorker(found) : null;
     },
     listWorkers(filter?: { ownerConversationId?: string; status?: ExternalWorkerStatus }): ExternalWorkerRecord[] {
-      const rows: StoredExternalWorker[] = db.listExternalWorkers(filter?.ownerConversationId);
+      const rows: StoredExternalWorker[] = db.listExternalWorkers(filter?.ownerConversationId, filter?.status);
       return rows
         .map(fromStoredWorker)
         .filter((w: ExternalWorkerRecord) => (!filter?.status ? true : w.status === filter.status));

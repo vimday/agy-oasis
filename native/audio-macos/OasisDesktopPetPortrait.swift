@@ -360,18 +360,21 @@ final class PetPortraitPlayback {
     }
 
     private func rewindTalkItem(delay: Double? = nil) {
-        guard !rewinding, let talkPlayer else { return }
-        talkPlayer.pause()
+        guard !rewinding, let player = talkPlayer else { return }
+        player.pause()
         rewinding = true
         let delay = delay ?? (visible ? 0.24 : 0.01)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.available, let player = self.talkPlayer else { return }
-            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak player] in
+            guard let self, let player, self.available, self.talkPlayer === player else { return }
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak player] finished in
                 DispatchQueue.main.async {
-                    guard let self, self.available else { return }
+                    guard let self, let player, self.available, self.talkPlayer === player else { return }
                     self.rewinding = false
                     self.lastTalkBuffer = nil
-                    guard finished else { self.failed(); return }
+                    guard finished else {
+                        if player.currentItem?.status == .failed { self.failed() }
+                        return
+                    }
                     if let owner = self.canvas?.controller, owner.presentation.autoPortrait.showing {
                         owner.renderCurrentFrame()
                         owner.reconcileTimers()

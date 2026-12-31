@@ -73,6 +73,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-ctx-pop:focus{outline:none}
 .oasis-ctx-pop button:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:1px}
 .oasis-ctx-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.oasis-ctx-row>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-ctx-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--oasis-ctrl-bg);border:1px solid var(--oasis-border-soft);align-self:flex-start}
 .oasis-ctx-tabs button{border:0;background:none;color:var(--oasis-muted);font:500 10.5px/1.2 var(--oasis-font);padding:3px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-ctx-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--oasis-accent) 16%,var(--oasis-opaque-surface));color:var(--oasis-fg);font-weight:600}
@@ -86,8 +87,9 @@ ${SHADOW_POLARITY_CSS}
 .oasis-bar-fill[data-warn="1"]{background:var(--oasis-warn-fg)}
 .oasis-bar-fill[data-ok="1"]{background:var(--oasis-ok-fg)}
 .oasis-spark{width:100%;height:28px;display:block;color:var(--oasis-accent);margin-top:2px}
-.oasis-meta{font-size:10.5px;color:var(--oasis-muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap}
-.oasis-compact-chip{padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
+.oasis-meta{font-size:10.5px;color:var(--oasis-muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;min-width:0}
+.oasis-meta>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.oasis-compact-chip{padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:600;white-space:nowrap;flex-shrink:0;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-compact-chip:hover{background:color-mix(in srgb,var(--oasis-warn-fg) 22%,transparent)}
 .oasis-compact-chip:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.oasis-ctx-pop,.oasis-ctx-pop *{transition:none!important;animation:none!important}}

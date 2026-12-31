@@ -234,23 +234,30 @@ export class QuotaBurnTracker {
     const nowMs = params.nowMs ?? Date.now();
     const email = (params.accountEmail ?? '').trim().toLowerCase();
     const win = params.window ?? (/weekly|7d/i.test(params.bucketId) ? 'weekly' : '5h');
-    const resetMs =
-      params.resetTimeMs != null && Number.isFinite(params.resetTimeMs)
-        ? Math.floor(params.resetTimeMs)
-        : Math.floor(nowMs + (win === 'weekly' ? SEVEN_DAYS_MS : 5 * 3_600_000));
+    const hasConcreteReset = params.resetTimeMs != null && Number.isFinite(params.resetTimeMs);
+    let resetMs = hasConcreteReset
+      ? Math.floor(params.resetTimeMs!)
+      : Math.floor(nowMs + (win === 'weekly' ? SEVEN_DAYS_MS : 5 * 3_600_000));
     const sampleId = email ? `${email}::${params.bucketId}` : params.bucketId;
-    const key = `${sampleId}#${resetMs}`;
 
-    let existingPoints: BurnCurvePoint[] = [];
-    if (this.db) {
-      const existing = this.db
-        .listQuotaSamples(nowMs - SEVEN_DAYS_MS)
-        .find((s) => s.id === sampleId && s.resetTimeMs === resetMs);
-      if (existing && Array.isArray(existing.data.curve)) existingPoints = existing.data.curve as BurnCurvePoint[];
-    } else {
-      const mem = this.memorySamples.get(key);
-      if (mem && Array.isArray(mem.data.curve)) existingPoints = mem.data.curve as BurnCurvePoint[];
-    }
+    const candidates = (this.db
+      ? this.db.listQuotaSamples(nowMs - SEVEN_DAYS_MS)
+      : [...this.memorySamples.values()]
+    ).filter((s) => s.id === sampleId);
+    // Match exact or jittered resetTime (±120s), or carry forward a recent 100%-full synthetic anchor once resetTime appears.
+    const jitterMatch = candidates
+      .filter((s) => Math.abs(s.resetTimeMs - resetMs) <= 120_000)
+      .sort((a, b) => b.lastAtMs - a.lastAtMs)[0];
+    const fullAnchor = !jitterMatch
+      ? candidates
+        .filter((s) => nowMs - s.lastAtMs <= 3_600_000 && (Number(s.data.latestFraction) >= 0.999 || (!hasConcreteReset && s.resetTimeMs > nowMs)))
+        .sort((a, b) => b.lastAtMs - a.lastAtMs)[0]
+      : undefined;
+    const matched = jitterMatch ?? fullAnchor;
+    if (jitterMatch) resetMs = jitterMatch.resetTimeMs;
+    else if (fullAnchor && !hasConcreteReset) resetMs = fullAnchor.resetTimeMs;
+    const existingPoints: BurnCurvePoint[] = matched && Array.isArray(matched.data.curve) ? (matched.data.curve as BurnCurvePoint[]) : [];
+    const key = `${sampleId}#${resetMs}`;
 
     const nextCurve = appendBurnCurvePoint(existingPoints, nowMs, params.remainingFraction);
     const sample: StoredQuotaSample = {

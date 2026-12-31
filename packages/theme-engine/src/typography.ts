@@ -272,7 +272,6 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const secondMono = opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '';
   const hasExplicitItalic = Boolean(opts.italicFontFamily?.trim() || (secondMono && CURSIVE_ITALIC_HINT_RE.test(secondMono)));
-  const italicSynthDecl = hasExplicitItalic ? ';font-synthesis-style:none' : ';font-synthesis-style:auto';
   // Respect the user's explicit fontThicken toggle faithfully across all displays & polarities
   // (critical for crisp macOS Retina CJK & code bone structure when enabled).
   const smoothDecl = opts.fontThicken
@@ -280,7 +279,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     : '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
   const featBase = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;font-synthesis-weight:auto;font-synthesis-style:${hasExplicitItalic ? 'none' : 'auto'};text-rendering:auto;${smoothDecl}`;
   const featDecl = `${featBase}letter-spacing:0!important;`;
-  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothDecl.slice(0, -1)}${italicSynthDecl}`;
+  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothDecl.slice(0, -1)};font-synthesis-style:auto`;
   const uiFontRule = effectiveUiFont
     ? (opts.applyMonoToUi
       ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featBase}}`

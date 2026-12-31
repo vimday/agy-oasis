@@ -66,7 +66,8 @@ export function resolveWinCmdLaunch(
   if (platform !== 'win32') return { file: binPath, args };
   let resolved = binPath;
   if (!/[\\/]/.test(binPath) && !/\.(?:exe|cmd|bat|com)$/i.test(binPath)) {
-    const dirs = (env.PATH || env.Path || '').split(delimiter).filter(Boolean);
+    const sep = platform === 'win32' ? ';' : delimiter;
+    const dirs = (env.PATH || env.Path || '').split(sep).map((d) => d.trim().replace(/^"+|"+$/g, '')).filter(Boolean);
     for (const dir of dirs) {
       for (const ext of ['.exe', '.cmd', '.bat']) {
         const cand = join(dir, `${binPath}${ext}`);

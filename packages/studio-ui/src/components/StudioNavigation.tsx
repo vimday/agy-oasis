@@ -153,7 +153,14 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
   const lastSetting = useRef<StudioPage>('general');
   if (isSetting(page)) lastSetting.current = page;
   const activeGroup = STUDIO_DESTINATIONS.find((p) => p.id === page)?.group;
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    activeGroup && COLLAPSIBLE_GROUPS.has(activeGroup) ? { [activeGroup]: true } : {},
+  );
+  useEffect(() => {
+    if (activeGroup && COLLAPSIBLE_GROUPS.has(activeGroup)) {
+      setOpenGroups((prev) => (prev[activeGroup] ? prev : { ...prev, [activeGroup]: true }));
+    }
+  }, [activeGroup]);
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
     const modeName = id === 'stage' ? t(`oasis.scene.${mode}`) : null;
@@ -192,14 +199,15 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
       <div class="oasis-nav">
         {primary.map(item)}
         <button class="oasis-rail-item oasis-settings-tab" type="button" data-page="more"
-          title={t('oasis.tab.settings')} aria-current={isSetting(page) ? 'page' : undefined}
+          title={updateAvailable ? `${t('oasis.tab.settings')} · ↑ v${updateAvailable}` : t('oasis.tab.settings')} aria-current={isSetting(page) ? 'page' : undefined}
           onClick={() => { if (!isSetting(page)) navigate(lastSetting.current); }}>
           <IconSliders size={16} /><span>{t('oasis.tab.settings')}</span>
+          {Boolean(updateAvailable) && <small class="oasis-nav-pending" aria-hidden="true">↑</small>}
         </button>
       </div>
       {sections.map(({ group, items }) => {
         if (COLLAPSIBLE_GROUPS.has(group)) {
-          const isOpen = activeGroup === group || Boolean(openGroups[group]);
+          const isOpen = Boolean(openGroups[group]);
           return (
             <div key={group} class="oasis-nav-group" data-group={group} data-open={String(isOpen)}>
               <button type="button" class="oasis-nav-label" aria-expanded={isOpen}

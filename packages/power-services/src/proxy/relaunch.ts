@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { join } from 'node:path';
+import { join, win32 as win32Path } from 'node:path';
 import {
   buildProxyProcessEnv,
   chromiumProxyArgs,
@@ -37,16 +37,41 @@ export interface ScheduleProxyRelaunchResult {
 
 const MACOS_GRACEFUL_RELAUNCH_SH = [
   'sleep 0.25',
-  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
+  'PIDS=$(/bin/ps -U "$(/usr/bin/id -u)" -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
-  '  kill -TERM $PIDS >/dev/null 2>&1 || true;',
-  '  i=0; while [ "$i" -lt 45 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
+  '  i=0; while [ "$i" -lt 15 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
+  '  for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true; done;',
+  '  i=0; while [ "$i" -lt 30 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
   '  for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done;',
   '  sleep 0.5;',
   'fi',
   'exec /usr/bin/open "$@"',
 ].join('\n');
+
+const LINUX_GRACEFUL_RELAUNCH_SH = [
+  'sleep 0.25',
+  'PIDS=$(ps -u "$(id -u)" -o pid=,args= | awk \'/[\\/]antigravity([[:space:]]|$)/ && $0 !~ /--type=/ {print $1}\')',
+  'if [ -n "$PIDS" ]; then',
+  '  for p in $PIDS; do kill -TERM "$p" 2>/dev/null || true; done;',
+  '  i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
+  '  for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done;',
+  '  sleep 0.4;',
+  'fi',
+  'exec "$@"',
+].join('\n');
+
+const WIN32_RESTART_PS = [
+  'Start-Sleep -Milliseconds 300',
+  '$exe = $env:OASIS_RELAUNCH_EXE',
+  '$argsJson = $env:OASIS_RELAUNCH_ARGS',
+  '$argList = if ($argsJson) { @(ConvertFrom-Json $argsJson) } else { @() }',
+  'Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue',
+  'for ($i = 0; $i -lt 35; $i++) { if (-not (Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 200 }',
+  'Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
+  'Start-Sleep -Milliseconds 400',
+  'if ($argList.Count -gt 0) { Start-Process -FilePath $exe -ArgumentList $argList } else { Start-Process -FilePath $exe }',
+].join('; ');
 
 function shellQuotePosix(arg: string): string {
   return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
@@ -176,9 +201,25 @@ export function scheduleProxyRelaunch(opts: ScheduleProxyRelaunchOptions = {}): 
   }
   if (platform === 'win32') {
     const exe = opts.appPath ?? join(baseEnv.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
+    if (opts.restartExisting) {
+      const psExe = win32Path.join(baseEnv.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const enc = Buffer.from(WIN32_RESTART_PS, 'utf16le').toString('base64');
+      const child = detachSpawned(spawnFn(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc], {
+        detached: true, stdio: 'ignore', windowsHide: true,
+        env: { ...childEnv, OASIS_RELAUNCH_EXE: exe, OASIS_RELAUNCH_ARGS: JSON.stringify(args) },
+      }));
+      return { scheduled: true, reason: 'restarted-win32', args, env: childEnv, pid: child.pid, command };
+    }
     const child = detachSpawned(spawnFn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv }));
     return { scheduled: true, reason: 'launched-win32', args, env: childEnv, pid: child.pid, command };
   }
-  const child = detachSpawned(spawnFn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore', env: childEnv }));
+  const bin = opts.appPath ?? 'antigravity';
+  if (opts.restartExisting) {
+    const child = detachSpawned(spawnFn('/bin/sh', ['-c', LINUX_GRACEFUL_RELAUNCH_SH, '--', bin, ...args], {
+      detached: true, stdio: 'ignore', env: childEnv,
+    }));
+    return { scheduled: true, reason: 'restarted-linux', args, env: childEnv, pid: child.pid, command };
+  }
+  const child = detachSpawned(spawnFn(bin, args, { detached: true, stdio: 'ignore', env: childEnv }));
   return { scheduled: true, reason: 'launched-linux', args, env: childEnv, pid: child.pid, command };
 }
