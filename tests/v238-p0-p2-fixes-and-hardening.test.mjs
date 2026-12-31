@@ -202,7 +202,7 @@ describe('v2.38.0 P0-P2 fixes, AI companion parity, asset clipping guards & secu
     }
     assert.ok(sheets.some((p) => p.endsWith(path.join('rocky', 'greet.webp'))), 'rocky/greet.webp must exist as 2304x2048 9x8 sheet');
 
-    // Run pixel-level edge-clipping & AI height verification via uv+pillow (or python3+PIL) when available on host
+    // Run pixel-level edge-clipping & AI height verification (uv+pillow / python3+PIL / macOS native Swift ImageIO fallback)
     let pixelChecked = false;
     const pyScript = `
 from PIL import Image
@@ -228,15 +228,81 @@ for cid in ["claude", "gemini", "chatgpt", "grok"]:
             raise SystemExit(f"FOOT_MISMATCH {cid}/{pose}: {pb[3]} vs idle {ib[3]}")
 print("PIXEL_AUDIT_OK")
 `;
-    for (const [cmd, args] of [['uv', ['run', '--with', 'pillow', 'python3', '-c', pyScript, ...sheets]], ['python3', ['-c', pyScript, ...sheets]]]) {
+    const swiftScript = `
+import Foundation
+import ImageIO
+import CoreGraphics
+
+func loadAlpha(_ path: String) -> (Int, Int, [UInt8]) {
+    let url = URL(fileURLWithPath: path) as CFURL
+    guard let src = CGImageSourceCreateWithURL(url, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+        fputs("LOAD_ERR \\(path)\\n", stderr); exit(2)
+    }
+    let w = img.width, h = img.height
+    var buf = [UInt8](repeating: 0, count: w * h * 4)
+    let cs = CGColorSpaceCreateDeviceRGB()
+    guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { exit(2) }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return (w, h, buf)
+}
+func bbox(_ w: Int, _ buf: [UInt8], _ x0: Int, _ y0: Int, _ cw: Int, _ ch: Int) -> (Int, Int, Int, Int)? {
+    var minX = cw, minY = ch, maxX = -1, maxY = -1
+    for y in 0..<ch {
+        let row = (y0 + y) * w
+        for x in 0..<cw {
+            if buf[(row + x0 + x) * 4 + 3] > 0 {
+                if x < minX { minX = x }; if x > maxX { maxX = x }
+                if y < minY { minY = y }; if y > maxY { maxY = y }
+            }
+        }
+    }
+    return maxX >= 0 ? (minX, minY, maxX + 1, maxY + 1) : nil
+}
+for p in CommandLine.arguments.dropFirst() {
+    let (w, h, buf) = loadAlpha(p)
+    let cw = w / 9, ch = h / 8
+    for r in 0..<8 {
+        for c in 0..<9 {
+            if let bb = bbox(w, buf, c * cw, r * ch, cw, ch),
+               bb.0 <= 1 || bb.1 <= 1 || bb.2 >= cw - 1 || bb.3 >= ch - 1 {
+                fputs("EDGE_CLIP \\(p) frame \\(r*9+c) bbox=\\(bb)\\n", stderr); exit(1)
+            }
+        }
+    }
+}
+for cid in ["claude", "gemini", "chatgpt", "grok"] {
+    let d = "plugin/assets/pet/\\(cid)"
+    let (iw, ihPx, ibuf) = loadAlpha("\\(d)/idle.webp")
+    guard let ib = bbox(iw, ibuf, 0, 0, iw, ihPx) else { exit(2) }
+    let ih = Double(ib.3 - ib.1) / 640.0
+    for pose in ["working", "happy", "waiting", "error", "blink", "talk"] {
+        let (pw, phPx, pbuf) = loadAlpha("\\(d)/\\(pose).webp")
+        guard let pb = bbox(pw, pbuf, 0, 0, pw, phPx) else { exit(2) }
+        let ph = Double(pb.3 - pb.1) / 640.0
+        if abs(ph - ih) > 0.015 { fputs("HEIGHT_MISMATCH \\(cid)/\\(pose): \\(ph) vs \\(ih)\\n", stderr); exit(1) }
+        if abs(pb.3 - ib.3) > 3 { fputs("FOOT_MISMATCH \\(cid)/\\(pose): \\(pb.3) vs \\(ib.3)\\n", stderr); exit(1) }
+    }
+}
+print("PIXEL_AUDIT_OK")
+`;
+    const runners = [
+      ['uv', ['run', '--with', 'pillow', 'python3', '-c', pyScript, ...sheets], undefined],
+      ['python3', ['-c', pyScript, ...sheets], undefined],
+      ...(process.platform === 'darwin' ? [['swift', ['-', ...sheets], swiftScript]] : []),
+    ];
+    for (const [cmd, args, stdin] of runners) {
       try {
-        const out = execFileSync(cmd, args, { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] });
+        const out = execFileSync(cmd, args, {
+          encoding: 'utf8',
+          timeout: 60_000,
+          ...(stdin !== undefined ? { input: stdin, stdio: ['pipe', 'pipe', 'pipe'] } : { stdio: ['ignore', 'pipe', 'pipe'] }),
+        });
         assert.match(out, /PIXEL_AUDIT_OK/);
         pixelChecked = true;
         break;
       } catch (err) {
-        const msg = `${err?.stdout ?? ''}${err?.stderr ?? ''}${err?.message ?? ''}`;
-        if (/EDGE_CLIP|HEIGHT_MISMATCH|FOOT_MISMATCH/.test(msg)) assert.fail(msg);
+        const outErr = `${err?.stdout ?? ''}\n${err?.stderr ?? ''}`;
+        if (/^(EDGE_CLIP|HEIGHT_MISMATCH|FOOT_MISMATCH)\b/m.test(outErr)) assert.fail(outErr.trim());
       }
     }
     if (process.platform === 'darwin') assert.equal(pixelChecked, true, 'macOS verification must execute full pixel audit');
