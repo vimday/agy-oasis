@@ -20,12 +20,27 @@ const features = [
   { page: 'live', key: 'oasis.studio.attention', aliases: ['attention', 'waiting', '待处理', '等回复'] },
   { page: 'stats', key: 'oasis.postcard.open', aliases: ['focus card', 'postcard', 'png', '专注卡', '专注卡片'] },
   { page: 'atelier', key: 'oasis.theme.compare', aliases: ['compare', 'compare themes', 'theme compare', '主题对比', '对比配色', '对比'] },
+  { page: 'atelier', key: 'oasis.theme.craftDrawer', aliases: ['craft', 'atmosphere', 'craft & atmosphere', 'surface', 'glass', 'wash', 'prose', 'grain', '材质', '氛围', '精调', '浮层玻璃', '正文微彩', '哑光颗粒'] },
+  { page: 'atelier', key: 'oasis.theme.userBubbleStyle', aliases: ['user bubble', 'bubble', 'chat bubble', 'plinth', 'matte plinth', 'editorial', 'etched', 'etched glint', '用户气泡', '聊天气泡', '气泡', '气泡样式', '哑光浮台', '精排提示', '冷瓷微锋'] },
 ] as const;
 export type SearchFeature = typeof features[number];
 
+const TRACK_KEYS = new Set<string>(Object.keys(MELODY_TRACK_KEYS));
+const PAGE_CORE_WORDS = new Set([
+  'live', 'overview', 'companion', 'quota', 'focus', 'stats', 'usage', 'cost', 'cache', 'atelier', 'appearance', 'theme', 'themes', 'color', 'flat',
+  'stage', 'mode', 'modes', 'settings', 'general', 'accounts', 'proxy', 'sync', 'ai', 'preview', 'packs', 'rules', 'health',
+  '概览', '专注', '统计', '外观', '主题', '配色', '模式', '设置', '预览',
+]);
+
 export function matchFeature(query: string, t: (key: OasisMessageKey) => string) {
   const q = query.trim().toLowerCase();
-  return features.find(({ key, aliases }) => t(key).toLowerCase() === q || aliases.some((alias) => alias === q));
+  if (!q) return undefined;
+  const exact = features.find(({ key, aliases }) => t(key).toLowerCase() === q || aliases.some((alias) => alias === q));
+  if (exact || q.length < 3 || PAGE_CORE_WORDS.has(q)) return exact;
+  return features.find(({ key, aliases }) =>
+    t(key).toLowerCase().startsWith(q)
+    || aliases.some((alias) => !TRACK_KEYS.has(alias) && alias.startsWith(q)),
+  );
 }
 
 function destination(page: Destination): Destination {

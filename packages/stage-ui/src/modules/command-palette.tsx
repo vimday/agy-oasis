@@ -96,7 +96,7 @@ export function createCommandPaletteModule(
       glassMaterial: curP.glassMaterial, ambientWash: curP.ambientWash, syntaxStyle: curP.syntaxStyle,
       composerFocusStyle: curP.composerFocusStyle, proseAccent: curP.proseAccent, surfaceGrain: curP.surfaceGrain,
       editorialHeadings: curP.editorialHeadings, compactLayout: curP.compactLayout,
-      userBubbleTint: curP.userBubbleTint ? 0.28 : 0, userBubbleStyle: curP.userBubbleStyle ?? 'prism', ...typographyOptionsFromParams(curP),
+      userBubbleTint: curP.userBubbleTint ? 0.28 : 0, userBubbleStyle: curP.userBubbleStyle ?? 'plinth', ...typographyOptionsFromParams(curP),
     });
     if (!previewStyleEl) {
       previewStyleEl = ctx.doc.createElement('style');

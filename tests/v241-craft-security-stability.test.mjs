@@ -6,7 +6,7 @@ import path from 'node:path';
 import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
 
 describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', async () => {
-  const [protocol, themeEngine, i18n, power, store, sidecarHttp, rpcTypes] = await Promise.all([
+  const [protocol, themeEngine, i18n, power, store, sidecarHttp, rpcTypes, navMod] = await Promise.all([
     loadWorkspaceModule('protocol'),
     loadWorkspaceModule('theme-engine'),
     loadWorkspaceModule('i18n'),
@@ -14,37 +14,53 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     loadWorkspaceModule('store'),
     loadWorkspaceModule('daemon', 'sidecar-http'),
     loadWorkspaceModule('daemon', 'rpc/types'),
+    loadWorkspaceModule('studio-ui', 'navigation'),
   ]);
   const { resolveConfinedWorkspaceDir, resolveSafeSyncDir } = rpcTypes;
 
-  it('compiles all 3 userBubbleStyle variants (prism default, spine right-rail, matte quiet) across flat/layered & dark/light and round-trips protocol', () => {
-    assert.deepEqual(protocol.USER_BUBBLE_STYLES, ['prism', 'spine', 'matte']);
+  it('compiles all 3 architectural userBubbleStyle variants (plinth default, editorial, etched), migrates legacy v2.41.0 values, and wires Studio search', () => {
+    assert.deepEqual(protocol.USER_BUBBLE_STYLES, ['plinth', 'editorial', 'etched']);
     const defaults = protocol.createDefaultOklchThemeParams();
-    assert.equal(defaults.userBubbleStyle, 'prism');
-    const parsed = protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'spine' });
-    assert.equal(parsed.userBubbleStyle, 'spine');
+    assert.equal(defaults.userBubbleStyle, 'plinth');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'editorial' }).userBubbleStyle, 'editorial');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'prism' }).userBubbleStyle, 'plinth');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'spine' }).userBubbleStyle, 'editorial');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'matte' }).userBubbleStyle, 'etched');
 
     const seedDark = themeEngine.resolvePresetSeedForMode('prism', 'dark');
     const seedLight = themeEngine.resolvePresetSeedForMode('prism', 'light');
-    const cssPrism = themeEngine.compileSeedToCss(seedDark, {
+    const cssPlinth = themeEngine.compileSeedToCss(seedDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'minimal',
     }).css;
-    assert.match(cssPrism, /background-clip:padding-box,padding-box,border-box!important/, 'prism default must emit diagonal border-box rim even when proseAccent is minimal');
-    assert.match(cssPrism, /border-radius:calc\(var\(--oasis-r-lg,12px\) \+ 2px\) calc\(var\(--oasis-r-lg,12px\) \+ 2px\) 4px calc\(var\(--oasis-r-lg,12px\) \+ 2px\)!important/);
+    assert.match(cssPlinth, /background-image:none!important;border:1px solid color-mix\(/, 'plinth default emits solid matte + 1px precision hairline even when proseAccent is minimal');
+    assert.match(cssPlinth, /border-radius:10px!important;box-shadow:inset 0 1px 0 color-mix\(in srgb,#fff 6\.5%,transparent\)!important/);
 
-    const cssSpine = themeEngine.compileSeedToCss(seedLight, {
-      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'spine',
+    const cssEditorial = themeEngine.compileSeedToCss(seedLight, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'editorial',
     }).css;
-    assert.match(cssSpine, /border-radius:var\(--oasis-r-lg,12px\) 3px 3px var\(--oasis-r-lg,12px\)!important/);
-    assert.match(cssSpine, /background-position:right top,right top!important/);
+    assert.match(cssEditorial, /background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important/);
 
-    const cssMatte = themeEngine.compileSeedToCss(seedDark, {
-      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'matte',
+    const cssEtched = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'etched',
     }).css;
-    assert.match(cssMatte, /background-image:none!important;border:0!important;border-radius:10px!important;box-shadow:none!important/);
+    assert.match(cssEtched, /background-size:28% 1px!important;background-position:right 14px top 0!important;background-repeat:no-repeat!important;border:0!important;border-radius:10px!important;box-shadow:inset 0 0 0 1px /);
 
-    const patch = themeEngine.buildThemeConfigPatch({ userBubbleStyle: 'spine' });
-    assert.equal(patch.theme?.params?.userBubbleStyle, 'spine');
+    const patch = themeEngine.buildThemeConfigPatch({ userBubbleStyle: 'etched' });
+    assert.equal(patch.theme?.params?.userBubbleStyle, 'etched');
+
+    const cssEtchedLight = themeEngine.compileSeedToCss(seedLight, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'etched',
+    }).css;
+    assert.ok(!cssEtchedLight.includes('inset 0 1px 0 rgba(255,255,255,.88)'), 'light etched groove must not paint white inset over the 1px top optical filament');
+
+    const enI18n = i18n.createOasisI18n('en');
+    const tEn = (k) => enI18n.tOasis(k);
+    assert.equal(navMod.matchFeature('user bubble', tEn)?.key, 'oasis.theme.userBubbleStyle');
+    assert.equal(navMod.matchFeature('bub', tEn)?.key, 'oasis.theme.userBubbleStyle');
+    assert.equal(navMod.matchFeature('edi', tEn)?.key, 'oasis.theme.userBubbleStyle');
+    assert.equal(navMod.matchFeature('theme', tEn), undefined, 'generic "theme" query must not hijack Appearance to Compare');
+    assert.equal(navMod.matchFeature('focus', tEn), undefined, 'generic "focus" query must not hijack Overview to Postcard');
+    assert.equal(navMod.matchFeature('preview', tEn), undefined, 'generic "preview" query must not hijack File Preview to Piano');
   });
 
   it('guarantees readable Light-mode ANSI white/brightWhite, Dark ANSI black separation, and fixes alabaster:dark, aperture:dark & dark destructiveForeground contrast', () => {
@@ -120,11 +136,11 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
   });
 
   it('converts all 12 newly audited zh-TW characters/terms cleanly and ships 13-locale userBubbleStyle keys', () => {
-    const converted = i18n.toZhTw('哑光 杂志 双马尾 白龙娘 专业 疲劳 纤维 汝窑 钴蓝 镁黑 玛瑙 徕卡 棱镜折光 右锚书签 伙伴 折纸 导出 导入 应用 重置 点击 配置 注释 扩展包');
-    for (const bad of ['哑', '杂', '马', '龙', '业', '劳', '纤', '窑', '钴', '镁', '玛', '徕', '棱', '锚', '镜']) {
+    const converted = i18n.toZhTw('哑光浮台 杂志 双马尾 白龙娘 专业 疲劳 纤维 汝窑 钴蓝 镁黑 玛瑙 徕卡 棱镜折光 冷瓷微锋 伙伴 折纸 导出 导入 应用 重置 点击 配置 注释 扩展包');
+    for (const bad of ['哑', '杂', '马', '龙', '业', '劳', '纤', '窑', '钴', '镁', '玛', '徕', '棱', '镜', '锋']) {
       assert.ok(!converted.includes(bad), `zh-TW conversion leaked simplified char "${bad}" in: ${converted}`);
     }
-    assert.ok(converted.includes('雜誌') && converted.includes('稜鏡折光') && converted.includes('夥伴') && converted.includes('摺紙') && converted.includes('匯出') && converted.includes('匯入') && converted.includes('套用') && converted.includes('重設') && converted.includes('擴充套件'));
+    assert.ok(converted.includes('啞光浮台') && converted.includes('冷瓷微鋒') && converted.includes('雜誌') && converted.includes('稜鏡折光') && converted.includes('夥伴') && converted.includes('摺紙') && converted.includes('匯出') && converted.includes('匯入') && converted.includes('套用') && converted.includes('重設') && converted.includes('擴充套件'));
     assert.equal(i18n.toZhTw('跟随应用语言'), '跟隨應用程式語言');
     assert.equal(i18n.toZhTw('已导入设置配置'), '已匯入設定');
     const controlsCss = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/styles-controls.ts'), 'utf8');
@@ -133,7 +149,7 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     assert.ok(studioCss.includes('.oasis-shell[data-flat="1"] :where(.oasis-btn:not(.primary)'), 'flat styles must use :where() so keyboard focus rings remain visible');
     for (const loc of protocol.LOCALE_CODES) {
       const cat = i18n.createOasisI18n(loc);
-      for (const key of ['oasis.theme.userBubbleStyle', 'oasis.theme.bubblePrism', 'oasis.theme.bubbleSpine', 'oasis.theme.bubbleMatte']) {
+      for (const key of ['oasis.theme.userBubbleStyle', 'oasis.theme.bubblePlinth', 'oasis.theme.bubbleEditorial', 'oasis.theme.bubbleEtched']) {
         assert.ok(cat.tOasis(key).length > 0, `Missing ${key} for ${loc}`);
       }
     }

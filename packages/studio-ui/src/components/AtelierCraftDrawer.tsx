@@ -1,6 +1,7 @@
-import { useId, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES, USER_BUBBLE_STYLES,
+  normalizeUserBubbleStyle,
   type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type ProseAccent, type SurfaceStyle, type SyntaxStyle, type UserBubbleStyle,
 } from '@agy-oasis/protocol/browser';
 import {
@@ -8,6 +9,7 @@ import {
   type GeneratedThemeTokens, type ThemeExportFormat,
 } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
+import { useSearchTarget } from '../studio-context.js';
 import type { ThemeParams } from '../types.js';
 import { useRangeCommit } from './AppearanceSession.js';
 import { copyStudioText } from '../clipboard.js';
@@ -57,10 +59,10 @@ const PROSE_KEYS: Record<ProseAccent, 'oasis.theme.proseMinimal' | 'oasis.theme.
   balanced: 'oasis.theme.proseBalanced',
   editorial: 'oasis.theme.proseEditorial',
 };
-const BUBBLE_KEYS: Record<UserBubbleStyle, 'oasis.theme.bubblePrism' | 'oasis.theme.bubbleSpine' | 'oasis.theme.bubbleMatte'> = {
-  prism: 'oasis.theme.bubblePrism',
-  spine: 'oasis.theme.bubbleSpine',
-  matte: 'oasis.theme.bubbleMatte',
+const BUBBLE_KEYS: Record<UserBubbleStyle, 'oasis.theme.bubblePlinth' | 'oasis.theme.bubbleEditorial' | 'oasis.theme.bubbleEtched'> = {
+  plinth: 'oasis.theme.bubblePlinth',
+  editorial: 'oasis.theme.bubbleEditorial',
+  etched: 'oasis.theme.bubbleEtched',
 };
 
 export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, onUpdate, onStatus, t }: Props) {
@@ -68,6 +70,31 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
   const [importDraft, setImportDraft] = useState('');
   const [manualCopy, setManualCopy] = useState('');
   const bodyId = useId();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const pendingReveal = useRef<'drawer' | 'bubble' | null>(null);
+  const [revealTick, setRevealTick] = useState(0);
+  useSearchTarget('oasis.theme.craftDrawer', () => {
+    pendingReveal.current = 'drawer';
+    setOpen(true);
+    setRevealTick((n) => n + 1);
+  });
+  useSearchTarget('oasis.theme.userBubbleStyle', () => {
+    pendingReveal.current = 'bubble';
+    setOpen(true);
+    setRevealTick((n) => n + 1);
+  });
+  useLayoutEffect(() => {
+    if (!open || !pendingReveal.current) return;
+    const which = pendingReveal.current;
+    pendingReveal.current = null;
+    if (which === 'bubble') {
+      bubbleRef.current?.scrollIntoView?.({ block: 'center' });
+      (bubbleRef.current?.querySelector('button[aria-pressed="true"]') as HTMLElement | null)?.focus?.({ preventScroll: true });
+    } else {
+      drawerRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [open, revealTick]);
   const range = useRangeCommit(onCommit, open);
   const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
   const curMode = theme.mode ?? 'auto';
@@ -76,7 +103,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
   const curSyn: SyntaxStyle = theme.syntaxStyle ?? 'preset';
   const curFocus: ComposerFocusStyle = theme.composerFocusStyle ?? 'auto';
   const curProse: ProseAccent = theme.proseAccent ?? 'balanced';
-  const curBubble: UserBubbleStyle = theme.userBubbleStyle ?? 'prism';
+  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(theme.userBubbleStyle) ?? 'plinth';
   const warmth = values.warmth ?? 0;
   const surfChroma = values.surfaceChroma ?? 0.0045;
   const radius = theme.radiusScale ?? 1.0;
@@ -108,8 +135,8 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
 
   type Label = Parameters<TranslatorFn>[0];
   const segment = <K extends string>(title: Label, options: readonly K[], selected: K, keys: Record<K, Label>,
-    patch: (option: K) => Partial<Palette>) => (
-    <div class="oasis-craft-row">
+    patch: (option: K) => Partial<Palette>, rowRef?: { current: HTMLDivElement | null }) => (
+    <div class="oasis-craft-row" ref={rowRef}>
       <span>{t(title)}</span>
       <div class="oasis-seg" role="group" aria-label={t(title)}>
         {options.map(v => (
@@ -120,7 +147,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
     </div>
   );
   return (
-    <div class="oasis-craft-drawer" data-open={String(open)}>
+    <div class="oasis-craft-drawer" ref={drawerRef} data-open={String(open)}>
       <button type="button" class="oasis-craft-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((v) => !v)}>
         <span>{t('oasis.theme.craftDrawer')}</span>
         <span aria-hidden="true">{open ? '−' : '+'}</span>
@@ -136,7 +163,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
         {segment('oasis.theme.ambientWash', AMBIENT_WASHES, curWash, WASH_KEYS, ambientWash => ({ ambientWash }))}
         {segment('oasis.theme.syntaxStyle', SYNTAX_STYLES, curSyn, SYN_KEYS, syntaxStyle => ({ syntaxStyle }))}
         {segment('oasis.theme.proseAccent', PROSE_ACCENTS, curProse, PROSE_KEYS, proseAccent => ({ proseAccent }))}
-        {segment('oasis.theme.userBubbleStyle', USER_BUBBLE_STYLES, curBubble, BUBBLE_KEYS, userBubbleStyle => ({ userBubbleStyle }))}
+        {segment('oasis.theme.userBubbleStyle', USER_BUBBLE_STYLES, curBubble, BUBBLE_KEYS, userBubbleStyle => ({ userBubbleStyle }), bubbleRef)}
         <div class="oasis-grid-2x2 oasis-theme-sliders">
           <label class="oasis-slider">
             <span>{t('oasis.theme.warmth')}</span>

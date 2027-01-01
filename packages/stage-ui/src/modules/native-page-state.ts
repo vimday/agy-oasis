@@ -2,6 +2,7 @@ import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui
 import { auxiliaryTrack, clippingBounds } from '../host-layout.js';
 import { detectNativeHostLang } from '../shadow-theme.js';
 import { awaitingSound } from '../state-helpers.js';
+import { normalizeUserBubbleStyle } from '@agy-oasis/protocol/browser';
 import type { StageRuntimeContext } from '../types.js';
 
 export function canDismissNativePage(event: KeyboardEvent): boolean {
@@ -73,7 +74,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     surfaceGrain: Boolean(p.surfaceGrain),
     editorialHeadings: Boolean(p.editorialHeadings),
     userBubbleTint: p.userBubbleTint !== false,
-    userBubbleStyle: p.userBubbleStyle ?? 'prism',
+    userBubbleStyle: normalizeUserBubbleStyle(p.userBubbleStyle) ?? 'plinth',
     compactLayout: Boolean(p.compactLayout),
     fontFamily: p.fontFamily ?? '',
     monoFontFamily: p.monoFontFamily ?? '',

@@ -181,10 +181,8 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     // Opaque glass disables backdrop-filter blur & native scroll feathering
     const cssOpaque = themeEngine.compileSeedToCss(baseSeed, { themeId: 'flexoki', glassMaterial: 'opaque', ambientWash: 'off' }).css;
     assert.ok(cssOpaque.includes('backdrop-filter:none!important'));
-    assert.ok(!cssOpaque.includes('ellipse 68% 220px') && !cssOpaque.includes('ellipse 58% 240px'), 'ambientWash:off omits canvas caustic washes');
+    assert.ok(!cssOpaque.includes('radial-gradient('), 'opaque + off wash emits zero radial gradients');
     assert.ok(!cssOpaque.includes('data-oasis-scroll-feather'));
-    const cssOpaqueMatte = themeEngine.compileSeedToCss(baseSeed, { themeId: 'flexoki', glassMaterial: 'opaque', ambientWash: 'off', userBubbleStyle: 'matte' }).css;
-    assert.ok(!cssOpaqueMatte.includes('radial-gradient('), 'opaque + off wash + matte bubble emits zero radial gradients');
 
     // v2.28.1 Native CSS mask-image Scroll Feathering + Dual-Focal Mesh + Light Porcelain Code Chips + Velvet Prism Dark + Light Vibe Band Ink
     const cssPrismLight = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'light'), {

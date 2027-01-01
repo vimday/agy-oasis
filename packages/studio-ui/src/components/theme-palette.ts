@@ -1,5 +1,6 @@
 import {
   AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES, USER_BUBBLE_STYLES,
+  normalizeUserBubbleStyle,
   type ThemePresetId,
 } from '@agy-oasis/protocol/browser';
 import { clamp, presetColorPatch, isThemePresetId, resolveSurfaceStyle } from '@agy-oasis/theme-engine';
@@ -17,7 +18,7 @@ export type Palette = Required<Pick<ThemeParams, ColorKey | StyleKey>>;
 export function presetPatch(preset: ThemePresetId, dark = false): Palette {
   return {
     ...presetColorPatch(preset, dark), radiusScale: 1, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
-    userBubbleStyle: 'prism', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
+    userBubbleStyle: 'plinth', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
     proseAccent: 'balanced', surfaceGrain: false, editorialHeadings: false,
   };
 }
@@ -27,6 +28,7 @@ export function paletteOf(theme: ThemeParams): Palette {
   for (const key of Object.keys(out) as (keyof Palette)[]) {
     if (theme[key] !== undefined) Object.assign(out, { [key]: theme[key] });
   }
+  out.userBubbleStyle = normalizeUserBubbleStyle(out.userBubbleStyle) ?? 'plinth';
   out.surfaceStyle = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
   out.flatBorderless = out.surfaceStyle === 'flat';
   return out;
@@ -88,8 +90,9 @@ export function decodeThemeShareCode(raw: string): Palette | null {
     for (const [key, field, options] of choices) {
       const value = d[key];
       if (value === undefined) continue;
-      if (typeof value !== 'string' || !(options as readonly string[]).includes(value)) return null;
-      Object.assign(out, { [field]: value });
+      const norm = field === 'userBubbleStyle' ? normalizeUserBubbleStyle(value) : value;
+      if (typeof norm !== 'string' || !(options as readonly string[]).includes(norm)) return null;
+      Object.assign(out, { [field]: norm });
     }
     out.flatBorderless = out.surfaceStyle === 'flat';
     return out;

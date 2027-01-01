@@ -113,88 +113,80 @@ const THOUGHT_SCOPE = '[data-testid="conversation-view"] [data-oasis-cursive="1"
 const BUBBLE_SEL = ':is([data-testid="user-message-bubble"],.agy-user-bubble)';
 
 /**
- * Architectural 3-style User Chat Bubble system (`prism` | `spine` | `matte`), decoupled from
+ * Architectural 3-style User Chat Bubble system (`plinth` | `editorial` | `etched`), decoupled from
  * `proseAccent` so the user's chosen silhouette works cleanly across Flat, Layered, Light & Dark:
- * - `prism` (default): diagonal 135° corner prism rim + top-right optical wash + asymmetric 14/14/4/14 tail
- * - `spine`: borderless body + crisp 2px right-edge dual-tone gradient spine mirroring the sidebar rail
- * - `matte`: quiet borderless matte pill with restrained tonal elevation
+ * - `plinth` (default, Direction A — Linear × Dieter Rams): pure solid matte tonal step + 1px anodized hairline + 1px overhead top-bevel catchlight, clean uniform corners.
+ * - `editorial` (Direction B — Zed × Ghostty): de-bubbled borderless quiet canvas wash + fading 1px top drafting rule + crisp prompt weight.
+ * - `etched` (Direction C — Apple × Leica): 98% zero-cast neutral matte ceramic + inset 1px micro-etched groove + surgical 28% top-edge optical filament.
  */
 export function buildUserBubbleCss(
   rootSel: string,
   isDark: boolean,
-  style: UserBubbleStyle = 'prism',
+  style: UserBubbleStyle | 'prism' | 'spine' | 'matte' = 'plinth',
   surfaceStyle: SurfaceStyle = 'layered',
   userBubbleTint = true,
 ): string {
   const R = `${rootSel}[data-oasis-theme]`;
   const isFlat = surfaceStyle === 'flat';
-  const rLg = 'var(--oasis-r-lg,12px)';
-  const rBig = `calc(${rLg} + 2px)`;
-  const tr = 'transition:box-shadow var(--oasis-dur-press,120ms) var(--oasis-ease),filter var(--oasis-dur-press,120ms) var(--oasis-ease)';
-  if (style === 'spine') {
-    const bg = isFlat
-      ? (userBubbleTint
-        ? `color-mix(in srgb,var(--primary) ${isDark ? '7.5%' : '6.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.8%' : '3.0%'},var(--oasis-s1)))`
-        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.8%' : '3.6%'},var(--oasis-s1))`)
-      : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6.5%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
-    const spineGrad = `linear-gradient(180deg,color-mix(in srgb,var(--primary) ${isDark ? '88%' : '82%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '76%' : '68%'},transparent) 100%)`;
-    const wash = userBubbleTint
-      ? `linear-gradient(225deg,color-mix(in srgb,var(--primary) ${isDark ? '9%' : '6%'},transparent) 0%,transparent 62%)`
-      : 'linear-gradient(225deg,color-mix(in srgb,var(--foreground) 3%,transparent) 0%,transparent 62%)';
-    const border = isFlat
-      ? 'border:0!important;'
-      : (userBubbleTint && surfaceStyle !== 'hairline'
-        ? 'border:1px solid color-mix(in srgb,var(--primary) 12%,var(--oasis-b1))!important;border-right:0!important;'
-        : 'border:1px solid var(--oasis-b1)!important;border-right:0!important;');
-    const shadow = isFlat ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-card-shadow)!important;';
-    return `${R} ${BUBBLE_SEL}{background-color:${bg}!important;${border}border-radius:${rLg} 3px 3px ${rLg}!important;${shadow}background-image:${spineGrad},${wash}!important;background-size:2px 100%,100% 100%!important;background-position:right top,right top!important;background-repeat:no-repeat,no-repeat!important;background-origin:border-box,padding-box!important;background-clip:border-box,padding-box!important;${tr}}`;
+  const rLg = 'var(--oasis-r-lg,10px)';
+  const radius = isFlat ? '10px' : rLg;
+  const resolved: UserBubbleStyle = style === 'editorial' || style === 'spine'
+    ? 'editorial'
+    : style === 'etched' || style === 'matte'
+      ? 'etched'
+      : 'plinth';
+  const tr = 'transition:background-color var(--oasis-dur-press,120ms) var(--oasis-ease),border-color var(--oasis-dur-press,120ms) var(--oasis-ease),box-shadow var(--oasis-dur-press,120ms) var(--oasis-ease)';
+
+  if (resolved === 'editorial') {
+    const bg = userBubbleTint
+      ? `color-mix(in srgb,var(--primary) ${isDark ? '2.6%' : '2.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '2.8%' : '2.4%'},var(--oasis-s1)))`
+      : `color-mix(in srgb,var(--foreground) ${isDark ? '3.0%' : '2.8%'},var(--oasis-s1))`;
+    const hoverBg = userBubbleTint
+      ? `color-mix(in srgb,var(--primary) ${isDark ? '3.8%' : '4.0%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.8%' : '3.4%'},var(--oasis-s1)))`
+      : `color-mix(in srgb,var(--foreground) ${isDark ? '4.2%' : '3.8%'},var(--oasis-s1))`;
+    const topRule = userBubbleTint
+      ? `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--primary) ${isDark ? '46%' : '38%'},transparent) 20%,color-mix(in srgb,var(--foreground) ${isDark ? '12%' : '10%'},transparent) 62%,transparent 100%)`
+      : `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--foreground) ${isDark ? '20%' : '16%'},transparent) 32%,transparent 100%)`;
+    return [
+      `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:${topRule}!important;background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important;${tr}}`,
+      `${R} ${BUBBLE_SEL}:hover{background-color:${hoverBg}!important}`,
+    ].join('\n');
   }
-  if (style === 'matte') {
-    const bg = isFlat
-      ? (userBubbleTint
-        ? `color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '6.2%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.4%' : '3.0%'},var(--oasis-s1)))`
-        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.5%' : '3.4%'},var(--oasis-s1))`)
-      : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
-    const border = isFlat
-      ? 'border:0!important;'
-      : (userBubbleTint && surfaceStyle !== 'hairline' ? 'border:1px solid var(--oasis-bubble-border)!important;' : 'border:1px solid var(--oasis-b1)!important;');
-    const shadow = isFlat ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;';
-    const radius = isFlat ? '10px' : rLg;
-    return `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:none!important;${border}border-radius:${radius}!important;${shadow}${tr}}`;
+
+  if (resolved === 'etched') {
+    const bg = isDark
+      ? 'color-mix(in srgb,var(--foreground) 4.2%,var(--oasis-s1))'
+      : 'color-mix(in srgb,#fff 88%,var(--oasis-s1))';
+    const filament = userBubbleTint
+      ? `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--primary) ${isDark ? '74%' : '68%'},transparent) 55%,color-mix(in srgb,var(--primary) ${isDark ? '24%' : '20%'},transparent) 100%)`
+      : `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--foreground) ${isDark ? '34%' : '28%'},transparent) 55%,transparent 100%)`;
+    const groove = `inset 0 0 0 1px color-mix(in srgb,var(--foreground) ${isDark ? '7.5%' : '7%'},transparent)`;
+    const hoverGroove = `inset 0 0 0 1px color-mix(in srgb,var(--foreground) ${isDark ? '11.5%' : '11%'},transparent)`;
+    return [
+      `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:${filament}!important;background-size:28% 1px!important;background-position:right 14px top 0!important;background-repeat:no-repeat!important;border:0!important;border-radius:${radius}!important;box-shadow:${groove}!important;${tr}}`,
+      `${R} ${BUBBLE_SEL}:hover{box-shadow:${hoverGroove}!important}`,
+    ].join('\n');
   }
-  // Default: `prism` — Diagonal Prism Corner Sheen (asymmetric tail + top-right optical wash + 1px 135° corner glint)
-  const fillBg = isFlat
-    ? (isDark
-      ? (userBubbleTint
-        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 9.5%,var(--oasis-s3)) 0%,color-mix(in srgb,var(--oasis-rail-end) 5.5%,var(--oasis-s2)) 100%)'
-        : 'linear-gradient(135deg,var(--oasis-s3) 0%,var(--oasis-s2) 100%)')
-      : (userBubbleTint
-        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 7.5%,#fff) 0%,color-mix(in srgb,var(--oasis-rail-end) 4.2%,var(--oasis-s1)) 100%)'
-        : 'linear-gradient(135deg,color-mix(in srgb,#fff 86%,var(--oasis-s1)) 0%,var(--oasis-s2) 100%)'))
-    : (isDark
-      ? (userBubbleTint
-        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 9%,var(--oasis-bubble-bg)) 0%,color-mix(in srgb,var(--oasis-rail-end) 5%,var(--oasis-s2)) 100%)'
-        : 'linear-gradient(135deg,var(--oasis-bubble-bg) 0%,var(--oasis-s2) 100%)')
-      : (userBubbleTint
-        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 7%,var(--oasis-bubble-bg)) 0%,var(--oasis-bubble-bg) 100%)'
-        : 'linear-gradient(135deg,var(--oasis-bubble-bg) 0%,var(--oasis-s2) 100%)'));
-  const radialWash = userBubbleTint
-    ? `radial-gradient(125% 110% at 96% 4%,color-mix(in srgb,var(--primary) ${isDark ? '17%' : '11.5%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '8.5%' : '5.5%'},transparent) 44%,transparent 78%)`
-    : `radial-gradient(120% 105% at 96% 4%,color-mix(in srgb,var(--foreground) ${isDark ? '5.5%' : '4%'},transparent) 0%,transparent 74%)`;
-  const rimGrad = userBubbleTint
-    ? `linear-gradient(135deg,color-mix(in srgb,var(--primary) ${isDark ? '44%' : '34%'},transparent) 0%,color-mix(in srgb,var(--foreground) ${isDark ? '8%' : '7%'},transparent) 38%,color-mix(in srgb,var(--foreground) ${isDark ? '5%' : '4.5%'},transparent) 64%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '32%' : '24%'},transparent) 100%)`
-    : `linear-gradient(135deg,color-mix(in srgb,var(--foreground) ${isDark ? '18%' : '14%'},transparent) 0%,color-mix(in srgb,var(--foreground) 5%,transparent) 50%,color-mix(in srgb,var(--foreground) ${isDark ? '14%' : '11%'},transparent) 100%)`;
+
+  // Default: `plinth` — CNC Matte Plinth (pure solid matte tonal step + 1px precision hairline + 1px overhead top-bevel catchlight)
+  const bg = isDark
+    ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 4.2%,var(--oasis-s2))' : 'var(--oasis-s2)')
+    : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 2.5%,#fff)' : 'color-mix(in srgb,#fff 92%,var(--oasis-s1))');
+  const borderCol = isDark
+    ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 16%,color-mix(in srgb,var(--foreground) 8.5%,transparent))' : 'color-mix(in srgb,var(--foreground) 9.5%,transparent)')
+    : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 14%,color-mix(in srgb,var(--foreground) 8%,transparent))' : 'color-mix(in srgb,var(--foreground) 8.5%,transparent)');
+  const hoverBorderCol = isDark
+    ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 24%,color-mix(in srgb,var(--foreground) 12%,transparent))' : 'color-mix(in srgb,var(--foreground) 13.5%,transparent)')
+    : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 22%,color-mix(in srgb,var(--foreground) 11%,transparent))' : 'color-mix(in srgb,var(--foreground) 12.5%,transparent)');
   const shadow = isDark
-    ? '0 2px 10px -4px rgba(0,0,0,.38),inset 0 1px 0 color-mix(in srgb,#fff 5.5%,transparent)'
-    : '0 2px 8px -4px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.86)';
+    ? 'inset 0 1px 0 color-mix(in srgb,#fff 6.5%,transparent)'
+    : 'inset 0 1px 0 rgba(255,255,255,.92),0 1px 2px rgba(15,23,42,.04)';
   const hoverShadow = isDark
-    ? (userBubbleTint
-      ? '0 4px 14px -4px rgba(0,0,0,.46),inset 0 1px 0 color-mix(in srgb,color-mix(in srgb,var(--primary) 35%,#fff) 10%,transparent)'
-      : '0 4px 14px -4px rgba(0,0,0,.46),inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent)')
-    : '0 4px 12px -4px rgba(15,23,42,.11),inset 0 1px 0 rgba(255,255,255,.94)';
+    ? 'inset 0 1px 0 color-mix(in srgb,#fff 9.5%,transparent)'
+    : 'inset 0 1px 0 rgba(255,255,255,.96),0 2px 6px -2px rgba(15,23,42,.08)';
   return [
-    `${R} ${BUBBLE_SEL}{background-color:transparent!important;background-image:${radialWash},${fillBg},${rimGrad}!important;background-origin:padding-box,padding-box,border-box!important;background-clip:padding-box,padding-box,border-box!important;border:1px solid transparent!important;border-radius:${rBig} ${rBig} 4px ${rBig}!important;box-shadow:${shadow}!important;${tr}}`,
-    `${R} ${BUBBLE_SEL}:hover{box-shadow:${hoverShadow}!important}`,
+    `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:none!important;border:1px solid ${borderCol}!important;border-radius:${radius}!important;box-shadow:${shadow}!important;${tr}}`,
+    `${R} ${BUBBLE_SEL}:hover{border-color:${hoverBorderCol}!important;box-shadow:${hoverShadow}!important}`,
   ].join('\n');
 }
 

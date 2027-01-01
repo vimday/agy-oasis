@@ -34,6 +34,7 @@ import {
   THEME_PRESET_IDS,
   UPDATE_CHANNELS,
   USER_BUBBLE_STYLES,
+  normalizeUserBubbleStyle,
 } from './config-values.js';
 
 export * from './config-values.js';
@@ -48,7 +49,10 @@ export const AmbientWashSchema = z.enum(AMBIENT_WASHES);
 export const SyntaxStyleSchema = z.enum(SYNTAX_STYLES);
 export const ComposerFocusStyleSchema = z.enum(COMPOSER_FOCUS_STYLES);
 export const ProseAccentSchema = z.enum(PROSE_ACCENTS);
-export const UserBubbleStyleSchema = z.enum(USER_BUBBLE_STYLES);
+export const UserBubbleStyleSchema = z.preprocess(
+  (v) => normalizeUserBubbleStyle(v) ?? v,
+  z.enum(USER_BUBBLE_STYLES),
+);
 export const CurrencyCodeSchema = z.enum(CURRENCY_CODES);
 export const SidebarBeamStyleSchema = z.enum(SIDEBAR_BEAM_STYLES);
 export const BorderBeamPaletteSchema = z.enum(BORDER_BEAM_PALETTES);

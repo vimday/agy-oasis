@@ -77,8 +77,8 @@ describe('v2.33.0 Editorial Dual-Tone Optics, Surface Grain & Magazine Typograph
     for (const v of ['--oasis-code-ink:', '--oasis-thought-ink:', '--oasis-heading-tint:', '--oasis-marker-ink:', '--oasis-rail-end:']) {
       assert.ok(balancedCss.includes(v), `balanced mode emits ${v}`);
     }
-    assert.ok(balancedCss.includes('background-clip:padding-box,padding-box,border-box!important'), 'default prism user bubble has diagonal border-box optical corner rim');
-    assert.ok(balancedCss.includes('border-radius:calc(var(--oasis-r-lg,12px) + 2px) calc(var(--oasis-r-lg,12px) + 2px) 4px calc(var(--oasis-r-lg,12px) + 2px)!important'), 'default prism user bubble has asymmetric bottom-right chat tail');
+    assert.ok(balancedCss.includes('background-image:none!important;border:1px solid '), 'default plinth user bubble has pure solid matte surface with 1px precision hairline');
+    assert.ok(balancedCss.includes('inset 0 1px 0 color-mix(in srgb,#fff 6.5%,transparent)!important'), 'default plinth user bubble has 1px overhead top-bevel catchlight');
     assert.ok(balancedCss.includes('background-image:linear-gradient(180deg,color-mix(in srgb,var(--primary) 68%,transparent)'), 'dual-tone 2px vertical blockquote rail emitted');
     assert.ok(balancedCss.includes('background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary) 42%,transparent)'), 'gradient H1/H2 fade rule emitted');
     assert.ok(balancedCss.includes('color:var(--oasis-code-ink)!important'), 'jewel inline code token applied');

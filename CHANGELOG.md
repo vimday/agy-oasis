@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.41.1 (2027-01-01)
+
+## English
+
+### Architectural 3-Style User Chat Bubbles & Studio Feature Search Discovery
+- **Cohesive Architectural User Chat Bubble Trio (`plinth` / `editorial` / `etched`, default `plinth`):**
+  - Replaced glossy diagonal gradients and chat-app tails with three quiet, theme-cohesive architectural styles tuned to match matte flat-borderless and layered themes alike (with seamless legacy migration for `v2.41.0` `prism` / `spine` / `matte` configs and `oasis1:` share codes):
+    - **Matte Plinth (`plinth`, default — Linear × Dieter Rams):** Pure solid matte tonal step, uniform `10px` squircle-calm corners, `1px` precision anodized hairline border, and a `1px` overhead top-bevel catchlight (`inset 0 1px 0`). Zero neon borders, zero chat tails, zero muddy dark shadows.
+    - **Editorial (`editorial` — Zed × Ghostty):** De-bubbled borderless quiet canvas wash with a fading `1px` top drafting hairline and refined `460` prompt weight.
+    - **Etched Glint (`etched` — Apple × Leica):** 98% zero-cast neutral matte obsidian/porcelain with a `1px` micro-etched inner groove and a surgical `28%`-width `1px` top-edge optical filament.
+  - Updated live `ThemePreview` bubble rendering and all 13 locales (including `zh-TW` `锋→鋒` conversion) to match the new architectural trio.
+- **Studio `Find a feature…` Search Auto-Reveal (`navigation.ts`, `AtelierCraftDrawer.tsx`):**
+  - Indexed `User Bubble` and `Craft & Atmosphere` (with EN/ZH aliases and partial-match support) into Studio's topbar search; selecting `User Bubble` jumps to Appearance, automatically expands `Craft & Atmosphere`, and scrolls/focuses the `User Bubble` control.
+
+## 简体中文
+
+### 建筑质感三档聊天气泡重塑与 Studio 搜索一键定位
+- **三套与哑光扁平主题高度同源的建筑感用户气泡（默认「哑光浮台」）：**
+  - 彻底移除霓虹渐变框、径向光斑与微信式对话尾角，重塑为三套克制耐看、与 `Oasis Prism` 等全部 42 套主题材质同源的方案（并完全向后兼容迁移 `v2.41.0` 的 `prism`/`spine`/`matte` 配置与 `oasis1:` 分享码）：
+    - **哑光浮台（`plinth`，默认 · Linear × Dieter Rams）：** 纯正哑光微抬升色阶 + 端正 `10px` 均匀圆角 + `1px` 精密阳极发丝边 + 顶部 `1px` 物理顶光高光边，零油腻渐变、零尾角。
+    - **精排提示（`editorial` · Zed × Ghostty）：** 去气泡化设计——零封闭边框、极轻画布留白铺底 + 顶部渐隐 `1px` 建筑标尺细线 + 稍实提示字重。
+    - **冷瓷微锋（`etched` · Apple × Leica）：** 98% 零色偏哑光石墨/冷瓷 + `inset 1px` 内刻微槽 + 顶部 28% 宽度的 `1px` 极细主题色微光丝。
+  - 同步更新 Studio 实时预览卡片与全部 13 种语言（补齐繁中 `锋→鋒`）。
+- **顶部搜索框（`Find a feature...`）一键搜气泡并自动展开：**
+  - 将「用户气泡 / User Bubble」与「材质与氛围精调 / Craft & Atmosphere」纳入顶部搜索索引并支持中英文模糊匹配，搜索 `bubble` / `气泡` / `哑光浮台` 等词条即可直达「外观」并自动展开抽屉、聚焦至用户气泡选项。
+
 ## 2.41.0 (2027-01-01)
 
 ## English

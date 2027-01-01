@@ -31,7 +31,7 @@ export function createDefaultOklchThemeParams(): OklchThemeParams {
     editorialHeadings: false,
     inkWarmth: 0,
     userBubbleTint: true,
-    userBubbleStyle: 'prism',
+    userBubbleStyle: 'plinth',
     fontFamily: '',
     monoFontFamily: '',
     italicFontFamily: '',

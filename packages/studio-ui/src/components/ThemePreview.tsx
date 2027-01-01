@@ -1,6 +1,7 @@
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import { normalizeUserBubbleStyle } from '@agy-oasis/protocol/browser';
 import { toZhTw } from '@agy-oasis/i18n/studio';
 import {
   buildSurfaceGrainDataUri, solveProseAccentTokens,
@@ -84,7 +85,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
   const syn = syntax ?? tokens.syntax;
   const curProse: ProseAccent = proseAccent ?? 'balanced';
-  const curBubble: UserBubbleStyle = userBubbleStyle ?? 'prism';
+  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(userBubbleStyle) ?? 'plinth';
   const proseTok = curProse === 'minimal' ? null : solveProseAccentTokens(tokens, syn, beamOrb.stops[1], curProse);
   const railEnd = proseTok?.railEnd ?? beamOrb.stops[1];
   const trZh = (str: string) => (zhTw ? toZhTw(str) : str);
@@ -205,35 +206,34 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           </span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={curBubble === 'spine' ? {
+          <span style={curBubble === 'editorial' ? {
             backgroundColor: userBubbleTint === false
-              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s2)
-              : (isFlat ? `color-mix(in srgb, ${accent.primary} 8%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 7%, ${s.s2})`),
-            borderColor: 'transparent', borderRadius: '9px 3px 3px 9px', boxShadow: 'none',
-            backgroundImage: `linear-gradient(180deg, ${accent.primary}, ${railEnd})`,
-            backgroundSize: '2px 100%', backgroundPosition: 'right top', backgroundRepeat: 'no-repeat',
-          } : curBubble === 'matte' ? {
-            backgroundColor: userBubbleTint === false
-              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s2)
-              : (isFlat ? `color-mix(in srgb, ${accent.primary} 6.5%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
-            borderColor: isFlat ? 'transparent' : borders.b1, borderRadius: '8px', boxShadow: 'none',
+              ? `color-mix(in srgb, ${inks.foreground} 3%, ${s.s1})`
+              : `color-mix(in srgb, ${accent.primary} 2.8%, color-mix(in srgb, ${inks.foreground} 2.6%, ${s.s1}))`,
+            backgroundImage: userBubbleTint === false
+              ? `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${inks.foreground} ${isDarkMode ? '20%' : '16%'}, transparent) 32%, transparent 100%)`
+              : `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '48%' : '40%'}, transparent) 20%, color-mix(in srgb, ${inks.foreground} 11%, transparent) 62%, transparent 100%)`,
+            backgroundSize: '100% 1px', backgroundPosition: 'top center', backgroundRepeat: 'no-repeat',
+            border: '0', borderRadius: '6px', boxShadow: 'none',
+          } : curBubble === 'etched' ? {
+            backgroundColor: isDarkMode ? `color-mix(in srgb, ${inks.foreground} 4.2%, ${s.s1})` : `color-mix(in srgb, #fff 88%, ${s.s1})`,
+            backgroundImage: userBubbleTint === false
+              ? `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${inks.foreground} ${isDarkMode ? '34%' : '28%'}, transparent) 55%, transparent 100%)`
+              : `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '74%' : '68%'}, transparent) 55%, color-mix(in srgb, ${accent.primary} 22%, transparent) 100%)`,
+            backgroundSize: '30% 1px', backgroundPosition: 'right 10px top 0', backgroundRepeat: 'no-repeat',
+            border: '0', borderRadius: '9px',
+            boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${inks.foreground} ${isDarkMode ? '7.5%' : '7%'}, transparent)`,
           } : {
-            backgroundColor: 'transparent',
-            backgroundImage: [
-              userBubbleTint === false
-                ? `radial-gradient(120% 105% at 96% 4%, color-mix(in srgb, ${inks.foreground} 5%, transparent), transparent 74%)`
-                : `radial-gradient(125% 110% at 96% 4%, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '17%' : '12%'}, transparent), transparent 76%)`,
-              userBubbleTint === false
-                ? `linear-gradient(135deg, ${s.s3}, ${s.s2})`
-                : `linear-gradient(135deg, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '9.5%' : '7.5%'}, ${isDarkMode ? s.s3 : '#fff'}), color-mix(in srgb, ${railEnd} 5%, ${isDarkMode ? s.s2 : s.s1}))`,
-              userBubbleTint === false
-                ? `linear-gradient(135deg, color-mix(in srgb, ${inks.foreground} 18%, transparent), color-mix(in srgb, ${inks.foreground} 5%, transparent) 50%, color-mix(in srgb, ${inks.foreground} 14%, transparent))`
-                : `linear-gradient(135deg, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '44%' : '34%'}, transparent), color-mix(in srgb, ${inks.foreground} 6%, transparent) 44%, color-mix(in srgb, ${railEnd} ${isDarkMode ? '32%' : '24%'}, transparent))`,
-            ].join(', '),
-            backgroundOrigin: 'padding-box, padding-box, border-box',
-            backgroundClip: 'padding-box, padding-box, border-box',
-            border: '1px solid transparent', borderRadius: '11px 11px 3px 11px',
-            boxShadow: isDarkMode ? '0 2px 8px -3px rgba(0,0,0,.38)' : '0 2px 6px -3px rgba(15,23,42,.08)',
+            backgroundColor: isDarkMode
+              ? (userBubbleTint === false ? s.s2 : `color-mix(in srgb, ${accent.primary} 4.2%, ${s.s2})`)
+              : (userBubbleTint === false ? `color-mix(in srgb, #fff 92%, ${s.s1})` : `color-mix(in srgb, ${accent.primary} 2.5%, #fff)`),
+            borderColor: userBubbleTint === false
+              ? `color-mix(in srgb, ${inks.foreground} ${isDarkMode ? '9.5%' : '8.5%'}, transparent)`
+              : `color-mix(in srgb, ${accent.primary} ${isDarkMode ? '16%' : '14%'}, color-mix(in srgb, ${inks.foreground} 8.5%, transparent))`,
+            borderRadius: '9px',
+            boxShadow: isDarkMode
+              ? 'inset 0 1px 0 rgba(255,255,255,.065)'
+              : 'inset 0 1px 0 rgba(255,255,255,.92), 0 1px 2px rgba(15,23,42,.04)',
           }}><strong style={heading}>{name}</strong></span>
           {specimen}
           <div class="oasis-mono" style={{ color: proseTok?.codeInk ?? inks.foreground }}>agy-oasis theme {command}</div>
