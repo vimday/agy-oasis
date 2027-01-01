@@ -168,10 +168,10 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     const rootA = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-ws-a-'));
     const rootB = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-ws-b-'));
     try {
-      assert.equal(resolveConfinedWorkspaceDir(path.join(rootA, 'sub'), [rootA]), path.join(fs.realpathSync(rootA), 'sub'));
+      assert.equal(resolveConfinedWorkspaceDir(path.join(rootA, 'sub'), [rootA]), path.join(fs.realpathSync.native(rootA), 'sub'));
       assert.throws(() => resolveConfinedWorkspaceDir(rootB, [rootA]), /outside active workspace roots/);
       assert.throws(() => resolveConfinedWorkspaceDir(rootB, []), /outside active workspace roots/);
-      assert.equal(resolveSafeSyncDir(rootB), fs.realpathSync(rootB));
+      assert.equal(resolveSafeSyncDir(rootB), fs.realpathSync.native(rootB));
       assert.throws(() => resolveSafeSyncDir(path.join(os.homedir(), '.ssh')), /restricted system or credential path/);
       assert.throws(() => resolveSafeSyncDir('~'), /restricted system or credential path/);
       if (process.platform === 'darwin') {
