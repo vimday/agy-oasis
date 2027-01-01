@@ -133,13 +133,15 @@ test('v2.6 Sidecar HTTP: gzip HTML shell, ETag 304 on /api/snapshot, /preload.js
     assert.equal(preRes.status, 200);
     assert.match(String(preRes.headers['content-type'] ?? ''), /javascript/);
 
-    // 3. ETag + 304 Not Modified + ?token= query auth on /api/snapshot
-    const s1 = await httpRequest(port, `/api/snapshot?token=${authToken}`);
+    // 3. ETag + 304 Not Modified on /api/snapshot (header auth required; ?token= rejected on JSON APIs)
+    const qRejected = await httpRequest(port, `/api/snapshot?token=${authToken}`);
+    assert.equal(qRejected.status, 401);
+    const s1 = await httpRequest(port, '/api/snapshot', { 'X-Sidecar-Token': authToken });
     assert.equal(s1.status, 200);
     const etag = String(s1.headers.etag ?? '');
     assert.ok(etag.startsWith('"') && etag.endsWith('"'), `expected quoted ETag, got ${etag}`);
 
-    const s2 = await httpRequest(port, `/api/snapshot?token=${authToken}`, { 'If-None-Match': etag });
+    const s2 = await httpRequest(port, '/api/snapshot', { 'X-Sidecar-Token': authToken, 'If-None-Match': etag });
     assert.equal(s2.status, 304);
     assert.equal(s2.body.length, 0);
 

@@ -91,7 +91,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         if (sidebarMoTimer !== null || !records.some((r) => !isOasisInternalNode(r.target))) return;
         sidebarMoTimer = setTimeout(() => { sidebarMoTimer = null; if (lastCtx) syncSidebarRows(lastCtx); }, 32);
       });
-      sidebarMO.observe(sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'href', 'data-running', 'data-cascade-id', 'data-conversation-id', 'data-testid'] });
+      sidebarMO.observe(sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'href', 'data-running', 'data-status', 'aria-busy', 'data-selected', 'aria-selected', 'aria-current', 'data-active', 'data-cascade-id', 'data-conversation-id', 'data-testid'] });
     } else if (!wantObserver && sidebarMO) {
       stopSidebarObserver();
     }

@@ -97,14 +97,26 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     }
   }
 
+  private static readonly V2_MAGIC = Buffer.from('OEV2', 'ascii');
+
+  private encryptV2(key: Buffer, target: string, plain: Buffer): Buffer {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    cipher.setAAD(Buffer.from(target, 'utf8'));
+    const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([SshRemoteEnvelopeVault.V2_MAGIC, iv, cipher.getAuthTag(), enc]);
+  }
+
   async read(target: string): Promise<Buffer | null> {
     const raw = readSshEnvelopeFile(this.envelopeDir, target);
     if (!raw || raw.length < 28) return null;
     const key = await this.readKey();
     if (!key) return null;
-    const iv = raw.subarray(0, 12);
-    const tag = raw.subarray(12, 28);
-    const ciphertext = raw.subarray(28);
+    const isV2 = raw.length >= 32 && raw.subarray(0, 4).equals(SshRemoteEnvelopeVault.V2_MAGIC);
+    const offset = isV2 ? 4 : 0;
+    const iv = raw.subarray(offset, offset + 12);
+    const tag = raw.subarray(offset + 12, offset + 28);
+    const ciphertext = raw.subarray(offset + 28);
     const decrypt = (withAad: boolean) => {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
       if (withAad) decipher.setAAD(Buffer.from(target, 'utf8'));
@@ -112,12 +124,16 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     };
     try {
+      if (isV2) return decrypt(true);
+      let plain: Buffer;
+      try { plain = decrypt(true); }
+      catch { plain = decrypt(false); }
+      // Auto-upgrade legacy unversioned blob to strict AAD-bound v2 format only if unmodified since initial read.
       try {
-        return decrypt(true);
-      } catch {
-        // Seamless fallback for pre-v2.41 ciphertexts created without AAD
-        return decrypt(false);
-      }
+        const latest = readSshEnvelopeFile(this.envelopeDir, target);
+        if (latest && latest.equals(raw)) writeSshEnvelopeFile(this.envelopeDir, target, this.encryptV2(key, target, plain));
+      } catch {}
+      return plain;
     } catch {
       return null;
     } finally {
@@ -130,12 +146,7 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     const hash = hashBuf(plain);
     const key = await this.ensureKey();
     try {
-      const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', key, iv);
-      cipher.setAAD(Buffer.from(target, 'utf8'));
-      const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
-      const tag = cipher.getAuthTag();
-      writeSshEnvelopeFile(this.envelopeDir, target, Buffer.concat([iv, tag, enc]));
+      writeSshEnvelopeFile(this.envelopeDir, target, this.encryptV2(key, target, plain));
       return { ok: true, unavailable: false, hash };
     } catch (err) {
       return { ok: false, unavailable: false, error: err instanceof Error ? err.message : 'SSH envelope write failed' };

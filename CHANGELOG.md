@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.42.0 (2027-01-01)
+
+## English
+
+### Sidebar Uniformity, `/` Slash-Menu Contrast & Full-Stack Security Hardening
+- **Unified Left Sidebar Conversation States & Flat-Mode Craft:**
+  - `detectSidebarRowSection` now treats Antigravity's native `Running`, `Waiting`, `Unread`, and `Idle` sidebar sections (EN + ZH, wrapped/virtualized rows, and `data-testid` section groups) as authoritative, eliminating both missing running indicators on active threads and stale ghost beams lingering on `Idle`/`Unread` rows.
+  - Suppressed harsh `.oasis-sb-sheen` / `.oasis-sb-beam-glow` glare in Flat Borderless mode, prevented `.oasis-sb-rail` from colliding with the selected row's `2px` primary rail (`html[data-oasis-cards="1"]`), and unified selection styling across `[data-selected="true"]`, `[aria-selected="true"]`, `[aria-current="page"]`, and `[data-active="true"]`.
+- **`/` Slash-Command Popover Contrast & 4 Companion Contrast Fixes:**
+  - Anchored `--accent` and `--oasis-menu-hover` directly to `lS4` (preserving zero-cast chroma on achromatic themes) and split `:hover` vs keyboard/active selection (`13% primary` wash + `inset 2px` primary left rail + `28%` hairline + lifted `--secondary-foreground` description legibility) across `[data-lexical-typeahead-menu]`, `[data-testid="slash-command-menu"]`, `[data-testid="fastpick"]`, `[role="menu"]`, and `[role="listbox"]` without double-glassing nested containers or modal backdrops.
+  - Restored popup `--secondary`, `--muted`, `--oasis-chrome-b1`, `--border`, and `--input` inside Flat Borderless mode; upgraded VS Code/Monaco `list-activeSelectionBackground`, `quickInputList-focusBackground`, and `editorSuggestWidget-selectedBackground`; lifted Flat untinted `plain` bubbles and form input borders; and guaranteed distinct, WCAG AA-compliant `sidebarStrong` & `cardStrong` across all 56 native themes.
+- **P0/P1 Security, Storage & Native C/Swift Hardening:**
+  - **Updater & Release Integrity:** Locked `OasisUpdateService` repo against ambient `AGY_OASIS_UPDATE_REPO` overrides by default, wired `.sig` Ed25519 signature discovery/download/verification across checker, CLI, installer, and `package-release.mjs`, sanitized `--probe` env during staging, and added `isMarketplaceManagedInstall` guard to `rollbackPluginUpdate()`.
+  - **External Workers:** Hard-clamped default worker permission ceiling to `workspace-write` across orchestrator and all 4 backends (never inheriting `request.permission`), requiring explicit `allowFullAccess: true` for `full-access` while preserving `workspace-exec`, and pinned Windows `cmd.exe` launches to validated `%SystemRoot%\System32\cmd.exe`.
+  - **Unified Single HTML Jail & Vault/SQLite/HTTP Hardening:** Consolidated `LocalHtmlPreviewJail` onto `createLocalHtmlPreviewStore`, blocking dotfiles (`.env`, `.git/config`) both pre- and post-`realpath` (preventing intra-workspace symlink bypasses); added `OasisDb` forward-schema fail-closed guard with handle cleanup on error and silenced `node:sqlite` `ExperimentalWarning`; upgraded Windows DPAPI & SSH Envelope vaults with target-bound entropy/`OEV2` strict AAD and TOCTOU-safe auto-migration; restricted sidecar `?token=` strictly to `/api/events` & `/api/packs/assets/`; fixed `patchDesktopEntry` for quoted `Exec=env KEY="val with spaces" antigravity`; enforced `redirect: 'error'` on Language Server CSRF RPCs; and hardened native C (`-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -fPIE -pie`) and macOS `CVDisplayLink` teardown.
+  - Added 3 curated `suggestedPrompts` to both standalone Marketplace theme packs (`agy-oasis-themes` & `agy-oasis-themes-editions`).
+
+## 简体中文
+
+### 左侧会话栏一致性修复、`/` 技能弹窗对比度升级与全栈安全加固
+- **左侧会话栏特效统一与扁平态精修：**
+  - `detectSidebarRowSection` 优先采信宿主原生的 `Running / Waiting / Unread / Idle`（中英文及虚拟列表/包裹节点）分组语义，彻底根治「运行中会话有的没特效、已空闲十几分钟的会话仍残留流光/左竖线」的不一致 Bug。
+  - 扁平无边框模式下静默 `.oasis-sb-sheen` 眩光扫白与 `.oasis-sb-beam-glow`，避免运行态左细线与选中态 `2px` 主色左轨重叠冲突，并统一 `[data-selected="true"]`、`[aria-selected="true"]`、`[aria-current="page"]` 与 `[data-active="true"]` 的选中样式。
+- **`/` 技能弹窗选中态清晰化与 4 处同源对比度盲区修复：**
+  - 将 `--accent` 与 `--oasis-menu-hover` 改为锚定浮窗基色 `lS4`（零色偏主题保持纯中性灰阶），拆分悬停态与键盘/当前选中态（`13% primary` 柔染 + `2px` 主色左轨 + `28%` 细描边 + 次级描述文字提亮至 `--secondary-foreground`），全面覆盖 `/` 技能菜单、`fastpick` 与下拉浮窗，同时避免嵌套容器双重毛玻璃和遮罩层误伤。
+  - 扁平模式下恢复浮窗内部 `--secondary` / `--muted` / `--oasis-chrome-b1` / `--input` 分层，修复 VS Code / Monaco 列表选中背景、扁平表单框线与无染色纯平气泡可见度；修复全部 56 套原生主题的 `sidebarStrong` 与 `cardStrong` 并全量通过 WCAG AA 校验。
+- **P0/P1 安全、存储与原生 C/Swift 加固：**
+  - **自更新器闭环：** 默认锁死更新仓库禁止环境变量劫持，全链路打通 `.sig` Ed25519 签名发现/下载/校验与发布脚本签名支持，为 `rollbackPluginUpdate()` 补齐 Marketplace 托管保护，并清空探针子进程环境变量。
+  - **外部 Worker 权限护栏：** 编排器与全部 4 个后端默认权限上限锁死为 `workspace-write`（绝不回退到调用方请求的 `permission`），`full-access` 必须显式传入 `allowFullAccess: true`（同时保留 `workspace-exec` 能力），Windows 批处理调用钉死在 `%SystemRoot%\System32\cmd.exe`。
+  - **单一份本地 HTML Jail 与凭据库/SQLite/HTTP/原生加固：** 合并双份 HTML Jail 为单一规范实现并在 `realpath` 前后双重阻断 `.env` / `.git` 点文件（防止工作区内软链绕过）；`OasisDb` 新增高版本 Schema 拒载守卫与失败自动关闭句柄并过滤 `node:sqlite` 实验警告；Windows DPAPI 与 SSH 信封库升级目标绑定盐/`OEV2` 严格 AAD 与防竞态自动迁移；Sidecar `?token=` 收窄至 `/api/events` 与 `/api/packs/assets/`；修复 `Exec=env KEY="含空格值" antigravity` 的 `.desktop` 补丁；Language Server CSRF 请求强制 `redirect: 'error'`；加固原生 C 编译安全标志与 macOS `CVDisplayLink` 析构时序。
+  - 为 `agy-oasis-themes` 与 `agy-oasis-themes-editions` 两套独立市场主题包补齐 `suggestedPrompts`。
+
 ## 2.41.2 (2027-01-01)
 
 ## English

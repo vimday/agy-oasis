@@ -177,11 +177,12 @@ export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete'): 
     '$dir = Join-Path $env:LOCALAPPDATA "agy-oasis\\vault"',
     '$sha = [System.Security.Cryptography.SHA256]::Create()',
     '$name = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($target))).Replace("-","").ToLowerInvariant() + ".dpapi"',
+    '$entropy = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("agy-oasis:dpapi:v1:" + $target))',
     '$file = Join-Path $dir $name',
     action === 'read'
-      ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($raw))'
+      ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); try { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser) } catch { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); try { $upgraded = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $upgraded); Move-Item -Force -LiteralPath $tmp -Destination $file } catch {} }; [Console]::Out.Write([Convert]::ToBase64String($raw))'
       : action === 'write'
-        ? '$secretB64 = [Console]::In.ReadLine(); if ([string]::IsNullOrEmpty($secretB64)) { exit 2 }; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($secretB64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $enc); Move-Item -Force -LiteralPath $tmp -Destination $file'
+        ? '$secretB64 = [Console]::In.ReadLine(); if ([string]::IsNullOrEmpty($secretB64)) { exit 2 }; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($secretB64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $enc); Move-Item -Force -LiteralPath $tmp -Destination $file'
         : 'if (Test-Path $file) { Remove-Item -Force $file }',
   ].join('\n');
 }

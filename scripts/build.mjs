@@ -252,7 +252,7 @@ async function stageNativeThemes(nodeAlias) {
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const logoSrc = path.join(PLUGIN_SRC_DIR, 'assets', 'logo.svg');
-  const stagePack = (outDir, name, displayName, description, entries, readmeLines) => {
+  const stagePack = (outDir, name, displayName, description, entries, readmeLines, suggestedPrompts) => {
     fs.rmSync(outDir, { recursive: true, force: true });
     ensureDir(outDir);
     if (fs.existsSync(logoSrc)) {
@@ -262,6 +262,7 @@ async function stageNativeThemes(nodeAlias) {
     const manifest = {
       name, displayName, version: pkg.version, description,
       author: pkg.author, homepage: pkg.homepage, repository: pkg.repository, logo: 'assets/logo.svg',
+      ...(Array.isArray(suggestedPrompts) && suggestedPrompts.length ? { suggestedPrompts } : {}),
     };
     fs.writeFileSync(path.join(outDir, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
     const written = mod.writeNativeThemePack(path.join(outDir, 'themes'), entries);
@@ -287,6 +288,11 @@ async function stageNativeThemes(nodeAlias) {
       'Pair with **Oasis Themes — Editions** (`agy-oasis-themes-editions`, 24 themes) for all **56 native themes** across every Oasis family.',
       'Open **Settings > Appearance > Preset** (or the **Themes** tab on this plugin card) and click **Apply** on any theme.',
     ],
+    [
+      'Switch Antigravity to the Oasis Prism dark theme',
+      'Compare Oasis Celadon, Atelier, and Flexoki light themes',
+      'Recommend a low-fatigue dark theme for long coding sessions',
+    ],
   );
   const editionsPack = stagePack(
     DIST_MARKETPLACE_EDITIONS_DIR,
@@ -304,6 +310,11 @@ async function stageNativeThemes(nodeAlias) {
       '- **Classic Dark (14):** Moss, Obsidian, Vesper, Spacewalk, Cyberpunk, Dracula, Tokyo Night, Nord, Catppuccin, Gruvbox, Rosé Pine, Carbon, Bordeaux, Titanium',
       '',
       'Open **Settings > Appearance > Preset** (or the **Themes** tab on this plugin card) and click **Apply** on any theme.',
+    ],
+    [
+      'Apply Oasis Matcha or Alabaster for bright daylight reading',
+      'Compare Oasis Vesper, Obsidian, and Tokyo Night dark themes',
+      'Recommend a classic high-contrast dark theme from Editions',
     ],
   );
   return {

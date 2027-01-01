@@ -11,7 +11,7 @@ export type UpdateInstallPhase =
 export interface UpdateCheckSnapshot {
   currentVersion: string; channel: UpdateChannel; latestVersion: string | null;
   updateAvailable: boolean; upToDate?: boolean; canAutoUpdate: boolean;
-  bundleUrl?: string; sha256Url?: string; releaseUrl: string;
+  bundleUrl?: string; sha256Url?: string; sigUrl?: string; releaseUrl: string;
   releaseNotes?: string; publishedAt?: string; checkedAt: number; error?: string;
 }
 
@@ -82,7 +82,7 @@ function selectBundleAssets(
   version: string,
   platform: NodeJS.Platform,
   repo: { owner: string; repo: string },
-): { bundleUrl?: string; sha256Url?: string } {
+): { bundleUrl?: string; sha256Url?: string; sigUrl?: string } {
   const list = Array.isArray(assets) ? assets : [];
   const preferredNames = [
     `${OASIS_PLUGIN_NAME}-v${version}-${platform}.bundle.gz`,
@@ -91,12 +91,16 @@ function selectBundleAssets(
   for (const name of preferredNames) {
     const bundle = list.find((a) => a.name === name && typeof a.browser_download_url === 'string');
     const sha = list.find((a) => a.name === `${name}.sha256` && typeof a.browser_download_url === 'string');
+    const sig = list.find((a) => a.name === `${name}.sig` && typeof a.browser_download_url === 'string');
     if (
       bundle?.browser_download_url && sha?.browser_download_url &&
       isAllowedGitHubDownloadUrl(bundle.browser_download_url, repo, { allowRedirectHosts: false }) &&
       isAllowedGitHubDownloadUrl(sha.browser_download_url, repo, { allowRedirectHosts: false })
     ) {
-      return { bundleUrl: bundle.browser_download_url, sha256Url: sha.browser_download_url };
+      const sigUrl = sig?.browser_download_url && isAllowedGitHubDownloadUrl(sig.browser_download_url, repo, { allowRedirectHosts: false })
+        ? sig.browser_download_url
+        : undefined;
+      return { bundleUrl: bundle.browser_download_url, sha256Url: sha.browser_download_url, ...(sigUrl ? { sigUrl } : {}) };
     }
   }
   return {};
@@ -124,6 +128,7 @@ export function formatReleaseNotesForLocale(raw: string | undefined, locale = 'e
 
 export interface OasisUpdateServiceOptions {
   currentVersion?: string; db?: OasisDb; env?: NodeJS.ProcessEnv;
+  allowRepoOverride?: boolean;
   fetchFn?: UpdateFetchFn; platform?: NodeJS.Platform; now?: () => number;
   onChange?: (state: UpdateServiceState) => void;
 }
@@ -142,7 +147,7 @@ export class OasisUpdateService {
   constructor(opts: OasisUpdateServiceOptions = {}) {
     this.currentVersion = opts.currentVersion ?? OASIS_PROTOCOL_VERSION;
     this.db = opts.db;
-    this.repo = parseGitHubRepoSlug(opts.env?.AGY_OASIS_UPDATE_REPO);
+    this.repo = opts.allowRepoOverride ? parseGitHubRepoSlug(opts.env?.AGY_OASIS_UPDATE_REPO) : { owner: OASIS_REPO_OWNER, repo: OASIS_REPO_NAME };
     this.fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
     this.platform = opts.platform ?? process.platform;
     this.now = opts.now ?? (() => Date.now());
@@ -175,6 +180,7 @@ export class OasisUpdateService {
         canAutoUpdate: avail && Boolean(parsed.bundleUrl && parsed.sha256Url),
         bundleUrl: avail ? parsed.bundleUrl : undefined,
         sha256Url: avail ? parsed.sha256Url : undefined,
+        sigUrl: avail ? parsed.sigUrl : undefined,
         releaseUrl: parsed.releaseUrl || base.releaseUrl,
         releaseNotes: parsed.releaseNotes,
         publishedAt: parsed.publishedAt,
@@ -290,12 +296,12 @@ export class OasisUpdateService {
     }
 
     const updateAvailable = isNewerVersion(best.ver, this.currentVersion);
-    const { bundleUrl, sha256Url } = selectBundleAssets(best.rel.assets, best.ver, this.platform, this.repo);
+    const { bundleUrl, sha256Url, sigUrl } = selectBundleAssets(best.rel.assets, best.ver, this.platform, this.repo);
     return {
       currentVersion: this.currentVersion, channel, latestVersion: best.ver,
       updateAvailable, upToDate: !updateAvailable,
       canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url),
-      bundleUrl, sha256Url,
+      bundleUrl, sha256Url, ...(sigUrl ? { sigUrl } : {}),
       releaseUrl: best.rel.html_url || `${this.defaultReleaseUrl()}/tag/v${best.ver}`,
       releaseNotes: formatReleaseNotesForLocale(best.rel.body, language),
       publishedAt: best.rel.published_at,
@@ -329,7 +335,7 @@ export class OasisUpdateService {
       return {
         currentVersion: this.currentVersion, channel, latestVersion: ver,
         updateAvailable, upToDate: !updateAvailable, canAutoUpdate: updateAvailable,
-        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`,
+        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`, sigUrl: `${base}/${name}.sig`,
         releaseUrl: `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/tag/v${ver}`,
         checkedAt: this.now(),
       };

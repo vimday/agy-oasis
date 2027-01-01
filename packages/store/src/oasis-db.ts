@@ -87,25 +87,35 @@ export class OasisDb {
     this.dbPath = opts.memory ? ':memory:' : opts.dbPath ? resolve(opts.dbPath) : resolveOasisDbPath(opts.env);
     if (this.dbPath !== ':memory:') ensureSecureDir(dirname(this.dbPath), SECURE_DIR_MODE);
     this.db = openSqliteDatabase(this.dbPath);
-    this.db.exec('PRAGMA busy_timeout = 5000;');
-    if (this.dbPath !== ':memory:') {
-      const av = Number((this.db.prepare('PRAGMA auto_vacuum;').get() as { auto_vacuum?: number } | undefined)?.auto_vacuum ?? 0);
-      if (av === 0) {
-        const hasTables = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").get());
-        this.db.exec(hasTables ? 'PRAGMA auto_vacuum = INCREMENTAL; VACUUM;' : 'PRAGMA auto_vacuum = INCREMENTAL;');
+    try {
+      this.db.exec('PRAGMA busy_timeout = 5000;');
+      if (this.dbPath !== ':memory:') {
+        const av = Number((this.db.prepare('PRAGMA auto_vacuum;').get() as { auto_vacuum?: number } | undefined)?.auto_vacuum ?? 0);
+        if (av === 0) {
+          const hasTables = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").get());
+          this.db.exec(hasTables ? 'PRAGMA auto_vacuum = INCREMENTAL; VACUUM;' : 'PRAGMA auto_vacuum = INCREMENTAL;');
+        }
+        this.db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 8388608;');
+        if (process.platform !== 'win32') {
+          try { chmodSync(this.dbPath, SECURE_FILE_MODE); } catch { /* ignore */ }
+        }
       }
-      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 8388608;');
-      if (process.platform !== 'win32') {
-        try { chmodSync(this.dbPath, SECURE_FILE_MODE); } catch { /* ignore */ }
-      }
+      this.db.exec('PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
+      this.runMigrations();
+    } catch (err) {
+      try { this.db.close(); } catch { /* ignore */ }
+      throw err;
     }
-    this.db.exec('PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
-    this.runMigrations();
   }
 
   private runMigrations(): void {
     this.db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at_ms INTEGER NOT NULL);`);
     const applied = new Set<number>(this.db.prepare('SELECT version FROM schema_migrations').all().map((r) => Number(r.version)));
+    const maxKnownVersion = Math.max(0, ...OASIS_DB_MIGRATIONS.map((m) => m.version));
+    const maxApplied = applied.size > 0 ? Math.max(...applied) : 0;
+    if (maxApplied > maxKnownVersion) {
+      throw new Error(`Oasis database schema v${maxApplied} is newer than supported v${maxKnownVersion}; upgrade agy-oasis instead of opening with an older version.`);
+    }
     const insertMig = this.db.prepare('INSERT INTO schema_migrations (version, name, applied_at_ms) VALUES (?, ?, ?)');
     for (const mig of OASIS_DB_MIGRATIONS) {
       if (applied.has(mig.version)) continue;

@@ -2,6 +2,7 @@ import { createCodedError } from '../shared/security.js';
 
 export const WORKER_PERMISSIONS = ['read-only', 'workspace-write', 'workspace-exec', 'full-access'] as const;
 export type WorkerPermission = (typeof WORKER_PERMISSIONS)[number];
+export const DEFAULT_WORKER_PERMISSION_CEILING: WorkerPermission = 'workspace-write';
 
 export const WORKER_PERMISSION_RANK: Record<WorkerPermission, number> = {
   'read-only': 0,

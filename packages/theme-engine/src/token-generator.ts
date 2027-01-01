@@ -225,7 +225,8 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const primaryForeground = solveOnFill(primary, accentH, true);
   const link = solveContrastOklch(s1, { l: isDark ? 0.79 : 0.43, c: accentC * 1.05, h: accentH }, aaTarget, inkPref);
 
-  const accent = oklchToHex({ l: isDark ? lS3 + 0.035 : lS0 - 0.015, c: surfC * 1.15, h: surfH });
+  const hoverChroma = surfC < 0.003 ? surfC : Math.max(surfC * 1.25, 0.012);
+  const accent = oklchToHex({ l: isDark ? Math.min(0.46, lS4 + 0.068) : Math.max(0.82, lS4 - 0.065), c: hoverChroma, h: surfH });
   const accentForeground = solveContrastOklch(accent, { l: isDark ? 0.97 : 0.18, c: surfC * 0.5, h: surfH }, aaaTarget, inkPref);
   const secondary = oklchToHex({ l: isDark ? lS2 + 0.02 : lS0 + 0.012, c: surfC * 1.05, h: surfH });
   const muted = oklchToHex({ l: isDark ? lS2 - 0.01 : lS0 + 0.018, c: surfC * 0.95, h: surfH });
@@ -272,7 +273,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     interactions: {
       hover: oklchToRgba(borderInk, isDark ? 0.058 : 0.054),
       hoverSolid: oklchToHex({ l: lHover, c: surfC * 1.05, h: surfH }),
-      menuHover: oklchToHex({ l: isDark ? Math.min(0.48, lS4 + 0.035) : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
+      menuHover: oklchToHex({ l: isDark ? Math.min(0.48, lS4 + 0.072) : Math.max(0.82, lS4 - 0.068), c: hoverChroma, h: surfH }),
       pillBg: oklchToRgba(borderInk, isDark ? 0.072 : 0.06),
       bubbleBg,
       bubbleBorder: 'color-mix(in srgb, var(--primary) 16%, var(--oasis-b2))',

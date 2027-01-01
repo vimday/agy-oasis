@@ -6,7 +6,7 @@
  * Usage:
  *   node scripts/package-release.mjs [--platform darwin|linux|win32|universal] [--out-dir dist/release]
  */
-import { createHash } from 'node:crypto';
+import { createHash, sign as cryptoSign } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,7 +105,12 @@ export function collectReleaseBundle(pluginDir = DEFAULT_PLUGIN_DIR, opts = {}) 
   return { format: 1, id: PACKAGE_ID, version, platform, createdAt: new Date().toISOString(), files };
 }
 
-export function writeReleaseBundle({ pluginDir = DEFAULT_PLUGIN_DIR, outDir = path.join(ROOT, 'dist', 'release'), platform = 'universal' } = {}) {
+export function writeReleaseBundle({
+  pluginDir = DEFAULT_PLUGIN_DIR,
+  outDir = path.join(ROOT, 'dist', 'release'),
+  platform = 'universal',
+  signKeyPem = process.env.OASIS_RELEASE_SIGNING_KEY_PEM || '',
+} = {}) {
   const bundle = collectReleaseBundle(pluginDir, { platform });
   const encoded = gzipSync(Buffer.from(JSON.stringify(bundle), 'utf8'), { level: 9 });
   // Round-trip self-check
@@ -120,7 +125,17 @@ export function writeReleaseBundle({ pluginDir = DEFAULT_PLUGIN_DIR, outDir = pa
   const outPath = path.join(outDir, fileName);
   fs.writeFileSync(outPath, encoded);
   fs.writeFileSync(`${outPath}.sha256`, `${sha256}  ${fileName}\n`, 'utf8');
-  return { ok: true, version: bundle.version, platform, fileName, output: outPath, sha256, bytes: encoded.length, fileCount: bundle.files.length };
+  let sigPath;
+  const trimmedKey = String(signKeyPem || '').trim();
+  if (trimmedKey) {
+    const sigB64 = cryptoSign(null, encoded, trimmedKey).toString('base64');
+    sigPath = `${outPath}.sig`;
+    fs.writeFileSync(sigPath, `${sigB64}\n`, 'utf8');
+  }
+  return {
+    ok: true, version: bundle.version, platform, fileName, output: outPath, sha256,
+    ...(sigPath ? { sigOutput: sigPath } : {}), bytes: encoded.length, fileCount: bundle.files.length,
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
@@ -132,5 +147,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const platform = getArg('--platform') || 'universal';
   const outDir = getArg('--out-dir') ? path.resolve(getArg('--out-dir')) : path.join(ROOT, 'dist', 'release');
   const pluginDir = getArg('--plugin-dir') ? path.resolve(getArg('--plugin-dir')) : DEFAULT_PLUGIN_DIR;
-  console.log(JSON.stringify(writeReleaseBundle({ pluginDir, outDir, platform }), null, 2));
+  const signKeyFile = getArg('--sign-key');
+  const signKeyPem = signKeyFile ? fs.readFileSync(path.resolve(signKeyFile), 'utf8') : (process.env.OASIS_RELEASE_SIGNING_KEY_PEM || '');
+  console.log(JSON.stringify(writeReleaseBundle({ pluginDir, outDir, platform, signKeyPem }), null, 2));
 }

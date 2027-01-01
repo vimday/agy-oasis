@@ -312,29 +312,29 @@ export async function swapStagedPlugin(opts: {
       JSON.stringify({ status, fromVersion, version, at: Date.now() }), { mode: 0o600 });
   } catch { message += '. Could not record update status'; }
   let restarting = false;
-  if (opts.scheduleRestart) {
-    try { opts.scheduleRestart(); restarting = true; }
-    catch { message += '. Automatic restart failed. Please restart manually'; }
-  }
+  if (opts.scheduleRestart) { try { opts.scheduleRestart(); restarting = true; } catch { message += '. Automatic restart failed. Please restart manually'; } }
   return { fromVersion, message, restarting };
 }
 
+/** Detects Marketplace-managed installations so out-of-band update/rollback never overwrites them. */
+export function isMarketplaceManagedInstall(pluginDir: string): boolean {
+  try {
+    return fs.existsSync(path.join(pluginDir, '.marketplace-managed')) ||
+      (JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { managedBy?: unknown }).managedBy === 'marketplace';
+  } catch { return false; }
+}
+
 export async function rollbackPluginUpdate(opts: {
-  paths: OasisPaths;
-  env?: NodeJS.ProcessEnv;
-  swapSleepMs?: number;
-  scheduleRestart?: () => void;
+  paths: OasisPaths; env?: NodeJS.ProcessEnv; swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<RollbackUpdateResult> {
-  const env = opts.env ?? process.env;
-  const pluginDir = resolvePluginDir(env);
-  const lockPath = path.join(opts.paths.oasisHome, 'update.lock');
+  const env = opts.env ?? process.env, pluginDir = resolvePluginDir(env);
   let releaseLock: (() => void) | null = null;
   try {
-    releaseLock = acquireUpdateLock(lockPath);
+    releaseLock = acquireUpdateLock(path.join(opts.paths.oasisHome, 'update.lock'));
+    assertSafePluginDir(pluginDir);
+    if (isMarketplaceManagedInstall(pluginDir)) return { ok: false, status: 'failed', error: 'Oasis is managed by Antigravity Marketplace; manage it from the Plugins Manager.' };
     const info = getRollbackInfo(opts.paths);
-    if (!info.available || !info.version) {
-      return { ok: false, status: 'failed', error: 'No previous Oasis version is saved for rollback.' };
-    }
+    if (!info.available || !info.version) return { ok: false, status: 'failed', error: 'No previous Oasis version is saved for rollback.' };
     const { message, restarting, fromVersion } = await swapStagedPlugin({
       ...opts, env, pluginDir, version: info.version, status: 'rolled_back',
       prepare: (dir) => fs.cpSync(info.rollbackDir, dir, { recursive: true }),
@@ -342,7 +342,5 @@ export async function rollbackPluginUpdate(opts: {
     return { ok: true, status: restarting ? 'restarting' : 'rolled_back', fromVersion, restoredVersion: info.version, message };
   } catch (err) {
     return { ok: false, status: 'failed', error: err instanceof Error ? err.message : String(err) };
-  } finally {
-    releaseLock?.();
-  }
+  } finally { releaseLock?.(); }
 }

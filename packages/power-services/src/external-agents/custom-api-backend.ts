@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { LlmMessage, LlmProviderConfig, LlmToolDefinition, UnifiedLlmClient } from '../ai-assist/llm-client.js';
 import { atomicWriteFileSync, createCodedError, isInsideRoot, readFileNoFollowBounded } from '../shared/security.js';
 import {
+  DEFAULT_WORKER_PERMISSION_CEILING,
   clampWorkerPermission,
   type WorkerBackend,
   type WorkerPermission,
@@ -131,7 +132,7 @@ export class CustomApiAgentBackend implements WorkerBackend {
   async run(request: WorkerRunRequest): Promise<WorkerRunResult> {
     if (!request.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
     const startedAt = Date.now();
-    const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+    const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING);
     const rootReal = realpathSync(resolve(request.cwd));
     const tools = buildToolDefinitions(permission);
     const activeProvider: LlmProviderConfig = request.model

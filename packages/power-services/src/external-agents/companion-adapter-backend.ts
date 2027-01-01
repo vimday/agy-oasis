@@ -13,6 +13,7 @@ import {
 } from './process-limits.js';
 import {
   buildSanitizedWorkerEnv,
+  DEFAULT_WORKER_PERMISSION_CEILING,
   clampWorkerPermission,
   WORKER_PERMISSIONS,
   type WorkerBackend,
@@ -196,7 +197,7 @@ export class CompanionModAdapterBackend implements WorkerBackend {
     const startedAt = Date.now();
     const permission = clampWorkerPermission(
       request.permission,
-      request.permissionCeiling ?? request.permission ?? 'read-only',
+      request.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING,
       this.manifest.capabilities.permissions,
     );
     const scoped = createScopedSignal(request.signal, request.timeoutMs ?? 300_000, 'Companion adapter run timed out');

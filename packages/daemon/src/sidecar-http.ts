@@ -28,6 +28,18 @@ export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPo
   return true;
 }
 
+function isQueryTokenPath(pathname: string): boolean {
+  return pathname === '/api/events' || pathname.startsWith('/api/packs/assets/');
+}
+
+/**
+ * Allows loopback (`127.0.0.1` / `localhost` / `[::1]`) on any valid port 1..65535 and exact Oasis
+ * plugin virtual hosts, while rejecting DNS-rebinding and intranet hostnames.
+ * Note: Antigravity's desktop sidecar reverse proxy listens on its own dynamic loopback port
+ * (e.g. `localhost:65338`) and forwards that `Host` header to the sidecar's bound port (`65337`),
+ * so loopback ports must not be restricted solely to the backend's local socket port; exact
+ * `127.0.0.1:<localPort>` binding is still enforced on `/local-html/` and `isAllowedLoopbackHost`.
+ */
 export function isAllowedSidecarHost(hostHeader: string | undefined): boolean {
   if (!hostHeader) return false;
   const raw = hostHeader.trim().toLowerCase();
@@ -51,8 +63,10 @@ export function verifySidecarToken(provided: string, expected: string): boolean 
 export function isAuthorized(req: IncomingMessage, url: URL, token: string): boolean {
   const raw = req.headers['x-sidecar-token'];
   const header = ((Array.isArray(raw) ? raw[0] : raw) ?? '').trim();
-  // Query-string tokens are accepted only for read-only GET/HEAD requests (EventSource / <img> assets).
-  const query = req.method === 'GET' || req.method === 'HEAD' ? (url.searchParams.get('token') ?? '').trim() : '';
+  // Query-string tokens are restricted strictly to read-only EventSource & media/asset paths that cannot attach custom headers.
+  const query = (req.method === 'GET' || req.method === 'HEAD') && isQueryTokenPath(url.pathname)
+    ? (url.searchParams.get('token') ?? '').trim()
+    : '';
   return verifySidecarToken(header || query, token);
 }
 

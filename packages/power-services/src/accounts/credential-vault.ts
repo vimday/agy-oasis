@@ -278,8 +278,25 @@ export function createCredentialVault(options: CredentialVaultOptions = {}): Cre
       return new DarwinKeychainVault(options.runCommand);
     case 'win32-credman':
       return new Win32CredmanVault('win32-credman', resolveWinPowerShellExe(env), options.runCommand);
-    case 'wsl-wincred':
-      return new Win32CredmanVault('wsl-wincred', options.wslPowerShellExe || 'powershell.exe', options.runCommand);
+    case 'wsl-wincred': {
+      const defaultWslPs = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+      let wslPs = options.wslPowerShellExe || '';
+      if (!wslPs) {
+        if (existsSync(defaultWslPs)) {
+          wslPs = defaultWslPs;
+        } else {
+          for (const dir of (env.PATH || '').split(':')) {
+            const cand = join(dir.trim(), 'powershell.exe');
+            if (/^\/(?:mnt\/)?[a-z]\/windows\/system32\/windowspowershell\/v1\.0\/powershell\.exe$/i.test(cand) && existsSync(cand)) {
+              wslPs = cand;
+              break;
+            }
+          }
+          if (!wslPs) wslPs = defaultWslPs;
+        }
+      }
+      return new Win32CredmanVault('wsl-wincred', wslPs, options.runCommand);
+    }
     case 'linux-secret-service':
       return new LinuxSecretServiceVault(options.runCommand, env);
     case 'ssh-remote-envelope': {

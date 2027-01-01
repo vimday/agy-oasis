@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, constants, createReadStream, fstatSync, lstatSync, openSync, realpathSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { basename, dirname, extname, join, relative } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createCodedError, isInsideRoot, sameFileIdentity } from '../shared/security.js';
@@ -25,6 +26,7 @@ const MIME_TYPES = new Map<string, string>(Object.entries({
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
+  '.xhtml': 'application/xhtml+xml; charset=utf-8',
   '.wasm': 'application/wasm',
 }));
 
@@ -32,9 +34,15 @@ const IS_WINDOWS = process.platform === 'win32';
 const isLocalAbsolute = (p: string): boolean => (IS_WINDOWS ? /^[a-z]:[\\/]/i.test(p) : p.startsWith('/') && !p.startsWith('//'));
 const isHtml = (p: string): boolean => /\.html?$/i.test(extname(p));
 
+const normPath = (p: string): string => (IS_WINDOWS ? p.toLowerCase() : p);
+const resolveCanonicalHome = (): string => {
+  const raw = homedir();
+  try { return realpathSync.native(raw); } catch { return raw; }
+};
+
 function isValidSegment(segment: string): boolean {
-  if (!segment || segment === '.' || segment === '..' || /[\0/\\]/.test(segment)) return false;
-  if (IS_WINDOWS && (/[:<>"|?*]|[. ]$/.test(segment) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment))) {
+  if (!segment || segment.startsWith('.') || /[\0/\\]/.test(segment)) return false;
+  if (/[:<>"|?*]|[. ]$/.test(segment) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment)) {
     return false;
   }
   return true;
@@ -51,7 +59,8 @@ interface PreviewEntry {
 }
 
 export interface LocalHtmlPreviewStore {
-  register(filePath: string): { token: string; entryFile: string; urlPath: string };
+  register(filePath: string, opts?: { allowedRoots?: readonly string[] }): { token: string; entryFile: string; urlPath: string };
+  revoke(token: string): boolean;
   resolveRequest(pathname: string): { filePath: string; contentType: string } | null;
   handleRequest(req: IncomingMessage, res: ServerResponse, isEnabled?: () => boolean): boolean;
   clear(): void;
@@ -75,8 +84,8 @@ export function createLocalHtmlPreviewStore(options: {
     }
   };
 
-  function register(inputPath: string): { token: string; entryFile: string; urlPath: string } {
-    if (typeof inputPath !== 'string' || inputPath.includes('\0')) {
+  function register(inputPath: string, opts: { allowedRoots?: readonly string[] } = {}): { token: string; entryFile: string; urlPath: string } {
+    if (typeof inputPath !== 'string' || !inputPath || inputPath.includes('\0')) {
       throw createCodedError('INVALID_HTML_PATH', 'Choose a valid local HTML file path');
     }
     const filePath = /^file:\/\//i.test(inputPath) ? fileURLToPath(inputPath) : inputPath;
@@ -84,7 +93,21 @@ export function createLocalHtmlPreviewStore(options: {
       throw createCodedError('INVALID_HTML_PATH', 'Choose an absolute path to a local .html or .htm file');
     }
     const rootDir = realpathSync.native(dirname(filePath));
+    const homeNorm = normPath(resolveCanonicalHome());
+    const rootNorm = normPath(rootDir);
+    if (rootNorm === homeNorm || dirname(rootNorm) === rootNorm || homeNorm.startsWith(rootNorm + sep)) {
+      throw createCodedError('INVALID_HTML_DIR', 'Move the HTML file into a project subfolder — previewing directly from home or filesystem root is blocked');
+    }
     const realFilePath = realpathSync.native(filePath);
+    if (opts.allowedRoots !== undefined) {
+      const allowedRoots = opts.allowedRoots.filter(Boolean);
+      const insideAllowed = allowedRoots.length > 0 && allowedRoots.some((root) => {
+        try { return isInsideRoot(realpathSync.native(root), realFilePath); } catch { return false; }
+      });
+      if (!insideAllowed) {
+        throw createCodedError('INVALID_HTML_WORKSPACE', 'HTML preview target must be inside the active workspace');
+      }
+    }
     const entryFile = basename(realFilePath);
     const stats = lstatSync(realFilePath, { bigint: true });
     if (
@@ -133,6 +156,8 @@ export function createLocalHtmlPreviewStore(options: {
       if (!root.isDirectory() || !sameFileIdentity(root, entry.rootStats)) return null;
       const filePath = realpathSync.native(join(entry.rootDir, ...segments));
       if (!isInsideRoot(entry.rootDir, filePath)) return null;
+      const relParts = relative(entry.rootDir, filePath).split(sep);
+      if (!relParts.length || !relParts.every(isValidSegment)) return null;
       const stats = lstatSync(filePath, { bigint: true });
       if (!stats.isFile() || stats.size > BigInt(maxFileBytes)) return null;
       return {
@@ -154,6 +179,9 @@ export function createLocalHtmlPreviewStore(options: {
 
   return {
     register,
+    revoke(token: string) {
+      return entries.delete(token);
+    },
     resolveRequest(pathname: string) {
       const file = resolveFile(pathname);
       if (!file) return null;

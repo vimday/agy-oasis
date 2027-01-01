@@ -16,6 +16,14 @@ export function removeDebugArg(args = ''): string {
   return args.replace(STRIP_DEBUG_RE, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+function tokenizeExecLine(cmd: string): string[] {
+  const tokens: string[] = [];
+  const re = /(?:[^\s"']|"[^"\\]*(?:\\.[^"\\]*)*"|'[^']*')+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(cmd)) !== null) tokens.push(m[0]);
+  return tokens;
+}
+
 export function patchDesktopEntry(content: string): { content: string; changed: boolean } {
   let changed = false;
   const lines = content.split(/\r?\n/).map((line) => {
@@ -24,11 +32,26 @@ export function patchDesktopEntry(content: string): { content: string; changed: 
     const prefix = line.slice(0, eq + 1);
     const cmd = line.slice(eq + 1).trim();
     if (!/antigravity/i.test(cmd)) return line;
-    const match = cmd.match(/^("[^"]+"|\S+)([\s\S]*)$/);
-    if (!match) return line;
+    const tokens = tokenizeExecLine(cmd);
+    if (!tokens.length) return line;
+    // Skip leading `env` wrapper, its flags (-i/-u NAME), and KEY=VAL assignments to find the actual binary token.
+    let binIdx = 0;
+    const bare = (t: string) => t.replace(/^["']|["']$/g, '');
+    if (/(?:^|\/)env$/.test(bare(tokens[0]!))) {
+      binIdx = 1;
+      while (binIdx < tokens.length) {
+        const cur = bare(tokens[binIdx]!);
+        if (cur === '--') { binIdx += 1; break; }
+        if (cur === '-S' || cur.startsWith('--split-string')) return line;
+        if (cur === '-u' || cur === '--unset' || cur === '-C' || cur === '--chdir') { binIdx += 2; continue; }
+        if (cur.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(cur)) { binIdx += 1; continue; }
+        break;
+      }
+    }
+    if (binIdx >= tokens.length || !/antigravity/i.test(bare(tokens[binIdx]!))) return line;
     changed = true;
-    const rest = match[2].trim();
-    return `${prefix}${match[1]} ${DEBUG_FLAG}${rest ? ` ${rest}` : ''}`;
+    tokens.splice(binIdx + 1, 0, DEBUG_FLAG);
+    return `${prefix}${tokens.join(' ')}`;
   });
   return { content: lines.join('\n'), changed };
 }

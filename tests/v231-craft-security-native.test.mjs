@@ -72,15 +72,15 @@ describe('v2.31.0 Security Hardening, Native Antigravity Theme Plugins, Refined 
     assert.equal(rPublicOk.nextUrl.href, 'https://cdn.example.com/v1/chat');
     assert.equal(rPublicOk.headers.authorization, undefined, 'cross-origin redirect strips Authorization');
 
-    // 1d. Sidecar Host guard rejects arbitrary single-label hosts while allowing loopback & Oasis plugin hosts
-    assert.equal(daemon.isAllowedSidecarHost('127.0.0.1:47329', 47329), true);
-    assert.equal(daemon.isAllowedSidecarHost('localhost:9999', 47329), true);
-    assert.equal(daemon.isAllowedSidecarHost('agy-oasis', 47329), true);
-    assert.equal(daemon.isAllowedSidecarHost('agy-oasis_oasis', 47329), true);
-    assert.equal(daemon.isAllowedSidecarHost('oasis.sidecar', 47329), true);
-    assert.equal(daemon.isAllowedSidecarHost('evil', 47329), false, 'must reject arbitrary single-label intranet host');
-    assert.equal(daemon.isAllowedSidecarHost('corp-jenkins', 47329), false, 'must reject arbitrary intranet host');
-    assert.equal(daemon.isAllowedSidecarHost('attacker.example.com:47329', 47329), false);
+    // 1d. Sidecar Host guard rejects arbitrary single-label hosts while allowing loopback proxy ports & Oasis plugin hosts
+    assert.equal(daemon.isAllowedSidecarHost('127.0.0.1:47329'), true);
+    assert.equal(daemon.isAllowedSidecarHost('localhost:9999'), true);
+    assert.equal(daemon.isAllowedSidecarHost('agy-oasis'), true);
+    assert.equal(daemon.isAllowedSidecarHost('agy-oasis_oasis'), true);
+    assert.equal(daemon.isAllowedSidecarHost('oasis.sidecar'), true);
+    assert.equal(daemon.isAllowedSidecarHost('evil'), false, 'must reject arbitrary single-label intranet host');
+    assert.equal(daemon.isAllowedSidecarHost('corp-jenkins'), false, 'must reject arbitrary intranet host');
+    assert.equal(daemon.isAllowedSidecarHost('attacker.example.com:47329'), false);
 
     const sidecarSrc = fs.readFileSync(path.join(ROOT, 'packages/daemon/src/sidecar-http.ts'), 'utf8');
     const hostCheckIdx = sidecarSrc.indexOf('isAllowedSidecarHost(hostHeader)');

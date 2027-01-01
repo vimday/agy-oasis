@@ -56,9 +56,82 @@ export function extractSidebarConversationId(row: Element): string {
   return parseConversationHref(row.closest('a[href^="/c/"]')?.getAttribute('href'));
 }
 
-export function detectSidebarRowDomState(row: Element): SidebarRowVisualState {
-  if (row.querySelector('[data-testid="waiting-indicator"]')) return 'waiting';
-  if (row.matches?.('[data-running="true"]') || row.querySelector('.animate-spin, [data-running="true"]')) return 'running';
+const RUNNING_SECTION_RE = /^(?:(?:running|active|in progress)\b|运行中|进行中)/i;
+const WAITING_SECTION_RE = /^(?:(?:waiting|needs attention|pending)\b|等待|待处理)/i;
+const IDLE_SECTION_RE = /^(?:(?:idle|unread|recent|history|completed|archived|pinned)\b|空闲|未读|最近|历史|已完成|已归档)/i;
+const ATTR_RUNNING_RE = /(?:^|[\s_-])(?:running|active|in[\s_-]?progress)(?:$|[\s_-])|运行中|进行中/i;
+const ATTR_WAITING_RE = /(?:^|[\s_-])(?:waiting|needs[\s_-]?attention|pending)(?:$|[\s_-])|等待|待处理/i;
+const ATTR_IDLE_RE = /(?:^|[\s_-])(?:idle|unread|recent|history|completed|archived|pinned)(?:$|[\s_-])|空闲|未读|最近|历史|已完成|已归档/i;
+const SIDEBAR_ROW_SEL = '[data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]';
+const HEADING_SEL = 'h1,h2,h3,h4,[role="heading"],[data-testid*="header"],[data-testid*="section-title"]';
+
+function classifySectionText(raw: string | null | undefined, fromAttr = false): SidebarRowVisualState | null {
+  const txt = (raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!txt || txt.length > (fromAttr ? 64 : 32)) return null;
+  if ((fromAttr ? ATTR_RUNNING_RE : RUNNING_SECTION_RE).test(txt)) return 'running';
+  if ((fromAttr ? ATTR_WAITING_RE : WAITING_SECTION_RE).test(txt)) return 'waiting';
+  if ((fromAttr ? ATTR_IDLE_RE : IDLE_SECTION_RE).test(txt)) return 'idle';
+  return null;
+}
+
+function isRowWrapper(el: Element): boolean {
+  return Boolean(el.matches?.(SIDEBAR_ROW_SEL) || el.querySelector?.(SIDEBAR_ROW_SEL));
+}
+
+function isSingleRowWrapper(el: Element): boolean {
+  if (el.matches?.(SIDEBAR_ROW_SEL)) return true;
+  if (!el.querySelector?.(SIDEBAR_ROW_SEL) || el.querySelector?.(HEADING_SEL)) return false;
+  return (el.children?.length ?? 0) === 1;
+}
+
+function readOwnSectionLabel(el: Element, allowPlainLabel: boolean): SidebarRowVisualState | null {
+  if (isRowWrapper(el)) return null;
+  if (el.matches?.(HEADING_SEL)) return classifySectionText(el.textContent);
+  if (!allowPlainLabel) return null;
+  if (el.matches?.('button,a,input,textarea,select') || el.querySelector?.(HEADING_SEL)) return null;
+  if (el.querySelector?.('button,a,input,textarea,select')) return null;
+  return classifySectionText(el.textContent);
+}
+
+/** Detects whether Antigravity's sidebar explicitly groups a row under Running, Waiting, or Unread/Idle. */
+export function detectSidebarRowSection(row: Element): SidebarRowVisualState | null {
+  const attrHost = row.closest?.('[data-section], [data-sidebar-section], [data-group], [data-testid*="section"]');
+  if (attrHost) {
+    const attrVal = attrHost.getAttribute('data-section') || attrHost.getAttribute('data-sidebar-section')
+      || attrHost.getAttribute('data-group') || attrHost.getAttribute('data-testid');
+    const byAttr = classifySectionText(attrVal, true);
+    if (byAttr) return byAttr;
+  }
+  let cur: Element | null = row;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    let sib = cur.previousElementSibling;
+    const listLevel = depth === 0 || isSingleRowWrapper(cur);
+    for (let steps = 0; sib && steps < 40; steps++, sib = sib.previousElementSibling) {
+      if (isRowWrapper(sib)) {
+        if (listLevel && isSingleRowWrapper(sib)) continue;
+        break;
+      }
+      // At container level above rows, only an explicit heading element (never another `<div>` section container) owns `cur`.
+      const byHead = readOwnSectionLabel(sib, listLevel);
+      if (byHead) return byHead;
+      if (!listLevel && sib.querySelector?.(HEADING_SEL)) break;
+    }
+    const parent: Element | null = cur.parentElement;
+    if (!parent || parent.matches?.('aside, .bg-sidebar, nav, body')) break;
+    cur = parent;
+  }
+  return null;
+}
+
+export function detectSidebarRowDomState(row: Element, allowPulse = true): SidebarRowVisualState {
+  if (row.matches?.('[data-status="waiting"]') || row.querySelector('[data-testid="waiting-indicator"], [data-status="waiting"]')) return 'waiting';
+  if (
+    row.matches?.('[data-running="true"], [data-status="running"], [aria-busy="true"]') ||
+    row.querySelector('.animate-spin, [data-running="true"], [data-status="running"], [data-testid="running-indicator"], [aria-busy="true"]')
+  ) {
+    return 'running';
+  }
+  if (allowPulse && row.querySelector('.animate-pulse')) return 'running';
   return 'idle';
 }
 
@@ -85,13 +158,29 @@ export function resolveSidebarRowState(
   tracker: SidebarRowTracker,
   nowMs = Date.now(),
 ): SidebarRowVisualState {
-  const domState = detectSidebarRowDomState(row);
+  const section = detectSidebarRowSection(row);
+  const domState = detectSidebarRowDomState(row, section !== 'idle');
   if (domState !== 'idle') {
     if (cid) {
       tracker.domActiveCids.add(cid);
       tracker.domStoppedAt.delete(cid);
     }
     return domState;
+  }
+
+  if (section === 'running' || section === 'waiting') {
+    if (cid) {
+      tracker.domActiveCids.add(cid);
+      tracker.domStoppedAt.delete(cid);
+    }
+    return section;
+  }
+  if (section === 'idle') {
+    if (cid) {
+      tracker.domActiveCids.delete(cid);
+      tracker.domStoppedAt.set(cid, nowMs);
+    }
+    return 'idle';
   }
 
   if (cid && tracker.domActiveCids.has(cid)) {

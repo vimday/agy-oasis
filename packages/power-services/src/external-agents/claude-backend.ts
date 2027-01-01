@@ -13,6 +13,7 @@ import {
 } from './process-limits.js';
 import {
   buildSanitizedWorkerEnv,
+  DEFAULT_WORKER_PERMISSION_CEILING,
   clampWorkerPermission,
   isValidWorkerModel,
   isValidWorkerSessionId,
@@ -61,7 +62,7 @@ export function supportsClaudePermissionPromptsNone(version: string): boolean {
 }
 
 export function buildClaudeExecArgs(request: WorkerRunRequest, cliVersion = ''): string[] {
-  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING);
   if (permission === 'workspace-exec' && cliVersion && !supportsClaudePermissionPromptsNone(cliVersion)) {
     throw createCodedError(
       'CLAUDE_VERSION_UNSUPPORTED',
@@ -130,7 +131,7 @@ export class ClaudeCliBackend implements WorkerBackend {
   async run(request: WorkerRunRequest): Promise<WorkerRunResult> {
     if (!request.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
     const startedAt = Date.now();
-    const effectivePermission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+    const effectivePermission = clampWorkerPermission(request.permission, request.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING);
     if (effectivePermission === 'workspace-exec') {
       if (!this.cliVersion) await this.probe();
       if (!this.cliVersion || !supportsClaudePermissionPromptsNone(this.cliVersion)) {

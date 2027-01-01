@@ -6,9 +6,10 @@ import { gunzipSync } from 'node:zlib';
 import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
 import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase } from './update-checker.js';
 import {
-  acquireUpdateLock, assertSafePluginDir, quoteShellPath, readPluginManifestVersion,
+  acquireUpdateLock, assertSafePluginDir, isMarketplaceManagedInstall, quoteShellPath, readPluginManifestVersion,
   resolvePluginDir, swapStagedPlugin,
 } from './update-rollback.js';
+export { isMarketplaceManagedInstall };
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
 const MAX_UPDATER_RESPONSE_BYTES = 64 * 1024 * 1024;
@@ -116,10 +117,10 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   const hookRel = `./bin/agy-oasis-hook${win ? '.exe' : ''}`;
   let nativeOk = false;
   const hookAbs = path.join(stageDir, hookRel);
-  if (fs.existsSync(hookAbs)) {
+  if (fs.existsSync(hookAbs) && fs.lstatSync(hookAbs).isFile()) {
     try {
       if (!win) fs.chmodSync(hookAbs, 0o755);
-      nativeOk = (JSON.parse(execFileSync(hookAbs, ['--probe'], { timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { ok?: boolean }).ok === true;
+      nativeOk = (JSON.parse(execFileSync(hookAbs, ['--probe'], { timeout: 3000, encoding: 'utf8', env: {}, stdio: ['ignore', 'pipe', 'ignore'] })) as { ok?: boolean }).ok === true;
     } catch {}
   }
   for (const rel of ['hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json']) {
@@ -146,17 +147,6 @@ export function verifyDetachedEd25519Signature(
     const sig = Buffer.from(clean, 'base64');
     if (sig.byteLength !== 64) return false;
     return cryptoVerify(null, payload, publicKeyPem, sig);
-  } catch {
-    return false;
-  }
-}
-
-/** Detects Marketplace-managed installations so out-of-band self-update never overwrites them. */
-export function isMarketplaceManagedInstall(pluginDir: string): boolean {
-  try {
-    if (fs.existsSync(path.join(pluginDir, '.marketplace-managed'))) return true;
-    const raw = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { managedBy?: unknown };
-    return raw.managedBy === 'marketplace';
   } catch {
     return false;
   }
@@ -217,7 +207,7 @@ async function readBoundedBytes(res: Awaited<ReturnType<UpdateFetchFn>>, maxByte
 export async function applyPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
   channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
-  signatureBase64?: string; publicKeyPem?: string;
+  sigUrl?: string; signatureBase64?: string; publicKeyPem?: string;
   swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<ApplyUpdateResult> {
   const env = opts.env ?? process.env;
@@ -238,6 +228,7 @@ export async function applyPluginUpdate(opts: {
     let bundleUrl = opts.bundleUrl;
     let expectedSha = opts.sha256;
     let sha256Url = opts.sha256Url;
+    let sigUrl = opts.sigUrl;
     if (!bundleUrl || (!expectedSha && !sha256Url)) {
       const checked = await opts.updateService.check({ force: true, channel: opts.channel ?? opts.updateService.getState().channel });
       if (!checked.updateAvailable || !checked.bundleUrl || !checked.sha256Url) {
@@ -249,6 +240,7 @@ export async function applyPluginUpdate(opts: {
       targetVersion = targetVersion || checked.latestVersion || undefined;
       bundleUrl = bundleUrl || checked.bundleUrl;
       sha256Url = sha256Url || checked.sha256Url;
+      sigUrl = sigUrl || checked.sigUrl;
     }
     if (!isAllowedGitHubDownloadUrl(bundleUrl, opts.updateService.repo, { allowRedirectHosts: false })) {
       throw new Error('Blocked untrusted update download URL');
@@ -289,8 +281,21 @@ export async function applyPluginUpdate(opts: {
     const gzBytes = await readBoundedBytes(binRes, MAX_BUNDLE_DOWNLOAD_BYTES);
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
+    let sigB64 = opts.signatureBase64?.trim();
     if (opts.publicKeyPem) {
-      if (!opts.signatureBase64 || !verifyDetachedEd25519Signature(gzBytes, opts.signatureBase64, opts.publicKeyPem)) {
+      if (!sigB64 && sigUrl) {
+        if (!isAllowedGitHubDownloadUrl(sigUrl, opts.updateService.repo, { allowRedirectHosts: false })) {
+          throw new Error('Blocked untrusted signature URL');
+        }
+        const sigInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, maxResponseBytes: 4096, signal: AbortSignal.timeout(20_000) };
+        const sigRes = await fetchAllowedGitHub(fetchFn, sigUrl, opts.updateService.repo, sigInit, 'signature URL');
+        if (!sigRes.ok) {
+          await sigRes.body?.cancel?.().catch(() => {});
+          throw new Error(`Failed to fetch release signature (HTTP ${sigRes.status})`);
+        }
+        sigB64 = (await readBoundedBytes(sigRes, 4096)).toString('utf8').trim();
+      }
+      if (!sigB64 || !verifyDetachedEd25519Signature(gzBytes, sigB64, opts.publicKeyPem)) {
         throw new Error('Release archive Ed25519 signature verification failed');
       }
     }

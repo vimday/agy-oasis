@@ -412,7 +412,7 @@ print("PIXEL_AUDIT_OK")
     // 4. Claude workspace-exec fails closed when CLI version is missing
     const claude = new claudeBackend.ClaudeCliBackend({ execFileFn: async () => ({ stdout: '' }) });
     await assert.rejects(
-      () => claude.run({ prompt: 'test', permission: 'workspace-exec', cwd: process.cwd() }),
+      () => claude.run({ prompt: 'test', permission: 'workspace-exec', permissionCeiling: 'workspace-exec', cwd: process.cwd() }),
       { code: 'CLAUDE_VERSION_UNSUPPORTED' },
     );
 

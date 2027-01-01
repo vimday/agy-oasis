@@ -133,7 +133,7 @@ export function prepareRedirectRequest(params: {
   try { nextUrl = new URL(params.location, params.currentUrl); } catch {
     throw createCodedError('PROXY_INVALID_REDIRECT', `Invalid redirect location: ${params.location}`);
   }
-  if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') throw createCodedError('PROXY_REDIRECT_PROTOCOL', `Unsupported redirect protocol: ${nextUrl.protocol}`);
+  if ((nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') || nextUrl.username || nextUrl.password) throw createCodedError('PROXY_REDIRECT_PROTOCOL', `Unsupported redirect target: ${nextUrl.protocol}`);
   if (params.currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') throw createCodedError('PROXY_REDIRECT_DOWNGRADE', `Blocked HTTPS-to-HTTP redirect to ${nextUrl.origin}`);
   if (!isLocalOrPrivateHost(params.currentUrl.hostname) && isLocalOrPrivateHost(nextUrl.hostname)) throw createCodedError('PROXY_REDIRECT_PRIVATE_TARGET', `Blocked redirect to local/private host: ${nextUrl.hostname}`);
   const crossOrigin = nextUrl.origin !== params.currentUrl.origin;

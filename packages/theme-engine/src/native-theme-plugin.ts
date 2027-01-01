@@ -148,17 +148,15 @@ function ensureNativePrimaryFg(primaryHex: string, candidateHex: string): string
   return whiteRatio >= darkRatio ? '#FFFFFF' : '#111214';
 }
 
-function ensureAaAgainst(bgA: string, bgB: string, hex: string, isDark: boolean, minRatio = 4.5): string {
-  const clean = opaqueHex(hex);
-  if (contrastRatio(clean, bgA) >= minRatio && contrastRatio(clean, bgB) >= minRatio) return clean;
+function ensureAaAgainst(bgs: readonly string[], hex: string, isDark: boolean, minRatio = 4.5): string {
+  let solved = opaqueHex(hex);
   const pref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
-  const orig = hexToOklch(clean);
-  const seed = { l: orig.l, c: clamp(orig.c, 0.02, 0.16), h: orig.h };
-  const worstBg = contrastRatio(clean, bgA) <= contrastRatio(clean, bgB) ? bgA : bgB;
-  const otherBg = worstBg === bgA ? bgB : bgA;
-  let solved = opaqueHex(solveDualContrastOklch(worstBg, seed, minRatio, isDark ? 55 : 60, pref));
-  if (contrastRatio(solved, otherBg) < minRatio) {
-    solved = opaqueHex(solveDualContrastOklch(otherBg, hexToOklch(solved), minRatio, isDark ? 55 : 60, pref));
+  for (let pass = 0; pass < 2; pass++) {
+    let worstBg = bgs[0]!, worstR = contrastRatio(solved, worstBg);
+    for (let i = 1; i < bgs.length; i++) { const r = contrastRatio(solved, bgs[i]!); if (r < worstR) { worstR = r; worstBg = bgs[i]!; } }
+    if (worstR >= minRatio) break;
+    const orig = hexToOklch(solved);
+    solved = opaqueHex(solveDualContrastOklch(worstBg, { l: orig.l, c: clamp(orig.c, 0.02, 0.16), h: orig.h }, minRatio, isDark ? 55 : 60, pref));
   }
   return solved;
 }
@@ -187,18 +185,34 @@ export function buildNativeAntigravityTheme(
   const lightHighKey = !isDark && hexToOklch(tokens.surfaces.s2).l < hexToOklch(tokens.surfaces.s1).l;
   const background = opaqueHex(lightHighKey && !isFlat ? tokens.surfaces.s2 : tokens.surfaces.s1);
   const sidebar = isFlat ? background : opaqueHex(tokens.surfaces.s0);
+  const sbOk = hexToOklch(sidebar);
+  const sidebarStrong = opaqueHex(oklchToHex({
+    l: isDark ? (sbOk.l < 0.16 ? sbOk.l + 0.026 : Math.max(0.08, sbOk.l - 0.024)) : (sbOk.l <= 0.85 ? sbOk.l + 0.024 : sbOk.l - 0.022),
+    c: sbOk.c, h: sbOk.h,
+  }));
   const card = opaqueHex(lightHighKey ? tokens.surfaces.s3 : tokens.surfaces.s2);
-  const cardStrong = opaqueHex(tokens.surfaces.s3);
+  const cardOk = hexToOklch(card);
+  const rawCardStrong = opaqueHex(tokens.surfaces.s3);
+  let cardStrong = rawCardStrong.toLowerCase() !== card.toLowerCase() && rawCardStrong.toLowerCase() !== background.toLowerCase()
+    ? rawCardStrong
+    : opaqueHex(oklchToHex({
+      l: isDark ? Math.min(0.42, cardOk.l + 0.030) : (cardOk.l <= 0.976 ? Math.min(1, cardOk.l + 0.024) : cardOk.l - 0.022),
+      c: cardOk.c, h: cardOk.h,
+    }));
+  if (cardStrong.toLowerCase() === background.toLowerCase() || cardStrong.toLowerCase() === card.toLowerCase()) {
+    cardStrong = opaqueHex(oklchToHex({ l: isDark ? Math.min(0.44, cardOk.l + 0.045) : Math.max(0.84, cardOk.l - 0.036), c: cardOk.c, h: cardOk.h }));
+  }
+  const aaBgs = [background, card, sidebarStrong, cardStrong];
   const foreground = opaqueHex(tokens.inks.foreground);
-  const primary = opaqueHex(tokens.accent.primary);
+  const primary = ensureAaAgainst(aaBgs, tokens.accent.primary, isDark, 4.5);
   const rawSyn = resolvePresetSyntax(presetId, isDark, tokens.syntax);
   const syn = applySyntaxStyle(rawSyn, 'preset', background, foreground, tokens.inks.mutedForeground, primary, isDark);
   const primaryForeground = ensureNativePrimaryFg(primary, tokens.accent.primaryForeground);
-  const codeForeground = ensureAaAgainst(background, card, tokens.inks.secondaryForeground, isDark, 4.5);
-  const link = ensureAaAgainst(background, card, tokens.accent.link, isDark, 4.5);
-  const success = ensureAaAgainst(background, card, tokens.status.success, isDark, 4.5);
-  const warning = ensureAaAgainst(background, card, tokens.status.warning, isDark, 4.5);
-  const error = ensureAaAgainst(background, card, tokens.status.error, isDark, 4.5);
+  const codeForeground = ensureAaAgainst(aaBgs, tokens.inks.secondaryForeground, isDark, 4.5);
+  const link = ensureAaAgainst(aaBgs, tokens.accent.link, isDark, 4.5);
+  const success = ensureAaAgainst(aaBgs, tokens.status.success, isDark, 4.5);
+  const warning = ensureAaAgainst(aaBgs, tokens.status.warning, isDark, 4.5);
+  const error = ensureAaAgainst(aaBgs, tokens.status.error, isDark, 4.5);
   const surfOk = hexToOklch(background);
   const borderBase = oklchToHex(isDark
     ? { l: 0.94, c: Math.min(surfOk.c * 0.9, 0.018), h: surfOk.h }
@@ -227,7 +241,7 @@ export function buildNativeAntigravityTheme(
       success,
       warning,
       error,
-      sidebarStrong: sidebar,
+      sidebarStrong,
       cardStrong,
       borderStrong: hexWithAlpha(borderBase, isFlat ? (isDark ? 0.07 : 0.08) : (isDark ? 0.16 : 0.18)),
       cardBorderStrong: hexWithAlpha(borderBase, isFlat ? (isDark ? 0.09 : 0.10) : (isDark ? 0.20 : 0.22)),

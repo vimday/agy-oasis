@@ -192,6 +192,7 @@ async function callLsJson(
   try {
     const res = await fetchImpl(`${endpoint.baseUrl}${LS_SERVICE_PREFIX}${method}`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         'Connect-Protocol-Version': '1',

@@ -5,7 +5,10 @@ import type { UnifiedLlmClient } from '../ai-assist/llm-client.js';
 import { createCodedError, redactSensitiveText, resolveEffectiveHome } from '../shared/security.js';
 import { discoverCompanionModBackends } from './companion-adapter-backend.js';
 import { CustomApiAgentBackend } from './custom-api-backend.js';
-import type { WorkerBackend, WorkerPermission, WorkerProgressEvent, WorkerRunResult } from './types.js';
+import {
+  DEFAULT_WORKER_PERMISSION_CEILING, clampWorkerPermission,
+  type WorkerBackend, type WorkerPermission, type WorkerProgressEvent, type WorkerRunResult,
+} from './types.js';
 import {
   sanitizeWakeConversationId,
   type ExternalWorkerRecord,
@@ -18,7 +21,7 @@ const TERMINAL_STATUSES = new Set<ExternalWorkerStatus>(['completed', 'failed', 
 
 export interface RunExternalWorkerOptions {
   workerId?: string; target?: string; backend?: string; prompt: string; cwd?: string;
-  ownerConversationId?: string; role?: string; permission?: WorkerPermission; permissionCeiling?: WorkerPermission;
+  ownerConversationId?: string; role?: string; permission?: WorkerPermission; permissionCeiling?: WorkerPermission; allowFullAccess?: boolean;
   model?: string; reasoningEffort?: string; sessionId?: string; ephemeral?: boolean;
   timeoutMs?: number; idleTimeoutMs?: number; maxConcurrentWorkers?: number;
   onProgress?: (event: WorkerProgressEvent) => void;
@@ -113,24 +116,20 @@ export class ExternalWorkerOrchestrator {
     return discovered.map((backend) => backend.id);
   }
 
-  async ask(
-    options: Omit<RunExternalWorkerOptions, 'workerId' | 'ownerConversationId' | 'role'> & { signal?: AbortSignal },
-  ): Promise<WorkerRunResult> {
+  private resolveCeiling(options: Pick<RunExternalWorkerOptions, 'permissionCeiling' | 'allowFullAccess'>): WorkerPermission {
+    const req = options.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING;
+    return req === 'full-access' && options.allowFullAccess !== true ? 'workspace-exec' : req;
+  }
+  async ask(options: Omit<RunExternalWorkerOptions, 'workerId' | 'ownerConversationId' | 'role'> & { signal?: AbortSignal }): Promise<WorkerRunResult> {
     const { backend, modelFromTarget } = this.resolveBackend(options.target || options.backend);
     if (!backend) throw createCodedError('NO_BACKEND', 'No matching external worker backend is registered');
     return backend.run({
-      prompt: options.prompt,
-      cwd: options.cwd || process.cwd(),
-      permission: options.permission ?? 'read-only',
-      permissionCeiling: options.permissionCeiling ?? options.permission ?? 'read-only',
-      model: options.model || modelFromTarget,
-      reasoningEffort: options.reasoningEffort,
-      sessionId: options.sessionId,
-      ephemeral: options.ephemeral,
-      timeoutMs: options.timeoutMs,
-      idleTimeoutMs: options.idleTimeoutMs,
-      signal: options.signal,
-      onProgress: options.onProgress,
+      prompt: options.prompt, cwd: options.cwd || process.cwd(),
+      permission: options.permission ?? 'read-only', permissionCeiling: this.resolveCeiling(options),
+      model: options.model || modelFromTarget, reasoningEffort: options.reasoningEffort,
+      sessionId: options.sessionId, ephemeral: options.ephemeral,
+      timeoutMs: options.timeoutMs, idleTimeoutMs: options.idleTimeoutMs,
+      signal: options.signal, onProgress: options.onProgress,
     });
   }
 
@@ -202,7 +201,7 @@ export class ExternalWorkerOrchestrator {
         prompt: options.prompt,
         cwd: options.cwd || process.cwd(),
         permission: options.permission ?? 'read-only',
-        permissionCeiling: options.permissionCeiling ?? options.permission ?? 'read-only',
+        permissionCeiling: this.resolveCeiling(options),
         model: options.model || modelFromTarget,
         reasoningEffort: options.reasoningEffort,
         sessionId: options.sessionId,

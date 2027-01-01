@@ -232,6 +232,7 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
               expectedVersion: checked.latestVersion ?? undefined,
               bundleUrl: checked.bundleUrl,
               sha256Url: checked.sha256Url,
+              sigUrl: checked.sigUrl,
               scheduleRestart: live ? () => { restartRequested = true; } : undefined,
             });
           })();

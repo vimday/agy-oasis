@@ -36,22 +36,36 @@ interface NodeSqliteModule {
 }
 
 function loadNodeSqlite(): SqliteDatabaseCtor | null {
-  try {
-    const proc = process as unknown as { getBuiltinModule?: (id: string) => NodeSqliteModule | undefined };
-    const builtin = proc.getBuiltinModule?.('node:sqlite');
-    if (builtin?.DatabaseSync) return builtin.DatabaseSync;
-  } catch {
-    // Fallback to createRequire below.
-  }
-  try {
-    if (typeof import.meta?.url === 'string' && import.meta.url.startsWith('file:')) {
-      const mod = createRequire(import.meta.url)('node:sqlite') as NodeSqliteModule;
-      if (mod?.DatabaseSync) return mod.DatabaseSync;
+  const origEmit = process.emitWarning;
+  const filteredEmit = function (this: NodeJS.Process, warning: string | Error, ...rest: unknown[]) {
+    const type = typeof rest[0] === 'string' ? rest[0] : (rest[0] as { type?: string } | undefined)?.type;
+    const msg = typeof warning === 'string' ? warning : warning?.message ?? '';
+    if ((type === 'ExperimentalWarning' || /ExperimentalWarning/i.test(String(type ?? ''))) && /\bSQLite\b/i.test(msg)) {
+      return;
     }
-  } catch {
-    // Unavailable on older runtimes.
+    return (origEmit as (...args: unknown[]) => void).call(this, warning, ...rest);
+  } as typeof process.emitWarning;
+  process.emitWarning = filteredEmit;
+  try {
+    try {
+      const proc = process as unknown as { getBuiltinModule?: (id: string) => NodeSqliteModule | undefined };
+      const builtin = proc.getBuiltinModule?.('node:sqlite');
+      if (builtin?.DatabaseSync) return builtin.DatabaseSync;
+    } catch {
+      // Fallback to createRequire below.
+    }
+    try {
+      if (typeof import.meta?.url === 'string' && import.meta.url.startsWith('file:')) {
+        const mod = createRequire(import.meta.url)('node:sqlite') as NodeSqliteModule;
+        if (mod?.DatabaseSync) return mod.DatabaseSync;
+      }
+    } catch {
+      // Unavailable on older runtimes.
+    }
+    return null;
+  } finally {
+    if (process.emitWarning === filteredEmit) process.emitWarning = origEmit;
   }
-  return null;
 }
 
 export const DatabaseSyncCtor: SqliteDatabaseCtor | null = loadNodeSqlite();

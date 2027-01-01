@@ -250,6 +250,11 @@ final class DisplayTickDriver {
         if #available(macOS 14.0, *), let link = modernLink as? CADisplayLink {
             link.invalidate()
         }
+        if let dl = legacyLink {
+            legacyLock.withLock { $0.running = false }
+            CVDisplayLinkStop(dl)
+            CVDisplayLinkSetOutputCallback(dl, nil, nil)
+        }
         modernLink = nil
         legacyLink = nil
         stopFallbackTimer()

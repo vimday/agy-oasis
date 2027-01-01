@@ -133,6 +133,11 @@ export function buildVscodeExtraEntries(tokens: GeneratedThemeTokens): ReadonlyA
   const ansiKeys = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'] as const;
   return [
     ['editor-lineHighlightBackground', 'var(--oasis-hover)'],
+    ['list-inactiveSelectionBackground', 'color-mix(in srgb,var(--primary) 9%,var(--oasis-s2))'],
+    ['quickInputList-focusBackground', 'color-mix(in srgb,var(--primary) 14%,var(--oasis-s4))'],
+    ['quickInputList-focusForeground', 'var(--foreground)'],
+    ['editorSuggestWidget-selectedBackground', 'color-mix(in srgb,var(--primary) 14%,var(--oasis-s4))'],
+    ['editorSuggestWidget-selectedForeground', 'var(--foreground)'],
     ['editor-selectionBackground', a.selectionBg],
     ['editor-findMatchHighlightBackground', 'color-mix(in srgb,var(--warning) 24%,transparent)'],
     ['editorCursor-foreground', a.cursor],

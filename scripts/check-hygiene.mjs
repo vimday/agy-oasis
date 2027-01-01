@@ -95,7 +95,31 @@ if (fs.existsSync(swiftDir)) {
   }
 }
 
-// 4. plugin/rules/AGENTS.md < 2048 bytes
+// 4. C source files under native/hook-probe/*.c <= 1200 LOC
+const cDir = path.join(ROOT, 'native', 'hook-probe');
+let cFilesChecked = 0;
+let maxCLoc = 0;
+if (fs.existsSync(cDir)) {
+  for (const entry of fs.readdirSync(cDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.c')) continue;
+    cFilesChecked += 1;
+    const raw = fs.readFileSync(path.join(cDir, entry.name), 'utf8');
+    const loc = raw.length === 0 ? 0 : raw.replace(/\r?\n$/, '').split('\n').length;
+    if (loc > maxCLoc) maxCLoc = loc;
+    if (loc > MAX_SWIFT_LOC) violations.push(`native/hook-probe/${entry.name}: ${loc} LOC (limit ${MAX_SWIFT_LOC})`);
+  }
+}
+
+// 5. Security invariants: single canonical HTML jail (no duplicate openSync in daemon wrapper)
+const jailWrapper = path.join(ROOT, 'packages', 'daemon', 'src', 'local-html-jail.ts');
+if (fs.existsSync(jailWrapper)) {
+  const jailSrc = fs.readFileSync(jailWrapper, 'utf8');
+  if (/\bopenSync\b/.test(jailSrc) || !/\bcreateLocalHtmlPreviewStore\b/.test(jailSrc)) {
+    violations.push('packages/daemon/src/local-html-jail.ts must delegate to createLocalHtmlPreviewStore without duplicating file serving');
+  }
+}
+
+// 6. plugin/rules/AGENTS.md < 2048 bytes
 const agentsPath = path.join(ROOT, 'plugin', 'rules', 'AGENTS.md');
 let agentsBytes = 0;
 if (!fs.existsSync(agentsPath)) {
@@ -115,6 +139,8 @@ const report = {
   swiftFilesChecked,
   maxSwiftLoc,
   maxSwiftFile,
+  cFilesChecked,
+  maxCLoc,
   bundles: bundleSummary,
   agentsMdBytes: agentsBytes,
   ...(violations.length > 0 ? { violations } : {}),

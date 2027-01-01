@@ -147,7 +147,7 @@ export function buildUserBubbleCss(
     const bg = isFlat
       ? (userBubbleTint
         ? `color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '5.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.4%' : '2.8%'},var(--oasis-s1)))`
-        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.5%' : '3.4%'},var(--oasis-s1))`)
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '6.8%' : '5.2%'},var(--oasis-s1))`)
       : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
     const border = isFlat ? 'border:0!important;' : 'border:1px solid var(--oasis-b1)!important;';
     const shadow = isFlat || surfaceStyle === 'hairline' ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;';

@@ -11,10 +11,10 @@ const BLOCK_FEATHER_SEL = '[data-testid="agent-input-box"],[data-testid="convers
 const tid = (names: readonly string[]) => names.map((n) => `[data-testid="${n}"]`).join(',');
 const PANE_SEL = `${tid(['conversation-view', 'side-panel-body', 'aux-pane', 'overview-panel'])},.agy-sheet,.agy-inset-shell,main`;
 const SKIP_SEL = [
-  '[data-oasis-root]', 'dialog', '[data-radix-popper-content-wrapper]',
+  '[data-oasis-root]', 'dialog', '[data-radix-popper-content-wrapper]', '[data-floating-ui-portal]', '[popover]', '[data-lexical-typeahead-menu]',
   '.agy-toast', '.agy-overlay', '.agy-fastpick', '.surface-composer-card', '.agy-user-bubble',
   ...['menu', 'listbox', 'dialog', 'alertdialog', 'tooltip'].map((r) => `[role="${r}"]`),
-  tid(['slash-command-menu', 'model-selector-menu', 'permissions-menu', 'context-menu-popup', 'side-question-panel', 'agent-input-box', 'user-message-bubble', 'step-plan', 'artifact-card', 'queued-messages-card', 'interaction-takeover-card']),
+  tid(['fastpick', 'slash-command-menu', 'model-selector-menu', 'permissions-menu', 'context-menu-popup', 'side-question-panel', 'agent-input-box', 'user-message-bubble', 'step-plan', 'artifact-card', 'queued-messages-card', 'interaction-takeover-card']),
 ].join(',');
 const CTRL_SEL = 'input,textarea,button,a,[contenteditable],iframe,webview,[data-has-browser-hole="true"]';
 const SEMANTIC_SKIP = new Set(['HEADER', 'ASIDE', 'NAV', 'MAIN', 'FOOTER', 'FORM']);

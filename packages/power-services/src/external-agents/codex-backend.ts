@@ -13,6 +13,7 @@ import {
 } from './process-limits.js';
 import {
   buildSanitizedWorkerEnv,
+  DEFAULT_WORKER_PERMISSION_CEILING,
   clampWorkerPermission,
   isValidWorkerModel,
   isValidWorkerSessionId,
@@ -43,7 +44,7 @@ function mapPermissionToSandbox(permission: WorkerPermission): string {
 }
 
 export const VALID_EFFORT_RE = /^(?:minimal|none|low|medium|high|xhigh)$/;
-const WIN_CMD_META_RE = /[&|<>^%!"()\r\n\0]/;
+const WIN_CMD_META_RE = /[&|<>^%!"()`;$\r\n\0]/;
 
 function tryResolveNpmShimJs(cmdPath: string): string | null {
   try {
@@ -88,13 +89,18 @@ export function resolveWinCmdLaunch(
     if (WIN_CMD_META_RE.test(resolved) || args.some((a) => WIN_CMD_META_RE.test(a))) {
       throw createCodedError('INVALID_WORKER_ARG', 'Refused unsafe shell metacharacters in Windows command shim arguments');
     }
-    return { file: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', resolved, ...args] };
+    const getCi = (key: string) => Object.entries(env).find(([k]) => k.toLowerCase() === key)?.[1]?.trim() ?? '';
+    const rawSysRoot = getCi('systemroot');
+    const safeSysRoot = /^[a-z]:\\(?:[^\\&|<>^%!"()`;$\r\n\0.][^\\&|<>^%!"()`;$\r\n\0]*\\?)+$/i.test(rawSysRoot) && !rawSysRoot.includes('..')
+      ? rawSysRoot.replace(/\\+$/, '')
+      : 'C:\\Windows';
+    return { file: `${safeSysRoot}\\System32\\cmd.exe`, args: ['/d', '/s', '/c', resolved, ...args] };
   }
   return { file: resolved, args };
 }
 
 export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.Platform = process.platform): string[] {
-  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? DEFAULT_WORKER_PERMISSION_CEILING);
   const sandbox = mapPermissionToSandbox(permission);
   const winArgs = platform === 'win32' ? ['-c', "windows.sandbox='unelevated'"] : [];
   const ephemeralArgs = request.ephemeral ? ['--ephemeral'] : [];

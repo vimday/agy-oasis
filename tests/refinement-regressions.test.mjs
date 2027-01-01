@@ -192,9 +192,11 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
       const auth = { 'Content-Type': 'application/json', 'X-Sidecar-Token': token };
 
       const getWithQuery = await fetch(`${baseUrl}/api/health?token=${token}`);
-      assert.equal(getWithQuery.status, 200);
-      assert.equal(getWithQuery.headers.get('referrer-policy'), 'no-referrer');
-      assert.equal(getWithQuery.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(getWithQuery.status, 401, 'JSON API endpoints must reject ?token= query auth and require X-Sidecar-Token header');
+      const getWithHeader = await fetch(`${baseUrl}/api/health`, { headers: { 'X-Sidecar-Token': token } });
+      assert.equal(getWithHeader.status, 200);
+      assert.equal(getWithHeader.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(getWithHeader.headers.get('x-content-type-options'), 'nosniff');
 
       const postWithQuery = await fetch(`${baseUrl}/api/settings?token=${token}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ muted: true }),
