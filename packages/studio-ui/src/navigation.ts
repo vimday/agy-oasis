@@ -21,7 +21,7 @@ const features = [
   { page: 'stats', key: 'oasis.postcard.open', aliases: ['focus card', 'postcard', 'png', '专注卡', '专注卡片'] },
   { page: 'atelier', key: 'oasis.theme.compare', aliases: ['compare', 'compare themes', 'theme compare', '主题对比', '对比配色', '对比'] },
   { page: 'atelier', key: 'oasis.theme.craftDrawer', aliases: ['craft', 'atmosphere', 'craft & atmosphere', 'surface', 'glass', 'wash', 'prose', 'grain', '材质', '氛围', '精调', '浮层玻璃', '正文微彩', '哑光颗粒'] },
-  { page: 'atelier', key: 'oasis.theme.userBubbleStyle', aliases: ['user bubble', 'bubble', 'chat bubble', 'plinth', 'matte plinth', 'editorial', 'etched', 'etched glint', '用户气泡', '聊天气泡', '气泡', '气泡样式', '哑光浮台', '精排提示', '冷瓷微锋'] },
+  { page: 'atelier', key: 'oasis.theme.userBubbleStyle', aliases: ['user bubble', 'bubble', 'chat bubble', 'editorial', 'rail', 'left rail', 'plinth', 'matte plinth', 'etched', 'etched glint', 'plain', 'classic', '用户气泡', '聊天气泡', '气泡', '气泡样式', '精排提示', '经典左轨', '左轨', '左边竖杠', '竖杠', '哑光浮台', '冷瓷微锋', '经典纯平', '纯平', '无修饰'] },
 ] as const;
 export type SearchFeature = typeof features[number];
 

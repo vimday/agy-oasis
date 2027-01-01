@@ -84,14 +84,14 @@ export type ComposerFocusStyle = (typeof COMPOSER_FOCUS_STYLES)[number];
 export const PROSE_ACCENTS = ['minimal', 'balanced', 'editorial'] as const;
 export type ProseAccent = (typeof PROSE_ACCENTS)[number];
 
-export const USER_BUBBLE_STYLES = ['plinth', 'editorial', 'etched'] as const;
+export const USER_BUBBLE_STYLES = ['editorial', 'rail', 'plinth', 'etched', 'plain'] as const;
 export type UserBubbleStyle = (typeof USER_BUBBLE_STYLES)[number];
 
 export function normalizeUserBubbleStyle(raw: unknown): UserBubbleStyle | undefined {
-  if (raw === 'plinth' || raw === 'editorial' || raw === 'etched') return raw;
-  if (raw === 'prism') return 'plinth';
-  if (raw === 'spine') return 'editorial';
-  if (raw === 'matte') return 'etched';
+  if (raw === 'editorial' || raw === 'rail' || raw === 'plinth' || raw === 'etched' || raw === 'plain') return raw;
+  if (raw === 'prism') return 'editorial';
+  if (raw === 'spine') return 'rail';
+  if (raw === 'matte') return 'plain';
   return undefined;
 }
 

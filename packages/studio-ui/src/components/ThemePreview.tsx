@@ -85,7 +85,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
   const syn = syntax ?? tokens.syntax;
   const curProse: ProseAccent = proseAccent ?? 'balanced';
-  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(userBubbleStyle) ?? 'plinth';
+  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(userBubbleStyle) ?? 'editorial';
   const proseTok = curProse === 'minimal' ? null : solveProseAccentTokens(tokens, syn, beamOrb.stops[1], curProse);
   const railEnd = proseTok?.railEnd ?? beamOrb.stops[1];
   const trZh = (str: string) => (zhTw ? toZhTw(str) : str);
@@ -206,7 +206,21 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           </span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={curBubble === 'editorial' ? {
+          <span style={curBubble === 'plain' ? {
+            backgroundColor: userBubbleTint === false
+              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4.2%, ${s.s1})` : s.s2)
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} 6.2%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
+            border: isFlat ? '0' : `1px solid ${borders.b1}`, borderRadius: '9px', boxShadow: 'none',
+          } : curBubble === 'rail' ? {
+            backgroundColor: userBubbleTint === false
+              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s2)
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} 6.5%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
+            backgroundImage: userBubbleTint === false
+              ? `linear-gradient(180deg, color-mix(in srgb, ${inks.foreground} 36%, transparent), color-mix(in srgb, ${inks.foreground} 16%, transparent))`
+              : `linear-gradient(180deg, ${accent.primary}, ${railEnd})`,
+            backgroundSize: '2px 100%', backgroundPosition: 'left top', backgroundRepeat: 'no-repeat',
+            border: '0', borderRadius: '0 8px 8px 0', boxShadow: 'none',
+          } : curBubble === 'editorial' ? {
             backgroundColor: userBubbleTint === false
               ? `color-mix(in srgb, ${inks.foreground} 3%, ${s.s1})`
               : `color-mix(in srgb, ${accent.primary} 2.8%, color-mix(in srgb, ${inks.foreground} 2.6%, ${s.s1}))`,

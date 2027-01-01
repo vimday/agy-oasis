@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.41.2 (2027-01-01)
+
+## English
+
+### 5-Style User Chat Bubbles: `Editorial` Default + Classic `Left Rail` & `Plain` Restored
+- **Default switched to `Editorial` (`editorial`) & Classic `Left Rail` (`rail`) + unadorned `Plain` (`plain`) restored (`USER_BUBBLE_STYLES = ['editorial', 'rail', 'plinth', 'etched', 'plain']`):**
+  - **Editorial (`editorial`, new default):** De-bubbled borderless quiet canvas wash with a fading `1px` top drafting hairline for distraction-free long-form reading.
+  - **Left Rail (`rail`, classic restored):** Flush-left `2px` dual-tone vertical accent rail (`0 8px 8px 0`) echoing the active sidebar row, queued messages card, and blockquote left rails.
+  - **Matte Plinth (`plinth`)** & **Etched Glint (`etched`)** offer crisp CNC hairline and optical top-filament alternatives.
+  - **Plain (`plain`, classic unadorned):** Pure flat matte pill with zero borders, rails, gradients, or shadows.
+  - Synced across live `ThemePreview`, `oasis1:` share codes, `Find a feature…` search (`left rail` / `plain` / `经典左轨` / `经典纯平`), and all 13 locales.
+
+## 简体中文
+
+### 五档聊天气泡：默认切换「精排提示」，回归「经典左轨」与「经典纯平」
+- **默认聊天气泡切换为「精排提示（`Editorial`）」，并回归经典的「左边竖杠」与「无修饰纯平气泡」组成五档可选：**
+  - **精排提示（`editorial`，新默认）：** 去气泡化零边框铺底 + 顶部渐隐 `1px` 建筑标尺细线，与扁平无框阅读流浑然一体。
+  - **经典左轨（`rail`，经典回归）：** 贴左 `2px` 双色渐变动势竖轨（`0 8px 8px 0`），与侧栏选中项、排队消息条及正文引用左轨保持全界面统一建筑语言。
+  - **哑光浮台（`plinth`）** 与 **冷瓷微锋（`etched`）** 保留供偏好精细轮廓/微光丝的用户选用。
+  - **经典纯平（`plain`，经典回归）：** 零边框、零竖轨、零渐变、零投影的无修饰纯平哑光气泡。
+  - 同步接入实时预览、`oasis1:` 分享码、顶部搜索（`left rail` / `plain` / `经典左轨` / `经典纯平`）与全部 13 种语言。
+
 ## 2.41.1 (2027-01-01)
 
 ## English

@@ -18,7 +18,7 @@ export type Palette = Required<Pick<ThemeParams, ColorKey | StyleKey>>;
 export function presetPatch(preset: ThemePresetId, dark = false): Palette {
   return {
     ...presetColorPatch(preset, dark), radiusScale: 1, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
-    userBubbleStyle: 'plinth', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
+    userBubbleStyle: 'editorial', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
     proseAccent: 'balanced', surfaceGrain: false, editorialHeadings: false,
   };
 }
@@ -28,7 +28,7 @@ export function paletteOf(theme: ThemeParams): Palette {
   for (const key of Object.keys(out) as (keyof Palette)[]) {
     if (theme[key] !== undefined) Object.assign(out, { [key]: theme[key] });
   }
-  out.userBubbleStyle = normalizeUserBubbleStyle(out.userBubbleStyle) ?? 'plinth';
+  out.userBubbleStyle = normalizeUserBubbleStyle(out.userBubbleStyle) ?? 'editorial';
   out.surfaceStyle = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
   out.flatBorderless = out.surfaceStyle === 'flat';
   return out;

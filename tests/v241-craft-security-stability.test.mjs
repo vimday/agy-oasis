@@ -18,35 +18,46 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
   ]);
   const { resolveConfinedWorkspaceDir, resolveSafeSyncDir } = rpcTypes;
 
-  it('compiles all 3 architectural userBubbleStyle variants (plinth default, editorial, etched), migrates legacy v2.41.0 values, and wires Studio search', () => {
-    assert.deepEqual(protocol.USER_BUBBLE_STYLES, ['plinth', 'editorial', 'etched']);
+  it('compiles all 5 architectural userBubbleStyle variants (editorial default, rail, plinth, etched, plain), migrates legacy values, and wires Studio search', () => {
+    assert.deepEqual(protocol.USER_BUBBLE_STYLES, ['editorial', 'rail', 'plinth', 'etched', 'plain']);
     const defaults = protocol.createDefaultOklchThemeParams();
-    assert.equal(defaults.userBubbleStyle, 'plinth');
-    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'editorial' }).userBubbleStyle, 'editorial');
-    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'prism' }).userBubbleStyle, 'plinth');
-    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'spine' }).userBubbleStyle, 'editorial');
-    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'matte' }).userBubbleStyle, 'etched');
+    assert.equal(defaults.userBubbleStyle, 'editorial');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'rail' }).userBubbleStyle, 'rail');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'plain' }).userBubbleStyle, 'plain');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'prism' }).userBubbleStyle, 'editorial');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'spine' }).userBubbleStyle, 'rail');
+    assert.equal(protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'matte' }).userBubbleStyle, 'plain');
 
     const seedDark = themeEngine.resolvePresetSeedForMode('prism', 'dark');
     const seedLight = themeEngine.resolvePresetSeedForMode('prism', 'light');
-    const cssPlinth = themeEngine.compileSeedToCss(seedDark, {
+    const cssEditorial = themeEngine.compileSeedToCss(seedDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'minimal',
     }).css;
-    assert.match(cssPlinth, /background-image:none!important;border:1px solid color-mix\(/, 'plinth default emits solid matte + 1px precision hairline even when proseAccent is minimal');
-    assert.match(cssPlinth, /border-radius:10px!important;box-shadow:inset 0 1px 0 color-mix\(in srgb,#fff 6\.5%,transparent\)!important/);
+    assert.match(cssEditorial, /background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important/, 'editorial default emits de-bubbled top drafting rule even when proseAccent is minimal');
 
-    const cssEditorial = themeEngine.compileSeedToCss(seedLight, {
-      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'editorial',
+    const cssRail = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'rail',
     }).css;
-    assert.match(cssEditorial, /background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important/);
+    assert.match(cssRail, /background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;border:0!important;border-radius:0 8px 8px 0!important;box-shadow:none!important/);
+
+    const cssPlinth = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'plinth',
+    }).css;
+    assert.match(cssPlinth, /background-image:none!important;border:1px solid color-mix\(/);
+    assert.match(cssPlinth, /border-radius:10px!important;box-shadow:inset 0 1px 0 color-mix\(in srgb,#fff 6\.5%,transparent\)!important/);
 
     const cssEtched = themeEngine.compileSeedToCss(seedDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'etched',
     }).css;
     assert.match(cssEtched, /background-size:28% 1px!important;background-position:right 14px top 0!important;background-repeat:no-repeat!important;border:0!important;border-radius:10px!important;box-shadow:inset 0 0 0 1px /);
 
-    const patch = themeEngine.buildThemeConfigPatch({ userBubbleStyle: 'etched' });
-    assert.equal(patch.theme?.params?.userBubbleStyle, 'etched');
+    const cssPlain = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'plain',
+    }).css;
+    assert.match(cssPlain, /background-image:none!important;border:0!important;border-radius:10px!important;box-shadow:none!important/);
+
+    const patch = themeEngine.buildThemeConfigPatch({ userBubbleStyle: 'plain' });
+    assert.equal(patch.theme?.params?.userBubbleStyle, 'plain');
 
     const cssEtchedLight = themeEngine.compileSeedToCss(seedLight, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'etched',
@@ -56,6 +67,7 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     const enI18n = i18n.createOasisI18n('en');
     const tEn = (k) => enI18n.tOasis(k);
     assert.equal(navMod.matchFeature('user bubble', tEn)?.key, 'oasis.theme.userBubbleStyle');
+    assert.equal(navMod.matchFeature('left rail', tEn)?.key, 'oasis.theme.userBubbleStyle');
     assert.equal(navMod.matchFeature('bub', tEn)?.key, 'oasis.theme.userBubbleStyle');
     assert.equal(navMod.matchFeature('edi', tEn)?.key, 'oasis.theme.userBubbleStyle');
     assert.equal(navMod.matchFeature('theme', tEn), undefined, 'generic "theme" query must not hijack Appearance to Compare');
@@ -149,7 +161,7 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     assert.ok(studioCss.includes('.oasis-shell[data-flat="1"] :where(.oasis-btn:not(.primary)'), 'flat styles must use :where() so keyboard focus rings remain visible');
     for (const loc of protocol.LOCALE_CODES) {
       const cat = i18n.createOasisI18n(loc);
-      for (const key of ['oasis.theme.userBubbleStyle', 'oasis.theme.bubblePlinth', 'oasis.theme.bubbleEditorial', 'oasis.theme.bubbleEtched']) {
+      for (const key of ['oasis.theme.userBubbleStyle', 'oasis.theme.bubbleEditorial', 'oasis.theme.bubbleRail', 'oasis.theme.bubblePlinth', 'oasis.theme.bubbleEtched', 'oasis.theme.bubblePlain']) {
         assert.ok(cat.tOasis(key).length > 0, `Missing ${key} for ${loc}`);
       }
     }

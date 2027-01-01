@@ -48,9 +48,11 @@ export const EN_THEMES_V27 = {
   'oasis.theme.proseEditorial': 'Editorial',
   'oasis.theme.surfaceGrain': 'Matte Grain',
   'oasis.theme.userBubbleStyle': 'User Bubble',
-  'oasis.theme.bubblePlinth': 'Matte Plinth',
   'oasis.theme.bubbleEditorial': 'Editorial',
+  'oasis.theme.bubbleRail': 'Left Rail',
+  'oasis.theme.bubblePlinth': 'Matte Plinth',
   'oasis.theme.bubbleEtched': 'Etched Glint',
+  'oasis.theme.bubblePlain': 'Plain',
 } as const;
 
 type ThemeV27Record = Readonly<Record<keyof typeof EN_THEMES_V27, string>>;
@@ -69,7 +71,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     '语法克制度', '预设', '静谧', '极简', '明暗极性', '材质与氛围精调', '底色微染', '圆角比例',
     '用户气泡微染', '搜索主题…', '复制主题码', '导入', '已复制主题码', '已导入主题码', '无效的主题码',
     '输入框焦点', '自动', '炫彩外框', '底横杠', '极简无', '正文微彩', '素雅', '均衡', '杂志', '哑光颗粒',
-    '用户气泡', '哑光浮台', '精排提示', '冷瓷微锋',
+    '用户气泡', '精排提示', '经典左轨', '哑光浮台', '冷瓷微锋', '经典纯平',
   ]),
   ja: mk([
     'フレキソキ', '神奈川浪墨', 'ラムズ工業', 'ベルベット暮金', 'オアシスプリズム', '天青汝窯', 'ライカ光圏', 'サーフェス', 'レイヤー', 'ヘアライン', 'フレーム', 'フラット',
@@ -77,7 +79,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     '構文の抑揚', 'プリセット', '静謐', 'モノ', '明暗モード', '質感と雰囲気の微調整', '下地の彩度', '角丸スケール',
     'ユーザー吹き出し色調', 'テーマを検索…', 'コードをコピー', 'インポート', 'テーマコードをコピーしました', 'テーマコードを適用しました', '無効なテーマコード',
     '入力欄フォーカス', '自動', 'プリズム枠', '下線バー', 'なし', '本文アクセント', 'ミニマル', 'バランス', '雑誌調', 'マット粒子',
-    '吹き出し形状', 'マット台座', 'エディトリアル', '彫込ライン',
+    '吹き出し形状', 'エディトリアル', '左ライン', 'マット台座', '彫込ライン', 'プレーン',
   ]),
   ko: mk([
     '플렉소키', '카나가와', '람스', '벨벳 모금', '오아시스 프리즘', '청자 비색', '라이카 조리개', '표면 스타일', '레이어', '헤어라인', '프레임', '플랫',
@@ -85,7 +87,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     '구문 강조', '프리셋', '차분함', '모노', '명암 모드', '재질 및 분위기 세부 조정', '표면 채도', '모서리 반경',
     '사용자 말풍선 색조', '테마 검색…', '코드 복사', '가져오기', '테마 코드가 복사되었습니다', '테마 코드가 적용되었습니다', '잘못된 테마 코드',
     '입력창 포커스', '자동', '프리즘 링', '하단 바', '없음', '본문 색조', '미니멀', '균형', '매거진', '매트 입자',
-    '말풍선 스타일', '매트 플린스', '에디토리얼', '에칭 글린트',
+    '말풍선 스타일', '에디토리얼', '좌측 레일', '매트 플린스', '에칭 글린트', '플레인',
   ]),
   fr: mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Velours', 'Oasis Prism', 'Céladon', 'Aperture', 'Surface', 'Superposé', 'Fin filet', 'Encadré', 'Plat',
@@ -93,7 +95,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Style syntaxique', 'Préréglé', 'Calme', 'Mono', 'Polarité', 'Matière & atmosphère', 'Teinte de fond', 'Rayon des coins',
     'Teinter la bulle', 'Rechercher un thème…', 'Copier le code', 'Importer', 'Code copié', 'Thème importé', 'Code invalide',
     'Focus saisie', 'Auto', 'Anneau', 'Barre bas', 'Aucun', 'Teinte texte', 'Minimal', 'Équilibré', 'Éditorial', 'Grain mat',
-    'Bulle utilisateur', 'Socle mat', 'Éditorial', 'Gravé fin',
+    'Bulle utilisateur', 'Éditorial', 'Filet gauche', 'Socle mat', 'Gravé fin', 'Simple',
   ]),
   de: mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Samt', 'Oasis Prism', 'Seladon', 'Aperture', 'Oberfläche', 'Ebenen', 'Haarlinie', 'Gerahmt', 'Flach',
@@ -101,7 +103,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Syntax-Stil', 'Standard', 'Ruhig', 'Mono', 'Polarität', 'Material & Atmosphäre', 'Flächentönung', 'Eckenradius',
     'Nutzerblase tönen', 'Themen suchen…', 'Code kopieren', 'Importieren', 'Code kopiert', 'Thema importiert', 'Ungültiger Code',
     'Eingabefokus', 'Auto', 'Prismaring', 'Unterlinie', 'Keine', 'Textakzent', 'Minimal', 'Ausgewogen', 'Editorial', 'Mattkorn',
-    'Nutzerblase', 'Mattsockel', 'Editorial', 'Feingraviert',
+    'Nutzerblase', 'Editorial', 'Linksleiste', 'Mattsockel', 'Feingraviert', 'Schlicht',
   ]),
   es: mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Terciopelo', 'Oasis Prism', 'Celadón', 'Aperture', 'Superficie', 'Capas', 'Línea fina', 'Enmarcado', 'Plano',
@@ -109,7 +111,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Estilo sintáctico', 'Predefinido', 'Calma', 'Mono', 'Polaridad', 'Material y atmósfera', 'Tinte base', 'Radio de borde',
     'Teñir burbuja', 'Buscar temas…', 'Copiar código', 'Importar', 'Código copiado', 'Tema importado', 'Código inválido',
     'Foco de entrada', 'Auto', 'Anillo', 'Línea', 'Ninguno', 'Matiz texto', 'Mínimo', 'Equilibrado', 'Editorial', 'Grano mate',
-    'Burbuja', 'Zócalo mate', 'Editorial', 'Grabado fino',
+    'Burbuja', 'Editorial', 'Borde izq.', 'Zócalo mate', 'Grabado fino', 'Simple',
   ]),
   'pt-BR': mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Veludo', 'Oasis Prism', 'Celadon', 'Aperture', 'Superfície', 'Camadas', 'Fio fino', 'Moldura', 'Plano',
@@ -117,7 +119,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Estilo de sintaxe', 'Padrão', 'Calmo', 'Mono', 'Polaridade', 'Material e atmosfera', 'Matiz da base', 'Raio dos cantos',
     'Tingir bolha', 'Buscar temas…', 'Copiar código', 'Importar', 'Código copiado', 'Tema aplicado', 'Código inválido',
     'Foco da entrada', 'Auto', 'Anel', 'Linha', 'Nenhum', 'Matiz texto', 'Mínimo', 'Equilibrado', 'Editorial', 'Grão fosco',
-    'Bolha', 'Base fosca', 'Editorial', 'Filete sutil',
+    'Bolha', 'Editorial', 'Faixa esq.', 'Base fosca', 'Filete sutil', 'Simples',
   ]),
   ru: mk([
     'Flexoki', 'Канагава', 'Рамс', 'Бархат', 'Oasis Prism', 'Селадон', 'Апертура', 'Поверхность', 'Слои', 'Тонкая линия', 'Рамка', 'Плоский',
@@ -125,7 +127,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Синтаксис', 'Пресет', 'Спокойный', 'Моно', 'Полярность', 'Материал и атмосфера', 'Оттенок фона', 'Скругление',
     'Оттенок реплики', 'Поиск тем…', 'Копировать код', 'Импорт', 'Код скопирован', 'Тема применена', 'Неверный код',
     'Фокус ввода', 'Авто', 'Кольцо', 'Линия', 'Нет', 'Акцент текста', 'Минимум', 'Баланс', 'Журнал', 'Мат. зерно',
-    'Реплика', 'Матовый блок', 'Редакция', 'Тонкая грань',
+    'Реплика', 'Редакция', 'Левая черта', 'Матовый блок', 'Тонкая грань', 'Простой',
   ]),
   tr: mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Kadife', 'Oasis Prism', 'Seladon', 'Aperture', 'Yüzey', 'Katmanlı', 'İnce Çizgi', 'Çerçeveli', 'Düz',
@@ -133,7 +135,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Sözdizimi Stili', 'Varsayılan', 'Sakin', 'Mono', 'Kutupluluk', 'Doku ve Atmosfer', 'Zemin Tonu', 'Köşe Yarıçapı',
     'Balon Tonu', 'Tema ara…', 'Kodu Kopyala', 'İçe Aktar', 'Tema kodu kopyalandı', 'Tema uygulandı', 'Geçersiz tema kodu',
     'Giriş Odağı', 'Oto', 'Prizma', 'Alt Çizgi', 'Yok', 'Metin Tonu', 'Minimal', 'Dengeli', 'Editoryal', 'Mat Doku',
-    'Balon Stili', 'Mat Kaide', 'Editoryal', 'İnce Oyma',
+    'Balon Stili', 'Editoryal', 'Sol Çizgi', 'Mat Kaide', 'İnce Oyma', 'Sade',
   ]),
   vi: mk([
     'Flexoki', 'Kanagawa', 'Rams', 'Nhung Kim', 'Oasis Prism', 'Thanh Ngọc', 'Aperture', 'Bề mặt', 'Nhiều lớp', 'Nét mảnh', 'Có khung', 'Phẳng',
@@ -141,7 +143,7 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'Kiểu cú pháp', 'Mặc định', 'Dịu mắt', 'Đơn sắc', 'Sáng / Tối', 'Chất liệu & không gian', 'Sắc độ nền', 'Bo góc',
     'Nhuộm bóng thoại', 'Tìm chủ đề…', 'Chép mã', 'Nhập', 'Đã sao chép mã chủ đề', 'Đã áp dụng mã chủ đề', 'Mã chủ đề không hợp lệ',
     'Tiêu điểm nhập', 'Tự động', 'Viền sáng', 'Gạch đáy', 'Ẩn', 'Sắc văn bản', 'Tối giản', 'Cân bằng', 'Tạp chí', 'Hạt mịn',
-    'Kiểu bóng thoại', 'Đế mịn', 'Biên tập', 'Khắc viền',
+    'Kiểu bóng thoại', 'Biên tập', 'Viền trái', 'Đế mịn', 'Khắc viền', 'Trơn',
   ]),
   th: mk([
     'เฟลกโซกิ', 'คานางาวะ', 'รามส์', 'กำมะหยี่ทอง', 'โอเอซิสปริซึม', 'ศิลาดล', 'อะเพอร์เจอร์', 'พื้นผิว', 'มีมิติ', 'เส้นบาง', 'มีกรอบ', 'แฟลต',
@@ -149,6 +151,6 @@ export const THEMES_V27_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
     'สไตล์ซินแทกซ์', 'ค่าเริ่มต้น', 'สงบ', 'โมโน', 'โหมดสี', 'ปรับวัสดุและบรรยากาศ', 'โทนสีพื้นหลัง', 'ความโค้งมุม',
     'ย้อมสีกรอบข้อความ', 'ค้นหาธีม…', 'คัดลอกโค้ด', 'นำเข้า', 'คัดลอกโค้ดธีมแล้ว', 'ใช้โค้ดธีมแล้ว', 'โค้ดธีมไม่ถูกต้อง',
     'โฟกัสช่องข้อความ', 'อัตโนมัติ', 'วงแหวน', 'เส้นล่าง', 'ปิด', 'สีข้อความ', 'มินิมอล', 'สมดุล', 'นิตยสาร', 'เกรนด้าน',
-    'กรอบข้อความ', 'ฐานแมตต์', 'นิตยสาร', 'เส้นสลัก',
+    'กรอบข้อความ', 'นิตยสาร', 'แถบซ้าย', 'ฐานแมตต์', 'เส้นสลัก', 'เรียบง่าย',
   ]),
 });

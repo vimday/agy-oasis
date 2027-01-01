@@ -113,16 +113,18 @@ const THOUGHT_SCOPE = '[data-testid="conversation-view"] [data-oasis-cursive="1"
 const BUBBLE_SEL = ':is([data-testid="user-message-bubble"],.agy-user-bubble)';
 
 /**
- * Architectural 3-style User Chat Bubble system (`plinth` | `editorial` | `etched`), decoupled from
+ * Architectural 5-style User Chat Bubble system (`editorial` | `rail` | `plinth` | `etched` | `plain`), decoupled from
  * `proseAccent` so the user's chosen silhouette works cleanly across Flat, Layered, Light & Dark:
- * - `plinth` (default, Direction A — Linear × Dieter Rams): pure solid matte tonal step + 1px anodized hairline + 1px overhead top-bevel catchlight, clean uniform corners.
- * - `editorial` (Direction B — Zed × Ghostty): de-bubbled borderless quiet canvas wash + fading 1px top drafting rule + crisp prompt weight.
- * - `etched` (Direction C — Apple × Leica): 98% zero-cast neutral matte ceramic + inset 1px micro-etched groove + surgical 28% top-edge optical filament.
+ * - `editorial` (default — Zed × Ghostty): de-bubbled borderless quiet canvas wash + fading 1px top drafting rule.
+ * - `rail` (classic Oasis Left Rail): flush-left 2px dual-tone vertical accent rail (`0 8px 8px 0`) echoing sidebar & blockquote rails.
+ * - `plinth` (Linear × Dieter Rams): pure solid matte tonal step + 1px anodized hairline + 1px overhead top-bevel catchlight.
+ * - `etched` (Apple × Leica): 98% zero-cast neutral matte ceramic + inset 1px micro-etched groove + surgical 28% top-edge optical filament.
+ * - `plain` (classic unadorned): pure undecorated flat matte bubble with zero borders, rails, gradients, or shadows.
  */
 export function buildUserBubbleCss(
   rootSel: string,
   isDark: boolean,
-  style: UserBubbleStyle | 'prism' | 'spine' | 'matte' = 'plinth',
+  style: UserBubbleStyle | 'prism' | 'spine' | 'matte' = 'editorial',
   surfaceStyle: SurfaceStyle = 'layered',
   userBubbleTint = true,
 ): string {
@@ -130,12 +132,53 @@ export function buildUserBubbleCss(
   const isFlat = surfaceStyle === 'flat';
   const rLg = 'var(--oasis-r-lg,10px)';
   const radius = isFlat ? '10px' : rLg;
-  const resolved: UserBubbleStyle = style === 'editorial' || style === 'spine'
-    ? 'editorial'
-    : style === 'etched' || style === 'matte'
-      ? 'etched'
-      : 'plinth';
+  const resolved: UserBubbleStyle = style === 'rail' || style === 'spine'
+    ? 'rail'
+    : style === 'plinth'
+      ? 'plinth'
+      : style === 'etched'
+        ? 'etched'
+        : style === 'plain' || style === 'matte'
+          ? 'plain'
+          : 'editorial';
   const tr = 'transition:background-color var(--oasis-dur-press,120ms) var(--oasis-ease),border-color var(--oasis-dur-press,120ms) var(--oasis-ease),box-shadow var(--oasis-dur-press,120ms) var(--oasis-ease)';
+
+  if (resolved === 'plain') {
+    const bg = isFlat
+      ? (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '5.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.4%' : '2.8%'},var(--oasis-s1)))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.5%' : '3.4%'},var(--oasis-s1))`)
+      : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
+    const border = isFlat ? 'border:0!important;' : 'border:1px solid var(--oasis-b1)!important;';
+    const shadow = isFlat || surfaceStyle === 'hairline' ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;';
+    return `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:none!important;${border}border-radius:${radius}!important;${shadow}${tr}}`;
+  }
+
+  if (resolved === 'rail') {
+    const bg = isFlat
+      ? (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '5.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.4%' : '2.8%'},var(--oasis-s1)))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.2%' : '3.2%'},var(--oasis-s1))`)
+      : (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '6%' : '5%'},var(--oasis-bubble-bg))`
+        : 'var(--oasis-bubble-bg)');
+    const hoverBg = isFlat
+      ? (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '8.2%' : '7.4%'},color-mix(in srgb,var(--foreground) ${isDark ? '4.4%' : '3.6%'},var(--oasis-s1)))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '5.4%' : '4.2%'},var(--oasis-s1))`)
+      : (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '7.8%' : '6.8%'},var(--oasis-bubble-bg))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '4%' : '3%'},var(--oasis-bubble-bg))`);
+    const railGrad = userBubbleTint
+      ? `linear-gradient(180deg,color-mix(in srgb,var(--primary) ${isDark ? '88%' : '82%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '72%' : '64%'},transparent) 100%)`
+      : `linear-gradient(180deg,color-mix(in srgb,var(--foreground) ${isDark ? '38%' : '30%'},transparent) 0%,color-mix(in srgb,var(--foreground) ${isDark ? '18%' : '14%'},transparent) 100%)`;
+    const border = isFlat ? 'border:0!important;' : 'border:1px solid var(--oasis-b1)!important;border-left:0!important;';
+    const shadow = isFlat || surfaceStyle === 'hairline' ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-card-shadow)!important;';
+    return [
+      `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;${border}border-radius:0 8px 8px 0!important;${shadow}${tr}}`,
+      `${R} ${BUBBLE_SEL}:hover{background-color:${hoverBg}!important}`,
+    ].join('\n');
+  }
 
   if (resolved === 'editorial') {
     const bg = userBubbleTint

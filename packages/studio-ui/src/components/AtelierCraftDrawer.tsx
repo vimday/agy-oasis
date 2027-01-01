@@ -59,10 +59,12 @@ const PROSE_KEYS: Record<ProseAccent, 'oasis.theme.proseMinimal' | 'oasis.theme.
   balanced: 'oasis.theme.proseBalanced',
   editorial: 'oasis.theme.proseEditorial',
 };
-const BUBBLE_KEYS: Record<UserBubbleStyle, 'oasis.theme.bubblePlinth' | 'oasis.theme.bubbleEditorial' | 'oasis.theme.bubbleEtched'> = {
-  plinth: 'oasis.theme.bubblePlinth',
+const BUBBLE_KEYS: Record<UserBubbleStyle, 'oasis.theme.bubbleEditorial' | 'oasis.theme.bubbleRail' | 'oasis.theme.bubblePlinth' | 'oasis.theme.bubbleEtched' | 'oasis.theme.bubblePlain'> = {
   editorial: 'oasis.theme.bubbleEditorial',
+  rail: 'oasis.theme.bubbleRail',
+  plinth: 'oasis.theme.bubblePlinth',
   etched: 'oasis.theme.bubbleEtched',
+  plain: 'oasis.theme.bubblePlain',
 };
 
 export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, onUpdate, onStatus, t }: Props) {
@@ -103,7 +105,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
   const curSyn: SyntaxStyle = theme.syntaxStyle ?? 'preset';
   const curFocus: ComposerFocusStyle = theme.composerFocusStyle ?? 'auto';
   const curProse: ProseAccent = theme.proseAccent ?? 'balanced';
-  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(theme.userBubbleStyle) ?? 'plinth';
+  const curBubble: UserBubbleStyle = normalizeUserBubbleStyle(theme.userBubbleStyle) ?? 'editorial';
   const warmth = values.warmth ?? 0;
   const surfChroma = values.surfaceChroma ?? 0.0045;
   const radius = theme.radiusScale ?? 1.0;
