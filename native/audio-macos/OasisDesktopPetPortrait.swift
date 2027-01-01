@@ -169,12 +169,22 @@ final class PetPortraitPlayback {
     }
 
     func beginSleepFade() {
-        guard available else { return }
+        guard available, !sleepFading else { return }
         sleepFading = true
         revealTarget = 0.0
         resetInteractiveTransform(animated: false)
         returnToIdle(immediate: false)
         canvas?.controller?.reconcileTimers()
+    }
+
+    func setPlaybackSuspended(_ suspended: Bool) {
+        guard available, let idlePlayer else { return }
+        if suspended {
+            if idlePlayer.timeControlStatus != .paused { idlePlayer.pause() }
+        } else if visible && !speaking && !sleepFading && idlePlayer.timeControlStatus == .paused {
+            idleParked = false
+            idlePlayer.play()
+        }
     }
 
     private func attachIdleOutput(to item: AVPlayerItem?) {

@@ -239,6 +239,10 @@ export class ExternalWorkerOrchestrator {
     return { ...record };
   }
 
+  isInflight(workerId: string): boolean {
+    return this.inflight.has(workerId);
+  }
+
   async waitWorkers(options: WaitWorkersOptions): Promise<WaitWorkersResult> {
     const ids = [...new Set(options.workerIds.map((id) => id.trim()).filter(Boolean))];
     const until = options.until ?? 'all';

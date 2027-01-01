@@ -20,9 +20,9 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-mono:var(--font-mono,"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace);
   --oasis-fg:var(--foreground,#111827);
   --oasis-muted:var(--muted-foreground,#5f6672);
-  --oasis-border:var(--border,rgba(15,23,42,.1));
-  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(15,23,42,.1)) 70%,transparent);
-  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.72));
+  --oasis-border:var(--oasis-b2,var(--border,rgba(15,23,42,.1)));
+  --oasis-border-soft:var(--oasis-b1,color-mix(in srgb,var(--oasis-border) 70%,transparent));
+  --oasis-hi-edge:var(--oasis-glass-hi,var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.72)));
   --oasis-shadow:var(--oasis-shadow-float,0 0 0 .5px rgba(15,23,42,.05),0 14px 36px -12px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06));
   --oasis-ctrl-bg:var(--secondary,color-mix(in srgb,var(--foreground,#111827) 6%,transparent));
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#111827) 10%,transparent);
@@ -50,9 +50,9 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-scrim:color-mix(in srgb,var(--oasis-s0,#000000) 58%,rgba(0,0,0,.44));
   --oasis-fg:var(--foreground,#e5e8f0);
   --oasis-muted:var(--muted-foreground,#8c95a6);
-  --oasis-border:var(--border,rgba(255,255,255,.09));
-  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(255,255,255,.09)) 70%,transparent);
-  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.055));
+  --oasis-border:var(--oasis-b2,var(--border,rgba(255,255,255,.09)));
+  --oasis-border-soft:var(--oasis-b1,color-mix(in srgb,var(--oasis-border) 70%,transparent));
+  --oasis-hi-edge:var(--oasis-glass-hi,var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.055)));
   --oasis-shadow:var(--oasis-shadow-float,0 0 0 .5px rgba(255,255,255,.04),0 16px 40px -12px rgba(0,0,0,.52),0 2px 8px rgba(0,0,0,.26));
   --oasis-ctrl-bg:var(--secondary,color-mix(in srgb,var(--foreground,#e5e8f0) 6.5%,transparent));
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#e5e8f0) 11%,transparent);

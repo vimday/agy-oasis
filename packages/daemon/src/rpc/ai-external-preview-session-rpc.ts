@@ -9,7 +9,7 @@ import {
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import { resolveHubTargetId } from '../open-studio.js';
 import { assertExternalAgentAllowed } from '../power-adapter.js';
-import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
+import { registerTypedRpc, resolveConfinedWorkspaceDir, type DaemonRpcDeps } from './types.js';
 
 function normalizeOfficePage(handleId: string, filePath: string, page: SpreadsheetPageResult): Record<string, unknown> {
   const sheetNames = page.sheets.map((s) => s.name);
@@ -117,9 +117,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   registerTypedRpc(registry, 'ai.enhancePrompt', async ({ prompt, workspacePath }, ctx) => {
     const provider = resolveDefaultLlm();
     if (!provider) return { enhanced: prompt };
+    const confined = workspacePath ? resolveConfinedWorkspaceDir(workspacePath, deps.getWorkspaceRoots()) : deps.getWorkspaceRoots()[0];
     const res = await deps.power.aiAssist.enhancePrompt({
       draft: prompt,
-      workspacePath: workspacePath || deps.getWorkspaceRoots()[0],
+      workspacePath: confined,
       provider,
     }, ctx.signal);
     return { enhanced: res.enhanced || prompt };
@@ -138,7 +139,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     const res = await deps.power.externalAgents.orchestrator.ask({
       backend,
       prompt,
-      cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
+      cwd: resolveConfinedWorkspaceDir(cwd, deps.getWorkspaceRoots()),
       model,
       signal: ctx.signal,
     });
@@ -153,7 +154,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     const rec = deps.power.externalAgents.orchestrator.runWorker({
       backend,
       prompt,
-      cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
+      cwd: resolveConfinedWorkspaceDir(cwd, deps.getWorkspaceRoots()),
       ownerConversationId,
       maxConcurrentWorkers: cfg.externalAgents.maxConcurrentWorkers,
     });

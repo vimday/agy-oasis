@@ -35,7 +35,8 @@ export type {
   ThemePresetMeta,
   ThemePresetPreviewSwatches,
   ThemeSchool,
-  TypographyScaleTokens
+  TypographyScaleTokens,
+  UserBubbleStyle
 } from './types.js';
 
 export {

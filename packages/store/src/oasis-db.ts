@@ -89,7 +89,12 @@ export class OasisDb {
     this.db = openSqliteDatabase(this.dbPath);
     this.db.exec('PRAGMA busy_timeout = 5000;');
     if (this.dbPath !== ':memory:') {
-      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000;');
+      const av = Number((this.db.prepare('PRAGMA auto_vacuum;').get() as { auto_vacuum?: number } | undefined)?.auto_vacuum ?? 0);
+      if (av === 0) {
+        const hasTables = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").get());
+        this.db.exec(hasTables ? 'PRAGMA auto_vacuum = INCREMENTAL; VACUUM;' : 'PRAGMA auto_vacuum = INCREMENTAL;');
+      }
+      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 8388608;');
       if (process.platform !== 'win32') {
         try { chmodSync(this.dbPath, SECURE_FILE_MODE); } catch { /* ignore */ }
       }
@@ -211,6 +216,10 @@ export class OasisDb {
   listHookEvents(limit = 200, conversationId?: string): StoredHookEvent[] { return listHookEventRows((q) => this.stmt(q), limit, conversationId); }
   pruneRetention(maxHooks = 2_000, maxTranslations = 4_000, maxAgeDays = this.retentionDays ?? TELEMETRY_RETENTION_DAYS, nowMs = Date.now()): void {
     runPruneRetention((q) => this.stmt(q), (fn) => this.transaction(fn), maxHooks, maxTranslations, maxAgeDays, nowMs);
+  }
+  incrementalVacuum(pages = 256): void {
+    if (this.closed || this.dbPath === ':memory:') return;
+    try { this.db.exec(`PRAGMA incremental_vacuum(${Math.max(1, Math.floor(pages))});`); } catch { /* ignore */ }
   }
   upsertExternalWorker(w: StoredExternalWorker): void { upsertExternalWorkerRow((q) => this.stmt(q), w); }
   getExternalWorker(workerId: string): StoredExternalWorker | null { return getExternalWorkerRow((q) => this.stmt(q), workerId); }

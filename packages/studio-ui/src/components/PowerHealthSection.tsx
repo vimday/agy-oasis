@@ -168,13 +168,16 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
         <div class="oasis-between">
           <div class="oasis-pref-meta">
             <strong>{u.versionUpdates}</strong>
-            {(latestVer || snapshot.health.updateError || snapshot.health.updateCheckedAt) && (
+            {(latestVer || (snapshot.health.updateCheckedAt && !snapshot.health.updateError)) && (
               <span class="oasis-pref-desc">
                 {latestVer
                   ? `${u.updateAvailable}: v${snapshot.health.version} → v${latestVer}`
-                  : snapshot.health.updateError
-                    ? `${u.checkFailed}: ${snapshot.health.updateError}`
-                    : `${u.upToDate} · v${snapshot.health.version}`}
+                  : `${u.upToDate} · v${snapshot.health.version}`}
+              </span>
+            )}
+            {snapshot.health.updateError && (
+              <span class="oasis-pref-desc" role="alert" style={{ color: 'var(--oasis-err)' }}>
+                {`${phase === 'failed' ? u.installFailed : u.checkFailed}: ${snapshot.health.updateError}`}
               </span>
             )}
           </div>
@@ -196,14 +199,14 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
           </div>
         </div>
 
-        {(latestVer || snapshot.health.releaseUrl) && (
+        {(latestVer || (snapshot.health.releaseUrl && /^https:\/\//i.test(snapshot.health.releaseUrl))) && (
           <div class="oasis-row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
             {latestVer && snapshot.health.canAutoUpdate !== false && studioApi.applyUpdate && (
               <button type="button" class="oasis-btn sm primary" disabled={phaseBusy} onClick={() => void handleApplyUpdate()}>
                 {phaseLabel}
               </button>
             )}
-            {snapshot.health.releaseUrl && (
+            {snapshot.health.releaseUrl && /^https:\/\//i.test(snapshot.health.releaseUrl) && (
               <a class="oasis-btn sm ghost" href={snapshot.health.releaseUrl} target="_blank" rel="noreferrer">
                 {u.openRelease} ↗
               </a>

@@ -124,7 +124,7 @@ export function PageSearch({ compact, t, navigate, jump, paused, isDark, hasCale
         aria-label={t('oasis.action.clearSearch')} onMouseDown={(e) => e.preventDefault()}
         onClick={() => { reset(); input.current?.focus(); }}>×</button>}
       {open && (
-        <div id={listId} class="oasis-matches" role="listbox" aria-label={t('oasis.studio.searchAll')}>
+        <div id={listId} class="oasis-matches" role="listbox" aria-label={t('oasis.studio.searchAll')} onMouseDown={(e) => e.preventDefault()}>
           {!matches.length && <div role="status" class="oasis-muted">{t('oasis.studio.noResults')}</div>}
           {matches.map((item, i) => {
             const { id, Icon, label, hint } = item;

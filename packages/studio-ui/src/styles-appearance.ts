@@ -159,7 +159,8 @@ export const APPEARANCE_STYLES = `
 .oasis-theme-sliders input[type="range"] { grid-area: 2 / 1 / 3 / -1; min-width: 0; margin: 4px 0; }
 @container content (max-width: 420px) {
   .oasis-appearance .oasis-theme-sliders { grid-template-columns: minmax(0,1fr); }
-  .oasis-craft-row .oasis-seg { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+  .oasis-craft-row .oasis-seg { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  .oasis-craft-row .oasis-seg button { padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; }
 }
 @container content (min-width: 780px) {
   .oasis-theme-grid {

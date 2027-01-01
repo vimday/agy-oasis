@@ -84,6 +84,9 @@ export type ComposerFocusStyle = (typeof COMPOSER_FOCUS_STYLES)[number];
 export const PROSE_ACCENTS = ['minimal', 'balanced', 'editorial'] as const;
 export type ProseAccent = (typeof PROSE_ACCENTS)[number];
 
+export const USER_BUBBLE_STYLES = ['prism', 'spine', 'matte'] as const;
+export type UserBubbleStyle = (typeof USER_BUBBLE_STYLES)[number];
+
 export const CURRENCY_CODES = [
   'USD',
   'CNY',

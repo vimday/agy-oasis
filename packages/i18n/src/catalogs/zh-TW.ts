@@ -75,7 +75,7 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = /* @__PURE
     'oasis.usage.chartWindow': '最近 {n} 筆',
     'oasis.theme.compare': '比較',
     'oasis.theme.baseline': '基準',
-    'oasis.theme.compareHint': '固定目前的配色。選擇或微調另一組配色，按「應用」後生效。',
+    'oasis.theme.compareHint': '固定目前的配色。選擇或微調另一組配色，按「套用」後生效。',
     'oasis.quota.above': '比平均進度多剩 {n} 個百分點',
     'oasis.quota.below': '比平均進度少剩 {n} 個百分點',
     'oasis.quota.onPace': '與平均進度持平',

@@ -8,7 +8,8 @@ export type CompactTriggerStatus = 'triggered' | 'executed' | 'pill_selected' | 
 export function focusLexicalEditor(editor: HTMLElement, win: Window = window, doc: Document = document): void {
   editor.focus();
   try {
-    const target = editor.querySelector('p') || editor;
+    const paragraphs = editor.querySelectorAll('p');
+    const target = paragraphs.length > 0 ? paragraphs[paragraphs.length - 1]! : editor;
     const range = doc.createRange();
     range.selectNodeContents(target);
     range.collapse(false);
@@ -73,6 +74,8 @@ function triggerOptionSelect(el: HTMLElement, win: Window): void {
   try { el.click(); } catch {}
 }
 
+const compactInFlightEditors = new WeakSet<HTMLElement>();
+
 /**
  * Draft-protected Lexical 1-click `/compact` trigger.
  * Never overwrites an unsent user draft or active attachment; falls back to copying `/compact`.
@@ -91,48 +94,71 @@ export function insertCompactToComposer(
   };
 
   if (!editor) return copyFallback('copied');
+  if (compactInFlightEditors.has(editor)) return 'triggered';
   const existing = (editor.textContent || '').trim();
   const hasAttachments = Boolean(card?.querySelector('[data-testid="input-attachment"], [data-testid="attached-context-pill"]'));
   if ((existing.length > 0 && existing !== '/compact' && existing !== '/') || hasAttachments) {
     return copyFallback('draft_preserved_copied');
   }
 
-  focusLexicalEditor(editor, win, doc);
-  if (existing === '/compact' || existing === '/') {
-    try {
-      doc.execCommand('selectAll', false);
-      doc.execCommand('delete', false);
-    } catch {}
-  }
+  compactInFlightEditors.add(editor);
+  const finish = (status?: CompactTriggerStatus) => {
+    compactInFlightEditors.delete(editor);
+    if (status) onResolved?.(status);
+  };
+  const editorStillFocused = () => {
+    const ae = doc.activeElement;
+    return !ae || ae === editor || editor.contains(ae);
+  };
 
-  setTimeout(() => {
-    if (!editor.isConnected) return;
+  try {
     focusLexicalEditor(editor, win, doc);
-    dispatchLexicalText(editor, '/', doc);
+    if (existing === '/compact' || existing === '/') {
+      try {
+        doc.execCommand('selectAll', false);
+        doc.execCommand('delete', false);
+      } catch {}
+    }
+
     setTimeout(() => {
-      if (!editor.isConnected) return;
-      dispatchLexicalText(editor, 'compact', doc);
-      let attempts = 0;
-      const tryPick = () => {
-        if (!editor.isConnected) return;
-        attempts += 1;
-        const opt = findCompactSlashMenuOption(doc);
-        if (opt && opt.isConnected) {
-          triggerOptionSelect(opt, win);
-          setTimeout(() => {
-            if (!editor.isConnected) return;
-            const after = (editor.textContent || '').trim();
-            const hasPill = Boolean(editor.querySelector('[data-testid="entity-pill"], [data-lexical-decorator="true"]'));
-            onResolved?.(after.length === 0 && !hasPill ? 'executed' : 'pill_selected');
-          }, 36);
-          return;
-        }
-        if (attempts < 3) setTimeout(tryPick, 45);
-        else onResolved?.('menu_opened');
-      };
-      setTimeout(tryPick, 40);
-    }, 24);
-  }, 16);
+      try {
+        if (!editor.isConnected) { finish(); return; }
+        focusLexicalEditor(editor, win, doc);
+        dispatchLexicalText(editor, '/', doc);
+        setTimeout(() => {
+          try {
+            if (!editor.isConnected || !editorStillFocused()) { finish(); return; }
+            const curText = (editor.textContent || '').trim();
+            if (curText !== '' && curText !== '/') { finish(); return; }
+            dispatchLexicalText(editor, 'compact', doc);
+            let attempts = 0;
+            const tryPick = () => {
+              try {
+                if (!editor.isConnected) { finish(); return; }
+                attempts += 1;
+                const opt = findCompactSlashMenuOption(doc);
+                if (opt && opt.isConnected) {
+                  triggerOptionSelect(opt, win);
+                  setTimeout(() => {
+                    try {
+                      if (!editor.isConnected) { finish(); return; }
+                      const after = (editor.textContent || '').trim();
+                      const hasPill = Boolean(editor.querySelector('[data-testid="entity-pill"], [data-lexical-decorator="true"]'));
+                      finish(after.length === 0 && !hasPill ? 'executed' : 'pill_selected');
+                    } catch { finish(); }
+                  }, 36);
+                  return;
+                }
+                if (attempts < 3) setTimeout(tryPick, 45);
+                else finish('menu_opened');
+              } catch { finish(); }
+            };
+            setTimeout(tryPick, 40);
+          } catch { finish(); }
+        }, 24);
+      } catch { finish(); }
+    }, 16);
+  } catch { finish(); }
 
   return 'triggered';
 }

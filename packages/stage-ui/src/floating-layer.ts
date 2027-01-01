@@ -215,7 +215,11 @@ export class FloatingLayerManager {
     if (typeof HTMLSelectElement !== 'undefined' && origin instanceof HTMLSelectElement) return;
     const topId = this.openOrder[this.openOrder.length - 1];
     const entry = this.entries.get(topId);
-    if (entry?.canClose && !entry.canClose()) return;
+    if (entry?.canClose && !entry.canClose()) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     this.close(topId);

@@ -48,6 +48,9 @@ export function createCommandPaletteModule(
   let previewStyleEl: HTMLStyleElement | null = null;
   let previewPrevThemeAttr: string | null = null;
   let previewPrevSchemeAttr: string | null = null;
+  let previewAppliedTheme: string | null = null;
+  let previewAppliedScheme: string | null = null;
+  let previewBaseDark = false;
   let previewActive = false;
 
   const clearThemePreview = () => {
@@ -57,13 +60,20 @@ export function createCommandPaletteModule(
     previewStyleEl = null;
     const html = lastCtx?.doc?.documentElement;
     if (html) {
-      if (previewPrevThemeAttr !== null) html.setAttribute('data-oasis-theme', previewPrevThemeAttr);
-      else html.removeAttribute('data-oasis-theme');
-      if (previewPrevSchemeAttr !== null) html.setAttribute('data-oasis-scheme', previewPrevSchemeAttr);
-      else html.removeAttribute('data-oasis-scheme');
+      if (html.getAttribute('data-oasis-theme') === previewAppliedTheme) {
+        if (previewPrevThemeAttr !== null) html.setAttribute('data-oasis-theme', previewPrevThemeAttr);
+        else html.removeAttribute('data-oasis-theme');
+      }
+      if (html.getAttribute('data-oasis-scheme') === previewAppliedScheme) {
+        if (previewPrevSchemeAttr !== null) html.setAttribute('data-oasis-scheme', previewPrevSchemeAttr);
+        else html.removeAttribute('data-oasis-scheme');
+      }
     }
+    if (mountHandle && lastCtx) applyShadowScheme(mountHandle.host, lastCtx.isDark());
     previewPrevThemeAttr = null;
     previewPrevSchemeAttr = null;
+    previewAppliedTheme = null;
+    previewAppliedScheme = null;
   };
 
   const previewThemeItem = (ctx: StageRuntimeContext, item: CommandPaletteItem | null | undefined) => {
@@ -72,19 +82,21 @@ export function createCommandPaletteModule(
     const html = ctx.doc?.documentElement;
     if (!html || !ctx.doc?.head) return;
     if (!previewActive) {
+      previewBaseDark = ctx.isDark();
       previewPrevThemeAttr = html.getAttribute('data-oasis-theme');
       previewPrevSchemeAttr = html.getAttribute('data-oasis-scheme');
       previewActive = true;
     }
     const preset = getThemePreset(presetId);
-    const seed = resolvePresetSeedForMode(presetId, ctx.isDark() ? 'dark' : 'light');
+    const seed = resolvePresetSeedForMode(presetId, previewBaseDark ? 'dark' : 'light');
     const curP = ctx.getState().config.theme.params;
+    const surf = preset.flat ? 'flat' : 'layered';
     const compiled = compileSeedToCss(seed, {
-      themeId: presetId, flatBorderless: Boolean(preset.flat), surfaceStyle: preset.flat ? 'flat' : 'layered',
+      themeId: presetId, flatBorderless: surf === 'flat', surfaceStyle: surf,
       glassMaterial: curP.glassMaterial, ambientWash: curP.ambientWash, syntaxStyle: curP.syntaxStyle,
       composerFocusStyle: curP.composerFocusStyle, proseAccent: curP.proseAccent, surfaceGrain: curP.surfaceGrain,
       editorialHeadings: curP.editorialHeadings, compactLayout: curP.compactLayout,
-      userBubbleTint: curP.userBubbleTint ? 0.28 : 0, ...typographyOptionsFromParams(curP),
+      userBubbleTint: curP.userBubbleTint ? 0.28 : 0, userBubbleStyle: curP.userBubbleStyle ?? 'prism', ...typographyOptionsFromParams(curP),
     });
     if (!previewStyleEl) {
       previewStyleEl = ctx.doc.createElement('style');
@@ -92,8 +104,11 @@ export function createCommandPaletteModule(
       ctx.doc.head.appendChild(previewStyleEl);
     }
     previewStyleEl.textContent = compiled.css;
+    previewAppliedTheme = presetId;
+    previewAppliedScheme = compiled.tokens.mode;
     html.setAttribute('data-oasis-theme', presetId);
     html.setAttribute('data-oasis-scheme', compiled.tokens.mode);
+    if (mountHandle) applyShadowScheme(mountHandle.host, compiled.tokens.mode === 'dark');
   };
 
   const cancelFocusRaf = () => {
@@ -148,7 +163,7 @@ export function createCommandPaletteModule(
 
   const paint = (ctx: StageRuntimeContext, reveal = false, current?: CommandPaletteItem[]) => {
     if (!open || !mountHandle) return;
-    applyShadowScheme(mountHandle.host, ctx.isDark());
+    applyShadowScheme(mountHandle.host, previewActive && previewAppliedScheme ? previewAppliedScheme === 'dark' : ctx.isDark());
     loadSessions(ctx);
     const owner = mountHandle;
     const items = current ?? filterItems(ctx);
@@ -164,7 +179,7 @@ export function createCommandPaletteModule(
         ctx={ctx}
         inputRef={(el) => { inputEl = el; }}
         onQuery={(next) => { cancelFocusRaf(); clearThemePreview(); query = next; selected = undefined; paint(ctx, true); }}
-        onSelectIdx={(idx, scroll) => { selected = items[idx]; if (scroll) previewThemeItem(ctx, selected); else if (!selected?.id.startsWith('theme:')) clearThemePreview(); paint(ctx, scroll, items); }}
+        onSelectIdx={(idx, scroll) => { selected = items[idx]; if (selected?.id.startsWith('theme:')) previewThemeItem(ctx, selected); else clearThemePreview(); paint(ctx, scroll, items); }}
         onRun={(item) => {
           if (owner !== mountHandle || !lastCtx) return;
           const fresh = filterItems(lastCtx).find((other) => sameAction(item, other));

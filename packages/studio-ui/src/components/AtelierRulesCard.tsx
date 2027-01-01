@@ -30,11 +30,23 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
   const [event, setEvent] = useState<RuleEntry['event']>('Stop');
   const isToolEvent = event === 'PreToolUse' || event === 'PostToolUse';
   const [matchTool, setMatchTool] = useState('');
+  const defaultChime = t('oasis.atelier.defaultRuleValue', 'Completion chime');
   const [action, setAction] = useState<RuleEntry['action']>('chime');
-  const [value, setValue] = useState(() => t('oasis.atelier.defaultRuleValue', 'Completion chime'));
+  const [value, setValue] = useState(() => defaultChime);
   const [scene, setScene] = useState(snapshot.scene);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
+
+  const handleActionChange = (next: RuleEntry['action']) => {
+    setAction(next);
+    if (next === 'webhook') {
+      if (!/^https?:\/\//i.test(value.trim())) setValue('');
+    } else if (next === 'chime' && !value.trim()) {
+      setValue(defaultChime);
+    } else if (next === 'notify' && value.trim() === defaultChime) {
+      setValue('');
+    }
+  };
 
   const persistRules = async (next: RuleEntry[]) => {
     if (saving) return false;
@@ -56,15 +68,24 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
   };
 
   const addRule = async () => {
+    const trimmed = value.trim();
+    if (action === 'webhook' && !/^https:\/\/[^\s]+$/i.test(trimmed)) {
+      const msg = `${t('oasis.atelier.ruleSaveFailed', 'Rule save failed')}: https:// URL required`;
+      if (onStatus) onStatus(msg); else setStatus(msg);
+      return;
+    }
     const entry: RuleEntry = {
       id: `rule-${Date.now().toString(36)}`,
       event,
       ...(isToolEvent && matchTool.trim() ? { matchTool: matchTool.trim() } : {}),
       action,
-      value: action === 'scene' ? scene : value.trim() || `${event} -> ${action}`,
+      value: action === 'scene' ? scene : trimmed || `${event} -> ${action}`,
       enabled: true,
     };
-    if (await persistRules([...snapshot.rules, entry])) setMatchTool('');
+    if (await persistRules([...snapshot.rules, entry])) {
+      setMatchTool('');
+      if (action === 'webhook') setValue('');
+    }
   };
 
   const toggleRule = (id: string) => {
@@ -104,8 +125,8 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
         </label>
         <label class="oasis-settings-field">
           <span>{t('oasis.atelier.ruleActionAria', 'Rule action')}</span>
-          <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
-            {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a === 'webhook' ? t('oasis.rules.webhook') : a}</option>)}
+          <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => handleActionChange((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
+            {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a === 'webhook' ? t('oasis.rules.webhook') : a === 'scene' ? t('oasis.scene') : a}</option>)}
           </select>
         </label>
         {isToolEvent && (

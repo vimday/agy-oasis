@@ -1,6 +1,6 @@
 {
   "name": "@agy-oasis/stage-ui",
-  "version": "2.40.4",
+  "version": "2.41.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./src/index.ts",

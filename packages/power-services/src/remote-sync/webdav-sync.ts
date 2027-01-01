@@ -233,22 +233,28 @@ export class WebdavSyncService {
       headers: { Authorization: auth, 'Content-Type': 'application/gzip', 'If-None-Match': '*' },
       body: bytes,
     });
+    const drain = (r: unknown) => {
+      const b = (r as { body?: { cancel?: () => Promise<unknown> } | null } | null | undefined)?.body;
+      void b?.cancel?.().catch(() => {});
+    };
     let res = await doPut();
     if (res.status === 404 || res.status === 409) {
-      await this.fetchFn(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {});
+      drain(res);
+      drain(await this.fetchFn(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {}));
       res = await doPut();
     }
     const deduplicated = res.status === 412;
+    drain(res);
     if (!deduplicated && !res.ok) {
       throw createCodedError('WEBDAV_UPLOAD_FAILED', `WebDAV PUT failed with HTTP ${res.status}`, { status: res.status });
     }
     // Publish cross-machine latest pointer so other devices can discover & preview restore automatically.
     const latestPayload = Buffer.from(JSON.stringify({ version: 1, fingerprint, updatedAtMs: Date.now() }), 'utf8');
-    await this.fetchFn(latestUrl, {
+    drain(await this.fetchFn(latestUrl, {
       method: 'PUT',
       headers: { Authorization: auth, 'Content-Type': 'application/json' },
       body: latestPayload,
-    }).catch(() => {});
+    }).catch(() => {}));
     return { fingerprint, deduplicated, url };
   }
 

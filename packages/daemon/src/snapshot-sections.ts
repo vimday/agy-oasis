@@ -70,7 +70,7 @@ export function buildDaemonHealth(
       canAutoUpdate: upd.canAutoUpdate,
       releaseUrl: upd.releaseUrl,
       ...(upd.releaseNotes ? { releaseNotes: upd.releaseNotes } : {}),
-      ...(upd.updateError ? { updateError: upd.updateError } : {}),
+      ...((upd.updateError || upd.error) ? { updateError: upd.updateError || upd.error } : {}),
       ...(upd.checkedAt ? { updateCheckedAt: upd.checkedAt } : {}),
     } : {}),
   };

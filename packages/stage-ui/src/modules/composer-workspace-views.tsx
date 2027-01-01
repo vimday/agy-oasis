@@ -15,11 +15,11 @@ export const WORKSPACE_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;font-family:var(--oasis-font)}
 .oasis-git-row{display:flex;align-items:center;gap:6px;pointer-events:none}
-.oasis-git-bar{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-glass-card);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;box-shadow:var(--oasis-hi-edge);transition:background .14s,border-color .14s}
+.oasis-git-bar{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-pop-bg);backdrop-filter:var(--oasis-pop-filter);-webkit-backdrop-filter:var(--oasis-pop-filter);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;box-shadow:var(--oasis-hi-edge);transition:background var(--oasis-motion-press) var(--oasis-motion-ease),border-color var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-git-bar:hover,.oasis-git-bar[data-open="1"]{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
 .oasis-git-bar:focus-visible,.oasis-ghost-btn:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-git-dirty{color:var(--oasis-warn-fg);font-weight:600}
-.oasis-ghost{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:3px 8px;border-radius:var(--oasis-r-sm,7px);font-size:11px;color:var(--oasis-muted);background:var(--oasis-glass-card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px dashed var(--oasis-border)}
+.oasis-ghost{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:3px 8px;border-radius:var(--oasis-r-sm,7px);font-size:11px;color:var(--oasis-muted);background:var(--oasis-pop-bg);backdrop-filter:var(--oasis-pop-filter);-webkit-backdrop-filter:var(--oasis-pop-filter);border:1px solid var(--oasis-border-soft);box-shadow:var(--oasis-hi-edge)}
 .oasis-ghost-hint{font-size:10px;opacity:.85;white-space:nowrap;display:inline-flex;gap:4px}
 .oasis-ghost-btn{border:0;border-radius:5px;padding:2px 6px;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer}
 .oasis-ghost-btn:hover{background:var(--oasis-ctrl-hover)}
@@ -30,9 +30,9 @@ export const GIT_MENU_CSS = `
 :host{all:initial}
 ${SHADOW_POLARITY_CSS}
 :host{font-family:var(--oasis-font)}
-.oasis-git-menu{position:fixed;z-index:${FLOATING_Z_INDEX.gitBranchMenu};width:240px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px;border-radius:var(--oasis-r-lg,12px);background:var(--oasis-glass-surface);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;font-size:11.5px}
+.oasis-git-menu{position:fixed;z-index:${FLOATING_Z_INDEX.gitBranchMenu};width:240px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px;border-radius:var(--oasis-r-lg,12px);background:var(--oasis-pop-bg);backdrop-filter:var(--oasis-pop-filter);-webkit-backdrop-filter:var(--oasis-pop-filter);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;font-size:11.5px}
 .oasis-git-head{padding:4px 8px 6px;font-size:11px;font-weight:500;color:var(--oasis-muted);border-bottom:1px solid var(--oasis-border-soft);margin-bottom:2px}
-.oasis-git-item{border:1px solid transparent;border-radius:var(--oasis-r-sm,7px);padding:5px 8px;text-align:left;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .12s,border-color .12s}
+.oasis-git-item{border:1px solid transparent;border-radius:var(--oasis-r-sm,7px);padding:5px 8px;text-align:left;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),border-color var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-git-item>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-git-item:hover{background:var(--oasis-ctrl-hover)}
 .oasis-git-item:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:-1px}

@@ -25,7 +25,7 @@ export const STUDIO_CONTROL_STYLES = `
   background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
-.oasis-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--oasis-accent) 88%, var(--oasis-fg)); color: var(--oasis-accent-fg); }
+.oasis-btn.primary:hover:not(:disabled) { background: var(--oasis-accent); border-color: transparent; filter: brightness(1.07); color: var(--oasis-accent-fg); }
 .oasis-btn.ok {
   background: color-mix(in srgb, var(--oasis-ok) 14%, transparent);
   color: var(--oasis-ok);
@@ -103,7 +103,7 @@ export const STUDIO_CONTROL_STYLES = `
 .oasis-input:focus-visible, .oasis-select:focus-visible, .oasis-textarea:focus-visible { border-color: var(--oasis-accent); box-shadow: var(--oasis-focus-ring); }
 .oasis-textarea { min-height: 86px; font-family: var(--oasis-mono); font-size: 11px; resize: vertical; }
 
-.oasis-slider { display: grid; grid-template-columns: minmax(58px, auto) minmax(0, 1fr) 44px; align-items: center; gap: 8px; font-size: 12px; }
+.oasis-slider { display: grid; grid-template-columns: minmax(58px, auto) minmax(0, 1fr) minmax(44px, auto); align-items: center; gap: 8px; font-size: 12px; }
 .oasis-slider input[type="range"] { accent-color: var(--oasis-accent); width: 100%; cursor: pointer; }
 `;
 
@@ -112,6 +112,7 @@ export const STUDIO_FOCUS_STYLES = `
 .oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"]:focus-visible,
 .oasis-preset-card:focus-visible, .oasis-color-choices .oasis-preset-card:focus-visible,
 .oasis-color-choices .oasis-preset-card[aria-pressed="true"]:focus-visible,
+.oasis-quick-combo-chip:focus-visible, .oasis-quick-combo-chip[aria-pressed="true"]:focus-visible,
 .oasis-item.interactive:focus-visible,
 .oasis-rail-item:focus-visible, .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current]:focus-visible, .oasis-search-clear:focus-visible, .oasis-ver-pill:focus-visible,
 .oasis-switch input:focus-visible + .oasis-switch-track,

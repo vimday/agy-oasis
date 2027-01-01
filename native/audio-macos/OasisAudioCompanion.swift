@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.40.4"
+private let companionVersion = "2.41.0"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -467,33 +467,63 @@ final class OasisRelayPanel {
     private var panel: NSPanel?
     private var canvas: RelayPillCanvas?
     private var currentState = RelayState()
+    private var screenObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
     private init() {}
 
     fileprivate func apply(_ next: RelayState) {
-        if !next.visible { currentState = next; hideAndRelease(); return }
+        if next.visible { ensureObservers() }
+        if !next.visible || isAnyDisplayMirrored() { currentState = next; hideAndRelease(); return }
         let needsLayout = panel == nil || panel?.isVisible != true
             || currentState.anchor != next.anchor || currentState.label != next.label || currentState.ctxPct != next.ctxPct
         currentState = next
         ensurePanelCreated()
         guard let panel, let canvas else { return }
-        if needsLayout {
-            let pillLabel = next.label.isEmpty ? "Oasis" : String(next.label.prefix(28))
-            let labelWidth = ceil(NSAttributedString(string: pillLabel, attributes: [
-                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
-            ]).size().width)
-            let w = min(320, max(108, 44 + labelWidth + (next.ctxPct != nil ? 46 : 0)))
-            let sz = NSSize(width: w, height: 28)
-            panel.setFrame(NSRect(origin: computeOrigin(size: sz, anchor: next.anchor), size: sz), display: false)
-            canvas.frame = NSRect(origin: .zero, size: sz)
-        }
+        if needsLayout { relayout(panel: panel, canvas: canvas, state: next) }
         canvas.state = next
         canvas.commitFrame()
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
+    private func relayout(panel: NSPanel, canvas: RelayPillCanvas, state: RelayState) {
+        let pillLabel = state.label.isEmpty ? "Oasis" : String(state.label.prefix(28))
+        let labelWidth = ceil(NSAttributedString(string: pillLabel, attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+        ]).size().width)
+        let w = min(320, max(108, 44 + labelWidth + (state.ctxPct != nil ? 46 : 0)))
+        let sz = NSSize(width: w, height: 28)
+        panel.setFrame(NSRect(origin: computeOrigin(size: sz, anchor: state.anchor), size: sz), display: false)
+        canvas.frame = NSRect(origin: .zero, size: sz)
+    }
+
     func hideAndRelease() {
         if let panel, panel.isVisible { panel.orderOut(nil) }
         canvas?.releaseSurface()
+    }
+
+    private func restoreVisibleIfNeeded() {
+        guard currentState.visible else { return }
+        if isAnyDisplayMirrored() { hideAndRelease(); return }
+        ensurePanelCreated()
+        guard let panel, let canvas else { return }
+        relayout(panel: panel, canvas: canvas, state: currentState)
+        canvas.state = currentState
+        canvas.commitFrame()
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private func ensureObservers() {
+        guard screenObserver == nil else { return }
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.restoreVisibleIfNeeded() }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.hideAndRelease() }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.restoreVisibleIfNeeded() }
     }
 
     private func ensurePanelCreated() {
@@ -508,6 +538,7 @@ final class OasisRelayPanel {
         let v = RelayPillCanvas(frame: NSRect(x: 0, y: 0, width: 170, height: 28))
         p.contentView = v
         panel = p; canvas = v
+        ensureObservers()
     }
 
     private func computeOrigin(size: NSSize, anchor: String) -> CGPoint {
@@ -719,7 +750,13 @@ final class UnixCommandServer: @unchecked Sendable {
         let pathBytes = Array(path.utf8)
         guard !pathBytes.isEmpty, pathBytes.count < MemoryLayout.size(ofValue: addr.sun_path) else { return false }
         let parent = (path as NSString).deletingLastPathComponent
-        if !parent.isEmpty { try? FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true) }
+        if !parent.isEmpty {
+            try? FileManager.default.createDirectory(
+                atPath: parent,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
         _ = Darwin.unlink(path)
 
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
@@ -730,11 +767,13 @@ final class UnixCommandServer: @unchecked Sendable {
             for i in 0..<pathBytes.count { buf[i] = pathBytes[i] }
             buf[pathBytes.count] = 0
         }
+        let prevMask = Darwin.umask(0o077)
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
             }
         }
+        _ = Darwin.umask(prevMask)
         guard bound, Darwin.listen(fd, 8) == 0 else { Darwin.close(fd); return false }
         _ = Darwin.chmod(path, 0o600)
         let flags = Darwin.fcntl(fd, F_GETFL, 0)
@@ -771,6 +810,8 @@ final class UnixCommandServer: @unchecked Sendable {
             _ = Darwin.setsockopt(cfd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
             var rcvTimeout = timeval(tv_sec: 10, tv_usec: 0)
             _ = Darwin.setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, socklen_t(MemoryLayout<timeval>.size))
+            var sndTimeout = timeval(tv_sec: 5, tv_usec: 0)
+            _ = Darwin.setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sndTimeout, socklen_t(MemoryLayout<timeval>.size))
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 defer {
                     Darwin.close(cfd)

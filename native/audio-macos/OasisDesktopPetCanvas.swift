@@ -359,6 +359,7 @@ final class PetCanvasView: NSView {
             let metalOutcome = renderMetalSpriteIfPossible(snap: snap, spriteRect: spriteRect, scale: scale, isDark: isDark)
             metalRenderer?.metalLayer.isHidden = (metalOutcome == .unavailable)
             if metalOutcome == .rendered {
+                fallbackCtx = nil
                 if fallbackSpriteLayer.contents != nil {
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)
@@ -383,12 +384,15 @@ final class PetCanvasView: NSView {
                         backFXLayer.contents = ctx.makeImage()
                         CATransaction.commit()
                     }
-                } else if backFXLayer.contents != nil {
-                    cachedBackKey = ""
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    backFXLayer.contents = nil
-                    CATransaction.commit()
+                } else {
+                    backCtx = nil
+                    if backFXLayer.contents != nil {
+                        cachedBackKey = ""
+                        CATransaction.begin()
+                        CATransaction.setDisableActions(true)
+                        backFXLayer.contents = nil
+                        CATransaction.commit()
+                    }
                 }
 
                 let needsFront = !snap.fxParticles.isEmpty
@@ -413,11 +417,14 @@ final class PetCanvasView: NSView {
                         frontFXLayer.contents = ctx.makeImage()
                         CATransaction.commit()
                     }
-                } else if frontFXLayer.contents != nil {
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    frontFXLayer.contents = nil
-                    CATransaction.commit()
+                } else {
+                    frontCtx = nil
+                    if frontFXLayer.contents != nil {
+                        CATransaction.begin()
+                        CATransaction.setDisableActions(true)
+                        frontFXLayer.contents = nil
+                        CATransaction.commit()
+                    }
                 }
             } else if metalOutcome == .unavailable {
                 let ch = snap.state.character
@@ -530,6 +537,7 @@ final class PetCanvasView: NSView {
                mood: snap.effectiveMood,
                speechAmp: snap.speech.active ? Float(snap.speech.amplitude) : 0.0
            ) {
+            busyPresenceAlpha = 1.0
             mr.updateGeometry(bounds: bounds, scale: scale)
             let holoOutcome = mr.renderHologram(frame: holoFrame, viewBounds: bounds, spriteRect: spriteRect)
             if holoOutcome == .rendered {

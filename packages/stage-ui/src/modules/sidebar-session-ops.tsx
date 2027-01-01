@@ -83,7 +83,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
       beamCtrl?.reconcile(new Map());
       return;
     }
-    if (wantBeam && typeof MutationObserver === 'function' && observedSidebar !== sidebar) {
+    const wantObserver = wantBeam || Boolean(s.config.telemetry.sidebarShowCreationDate);
+    if (wantObserver && typeof MutationObserver === 'function' && observedSidebar !== sidebar) {
       stopSidebarObserver();
       observedSidebar = sidebar;
       sidebarMO = new MutationObserver((records) => {
@@ -91,7 +92,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         sidebarMoTimer = setTimeout(() => { sidebarMoTimer = null; if (lastCtx) syncSidebarRows(lastCtx); }, 32);
       });
       sidebarMO.observe(sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'href', 'data-running', 'data-cascade-id', 'data-conversation-id', 'data-testid'] });
-    } else if (!wantBeam && sidebarMO) {
+    } else if (!wantObserver && sidebarMO) {
       stopSidebarObserver();
     }
 
@@ -168,8 +169,10 @@ export function createSidebarSessionOpsModule(): StageHostModule {
 
     for (let i = 0; i < targets.length; i++) {
       const { stepEl, bubbleEl, actionsHost, outsideFallback } = targets[i];
+      const turnNumber = i + 1;
       const existingBar = actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`) as HTMLElement | null;
       if (existingBar) {
+        existingBar.dataset.oasisTurn = String(turnNumber);
         const editBtn = existingBar.querySelector('button[data-oasis-op="edit"]') as HTMLButtonElement | null;
         const forkBtn = existingBar.querySelector('button[data-oasis-op="fork"]') as HTMLButtonElement | null;
         const editTitle = ctx.t('oasis.session.editResendTitle'), forkTitle = ctx.t('oasis.session.forkTitle');
@@ -177,10 +180,10 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         if (forkBtn && forkBtn.title !== forkTitle) { forkBtn.title = forkTitle; forkBtn.setAttribute('aria-label', forkTitle); }
         continue;
       }
-      const turnNumber = i + 1;
 
       const bar = ctx.doc.createElement('span');
       bar.setAttribute(TURN_BAR_ATTR, '1');
+      bar.dataset.oasisTurn = String(turnNumber);
       bar.setAttribute('data-oasis-root', `turn-ops-${turnNumber}`);
       bar.setAttribute('translate', 'no');
       bar.style.cssText = outsideFallback
@@ -220,7 +223,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
                 bridge: liveCtx.bridge,
                 stepEl,
                 conversationId: cid,
-                turnNumber,
+                turnNumber: Number(bar.dataset.oasisTurn) || turnNumber,
                 text: editedText,
               }),
           });
@@ -231,14 +234,17 @@ export function createSidebarSessionOpsModule(): StageHostModule {
       bar.appendChild(
         mkIconBtn('fork', ctx.t('oasis.session.forkTitle'), (btn) => {
           const liveCtx = lastCtx ?? ctx;
+          const liveTurn = Number(bar.dataset.oasisTurn) || turnNumber;
           const cid = resolveActiveConversationId(liveCtx.doc, liveCtx.win, liveCtx.anchors, stepEl);
-          const turnKey = `${cid}:${turnNumber}`;
+          const turnKey = `${cid}:${liveTurn}`;
           if (busyForkTurns.has(turnKey)) return;
           busyForkTurns.add(turnKey);
           btn.disabled = true;
           const spinSvg = buildActionIconSvg(liveCtx.doc, 'busy');
           btn.replaceChildren(spinSvg);
-          spinSvg.animate?.([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
+          if (!liveCtx.win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+            spinSvg.animate?.([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
+          }
           void triggerNativeFork({
             doc: liveCtx.doc,
             win: liveCtx.win,
@@ -246,7 +252,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
             bridge: liveCtx.bridge,
             stepEl,
             conversationId: cid,
-            turnNumber,
+            turnNumber: liveTurn,
           })
             .then((res) => {
               if (res.ok) liveCtx.toast(liveCtx.t('oasis.toast.forkedConversation'), 'success');

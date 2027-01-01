@@ -124,6 +124,9 @@ export class RulesEngine {
 
   setPacks(packs: readonly RulesPack[]): void {
     this.packs = [...packs];
+    const activeIds = new Set<string>();
+    for (const pack of this.packs) for (const r of pack.rules) activeIds.add(`${pack.meta.id}:${r.id}`);
+    for (const id of this.lastFiredByRule.keys()) if (!activeIds.has(id)) this.lastFiredByRule.delete(id);
   }
 
   getPacks(): readonly RulesPack[] {

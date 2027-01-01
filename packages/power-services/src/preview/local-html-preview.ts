@@ -211,7 +211,7 @@ export function createLocalHtmlPreviewStore(options: {
         return end(404);
       }
       touch(file.entry);
-      const isActiveDoc = file.contentType.startsWith('text/html') || file.contentType.startsWith('image/svg');
+      const isActiveDoc = file.contentType.startsWith('text/html') || file.contentType.startsWith('image/svg') || file.contentType.includes('xml');
       res.writeHead(200, {
         ...secHeaders,
         ...(isActiveDoc ? { 'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups' } : {}),

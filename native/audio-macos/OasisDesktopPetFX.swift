@@ -231,8 +231,7 @@ struct PetFXState {
             case "grok":    col = (226, 232, 240); kind = .shard
             default:        col = (252, 222, 143); kind = .sparkle
             }
-            if particles.count >= 24 { particles.removeFirst() }
-            particles.append(PetParticle(
+            appendParticle(PetParticle(
                 x: 32.0 + side * randRange(4.0, 9.0),
                 y: randRange(53.0, 57.5),
                 vx: side * randRange(13.0, 23.0) * max(0.55, intensity),

@@ -1,6 +1,6 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
-import { buildEditorialHeadingsCss, buildProseAccentCss, solveProseAccentTokens } from './css-editorial.js';
+import { buildEditorialHeadingsCss, buildProseAccentCss, buildUserBubbleCss, solveProseAccentTokens } from './css-editorial.js';
 import {
   buildAmbientWashCss, buildSpatialGlassCss, buildVscodeExtraEntries, resolveGlassMaterial, THEME_DIFF_AND_DIALOG_CSS,
 } from './host-css-layers.js';
@@ -288,7 +288,8 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
     buildSpatialGlassCss(R, tokens.mode === 'dark', options.glassMaterial, surfaceStyle),
-    buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced', surfaceStyle, options.userBubbleTint !== 0),
+    buildUserBubbleCss(R, tokens.mode === 'dark', options.userBubbleStyle ?? 'prism', surfaceStyle, options.userBubbleTint !== 0),
+    buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced'),
     buildEditorialHeadingsCss(R, options.editorialHeadings, options.fontFamily),
     focusCss,
     THEME_SYNTAX_CSS.replaceAll('__R__', R),
@@ -336,6 +337,7 @@ export function compileFromThemeConfig(
     syntaxStyle: config.params.syntaxStyle,
     composerFocusStyle: config.params.composerFocusStyle,
     proseAccent: config.params.proseAccent,
+    userBubbleStyle: config.params.userBubbleStyle ?? 'prism',
     surfaceGrain: config.params.surfaceGrain,
     editorialHeadings: config.params.editorialHeadings,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,

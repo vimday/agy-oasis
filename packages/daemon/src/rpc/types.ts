@@ -1,3 +1,6 @@
+import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { RpcSchemaMap, type OasisPaths, type RpcMethodName, type RpcParams, type ServerInfo } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type {
@@ -86,6 +89,67 @@ export interface DaemonRpcDeps {
   ) =>
     | Promise<{ ok: boolean; loaded: boolean; targetId: string | null; reason?: string }>
     | { ok: boolean; loaded: boolean; targetId: string | null; reason?: string };
+}
+
+function canonicalPath(p: string): string {
+  let cur = resolve(p);
+  const tail: string[] = [];
+  for (;;) {
+    try { return resolve(realpathSync.native(cur), ...tail.reverse()); } catch {
+      const parent = dirname(cur);
+      if (parent === cur) return resolve(p);
+      tail.push(basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+const CASE_INSENSITIVE_FS = process.platform === 'darwin' || process.platform === 'win32';
+function normCmp(p: string): string { return CASE_INSENSITIVE_FS ? p.toLowerCase() : p; }
+
+function isWithinDir(root: string, candidate: string): boolean {
+  const rel = relative(normCmp(root), normCmp(candidate));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** Confines a caller-supplied directory path to server-known workspace/allowlisted roots (fails closed to cwd when roots empty). */
+export function resolveConfinedWorkspaceDir(
+  requested: string | undefined,
+  roots: readonly string[],
+  extraAllowed: readonly string[] = [],
+): string {
+  const allowed = [...roots, ...extraAllowed].map((r) => r.trim()).filter(Boolean).map(canonicalPath);
+  const raw = (requested ?? '').trim();
+  if (!raw) return allowed[0] ?? canonicalPath(process.cwd());
+  if (/[\x00-\x1f\x7f]/.test(raw)) throw new Error('Invalid workspace path');
+  const candidate = canonicalPath(raw);
+  const effective = allowed.length > 0 ? allowed : [canonicalPath(process.cwd())];
+  if (!effective.some((root) => isWithinDir(root, candidate))) {
+    throw new Error('Path is outside active workspace roots');
+  }
+  return candidate;
+}
+
+function sensitiveSyncPrefixes(): string[] {
+  const home = homedir();
+  const common = [resolve(home, '.ssh'), resolve(home, '.gnupg'), resolve(home, '.aws'), resolve(home, '.kube')];
+  const osDirs = process.platform === 'win32'
+    ? ['C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)']
+    : ['/etc', '/private/etc', '/System', '/usr', '/bin', '/sbin', '/dev', '/proc', '/sys', '/var/root', '/private/var/root', '/private/var/db', '/root'];
+  return [...osDirs, ...common].map(canonicalPath);
+}
+
+/** Validates a shared-folder usage sync directory, expanding ~/ and blocking control chars & sensitive OS/secret dirs. */
+export function resolveSafeSyncDir(requested: string): string {
+  const raw = requested.trim();
+  if (!raw || /[\x00-\x1f\x7f]/.test(raw)) throw new Error('Invalid sync directory path');
+  const expanded = raw === '~' ? homedir() : (raw.startsWith('~/') || raw.startsWith('~\\') ? resolve(homedir(), raw.slice(2)) : raw);
+  const candidate = canonicalPath(expanded);
+  const exactBlocked = [canonicalPath(homedir()), ...(process.platform === 'win32' ? [] : ['/'])];
+  if (exactBlocked.some((d) => normCmp(d) === normCmp(candidate)) || sensitiveSyncPrefixes().some((dir) => isWithinDir(dir, candidate))) {
+    throw new Error('Sync directory points to a restricted system or credential path');
+  }
+  return candidate;
 }
 
 export function registerTypedRpc<M extends RpcMethodName>(

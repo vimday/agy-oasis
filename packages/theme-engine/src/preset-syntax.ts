@@ -142,14 +142,14 @@ export function applySyntaxStyle(
   // Safety-floor guard for curated/preset syntax: leaves passing hand-tuned colors byte-for-byte intact
   // while rescuing any token pushed below readable contrast by extreme custom baseL/contrast sliders.
   return {
-    comment: floorGuard(synTokens.comment, 3.0, isDark ? 32 : 40),
-    keyword: floorGuard(synTokens.keyword, 3.5, isDark ? 38 : 46),
-    string: floorGuard(synTokens.string, 3.5, isDark ? 38 : 46),
-    number: floorGuard(synTokens.number, 3.5, isDark ? 38 : 46),
-    fn: floorGuard(synTokens.fn, 3.5, isDark ? 38 : 46),
-    type: floorGuard(synTokens.type, 3.5, isDark ? 38 : 46),
-    property: floorGuard(synTokens.property, 3.5, isDark ? 38 : 46),
-    punct: floorGuard(synTokens.punct, 3.2, isDark ? 35 : 44),
+    comment: floorGuard(synTokens.comment, 3.2, isDark ? 36 : 42),
+    keyword: floorGuard(synTokens.keyword, 4.0, isDark ? 42 : 50),
+    string: floorGuard(synTokens.string, 4.0, isDark ? 42 : 50),
+    number: floorGuard(synTokens.number, 4.0, isDark ? 42 : 50),
+    fn: floorGuard(synTokens.fn, 4.0, isDark ? 42 : 50),
+    type: floorGuard(synTokens.type, 4.0, isDark ? 42 : 50),
+    property: floorGuard(synTokens.property, 4.0, isDark ? 42 : 50),
+    punct: floorGuard(synTokens.punct, 3.5, isDark ? 40 : 46),
   };
 }
 
@@ -250,14 +250,14 @@ __R__[data-oasis-theme] :is([data-testid="step-plan"],[data-testid="artifact-car
 __R__[data-oasis-theme] [data-testid="interaction-takeover-card"]{background-color:color-mix(in srgb,var(--warning) 4.6%,var(--oasis-s1))!important;border-color:transparent!important;border-radius:0 8px 8px 0!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--warning) 78%,transparent)!important}
 __R__[data-oasis-theme] [data-testid="queued-messages-card"]{background-color:color-mix(in srgb,var(--primary) 4.2%,var(--oasis-s1))!important;border-color:transparent!important;border-radius:0 8px 8px 0!important;box-shadow:inset 2px 0 0 color-mix(in srgb,var(--primary) 64%,transparent)!important}
 __R__[data-oasis-theme] :is(.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){background-color:transparent!important;border-color:transparent!important;box-shadow:none!important}
-__R__[data-oasis-theme] pre{background-color:color-mix(in srgb,var(--oasis-s0) 64%,var(--oasis-s1))!important;border-color:transparent!important;border-radius:6px!important;box-shadow:none!important}
-__R__[data-oasis-theme] pre>div:is(.border,.bg-muted){background-color:color-mix(in srgb,var(--oasis-s0) 64%,var(--oasis-s1))!important;border-top-color:transparent!important;border-left-color:transparent!important;border-right-color:transparent!important;border-bottom:1px solid color-mix(in srgb,var(--foreground) 7%,transparent)!important;border-radius:6px 6px 0 0!important;box-shadow:none!important}
+__R__[data-oasis-theme] pre{background-color:color-mix(in srgb,var(--oasis-s0) 64%,var(--oasis-s1))!important;border-color:transparent!important;border-radius:var(--oasis-r-md)!important;box-shadow:none!important}
+__R__[data-oasis-theme] pre>div:is(.border,.bg-muted){background-color:color-mix(in srgb,var(--oasis-s0) 64%,var(--oasis-s1))!important;border-top-color:transparent!important;border-left-color:transparent!important;border-right-color:transparent!important;border-bottom:1px solid color-mix(in srgb,var(--foreground) 7%,transparent)!important;border-radius:var(--oasis-r-md) var(--oasis-r-md) 0 0!important;box-shadow:none!important}
 __R__[data-oasis-theme] :is([data-testid="user-message-bubble"],.agy-user-bubble){background-color:var(--oasis-bubble-bg)!important;border-color:transparent!important;border-radius:8px!important;box-shadow:none!important}
 __R__[data-oasis-theme] :is(.surface-composer-card,[data-testid="agent-input-box"]){border:0!important;border-color:transparent!important;box-shadow:none!important}
 __R__[data-oasis-theme] .surface-composer-card{background-color:var(--oasis-s3)!important;border-radius:8px!important}
 __R__[data-oasis-theme] .surface-composer-card:focus-within{border-color:transparent!important}
 __R__[data-oasis-theme] :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code){background-color:color-mix(in srgb,var(--primary) 3.5%,color-mix(in srgb,var(--foreground) 5.2%,var(--oasis-s1)))!important;color:color-mix(in srgb,var(--foreground) 96%,var(--primary) 4%)!important;border:0!important;box-shadow:none!important;border-radius:4.5px!important}
-__R__[data-oasis-theme][data-oasis-scheme="light"] :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code){background-color:color-mix(in srgb,#fff 84%,var(--oasis-s1))!important;color:color-mix(in srgb,var(--foreground) 86%,var(--primary) 14%)!important;border:1px solid color-mix(in srgb,var(--foreground) 8.5%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 1px 2px rgba(15,23,42,.04)!important}
+__R__[data-oasis-theme][data-oasis-scheme="light"] :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code){background-color:color-mix(in srgb,#fff 78%,var(--oasis-s1))!important;color:color-mix(in srgb,var(--foreground) 86%,var(--primary) 14%)!important;border:1px solid color-mix(in srgb,var(--foreground) 7%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.86)!important}
 `;
 
 export const THEME_HAIRLINE_CSS = `

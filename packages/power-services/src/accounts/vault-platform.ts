@@ -208,13 +208,17 @@ export function runVaultCommand(
     let outLen = 0;
     let stderr = '';
     const maxBytes = 1024 * 1024;
+    let hardTimer: ReturnType<typeof setTimeout> | null = null;
     const timer = setTimeout(() => {
-      try {
-        child.kill();
-      } catch {
-        // ignore
-      }
+      try { child.kill(); } catch { /* ignore */ }
+      hardTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill('SIGKILL'); } catch { /* ignore */ }
+        }
+      }, 1000);
+      hardTimer.unref?.();
     }, options.timeout ?? 8000);
+    timer.unref?.();
 
     child.stdout?.on('data', (chunk: Buffer) => {
       if (outLen + chunk.length > maxBytes) {
@@ -234,10 +238,12 @@ export function runVaultCommand(
     });
     child.once('error', (error) => {
       clearTimeout(timer);
+      if (hardTimer) clearTimeout(hardTimer);
       resolvePromise({ status: null, stdout: Buffer.alloc(0), stderr, error });
     });
     child.once('close', (status) => {
       clearTimeout(timer);
+      if (hardTimer) clearTimeout(hardTimer);
       resolvePromise({ status, stdout: Buffer.concat(outChunks), stderr });
     });
     if (child.stdin && options.input !== undefined) {

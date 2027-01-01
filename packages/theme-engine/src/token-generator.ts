@@ -232,7 +232,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
 
   const errH = hueDistance(accentH, 22) < 22 ? (accentH >= 22 ? 12 : 28) : 22;
   const sucH = hueDistance(accentH, 154) < 22 ? (accentH >= 154 ? 140 : 166) : 154;
-  const error = solveDualContrastOklch(s1, { l: isDark ? 0.72 : 0.47, c: isDark ? 0.132 : 0.136, h: errH }, aaTarget, isDark ? 54 : 60, inkPref);
+  const error = solveDualContrastOklch(s1, { l: isDark ? 0.754 : 0.47, c: isDark ? 0.128 : 0.136, h: errH }, aaTarget, isDark ? 56 : 60, inkPref);
   const warning = solveDualContrastOklch(s1, { l: isDark ? 0.77 : 0.50, c: isDark ? 0.116 : 0.112, h: 74 }, aaTarget, isDark ? 56 : 58, inkPref);
   const success = solveDualContrastOklch(s1, { l: isDark ? 0.74 : 0.47, c: isDark ? 0.108 : 0.098, h: sucH }, aaTarget, isDark ? 56 : 60, inkPref);
   const destructiveForeground = solveOnFill(error, errH);

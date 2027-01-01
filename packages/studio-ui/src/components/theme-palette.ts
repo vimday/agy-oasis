@@ -1,5 +1,5 @@
 import {
-  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES,
+  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES, USER_BUBBLE_STYLES,
   type ThemePresetId,
 } from '@agy-oasis/protocol/browser';
 import { clamp, presetColorPatch, isThemePresetId, resolveSurfaceStyle } from '@agy-oasis/theme-engine';
@@ -10,14 +10,14 @@ export { presetColorPatch };
 // This allowlist also bounds sharing, comparison and undo. Host opt-ins, fonts
 // and custom CSS always belong to the local workspace.
 type ColorKey = keyof ReturnType<typeof presetColorPatch>;
-type StyleKey = 'radiusScale' | 'circadianWarmth' | 'compactLayout' | 'userBubbleTint' | 'glassMaterial'
+type StyleKey = 'radiusScale' | 'circadianWarmth' | 'compactLayout' | 'userBubbleTint' | 'userBubbleStyle' | 'glassMaterial'
   | 'ambientWash' | 'syntaxStyle' | 'composerFocusStyle' | 'proseAccent' | 'surfaceGrain' | 'editorialHeadings';
 export type Palette = Required<Pick<ThemeParams, ColorKey | StyleKey>>;
 
 export function presetPatch(preset: ThemePresetId, dark = false): Palette {
   return {
     ...presetColorPatch(preset, dark), radiusScale: 1, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
-    glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
+    userBubbleStyle: 'prism', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
     proseAccent: 'balanced', surfaceGrain: false, editorialHeadings: false,
   };
 }
@@ -50,6 +50,7 @@ const choices = [
   ['m', 'mode', ['auto', 'light', 'dark']], ['s', 'surfaceStyle', SURFACE_STYLES],
   ['g', 'glassMaterial', GLASS_MATERIALS], ['a', 'ambientWash', AMBIENT_WASHES],
   ['y', 'syntaxStyle', SYNTAX_STYLES], ['f', 'composerFocusStyle', COMPOSER_FOCUS_STYLES], ['pa', 'proseAccent', PROSE_ACCENTS],
+  ['bs', 'userBubbleStyle', USER_BUBBLE_STYLES],
 ] as const;
 
 // Share persisted parameters. A live preview may have already flipped polarity

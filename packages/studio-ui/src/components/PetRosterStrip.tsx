@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks';
 import { toZhTw } from '@agy-oasis/i18n/studio';
 import type { DesktopPetCharacter } from '@agy-oasis/protocol/browser';
 import {
@@ -31,6 +32,8 @@ export function PetRosterStrip({
   selectedCharacter, activeStagePack, isDark, isZh, locale = isZh ? 'zh-CN' : 'en',
   petArt, customPets, customResolvedArt, subFor, onSelect, onDeleteCustom, t,
 }: PetRosterStripProps) {
+  const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
+  useEffect(() => { setConfirmDelId(null); }, [selectedCharacter]);
   const fmtZh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
   const renderCard = (id: VectorCompanionId) => {
     const meta = VECTOR_COMPANION_META[id];
@@ -41,7 +44,7 @@ export function PetRosterStrip({
       <button key={id} type="button" class="oasis-preset-card oasis-pet-choice"
         data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
         aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
-        onClick={() => onSelect(id)}>
+        onClick={() => { setConfirmDelId(null); onSelect(id); }}>
         {mountedOnStage && <span class="oasis-pet-stage-tag">{isZh ? fmtZh('舞台') : 'Stage'}</span>}
         <span class="oasis-pet-medallion">
           <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
@@ -85,7 +88,7 @@ export function PetRosterStrip({
           <div key={entry.characterId} class="oasis-pet-custom">
             <button type="button" class="oasis-preset-card oasis-pet-choice"
               data-active={String(selected)} aria-pressed={selected}
-              onClick={() => onSelect(entry.characterId)}>
+              onClick={() => { setConfirmDelId(null); onSelect(entry.characterId); }}>
               <span class="oasis-pet-medallion">
                 <PetSpecimenVisual id="pup" mood="idle" isDark={isDark} size={64}
                   artUri={resolvedPreview} spriteSheet={hasDedicatedPreview && resolved?.preview !== undefined ? null : (hasDedicatedPreview && !resolved ? null : previewSheet)} rosterClean />
@@ -95,9 +98,15 @@ export function PetRosterStrip({
             </button>
             {onDeleteCustom && (
               <button type="button" class="oasis-pet-custom-del"
-                aria-label={isZh ? fmtZh(`移除 ${label}`) : `Remove ${label}`}
-                onClick={() => onDeleteCustom(entry.id)}>
-                ×
+                data-confirm={confirmDelId === entry.id ? '1' : undefined}
+                aria-label={confirmDelId === entry.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : (isZh ? fmtZh(`移除 ${label}`) : `Remove ${label}`)}
+                onBlur={() => setConfirmDelId((cur) => (cur === entry.id ? null : cur))}
+                onClick={() => {
+                  if (confirmDelId !== entry.id) { setConfirmDelId(entry.id); return; }
+                  setConfirmDelId(null);
+                  onDeleteCustom(entry.id);
+                }}>
+                {confirmDelId === entry.id ? '✓' : '×'}
               </button>
             )}
           </div>

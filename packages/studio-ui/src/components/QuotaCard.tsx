@@ -157,7 +157,9 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
     if (!burn || typeof burn.burnPctPerHour !== 'number' || !Number.isFinite(burn.burnPctPerHour) || burn.burnPctPerHour <= 0) return null;
     const warn = burn.willLastUntilReset === false;
     const etaText = formatBurnEtaMinutes(burn.etaMinutes, v24.isZh, isZhTw);
-    const tail = warn && etaText ? v24.burnEta(etaText) : v24.burnLasts;
+    const tail = warn
+      ? (etaText ? v24.burnEta(etaText) : (v24.isZh ? (isZhTw ? '消耗過快，可能提前耗盡' : '消耗过快，可能提前耗尽') : 'May deplete before reset'))
+      : v24.burnLasts;
     return (
       <div class="oasis-burn-eta oasis-mono" data-warn={String(warn)}>
         <span>-{burn.burnPctPerHour.toFixed(1)}%/h</span>

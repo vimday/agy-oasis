@@ -255,16 +255,21 @@ export class OasisUpdateService {
     const res = await this.fetchFn(apiUrl, { method: 'GET', headers, timeoutMs: CHECK_TIMEOUT_MS, maxResponseBytes: 1024 * 1024, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
 
     if (res.status === 404) {
+      void res.body?.cancel?.().catch(() => {});
       return {
         currentVersion: this.currentVersion, channel, latestVersion: null,
         updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
       };
     }
     if (res.status === 403 || res.status === 429) {
+      void res.body?.cancel?.().catch(() => {});
       const web = await this.fallbackLatestTag(channel);
       if (web) return web;
     }
-    if (!res.ok) throw new Error(`GitHub Releases returned HTTP ${res.status}`);
+    if (!res.ok) {
+      void res.body?.cancel?.().catch(() => {});
+      throw new Error(`GitHub Releases returned HTTP ${res.status}`);
+    }
 
     const payload = JSON.parse(await res.text()) as GitHubReleaseRecord | GitHubReleaseRecord[];
     const candidates = Array.isArray(payload)
@@ -305,6 +310,7 @@ export class OasisUpdateService {
       const res = await this.fetchFn(`https://github.com/${this.repo.owner}/${this.repo.repo}/releases/latest`, {
         method: 'HEAD', headers: ua, timeoutMs: 8000, signal: AbortSignal.timeout(8000),
       });
+      void res.body?.cancel?.().catch(() => {});
       const ver = normalizeVersionTag(/\/releases\/tag\/v?([^/?#]+)/i.exec(res.headers.get('location') || (res.url ?? ''))?.[1]);
       if (!ver) return null;
       const updateAvailable = isNewerVersion(ver, this.currentVersion);
@@ -314,6 +320,7 @@ export class OasisUpdateService {
         const platName = `${OASIS_PLUGIN_NAME}-v${ver}-${this.platform}.bundle.gz`;
         try {
           const probe = await this.fetchFn(`${base}/${platName}`, { method: 'HEAD', headers: ua, timeoutMs: 5000, signal: AbortSignal.timeout(5000) });
+          void probe.body?.cancel?.().catch(() => {});
           if ((probe.ok || (probe.status >= 300 && probe.status < 400)) && (!probe.url || isAllowedGitHubDownloadUrl(probe.url, this.repo))) {
             name = platName;
           }

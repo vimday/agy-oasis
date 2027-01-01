@@ -1,5 +1,5 @@
 import { clamp, hexToOklch, normalizeHue, oklchToHex, parseHexColor, rgbToHex, solveDualContrastOklch } from './oklch.js';
-import type { GeneratedThemeTokens, ProseAccent, SurfaceStyle, SyntaxTokens } from './types.js';
+import type { GeneratedThemeTokens, ProseAccent, SurfaceStyle, SyntaxTokens, UserBubbleStyle } from './types.js';
 
 export interface ProseAccentTokens {
   readonly codeInk: string;
@@ -110,6 +110,94 @@ const HEADING_SCOPE = ':is([data-testid="planner-response-text"],[data-testid="a
 const INLINE_CODE_SCOPE = ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code)';
 const THOUGHT_SCOPE = '[data-testid="conversation-view"] [data-oasis-cursive="1"]:not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
 
+const BUBBLE_SEL = ':is([data-testid="user-message-bubble"],.agy-user-bubble)';
+
+/**
+ * Architectural 3-style User Chat Bubble system (`prism` | `spine` | `matte`), decoupled from
+ * `proseAccent` so the user's chosen silhouette works cleanly across Flat, Layered, Light & Dark:
+ * - `prism` (default): diagonal 135° corner prism rim + top-right optical wash + asymmetric 14/14/4/14 tail
+ * - `spine`: borderless body + crisp 2px right-edge dual-tone gradient spine mirroring the sidebar rail
+ * - `matte`: quiet borderless matte pill with restrained tonal elevation
+ */
+export function buildUserBubbleCss(
+  rootSel: string,
+  isDark: boolean,
+  style: UserBubbleStyle = 'prism',
+  surfaceStyle: SurfaceStyle = 'layered',
+  userBubbleTint = true,
+): string {
+  const R = `${rootSel}[data-oasis-theme]`;
+  const isFlat = surfaceStyle === 'flat';
+  const rLg = 'var(--oasis-r-lg,12px)';
+  const rBig = `calc(${rLg} + 2px)`;
+  const tr = 'transition:box-shadow var(--oasis-dur-press,120ms) var(--oasis-ease),filter var(--oasis-dur-press,120ms) var(--oasis-ease)';
+  if (style === 'spine') {
+    const bg = isFlat
+      ? (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '7.5%' : '6.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.8%' : '3.0%'},var(--oasis-s1)))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.8%' : '3.6%'},var(--oasis-s1))`)
+      : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6.5%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
+    const spineGrad = `linear-gradient(180deg,color-mix(in srgb,var(--primary) ${isDark ? '88%' : '82%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '76%' : '68%'},transparent) 100%)`;
+    const wash = userBubbleTint
+      ? `linear-gradient(225deg,color-mix(in srgb,var(--primary) ${isDark ? '9%' : '6%'},transparent) 0%,transparent 62%)`
+      : 'linear-gradient(225deg,color-mix(in srgb,var(--foreground) 3%,transparent) 0%,transparent 62%)';
+    const border = isFlat
+      ? 'border:0!important;'
+      : (userBubbleTint && surfaceStyle !== 'hairline'
+        ? 'border:1px solid color-mix(in srgb,var(--primary) 12%,var(--oasis-b1))!important;border-right:0!important;'
+        : 'border:1px solid var(--oasis-b1)!important;border-right:0!important;');
+    const shadow = isFlat ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-card-shadow)!important;';
+    return `${R} ${BUBBLE_SEL}{background-color:${bg}!important;${border}border-radius:${rLg} 3px 3px ${rLg}!important;${shadow}background-image:${spineGrad},${wash}!important;background-size:2px 100%,100% 100%!important;background-position:right top,right top!important;background-repeat:no-repeat,no-repeat!important;background-origin:border-box,padding-box!important;background-clip:border-box,padding-box!important;${tr}}`;
+  }
+  if (style === 'matte') {
+    const bg = isFlat
+      ? (userBubbleTint
+        ? `color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '6.2%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.4%' : '3.0%'},var(--oasis-s1)))`
+        : `color-mix(in srgb,var(--foreground) ${isDark ? '4.5%' : '3.4%'},var(--oasis-s1))`)
+      : (userBubbleTint && isDark ? 'color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))' : 'var(--oasis-bubble-bg)');
+    const border = isFlat
+      ? 'border:0!important;'
+      : (userBubbleTint && surfaceStyle !== 'hairline' ? 'border:1px solid var(--oasis-bubble-border)!important;' : 'border:1px solid var(--oasis-b1)!important;');
+    const shadow = isFlat ? 'box-shadow:none!important;' : 'box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;';
+    const radius = isFlat ? '10px' : rLg;
+    return `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:none!important;${border}border-radius:${radius}!important;${shadow}${tr}}`;
+  }
+  // Default: `prism` — Diagonal Prism Corner Sheen (asymmetric tail + top-right optical wash + 1px 135° corner glint)
+  const fillBg = isFlat
+    ? (isDark
+      ? (userBubbleTint
+        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 9.5%,var(--oasis-s3)) 0%,color-mix(in srgb,var(--oasis-rail-end) 5.5%,var(--oasis-s2)) 100%)'
+        : 'linear-gradient(135deg,var(--oasis-s3) 0%,var(--oasis-s2) 100%)')
+      : (userBubbleTint
+        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 7.5%,#fff) 0%,color-mix(in srgb,var(--oasis-rail-end) 4.2%,var(--oasis-s1)) 100%)'
+        : 'linear-gradient(135deg,color-mix(in srgb,#fff 86%,var(--oasis-s1)) 0%,var(--oasis-s2) 100%)'))
+    : (isDark
+      ? (userBubbleTint
+        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 9%,var(--oasis-bubble-bg)) 0%,color-mix(in srgb,var(--oasis-rail-end) 5%,var(--oasis-s2)) 100%)'
+        : 'linear-gradient(135deg,var(--oasis-bubble-bg) 0%,var(--oasis-s2) 100%)')
+      : (userBubbleTint
+        ? 'linear-gradient(135deg,color-mix(in srgb,var(--primary) 7%,var(--oasis-bubble-bg)) 0%,var(--oasis-bubble-bg) 100%)'
+        : 'linear-gradient(135deg,var(--oasis-bubble-bg) 0%,var(--oasis-s2) 100%)'));
+  const radialWash = userBubbleTint
+    ? `radial-gradient(125% 110% at 96% 4%,color-mix(in srgb,var(--primary) ${isDark ? '17%' : '11.5%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '8.5%' : '5.5%'},transparent) 44%,transparent 78%)`
+    : `radial-gradient(120% 105% at 96% 4%,color-mix(in srgb,var(--foreground) ${isDark ? '5.5%' : '4%'},transparent) 0%,transparent 74%)`;
+  const rimGrad = userBubbleTint
+    ? `linear-gradient(135deg,color-mix(in srgb,var(--primary) ${isDark ? '44%' : '34%'},transparent) 0%,color-mix(in srgb,var(--foreground) ${isDark ? '8%' : '7%'},transparent) 38%,color-mix(in srgb,var(--foreground) ${isDark ? '5%' : '4.5%'},transparent) 64%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '32%' : '24%'},transparent) 100%)`
+    : `linear-gradient(135deg,color-mix(in srgb,var(--foreground) ${isDark ? '18%' : '14%'},transparent) 0%,color-mix(in srgb,var(--foreground) 5%,transparent) 50%,color-mix(in srgb,var(--foreground) ${isDark ? '14%' : '11%'},transparent) 100%)`;
+  const shadow = isDark
+    ? '0 2px 10px -4px rgba(0,0,0,.38),inset 0 1px 0 color-mix(in srgb,#fff 5.5%,transparent)'
+    : '0 2px 8px -4px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.86)';
+  const hoverShadow = isDark
+    ? (userBubbleTint
+      ? '0 4px 14px -4px rgba(0,0,0,.46),inset 0 1px 0 color-mix(in srgb,color-mix(in srgb,var(--primary) 35%,#fff) 10%,transparent)'
+      : '0 4px 14px -4px rgba(0,0,0,.46),inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent)')
+    : '0 4px 12px -4px rgba(15,23,42,.11),inset 0 1px 0 rgba(255,255,255,.94)';
+  return [
+    `${R} ${BUBBLE_SEL}{background-color:transparent!important;background-image:${radialWash},${fillBg},${rimGrad}!important;background-origin:padding-box,padding-box,border-box!important;background-clip:padding-box,padding-box,border-box!important;border:1px solid transparent!important;border-radius:${rBig} ${rBig} 4px ${rBig}!important;box-shadow:${shadow}!important;${tr}}`,
+    `${R} ${BUBBLE_SEL}:hover{box-shadow:${hoverShadow}!important}`,
+  ].join('\n');
+}
+
 /**
  * Emits dual-tone editorial prose rules AFTER `THEME_FLAT_CSS` & `buildSpatialGlassCss` so
  * gradient left rails & H1/H2 bottom fades work seamlessly across all 4 surface styles, while
@@ -119,40 +207,16 @@ export function buildProseAccentCss(
   rootSel: string,
   isDark: boolean,
   proseAccent: ProseAccent = 'balanced',
-  surfaceStyle: SurfaceStyle = 'layered',
-  userBubbleTint = true,
 ): string {
   if (proseAccent === 'minimal') return '';
   const R = `${rootSel}[data-oasis-theme]`;
   const isEd = proseAccent === 'editorial';
   const [railA1, railA2] = isEd ? ['88%', '76%'] : ['68%', '56%'];
   const [ruleA1, ruleA2] = isEd ? ['62%', '44%'] : ['42%', '28%'];
-  const isFlat = surfaceStyle === 'flat';
-  const bubbleRadius = isEd
-    ? (isFlat ? '0 8px 8px 0' : '0 var(--oasis-r-lg) var(--oasis-r-lg) 0')
-    : (isFlat ? '8px' : 'var(--oasis-r-lg)');
-  const bubbleBg = isFlat
-    ? isDark
-      ? `background-color:color-mix(in srgb,var(--primary) 6.5%,color-mix(in srgb,var(--foreground) 3.4%,var(--oasis-s1)))!important;`
-      : `background-color:color-mix(in srgb,var(--primary) 6.5%,color-mix(in srgb,var(--foreground) 3.2%,var(--oasis-s1)))!important;`
-    : isDark
-      ? `background-color:color-mix(in srgb,var(--primary) 6%,var(--oasis-bubble-bg))!important;`
-      : `background-color:var(--oasis-bubble-bg)!important;`;
   const railGrad = `linear-gradient(180deg,color-mix(in srgb,var(--primary) ${railA1},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${railA2},transparent) 100%)`;
   const ruleGrad = `linear-gradient(90deg,color-mix(in srgb,var(--primary) ${ruleA1},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${ruleA2},transparent) 65%,transparent 100%)`;
-  const bubbleSheen = `linear-gradient(135deg,color-mix(in srgb,var(--primary) ${isDark ? '6.5%' : '4.5%'},transparent) 0%,color-mix(in srgb,var(--oasis-rail-end) ${isDark ? '4.2%' : '3%'},transparent) 100%)`;
-  const bubbleBorder = isFlat
-    ? 'border:0!important;'
-    : `border:1px solid color-mix(in srgb,var(--primary) ${isDark ? '14%' : '11%'},var(--oasis-b1))!important;`;
-  const bubbleShadow = isFlat ? 'box-shadow:none!important;' : '';
-  const bubbleRule = !userBubbleTint ? [] : [
-    isEd
-      ? `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}${isFlat ? 'border:0!important;' : 'border-left:0!important;'}border-radius:${bubbleRadius}!important;${bubbleShadow}background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important}`
-      : `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){${bubbleBg}${bubbleBorder}border-radius:${bubbleRadius}!important;${bubbleShadow}background-image:${bubbleSheen}!important}`,
-  ];
 
   const rules: string[] = [
-    ...bubbleRule,
     `${R} ${PROSE_SCOPE} blockquote{border-left:0!important;padding:7px 13px 7px 15px!important;border-radius:0 7px 7px 0!important;background-image:${railGrad}!important;background-size:2px 100%!important;background-position:left top!important;background-repeat:no-repeat!important}`,
     `${R} ${PROSE_SCOPE} :is(h1,h2){color:var(--oasis-heading-tint);border-bottom:0!important;padding-bottom:.30em;background-image:${ruleGrad}!important;background-size:100% 1px!important;background-position:left bottom!important;background-repeat:no-repeat!important}`,
     `${R} ${PROSE_SCOPE} li::marker{color:var(--oasis-marker-ink)}`,

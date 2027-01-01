@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { createStudioI18n, LANGUAGE_LABELS, resolveEffectiveLocale, SUPPORTED_LOCALES } from '@agy-oasis/i18n/studio';
 import type { TranslatorFn } from '../App.js';
 import { CURRENCIES } from '../default-snapshot.js';
@@ -19,6 +19,36 @@ interface Props {
 export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) {
   const studioApi = useStudioApi();
   const settingsIo = usePendingAction();
+  const mountedRef = useRef(true);
+  const toggleSeq = useRef<Record<string, number>>({});
+  const rollbackBaseRef = useRef<Record<string, Partial<StudioSnapshot>>>({});
+  useEffect(() => () => { mountedRef.current = false; }, []);
+  const runToggle = async (
+    key: string,
+    optimistic: Partial<StudioSnapshot>,
+    rollback: Partial<StudioSnapshot>,
+    op: () => Promise<unknown>,
+    failFallback = t('oasis.health.settingUpdateFailed', 'Setting update failed'),
+    onOk?: () => void,
+  ) => {
+    const seq = (toggleSeq.current[key] ?? 0) + 1;
+    toggleSeq.current[key] = seq;
+    rollbackBaseRef.current[key] ??= rollback;
+    onLocalPatch(optimistic);
+    try {
+      checkResult(await op(), failFallback);
+      if (toggleSeq.current[key] === seq) {
+        delete rollbackBaseRef.current[key];
+        if (mountedRef.current) onOk?.();
+      }
+    } catch (err) {
+      if (!mountedRef.current || toggleSeq.current[key] !== seq) return;
+      const base = rollbackBaseRef.current[key] ?? rollback;
+      delete rollbackBaseRef.current[key];
+      onLocalPatch(base);
+      onStatus(err instanceof Error ? err.message : failFallback);
+    }
+  };
   const [sceneJson, setSceneJson] = useState('');
   const [showImport, setShowImport] = useState(false);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
@@ -26,74 +56,42 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const effLocale = resolveEffectiveLocale(snapshot.language, hostLang);
   const g = getGeneralUiLabels(effLocale);
   const marketOn = snapshot.marketTickerEnabled !== false;
-  const handleLanguage = async (lang: string, translateHost?: boolean) => {
+  const handleLanguage = (lang: string, translateHost?: boolean) => {
     const prevLang = snapshot.language;
     const prevTranslate = snapshot.translateHostUi ?? false;
     const nextTranslate = translateHost ?? prevTranslate;
-    onLocalPatch({ language: lang, translateHostUi: nextTranslate });
     const eff = resolveEffectiveLocale(lang, hostLang);
     const targetI18n = createStudioI18n(eff);
-    try {
-      checkResult(await studioApi.setLanguage(lang, nextTranslate), t('oasis.health.languageUpdateFailed', 'Language update failed'));
-      const label = lang === 'auto'
-        ? `${targetI18n.tOasis('oasis.i18n.followApp')} (${LANGUAGE_LABELS[resolvedHostLang] ?? resolvedHostLang})`
-        : (LANGUAGE_LABELS[lang as keyof typeof LANGUAGE_LABELS] ?? lang);
-      onStatus(`${targetI18n.tOasis('oasis.settings.language')}: ${label}`);
-    } catch (err) {
-      onLocalPatch({ language: prevLang, translateHostUi: prevTranslate });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.languageUpdateFailed', 'Language update failed'));
-    }
+    return runToggle(
+      'language',
+      { language: lang, translateHostUi: nextTranslate },
+      { language: prevLang, translateHostUi: prevTranslate },
+      () => studioApi.setLanguage(lang, nextTranslate),
+      t('oasis.health.languageUpdateFailed', 'Language update failed'),
+      () => {
+        const label = lang === 'auto'
+          ? `${targetI18n.tOasis('oasis.i18n.followApp')} (${LANGUAGE_LABELS[resolvedHostLang] ?? resolvedHostLang})`
+          : (LANGUAGE_LABELS[lang as keyof typeof LANGUAGE_LABELS] ?? lang);
+        onStatus(`${targetI18n.tOasis('oasis.settings.language')}: ${label}`);
+      },
+    );
   };
 
-  const handleHudCache = async (show: boolean) => {
-    const prev = snapshot.hudShowCache ?? true;
-    onLocalPatch({ hudShowCache: show });
-    try { checkResult(await studioApi.setHudShowCache(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
-    catch (err) {
-      onLocalPatch({ hudShowCache: prev });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
-    }
-  };
-
-  const handleHudExportMd = async (show: boolean) => {
-    const prev = snapshot.hudShowExportMd ?? false;
-    onLocalPatch({ hudShowExportMd: show });
-    try { checkResult(await studioApi.setHudShowExportMd(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
-    catch (err) {
-      onLocalPatch({ hudShowExportMd: prev });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
-    }
-  };
-
-  const handleHudCompact = async (show: boolean) => {
-    const prev = snapshot.hudShowCompactButton ?? false;
-    onLocalPatch({ hudShowCompactButton: show });
-    try { checkResult(await studioApi.setHudShowCompactButton(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
-    catch (err) {
-      onLocalPatch({ hudShowCompactButton: prev });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
-    }
-  };
-
-  const handleAutoAllowGuard = async (enabled: boolean) => {
-    const prev = snapshot.autoAllowGuard !== false;
-    onLocalPatch({ autoAllowGuard: enabled });
-    try { checkResult(await studioApi.updateSettings({ autoAllowGuard: enabled }), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
-    catch (err) {
-      onLocalPatch({ autoAllowGuard: prev });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
-    }
-  };
-
-  const handleMarketToggle = async (field: 'marketTickerEnabled' | 'hudShowMarketTicker', enabled: boolean) => {
-    const prev = snapshot[field] ?? true;
-    onLocalPatch({ [field]: enabled });
-    try { checkResult(await studioApi.updateSettings({ [field]: enabled }), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
-    catch (err) {
-      onLocalPatch({ [field]: prev });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
-    }
-  };
+  const handleHudCache = (show: boolean) => runToggle(
+    'hudShowCache', { hudShowCache: show }, { hudShowCache: snapshot.hudShowCache ?? true }, () => studioApi.setHudShowCache(show),
+  );
+  const handleHudExportMd = (show: boolean) => runToggle(
+    'hudShowExportMd', { hudShowExportMd: show }, { hudShowExportMd: snapshot.hudShowExportMd ?? false }, () => studioApi.setHudShowExportMd(show),
+  );
+  const handleHudCompact = (show: boolean) => runToggle(
+    'hudShowCompactButton', { hudShowCompactButton: show }, { hudShowCompactButton: snapshot.hudShowCompactButton ?? false }, () => studioApi.setHudShowCompactButton(show),
+  );
+  const handleAutoAllowGuard = (enabled: boolean) => runToggle(
+    'autoAllowGuard', { autoAllowGuard: enabled }, { autoAllowGuard: snapshot.autoAllowGuard !== false }, () => studioApi.updateSettings({ autoAllowGuard: enabled }),
+  );
+  const handleMarketToggle = (field: 'marketTickerEnabled' | 'hudShowMarketTicker', enabled: boolean) => runToggle(
+    field, { [field]: enabled }, { [field]: snapshot[field] ?? true }, () => studioApi.updateSettings({ [field]: enabled }),
+  );
 
   const exportScene = async () => {
     onStatus(t('oasis.atelier.exportingSettings', 'Exporting settings JSON…'));

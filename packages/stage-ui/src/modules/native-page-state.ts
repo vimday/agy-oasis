@@ -73,6 +73,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     surfaceGrain: Boolean(p.surfaceGrain),
     editorialHeadings: Boolean(p.editorialHeadings),
     userBubbleTint: p.userBubbleTint !== false,
+    userBubbleStyle: p.userBubbleStyle ?? 'prism',
     compactLayout: Boolean(p.compactLayout),
     fontFamily: p.fontFamily ?? '',
     monoFontFamily: p.monoFontFamily ?? '',

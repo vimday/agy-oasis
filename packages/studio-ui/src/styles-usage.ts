@@ -116,13 +116,13 @@ export const USAGE_STYLES = `
 }
 .oasis-spark-dot { width: 5px; height: 5px; }
 .oasis-spark-cursor {
-  width: 7px; height: 7px;
+  width: 7px; height: 7px; z-index: 2;
   box-shadow: 0 0 0 1.5px var(--oasis-s1), 0 0 0 4px color-mix(in srgb, var(--series) 20%, transparent);
 }
 .oasis-spark-bounds {
-  position: absolute; inset: 2px auto 2px 2px; pointer-events: none;
+  position: absolute; inset: 2px auto 2px 2px; pointer-events: none; z-index: 1;
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
-  font-size: 11px; line-height: 1; color: var(--oasis-fg3);
+  font-size: 10.5px; line-height: 1; color: var(--oasis-fg3); opacity: .82;
 }
 .oasis-spark-bounds span {
   padding: 1px 4px; border-radius: 3px;

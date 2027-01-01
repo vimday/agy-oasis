@@ -102,13 +102,22 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     if (!raw || raw.length < 28) return null;
     const key = await this.readKey();
     if (!key) return null;
-    try {
-      const iv = raw.subarray(0, 12);
-      const tag = raw.subarray(12, 28);
-      const ciphertext = raw.subarray(28);
+    const iv = raw.subarray(0, 12);
+    const tag = raw.subarray(12, 28);
+    const ciphertext = raw.subarray(28);
+    const decrypt = (withAad: boolean) => {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
+      if (withAad) decipher.setAAD(Buffer.from(target, 'utf8'));
       decipher.setAuthTag(tag);
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    };
+    try {
+      try {
+        return decrypt(true);
+      } catch {
+        // Seamless fallback for pre-v2.41 ciphertexts created without AAD
+        return decrypt(false);
+      }
     } catch {
       return null;
     } finally {
@@ -123,6 +132,7 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     try {
       const iv = randomBytes(12);
       const cipher = createCipheriv('aes-256-gcm', key, iv);
+      cipher.setAAD(Buffer.from(target, 'utf8'));
       const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
       const tag = cipher.getAuthTag();
       writeSshEnvelopeFile(this.envelopeDir, target, Buffer.concat([iv, tag, enc]));

@@ -391,11 +391,18 @@ extension OasisDesktopPetPanel {
               panel.occlusionState.contains(.visible) else { return false }
         let mood = effectiveMoodNow(now)
         if mood == "sleep" || isAutoSleeping || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return false }
-        if mood == "working" || mood == "reading" || mood == "waiting" { return true }
-        // Cap static error/happy calm breathing after 14s so a stalled daemon cannot spin forever
-        if mood != "idle" { return (now - idleAwakeSince) < 14.0 }
         let info = ProcessInfo.processInfo
         let lowPower = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+        let sleepCutoff = lowPower ? 90.0 : 240.0
+        if mood == "working" || mood == "reading" || mood == "waiting" {
+            if info.thermalState == .critical && !isHovered { return false }
+            if !isHovered && Self.safeSecondsSinceLastInput() >= sleepCutoff && (mood == "waiting" || (now - idleAwakeSince) > 180.0) {
+                return false
+            }
+            return true
+        }
+        // Cap static error/happy calm breathing after 14s so a stalled daemon cannot spin forever
+        if mood != "idle" { return (now - idleAwakeSince) < 14.0 }
         return isHovered || lifeState.hasActiveGesture(now: now) || (!lowPower && (now - idleAwakeSince) < 28.0)
     }
 
@@ -403,9 +410,15 @@ extension OasisDesktopPetPanel {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible else { return (false, false) }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Zero-copy Metal Hologram Joi: 60-120Hz during active hover/crossfade/glitch/tap/reveal,
-        // calm 30Hz (1:1 with 30fps HEVC clips) when resting, and strict 0.0% when occluded/asleep.
+        // calm 30Hz (1:1 with 30fps HEVC clips) when resting, and strict 0.0% when occluded/asleep/low-power away.
         if localClip.isPortraitLoadingOrActive && canvas?.isMetalHologramReady == true && !reduceMotion {
-            return (true, localClip.hologramNeedsHighRate)
+            let info = ProcessInfo.processInfo
+            let thermalHigh = info.thermalState == .serious || info.thermalState == .critical
+            let sleepCutoff = info.isLowPowerModeEnabled ? 90.0 : 240.0
+            let userAway = !isHovered && !localClip.hologramNeedsHighRate && Self.safeSecondsSinceLastInput() >= sleepCutoff
+            if !(thermalHigh && !isHovered && !localClip.hologramNeedsHighRate) && !(info.isLowPowerModeEnabled && !isHovered && !localClip.hologramNeedsHighRate) && !userAway {
+                return (true, localClip.hologramNeedsHighRate)
+            }
         }
         let occluded = !panel.occlusionState.contains(.visible)
         if occluded && (physicsState.continuousWalk || (!physicsState.isActive(now: now) && !isEdgePeekSliding())) {
@@ -464,6 +477,7 @@ extension OasisDesktopPetPanel {
             cancelAutoRoamWorkItem()
         }
         if desired.active {
+            localClip.setPortraitPlaybackSuspended(false)
             cancelBubbleWorkItem()
             displayDriver.setActive(true, highRate: desired.highRate)
             if state.mood == "idle" && !isAutoSleeping && !isHovered && !localClip.playing && now >= burstUntil
@@ -473,6 +487,7 @@ extension OasisDesktopPetPanel {
                 cancelSleepWorkItem()
             }
         } else {
+            localClip.setPortraitPlaybackSuspended(true)
             let wasRunning = displayDriver.isRunning
             displayDriver.setActive(false, highRate: false)
             if wasRunning { renderCurrentFrame() }
@@ -621,8 +636,10 @@ extension OasisDesktopPetPanel {
         cancelSleepWorkItem()
         cancelIdleBeatWorkItem()
         quipCounter += 1
-        let text = (customQuip?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+        let rawText = (customQuip?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
             ?? PetLifeQuips.next(character: state.character, isChinese: state.isChinese, counter: quipCounter)
+        let text = state.isTraditionalChinese ? PetZhTw.convert(rawText) : rawText
+        activeBubbleConversationId = nil
         if state.showSpeechBubble {
             activeQuip = text
             bubbleUntil = max(bubbleUntil, now + max(2.4, durationSec))

@@ -125,6 +125,8 @@ export class WakeupCoordinator {
   private readonly execFn?: ExecAgentApiFn;
   private readonly checkPidAlive: (pid: number) => boolean;
   private readonly now: () => number;
+  private isInflight?: (workerId: string) => boolean;
+  private readonly orphanNoPidGraceMs: number;
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
   private reconciling = false;
 
@@ -133,13 +135,21 @@ export class WakeupCoordinator {
     env?: NodeJS.ProcessEnv;
     execFn?: ExecAgentApiFn;
     checkPidAlive?: (pid: number) => boolean;
+    isInflight?: (workerId: string) => boolean;
+    orphanNoPidGraceMs?: number;
     now?: () => number;
   } = {}) {
     this.store = options.store ?? new InMemoryWakeupStore();
     this.env = options.env ?? process.env;
     this.execFn = options.execFn;
     this.checkPidAlive = options.checkPidAlive ?? isProcessAlive;
+    this.isInflight = options.isInflight;
+    this.orphanNoPidGraceMs = options.orphanNoPidGraceMs ?? 15_000;
     this.now = options.now ?? (() => Date.now());
+  }
+
+  setInflightChecker(fn: ((workerId: string) => boolean) | undefined): void {
+    this.isInflight = fn;
   }
 
   claimWorker(input: {
@@ -210,12 +220,19 @@ export class WakeupCoordinator {
     try {
       const running = this.store.listWorkers({ status: 'running' });
       const reaped: ExternalWorkerRecord[] = [];
+      const nowMs = this.now();
       for (const worker of running) {
-        if (worker.pid !== undefined && !this.checkPidAlive(worker.pid)) {
+        if (this.isInflight?.(worker.workerId)) continue;
+        const deadPid = worker.pid !== undefined && !this.checkPidAlive(worker.pid);
+        const ghostNoPid = worker.pid === undefined && Boolean(this.isInflight)
+          && (nowMs - worker.updatedAtMs >= this.orphanNoPidGraceMs);
+        if (deadPid || ghostNoPid) {
           try {
             const { record } = await this.completeWorker(worker.workerId, {
               status: 'stale',
-              error: `Worker PID ${worker.pid} exited unexpectedly before reporting completion`,
+              error: deadPid
+                ? `Worker PID ${worker.pid} exited unexpectedly before reporting completion`
+                : 'Orphaned API worker left running from a prior daemon session',
             });
             reaped.push(record);
           } catch {

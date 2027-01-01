@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.41.0 (2027-01-01)
+
+## English
+
+### 3-Style User Chat Bubbles, Deep Full-Codebase Craft & 7×24 Security/Native Hardening
+- **3-Style User Chat Bubble System (`prism` / `spine` / `matte`, default `prism`):**
+  - Elevated user message bubbles with three first-class styles selectable in Studio Appearance → Craft Drawer, live-previewed in `ThemePreview`, encoded in `oasis1:` share codes (`bs`), and localized across all 13 languages:
+    - **Prism Rim (`prism`, default):** Asymmetric chat tail (`4px` bottom-right corner) with a dual-layer `padding-box` / `border-box` 135° optical diagonal corner glint and soft top-right radial highlight that subtly brightens on hover.
+    - **Right Spine (`spine`):** Editorial right-anchored bookmark with crisp `3px` right corners and a `2px` dual-tone right vertical accent rail.
+    - **Quiet Matte (`matte`):** Clean, borderless uniform matte pill for ultra-minimalists.
+  - Decoupled user-bubble rendering from `proseAccent === 'minimal'` so all three styles remain selectable regardless of prose accent density.
+- **Theme Engine, Contrast & Host Stage UI Craft (`ansi-palette.ts`, `presets.ts`, `presets-meta.ts`, `token-generator.ts`, `preset-syntax.ts`, `dom-applier.ts`, `shadow-theme.ts`, `command-palette*.tsx`, `composer-stage-input.ts`, `lexical-ops.ts`, `overview-panel*.tsx`, `toast.ts`, `scene-popover-*.ts*`, `footer-hud.tsx`, `native-page.tsx`, `floating-layer.ts`, `audio-voices.ts`, `progress-orb.ts`, `piano-engine.ts`, `living-stage.ts`, `sidebar-session-ops.tsx`):**
+  - Fixed P0 Flat-theme Shadow DOM invisible overlay borders (`--oasis-border`, `--oasis-border-soft`, `--oasis-hi-edge` now resolve `--oasis-b2`/`--oasis-b1`/`--oasis-glass-hi` instead of zeroed flat tokens), fixed Light-mode `ansiWhite` / `ansiBrightWhite` & Dark-mode `ansi.black` terminal legibility, fixed `alabaster -> dark` seed leakage, `aperture:dark` button APCA contrast, dark `destructiveForeground` APCA `>= 58`, and brace-aware multiline `@font-face` splitting.
+  - Polished Command Palette (live hover+keyboard theme preview with Shadow DOM polarity sync, zero confirm flash, clear `×` button, unified `--oasis-pop-bg`/`--oasis-pop-filter`/motion tokens), Toast (hover pause, 120ms exit, close button, dynamic composer clearance), Scene Popover (sticky header/footer flex layout), Overview panel (60s countdown ticker, top-8 descending tool list, overlay pin isolation), and narrow-pane Footer Cache tab lock.
+  - Hardened ambient audio gesture unlock, repeat-key throttle ordering, Lexical `/compact` WeakSet re-entry lock, `prefers-reduced-motion` guards on orb/piano/living-stage/spin animations, `hammerGain` master voice routing, `native-page` retry cleanup, and modal `Escape` propagation while busy.
+- **Studio SPA, 13-Locale Polish & Flat CSS (`AtelierCraftDrawer.tsx`, `ThemePreview.tsx`, `AtelierTab.tsx`, `QuotaCard.tsx`, `UsageInsightsDeck.tsx`, `PowerHealthSection.tsx`, `GeneralSettings.tsx`, `AtelierRulesCard.tsx`, `PowerAiCard.tsx`, `PowerAccountsProxySection.tsx`, `StudioNavigation.tsx`, `PetRosterStrip.tsx`, `styles*.ts`, `zh-tw.ts`):**
+  - Completed `zh-TW` character/term dictionary (+14 chars, +10 Taiwan terms) and all 13 locales for bubble styles; added `"Show all"` toggle and normalized segment bars in Usage; fixed contradictory burn ETA warning, hidden `updateError` banners, `releaseUrl` HTTPS validation, serialized `GeneralSettings` toggles, rule action switching, AI protocol defaults & Enter submission, custom pet 2-step delete confirm, flat-mode cascade order, and monochrome button hover.
+- **Daemon Security, Storage & macOS Native Companion (`proxy-probe.ts`, `proxy-redirect.ts`, `local-html-preview.ts`, `rpc/types.ts`, `wakeup-coordinator.ts`, `ro-sqlite-open.ts`, `oasis-db.ts`, `daemon-loops.ts`, `focus-chronometer.ts`, `rules-engine.ts`, `ssh-remote.ts`, `vault-platform.ts`, `ssh-envelope-vault.ts`, `credential-vault.ts`, `server-info.ts`, `sidecar-http.ts`, `cdp-bridge.ts`, `OasisAudioCompanion.swift`, `OasisDesktopPet*.swift`):**
+  - Blocked private/loopback & non-HTTP(S) `verifyUrl` SSRF in `probeProxyConnectivity`, honored explicit `bypass: ''` and fail-closed DNS on proxy redirects, sandboxed XML previews, added ancestor-resolving workspace confinement (`resolveConfinedWorkspaceDir`) & restricted-dir sync guard (`resolveSafeSyncDir`), prevented `WakeupCoordinator` live-worker reaping races, capped `accountRepos` LRU, tightened Sidecar `Host` & `server_info.json` loopback guards, added AES-GCM AAD on SSH envelope vault, and fixed `DarwinKeychainVault` control-char hex decoding.
+  - Hardened 7×24 storage & process health: SQLite `PRAGMA journal_size_limit = 8 MiB` + `incrementalVacuum(256)` + `checkpoint('TRUNCATE')`, `ro-sqlite` 128 MiB snapshot cap & WAL-aware `immutable=1` guard, response body cancellation on all HTTP fetchers, in-memory focus/rule map pruning, SSH idle TTL/cap & `SIGKILL` escalation, and per-target CDP backoff.
+  - Hardened macOS Swift companion: `SO_SNDTIMEO` + `umask(0o077)` UDS socket security, multi-screen mirror/sleep observers, Low Power / thermal / idle 30fps throttling, idempotent sleep fade, offscreen canvas release under Metal, `strollStartedAt` & cached screen frame fixes, and particle cap enforcement.
+
+## 简体中文
+
+### 三档聊天气泡审美升级、全栈交互打磨与 7×24 安全/存储/原生加固
+- **用户聊天气泡三档体系（棱镜折光 / 右锚书签 / 素雅哑光，默认棱镜折光）：**
+  - 在 Studio「外观 → 精调抽屉」新增三档用户消息气泡样式，同步接入 `ThemePreview` 实时预览、`oasis1:` 分享码（`bs` 字段）与全部 13 种语言：
+    - **棱镜折光（`prism`，默认）：** 不对称右下 `4px` 尾角 + `padding-box`/`border-box` 135° 双层对角光学高光边与右上极轻柔光，悬停自然微亮。
+    - **右锚书签（`spine`）：** 右侧 `3px` 利落锚角搭配 `2px` 垂直双色渐变动势竖轨，契合出版物阅读流。
+    - **素雅哑光（`matte`）：** 零边框纯平哑光胶囊，满足极致克制偏好。
+  - 聊天气泡样式与 `proseAccent === 'minimal'` 解耦，即使选择素雅正文也可自由切换三档气泡。
+- **主题引擎、对比度与宿主 Stage UI 精修：**
+  - 修复 P0 扁平主题下 Shadow DOM 浮层边框与顶沿高光消失问题（`--oasis-border`/`--oasis-border-soft`/`--oasis-hi-edge` 优先读取 `--oasis-b2`/`--oasis-b1`/`--oasis-glass-hi`）；修复浅色终端 `ansiWhite`/`ansiBrightWhite` 与深色 `ansi.black` 可读性、`alabaster -> dark` 亮色参数泄漏、`aperture:dark` 按钮对比度、暗色 `destructiveForeground` APCA `>= 58` 与多行 `@font-face` 花括号深度拆分。
+  - 全面打磨命令面板（悬停与键盘实时预览 + 极性同步 + 确认无闪烁 + 清除按钮 + 统一浮层玻璃与动效变量）、Toast 提示（悬停暂停 / 120ms 退场 / 关闭按钮 / 动态避让输入框）、Quick Controls 粘性头尾布局、Overview 面板（60s 倒计时 / 工具 Top 8 降序排序）及窄侧栏底栏缓存 Tab 不误重置。
+  - 修复音频手势解锁、按键连发节流顺序、Lexical `/compact` 防重入锁、全感官 `prefers-reduced-motion` 降动效守卫、`hammerGain` 主声道归并、`native-page` 超时重试清理及忙碌弹窗 `Escape` 阻断。
+- **Studio 全页、13 语种与扁平样式精修：**
+  - 补齐 `zh-TW` 14 个缺漏繁简字符与 10 项台湾习惯用语及全部 13 语种气泡文案；Usage 面板新增「展开全部」切换与分段比例条归一化；修复 Quota 缺失 ETA 时的矛盾告警、更新错误提示隐藏、`releaseUrl` HTTPS 校验、设置开关串行竞态、规则动作切换、AI 协议默认端点与回车提交、自定义桌宠二次删除确认及扁平模式样式层叠顺序。
+- **守护进程安全、7×24 存储稳定性与 macOS 原生伴侣加固：**
+  - 封堵代理探测私有地址/非 HTTP(S) SSRF、重定向严格遵循 `bypass: ''` 与 DNS 失败闭环、XML 本地预览补齐沙盒 CSP、新增支持符号链接祖先解析的工作区路径隔离与同步目录敏感路径防护、修复 `WakeupCoordinator` 并发误杀与 `accountRepos` LRU 上限、收紧 Sidecar `Host` 与回环校验、SSH 密钥库补齐 AES-GCM AAD 与 macOS 钥匙串控制字符解码修复。
+  - 加固 7×24 长期运行稳定性：SQLite 启用 `journal_size_limit = 8 MiB` + 定期 `TRUNCATE` 检查点与增量 `incrementalVacuum(256)`、`ro-sqlite` 128 MiB 快照上限与 WAL 判定、全量 HTTP 响应体取消释放、内存计时/规则映射定期清理、SSH 连接空闲回收与 `SIGKILL` 兜底及 CDP 分目标指数退避。
+  - 加固 macOS 原生 Swift 伴侣：UDS 套接字 `SO_SNDTIMEO` 与 `umask(0o077)`、多屏镜像与息屏监听、低电量/热节流/闲置 30fps 降频、幂等睡眠渐隐、Metal 渲染时释放离屏位图、连续散步启动与屏幕框缓存及落地粒子上限。
+
 ## 2.40.4 (2027-01-01)
 
 ## English

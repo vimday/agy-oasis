@@ -244,7 +244,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     getQuotaSnapshot: () => quotaService.getLatest(),
     getFocusStats: () => focusChronometer.getJournalStats(),
     onConfigChanged: () => { scheduleBroadcastDiff(); scheduleBroadcastStage(); },
-    externalAdapter: opts.externalAdapter ?? createExternalAgentAdapter(power, db, settings),
+    externalAdapter: opts.externalAdapter ?? createExternalAgentAdapter(power, db, settings, getWorkspaceRoots),
   });
 
   const officeHandler = opts.officeRequestHandler ?? createOfficeHttpHandler(power, getWorkspaceRoots, (files) => {

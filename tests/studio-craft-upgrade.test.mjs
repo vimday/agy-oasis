@@ -404,7 +404,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.match(stageUi.POPOVER_CSS, /border-radius:14px/);
     assert.match(stageUi.POPOVER_CSS, /backdrop-filter:var\(--oasis-pop-filter\)/);
     assert.match(stageUi.POPOVER_CSS, /blur\(20px\)/);
-    assert.match(stageUi.COMMAND_PALETTE_CSS, /backdrop-filter:blur\(24px\)/);
+    assert.match(stageUi.COMMAND_PALETTE_CSS, /backdrop-filter:var\(--oasis-pop-filter\)/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /text-transform:\s*uppercase/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /box-shadow:\s*inset 2px 0 0/);
     // Architectural aesthetic upgrade invariants: unified non-neon mode plates, zero box-in-box nesting, authentic preview chrome

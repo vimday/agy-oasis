@@ -1,7 +1,9 @@
+import dns from 'node:dns/promises';
 import net from 'node:net';
 import tls from 'node:tls';
 import { createProxyFetcher, openProxiedSocket } from './socks5-connect.js';
 import { parseProxyEndpoint } from './protocol-codecs.js';
+import { isLocalOrPrivateHost } from './proxy-redirect.js';
 import { maskProxyUrl } from './proxy-url.js';
 
 export type ProxyProbeStage = 'config' | 'connect' | 'auth' | 'tunnel' | 'target';
@@ -141,15 +143,32 @@ export async function probeProxyConnectivity(
   }
 
   // Stage 2: verify full proxy tunnel + upstream HTTPS reachability (with fallback target when default is used)
+  if (options.verifyUrl) {
+    let parsedTarget: URL;
+    try { parsedTarget = new URL(options.verifyUrl); } catch {
+      return { ok: false, latencyMs: Math.round(performance.now() - start), displayUrl, code: 'INVALID_TARGET_URL', stage: 'config', proxyReachable: true, error: 'Invalid probe target URL' };
+    }
+    if ((parsedTarget.protocol !== 'http:' && parsedTarget.protocol !== 'https:') || isLocalOrPrivateHost(parsedTarget.hostname)) {
+      return { ok: false, latencyMs: Math.round(performance.now() - start), displayUrl, code: 'INVALID_TARGET_URL', stage: 'config', proxyReachable: true, error: 'Probe target must be a public http(s):// URL' };
+    }
+    if (net.isIP(parsedTarget.hostname.replace(/^\[|\]$/g, '')) === 0) {
+      try {
+        const recs = await dns.lookup(parsedTarget.hostname, { all: true, verbatim: true });
+        if (recs.some((r) => isLocalOrPrivateHost(r.address))) {
+          return { ok: false, latencyMs: Math.round(performance.now() - start), displayUrl, code: 'INVALID_TARGET_URL', stage: 'config', proxyReachable: true, error: 'Probe target resolves to a local or private IP' };
+        }
+      } catch { /* proxy may resolve public host remotely */ }
+    }
+  }
   const targets = options.verifyUrl ? [options.verifyUrl] : [...DEFAULT_PROBE_TARGETS];
-  const fetcher = createProxyFetcher({ proxyUrl });
+  const fetcher = createProxyFetcher({ proxyUrl, bypass: '' });
   let lastFail: ProxyProbeResult | null = null;
   try {
     for (let i = 0; i < targets.length; i++) {
       const targetUrl = targets[i]!;
       const remaining = Math.max(1000, timeoutMs - Math.round(performance.now() - start));
       try {
-        const res = await fetcher(targetUrl, { method: 'HEAD', timeoutMs: remaining, signal: options.signal });
+        const res = await fetcher(targetUrl, { method: 'HEAD', bypass: '', timeoutMs: remaining, signal: options.signal });
         const latencyMs = Math.round(performance.now() - start);
         if (res.status === 407) {
           return {

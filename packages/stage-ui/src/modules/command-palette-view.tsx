@@ -14,18 +14,20 @@ ${SHADOW_POLARITY_CSS}
 :host{font-family:var(--oasis-font)}
 @keyframes oasisCpIn{from{opacity:.86;transform:translateY(-2px)}to{opacity:1;transform:none}}
 .oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:var(--oasis-scrim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
-.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:var(--oasis-r-xl,14px);background:var(--oasis-glass-surface);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn 120ms cubic-bezier(.22,1,.36,1)}
+.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:var(--oasis-r-xl,14px);background:var(--oasis-pop-bg);backdrop-filter:var(--oasis-pop-filter);-webkit-backdrop-filter:var(--oasis-pop-filter);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-cp-input-row,.oasis-cp-foot{display:flex;align-items:center;gap:10px;padding:14px 16px}
 .oasis-cp-input-row{border-bottom:1px solid var(--oasis-border-soft)}
 .oasis-cp-glyph{width:17px;height:17px;color:var(--oasis-accent)}
 .oasis-cp-input{flex:1;min-width:0;border:0;background:transparent;color:var(--oasis-fg);font:inherit;font-size:14px;outline:none;caret-color:var(--oasis-accent)}
 .oasis-cp-input::placeholder{color:var(--oasis-muted)}
+.oasis-cp-clear{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:999px;background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font:inherit;font-size:13px;line-height:1;cursor:pointer;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease)}
+.oasis-cp-clear:hover{background:var(--oasis-ctrl-hover);color:var(--oasis-fg)}
 .oasis-cp-kbd{padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font-family:var(--oasis-mono);font-size:10.5px;font-weight:500;box-shadow:inset 0 -1px 0 var(--oasis-border)}
 button.oasis-cp-kbd{cursor:pointer}
 button.oasis-cp-kbd:hover{background:var(--oasis-ctrl-hover)}
 .oasis-cp-list{overscroll-behavior:contain;overflow-y:auto;padding:6px 7px;scrollbar-width:thin;scroll-padding-top:30px}
 .oasis-cp-group{font-size:11px;font-weight:500;letter-spacing:.01em;color:var(--oasis-muted);padding:10px 11px 5px}
-.oasis-cp-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;min-height:36px;border-radius:8px;border:none;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:background-color 120ms cubic-bezier(.22,1,.36,1),box-shadow 120ms cubic-bezier(.22,1,.36,1)}
+.oasis-cp-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;min-height:36px;border-radius:8px;border:none;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:background-color var(--oasis-motion-press) var(--oasis-motion-ease),box-shadow var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-cp-item[aria-disabled=true]{cursor:default;color:var(--oasis-muted)}
 .oasis-cp-item[aria-selected=true]{background:color-mix(in srgb,var(--oasis-accent) 10%,color-mix(in srgb,var(--oasis-fg) 6%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--oasis-accent) 22%,var(--oasis-border-soft))}
 .oasis-cp-icon{display:grid;place-items:center;flex:0 0 20px;color:var(--oasis-muted)}
@@ -45,7 +47,7 @@ button.oasis-cp-kbd:hover{background:var(--oasis-ctrl-hover)}
 .oasis-cp-foot{justify-content:space-between;padding-block:9px;border-top:1px solid var(--oasis-border-soft);font-size:11px;color:var(--oasis-muted);font-variant-numeric:tabular-nums}
 @media(max-width:430px){.oasis-cp-item{gap:6px;padding-inline:6px}.oasis-cp-item .oasis-cp-kbd{display:none}.oasis-cp-label{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.oasis-cp-foot{font-size:10.5px}.oasis-cp-input-row{padding:10px}}
 @media(forced-colors:active){.oasis-cp-item[aria-selected=true]{outline:1px solid Highlight}}
-@media(prefers-reduced-motion:reduce){.oasis-cp-dialog{animation:none}}
+@media(prefers-reduced-motion:reduce){.oasis-cp-dialog{animation:none}.oasis-cp-item,.oasis-cp-clear{transition:none}}
 `;
 
 const paths: Record<string, string> = {
@@ -59,10 +61,13 @@ const paths: Record<string, string> = {
   vis: 'M2 7v2m3-5v8m3-10v12m3-9v6m3-4v2',
 };
 
-function PaletteIcon({ id, unmuteAction, scheme }: { id: string; unmuteAction: boolean; scheme: 'dark' | 'light' }) {
+function PaletteIcon({ id, unmuteAction, scheme, artTheme }: {
+  id: string; unmuteAction: boolean; scheme: 'dark' | 'light';
+  artTheme?: { bg0: string; bg1: string; well: string; ink: string; mut: string; ac: string };
+}) {
   const [kind, name] = id.split(':');
   if (kind === 'scene' && (name === 'zen' || name === 'studio' || name === 'stage')) {
-    return <img width="44" height="30" src={sceneArt(name, scheme)} alt="" draggable={false} />;
+    return <img width="44" height="30" src={sceneArt(name, scheme, artTheme)} alt="" draggable={false} />;
   }
   if (kind === 'theme' && name !== 'native') {
     const meta = getPresetMeta(name);
@@ -97,6 +102,8 @@ export function CommandPaletteView({
 }) {
   const t = ctx.t;
   const state = ctx.getState();
+  const tok = state.config.theme.applyToHost ? state.compiledTheme?.tokens : undefined;
+  const artTheme = tok ? { bg0: tok.surfaces.s2, bg1: tok.surfaces.s1, well: tok.surfaces.s0, ink: tok.inks.foreground, mut: tok.inks.mutedForeground, ac: tok.accent.primary } : undefined;
   const unmuteAction = !isStageVisualSuppressed(state) && (state.config.sensory.muted || state.config.sensory.acousticEngine === 'off');
   const current = items[selectedIdx];
   const sections: { title: string; start: number; rows: CommandPaletteItem[] }[] = [];
@@ -130,8 +137,8 @@ export function CommandPaletteView({
             type="text"
             class="oasis-cp-input"
             role="combobox"
-            aria-expanded="true"
-            aria-controls="oasis-cp-listbox"
+            aria-expanded={items.length > 0 ? 'true' : 'false'}
+            aria-controls={items.length > 0 ? 'oasis-cp-listbox' : undefined}
             aria-describedby="oasis-cp-hint"
             aria-label={t('oasis.palette.placeholder')}
             aria-autocomplete="list"
@@ -142,10 +149,15 @@ export function CommandPaletteView({
             value={query}
             onInput={(e) => onQuery(e.currentTarget.value)}
           />
+          {query && (
+            <button class="oasis-cp-clear" type="button" aria-label={t('oasis.action.clear') || t('oasis.action.close')}
+              tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => onQuery('')}>×</button>
+          )}
           <button class="oasis-cp-kbd" type="button" aria-label={t('oasis.action.close')} aria-keyshortcuts="Escape"
             tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={onClose}>Esc</button>
         </div>
 
+        {items.length > 0 && (
         <div id="oasis-cp-listbox" class="oasis-cp-list" role="listbox" aria-label={t('oasis.brand')} onMouseDown={(e) => e.preventDefault()}>
           {sections.map(({ title, start, rows }) => (
             <div key={title} role="group" aria-label={title}>
@@ -158,7 +170,7 @@ export function CommandPaletteView({
                     title={item.label} aria-disabled={item.disabled || undefined}
                     onMouseMove={(e) => { if (idx !== selectedIdx && (e.movementX || e.movementY)) onSelectIdx(idx); }}
                     onClick={() => { if (!item.disabled) onRun(item); }}>
-                    <span class="oasis-cp-icon" aria-hidden="true"><PaletteIcon id={item.id} unmuteAction={unmuteAction} scheme={ctx.isDark() ? 'dark' : 'light'} /></span>
+                    <span class="oasis-cp-icon" aria-hidden="true"><PaletteIcon id={item.id} unmuteAction={unmuteAction} scheme={ctx.isDark() ? 'dark' : 'light'} artTheme={artTheme} /></span>
                     <span class="oasis-cp-label">{item.label}</span>
                     {item.active && <span class="oasis-cp-check" aria-hidden="true">✓</span>}
                     {item.subtitle && <span class="oasis-cp-sub">{item.subtitle}</span>}
@@ -169,6 +181,7 @@ export function CommandPaletteView({
             </div>
           ))}
         </div>
+        )}
         {!items.length && <div role="status" class="oasis-cp-empty">{t('oasis.palette.empty')}</div>}
         <div class="oasis-cp-foot">
           <span id="oasis-cp-hint">{t('oasis.palette.hint')}</span>

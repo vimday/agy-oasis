@@ -110,6 +110,9 @@ button.oasis-lane-item:hover { background: color-mix(in srgb, var(--oasis-fg) 5.
   .oasis-shell[lang]:not(:lang(zh),:lang(ja),:lang(ko)) .oasis-rail-item[aria-current] {
     grid-column: span 3; flex-direction: row; gap: 6px;
   }
+  .oasis-shell[lang]:not(:lang(zh),:lang(ja),:lang(ko)) .oasis-rail-item[aria-current] .oasis-nav-pending {
+    inset-inline-start: auto; inset-inline-end: 8px;
+  }
   .oasis-shell[lang]:not(:lang(zh),:lang(ja),:lang(ko)) .oasis-rail-item:not([aria-current]) span { display: none; }
 }
 .oasis-nav-group { margin-top: clamp(10px, 1.8vh, 18px); }

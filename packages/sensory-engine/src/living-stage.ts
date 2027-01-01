@@ -269,6 +269,7 @@ export class LivingStageEngine {
     });
   }
 
+  private isReducedMotion(): boolean { return Boolean(this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches); }
   private showBubble(text: string, durationMs: number, actorIdx = 0): void {
     if (this.bubbleTimer !== null) clearTimeout(this.bubbleTimer);
     const idx = Math.max(0, actorIdx);
@@ -281,17 +282,16 @@ export class LivingStageEngine {
     }
     this.bubbleEl.textContent = text; this.bubbleEl.setAttribute('data-open', '1');
     const sp = this.state ? resolveStageSquad(this.state)[idx] : undefined;
-    if (sp && isVectorCompanionId(sp)) this.play.startSpeech(this.actorEls[idx], sp, text, durationMs, this.state?.desktopPetPoses?.[sp]?.talk);
+    if (!this.isReducedMotion() && sp && isVectorCompanionId(sp)) this.play.startSpeech(this.actorEls[idx], sp, text, durationMs, this.state?.desktopPetPoses?.[sp]?.talk);
     this.bubbleTimer = setTimeout(() => { this.bubbleTimer = null; this.bubbleEl.setAttribute('data-open', '0'); this.play.stopSpeech(); }, durationMs);
   }
 
   private syncBackgroundTimers(s: LivingStageState): void {
-    const visible = !this.doc.hidden, squad = resolveStageSquad(s), activeWindow = s.status !== 'idle' || Date.now() - this.lastActiveMs < 60_000;
-    if (visible && s.socialTheater && !s.muted && squad.length >= 2 && activeWindow) this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
+    const visible = !this.doc.hidden, reduce = this.isReducedMotion(), squad = resolveStageSquad(s), activeWindow = s.status !== 'idle' || Date.now() - this.lastActiveMs < 60_000;
+    if (visible && !reduce && s.socialTheater && !s.muted && squad.length >= 2 && activeWindow) this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
     else if (this.socialTimer !== null) { clearTimeout(this.socialTimer); this.socialTimer = null; }
     const hasVector = squad.some((id) => isVectorCompanionId(id)), isBusy = s.entityMode !== 'off' && (s.status === 'working' || s.status === 'reading');
-    const wantPawSync = visible && !s.muted && s.visualizerMode === 'piano' && isBusy;
-    const wantVecWork = visible && hasVector && isBusy && !this.actorEls[0]?.getAttribute('data-portrait');
+    const wantPawSync = visible && !reduce && !s.muted && s.visualizerMode === 'piano' && isBusy, wantVecWork = visible && !reduce && hasVector && isBusy && !this.actorEls[0]?.getAttribute('data-portrait');
     if ((wantPawSync || wantVecWork) && this.pawTimer === null) {
       this.pawTimer = setInterval(() => {
         const cur = this.state; if (!cur || this.doc.hidden) return;
@@ -302,10 +302,10 @@ export class LivingStageEngine {
         this.callbacks.onPulse?.({ kind: 'petPaw', xRatio: Math.max(0.05, Math.min(0.95, xPct / 100 + jitter)), intensity: 0.44 });
       }, wantVecWork && !wantPawSync ? 380 : 480);
     } else if (!wantPawSync && !wantVecWork && this.pawTimer !== null) { clearInterval(this.pawTimer); this.pawTimer = null; }
-    this.matrix.syncActive(visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting'), () => {
+    this.matrix.syncActive(visible && !reduce && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting'), () => {
       if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle');
     });
-    const wantBlink = visible && !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && activeWindow && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
+    const wantBlink = visible && !reduce && activeWindow && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null; if (!this.state || this.doc.hidden) return;

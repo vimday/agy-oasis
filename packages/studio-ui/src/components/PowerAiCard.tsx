@@ -17,10 +17,23 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
   const task = usePendingAction();
   const provider = usePendingAction();
   const options = usePendingAction();
+  const PROTO_DEFAULTS: Record<'openai' | 'openai-responses' | 'anthropic' | 'gemini', { url: string; model: string }> = {
+    openai: { url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
+    'openai-responses': { url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
+    anthropic: { url: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5' },
+    gemini: { url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
+  };
   const [provName, setProvName] = useState('');
   const [provProto, setProvProto] = useState<'openai' | 'openai-responses' | 'anthropic' | 'gemini'>('openai');
-  const [provUrl, setProvUrl] = useState('https://api.openai.com/v1');
-  const [provModel, setProvModel] = useState('gpt-4.1-mini');
+  const [provUrl, setProvUrl] = useState(PROTO_DEFAULTS.openai.url);
+  const [provModel, setProvModel] = useState(PROTO_DEFAULTS.openai.model);
+  const handleProtoChange = (next: typeof provProto) => {
+    const prevDef = PROTO_DEFAULTS[provProto];
+    const nextDef = PROTO_DEFAULTS[next];
+    setProvProto(next);
+    if (!provUrl.trim() || provUrl.trim() === prevDef.url) setProvUrl(nextDef.url);
+    if (!provModel.trim() || provModel.trim() === prevDef.model) setProvModel(nextDef.model);
+  };
   const [provKey, setProvKey] = useState('');
   const [confirmDeleteProvId, setConfirmDeleteProvId] = useState<string | null>(null);
 
@@ -165,7 +178,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         <span class="oasis-section-eyebrow">{t('oasis.power.addProvider', 'Add AI Provider (OS Vault)')}</span>
         <fieldset class="oasis-settings-group oasis-grid-2x2" disabled={provider.busy} aria-busy={provider.busy}>
           <input class="oasis-input" aria-label={t('oasis.power.namePlaceholder')} placeholder={t('oasis.power.namePlaceholder', 'Name (e.g. DeepSeek)')} value={provName} onInput={(e) => setProvName((e.target as HTMLInputElement).value)} />
-          <select class="oasis-select" aria-label={t('oasis.power.aiProtocolAria', 'AI protocol')} value={provProto} onChange={(e) => setProvProto((e.target as HTMLSelectElement).value as typeof provProto)}>
+          <select class="oasis-select" aria-label={t('oasis.power.aiProtocolAria', 'AI protocol')} value={provProto} onChange={(e) => handleProtoChange((e.target as HTMLSelectElement).value as typeof provProto)}>
             <option value="openai">OpenAI Chat</option>
             <option value="openai-responses">OpenAI Responses</option>
             <option value="anthropic">Anthropic</option>
@@ -190,7 +203,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
                         {t('oasis.action.cancel', 'Cancel')}
                       </button>
                     )}
-                    <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} disabled={provider.busy} onClick={() => void provider.run(() => handleDeleteProvider(p.id, p.name))}>
+                    <button type="button" class="oasis-btn sm danger" aria-label={confirmDeleteProvId === p.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} disabled={provider.busy} onClick={() => void provider.run(() => handleDeleteProvider(p.id, p.name))}>
                       {confirmDeleteProvId === p.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : <IconTrash size={11} />}
                     </button>
                   </div>
@@ -209,7 +222,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
             <option value="claude">Claude CLI</option>
             {snapshot.aiProviders.map((p) => <option key={p.id} value={`api-${p.id}`}>API: {p.name}</option>)}
           </select>
-          <input class="oasis-input" disabled={task.busy} aria-label={t('oasis.power.delegatePromptPlaceholder')} style={{ flex: '1 1 150px' }} placeholder={t('oasis.power.delegatePromptPlaceholder', 'Delegate task prompt…')} value={workerPrompt} onInput={(e) => setWorkerPrompt((e.target as HTMLInputElement).value)} />
+          <input class="oasis-input" disabled={task.busy} aria-label={t('oasis.power.delegatePromptPlaceholder')} style={{ flex: '1 1 150px' }} placeholder={t('oasis.power.delegatePromptPlaceholder', 'Delegate task prompt…')} value={workerPrompt} onInput={(e) => setWorkerPrompt((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && workerPrompt.trim() && !task.busy) { e.preventDefault(); void task.run(runWorker); } }} />
           <button type="button" class="oasis-btn primary" disabled={task.busy || !workerPrompt.trim()} aria-busy={task.busy} onClick={() => void task.run(runWorker)}>
             <IconPlay size={11} />
             {t('oasis.power.run', 'Run')}

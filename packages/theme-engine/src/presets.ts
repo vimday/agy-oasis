@@ -218,6 +218,9 @@ const LEGACY_PRESET_SEEDS: Readonly<Record<string, readonly LegacySeedSnap[]>> =
     { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04, inkWarmth: 0 },
     { surfaceHue: 274, surfaceChroma: 0.0145, baseL: 0.172, stepDeltaL: 0.021, accentHue: 296, accentChroma: 0.104, warmth: -0.04, contrast: 1.04, inkWarmth: 0 },
   ],
+  aperture: [
+    { surfaceHue: 258, surfaceChroma: 0.0032, baseL: 0.181, stepDeltaL: 0.019, accentHue: 27, accentChroma: 0.185, warmth: 0, contrast: 1.05, inkWarmth: 0 },
+  ],
 };
 
 const LEGACY_FLIP_ONLY_SEEDS: Readonly<Record<string, readonly LegacySeedSnap[]>> = {
@@ -303,7 +306,8 @@ export function seedFromOklchParams(
     } else if (resolvedMode === 'light' && adaptedBaseL < 0.55) {
       adaptedBaseL = Number(clamp(0.955 + (0.2 - clamp(adaptedBaseL, 0.1, 0.3)) * 0.15, 0.92, 0.975).toFixed(4));
     }
-    const presetSeed = preset?.seeds?.[resolvedMode] ?? preset?.seed;
+    const rawPresetSeed = preset?.seeds?.[resolvedMode] ?? preset?.seed;
+    const presetSeed = rawPresetSeed && rawPresetSeed.mode === resolvedMode ? rawPresetSeed : undefined;
     baseSeed = {
       mode: resolvedMode,
       surfaceHue: params.surfaceHue,

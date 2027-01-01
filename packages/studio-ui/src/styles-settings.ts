@@ -23,7 +23,8 @@ label.oasis-pref-row:has(input:disabled) { cursor: not-allowed; }
 .oasis-pref-row:last-child { padding-bottom: 2px; }
 .oasis-pref-row[data-disabled="true"] { opacity: .48; }
 .oasis-pref-row[data-sub="true"] {
-  margin-left: 12px; padding-left: 12px;
+  margin-inline-start: 12px; margin-inline-end: -10px; padding-inline-start: 12px;
+  border-radius: 0 10px 10px 0;
   border-top-style: dashed; border-left: 2px solid var(--oasis-b2);
 }
 .oasis-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }

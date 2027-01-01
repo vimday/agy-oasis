@@ -256,7 +256,11 @@ export class MarketTickerService {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json,text/plain,*/*' },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-      return res.ok ? res : null;
+      if (!res.ok) {
+        void (res as { body?: { cancel?: () => Promise<unknown> } | null }).body?.cancel?.().catch(() => {});
+        return null;
+      }
+      return res;
     } catch {
       return null;
     }

@@ -88,6 +88,7 @@ extension OasisDesktopPetPanel {
                 self.state = next
                 self.hideAndRelease()
             } else if let panel = self.panel, panel.isVisible, !self.isDraggingPanel {
+                self.physicsState.cancelLocomotion()
                 self.clearEdgeTuck()
                 self.clearWindowPerch()
                 let metrics = PetLayoutMetrics.forSize(next.size, character: next.character)

@@ -42,7 +42,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-qfill{height:100%;border-radius:999px;background:var(--primary,var(--oasis-accent))}
 .oasis-qfill[data-week="1"]{background:var(--oasis-ring-7d)}
 .oasis-qfill[data-low="1"]{background:var(--oasis-warn-fg)}
-.oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg)}
+.oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg);box-shadow:0 0 0 1.5px var(--oasis-opaque-surface);transform:translateX(-50%);pointer-events:none}
 .oasis-subs,.oasis-sub-group{display:flex;flex-direction:column;gap:4px}
 .oasis-sub-group{content-visibility:auto;contain-intrinsic-block-size:auto var(--estimate)}
 .oasis-sub>span:last-child{flex-shrink:0}
@@ -60,7 +60,7 @@ ${SHADOW_POLARITY_CSS}
 export const PIN_BTN_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:inline-flex;align-items:center;margin-right:4px}
-.oasis-pin{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));cursor:pointer;transition:background .14s,color .14s}
+.oasis-pin{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));cursor:pointer;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-pin:hover{background:var(--oasis-ctrl-bg);color:var(--oasis-fg)}
 .oasis-pin:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-pin[data-pinned="1"]{background:color-mix(in srgb,var(--oasis-accent) 18%,transparent);color:var(--oasis-accent)}
@@ -178,7 +178,7 @@ export function OverviewPanelView({
   onTilt: (e: PointerEvent) => void;
   onLeave: () => void;
 }) {
-  const toolEntries = Object.entries(overview.toolCounts).slice(0, 8);
+  const toolEntries = Object.entries(overview.toolCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const status = localizeStatus(overview.orbMode, t);
   const hasQuota = showQuota && Boolean(quota?.primary5h || quota?.primary7d);
   const seen = new Set(overview.subagents.map((agent) => agent.id));

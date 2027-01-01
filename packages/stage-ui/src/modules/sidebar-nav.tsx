@@ -9,12 +9,12 @@ const PALETTE_SHORTCUT_LABEL = IS_MAC ? '⌥⇧K' : 'Alt+Shift+K';
 const SIDEBAR_NAV_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;width:100%;font-family:inherit}
-.oasis-nav-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:var(--oasis-r-md,7px);background:transparent;color:var(--sidebar-foreground,var(--oasis-fg));font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;text-align:left;transition:background .14s,color .14s}
+.oasis-nav-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:var(--oasis-r-md,7px);background:transparent;color:var(--sidebar-foreground,var(--oasis-fg));font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;text-align:left;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-nav-item:hover{background:var(--sidebar-muted,var(--oasis-ctrl-bg));color:var(--oasis-fg)}
 .oasis-nav-item[data-active="1"]{font-weight:600;background:var(--sidebar-muted,color-mix(in srgb,var(--oasis-fg) 8.5%,transparent));color:var(--oasis-fg)}
 .oasis-nav-item:focus-visible{outline:2px solid color-mix(in srgb,var(--oasis-accent) 64%,transparent);outline-offset:-1px}
 .oasis-nav-item:active{transform:scale(.995)}
-.oasis-nav-icon{width:16px;height:16px;flex-shrink:0;color:var(--oasis-muted);transition:color .16s,transform .16s}
+.oasis-nav-icon{width:16px;height:16px;flex-shrink:0;color:var(--oasis-muted);transition:color var(--oasis-motion-press) var(--oasis-motion-ease),transform var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-nav-item:hover .oasis-nav-icon{color:var(--oasis-fg)}
 .oasis-nav-item[data-active="1"] .oasis-nav-icon,.oasis-nav-icon[data-st="working"]{color:var(--oasis-accent)}
 .oasis-nav-icon[data-st="waiting"]{color:var(--oasis-warn-fg)}

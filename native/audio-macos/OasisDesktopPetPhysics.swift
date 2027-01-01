@@ -78,6 +78,7 @@ struct PetPhysicsState {
     private var chaseVx: Double = 0
     private var chaseVy: Double = 0
     private var chaseScreenFrame: CGRect = .zero
+    private var strollScreenFrame: CGRect = .zero
     private(set) var isRoaming = false
     private var roamStartX: Double = 0
     private var roamTargetX: Double = 0
@@ -108,7 +109,7 @@ struct PetPhysicsState {
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
         danceDuration = 0; tickleUntil = 0
-        isStrolling = false; continuousWalk = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0; strollScreenFrame = .zero; strollScreenFrame = .zero
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
         isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; walkDirectionX = 1.0
         bongoUntil = 0
@@ -119,7 +120,7 @@ struct PetPhysicsState {
         // when a walk is already settling. Ordinary stops keep their easing.
         if dragWalk != nil || resetGait { dragWalk = nil; gait = PetGaitClock() }
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; continuousWalk = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0; strollScreenFrame = .zero
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
         isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; gait.repeatWhileGuided = false
     }
@@ -353,6 +354,7 @@ struct PetPhysicsState {
         isRoaming = false; roamUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
+        strollScreenFrame = vf
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
         walkDirectionX = strollDir
         strollStartedAt = now
@@ -368,11 +370,12 @@ struct PetPhysicsState {
         gait.repeatWhileGuided = false
         if isStrolling && strollUntil.isInfinite {
             if gait.direction != 0 {
-                strollStartedAt = min(strollStartedAt, now - 0.55)
+                strollStartedAt = now - 0.55
                 strollUntil = now + 0.55
             } else if !gait.hasDragTake && gait.amount == 0 {
                 isStrolling = false
                 strollUntil = 0
+                strollScreenFrame = .zero
             }
         }
     }
@@ -382,7 +385,7 @@ struct PetPhysicsState {
         dragWalk = nil
         guideVelocity = nil
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; continuousWalk = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0; strollScreenFrame = .zero
         isChasing = false; chaseUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         roamStartX = panelX
@@ -406,7 +409,7 @@ struct PetPhysicsState {
         guard !isDragging, !PetGaitClock.facesViewer(character), gait.start(character) else { return }
         dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; continuousWalk = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0; strollScreenFrame = .zero
         isRoaming = false; roamUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
@@ -512,15 +515,15 @@ struct PetPhysicsState {
             }
             let baseSpeed = gait.speedLimit(stride, fallback: stride * 1.75)
             panelX += strollDir * baseSpeed * ease * stepDt
-            let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-            let inset = (panelSize.width - charSize) / 2 - 6
+            let vf = strollScreenFrame.width > 0 ? strollScreenFrame : Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+            let inset = metrics?.visualInsetX ?? max(0, (panelSize.width - charSize) / 2 - 6)
             let minX = vf.minX - inset, maxX = max(minX, vf.maxX - panelSize.width + inset)
             if panelX <= minX { panelX = minX; strollDir = 1.0; squashSpring.impulse(-1.8) }
             else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashSpring.impulse(-1.8) }
             walkDirectionX = strollDir
             lastMoveDeltaX = panelX - prevX
             if !continuousWalk && now >= strollUntil {
-                isStrolling = false; continuousWalk = false; strollUntil = 0
+                isStrolling = false; continuousWalk = false; strollUntil = 0; strollScreenFrame = .zero; strollScreenFrame = .zero
                 let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, metrics: metrics, pointer: nil, snapEdges: false)
                 result.settledOrigin = settled
             } else {
@@ -727,22 +730,17 @@ struct PetPhysicsState {
         }
 
         let rebound = CGFloat(1 + 0.024 * tanh((sy - 1) * 6))
-        out.dx = CGFloat(dx)
-        out.dy = CGFloat(dy - Double(out.liftY))
-        out.angle = CGFloat(angle)
-        out.scaleY = rebound
-        out.scaleX = rebound
+        out.dx = CGFloat(dx); out.dy = CGFloat(dy - Double(out.liftY)); out.angle = CGFloat(angle)
+        out.scaleY = rebound; out.scaleX = rebound
         let liftFrac = max(0.0, min(1.0, (-Double(out.dy)) / 7.0))
         out.shadowScale = isFlinging ? 0.82 : CGFloat(1.0 - 0.28 * liftFrac)
         out.shadowAlphaScale = isFlinging ? 0.55 : CGFloat(1.0 - 0.48 * liftFrac)
         out.dragAccelX = Float(max(-14.0, min(14.0, dragAx / 550.0)))
-        out.flowEnergy = Float(max(0.0, min(1.0, flowEnergySpring.value)))
-        out.flowBeatSign = flowBeatSign
+        out.flowEnergy = Float(max(0.0, min(1.0, flowEnergySpring.value))); out.flowBeatSign = flowBeatSign
         return out
     }
 
     private static func visibleFrameContaining(_ point: CGPoint) -> CGRect {
-        if let screen = OasisDesktopPetPanel.nearestScreen(for: point) { return screen.visibleFrame }
-        return CGRect(x: 0, y: 0, width: 1440, height: 900)
+        OasisDesktopPetPanel.nearestScreen(for: point)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 }

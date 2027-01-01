@@ -8,6 +8,9 @@ import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { wantsThoughtCursive } from './thought-cursive.js';
 import { OVERVIEW_CSS, OverviewPanelView, PIN_BTN_CSS, PinOverviewButton } from './overview-panel-views.js';
 
+const PIN_HOST_STYLE_ID = 'oasis-overview-pin-css';
+const PIN_HOST_CSS = '[data-testid="overview-panel"][data-oasis-pinned="1"]{display:flex!important;visibility:visible!important;opacity:1!important;min-width:220px}';
+
 export function createOverviewPanelModule(): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null;
   let pinMount: ShadowMountHandle | null = null;
@@ -15,6 +18,10 @@ export function createOverviewPanelModule(): StageHostModule {
   let orbCanvas: HTMLCanvasElement | null = null;
   let orbWrapEl: HTMLDivElement | null = null;
   let mountedPanel: HTMLElement | null = null;
+  let pinStyleEl: HTMLStyleElement | null = null;
+  let quotaTicker: ReturnType<typeof setInterval> | null = null;
+  let lastCtx: StageRuntimeContext | null = null;
+  let appliedPinOnMount = false;
   const collapsed = { mission: false, quota: true, agents: false };
 
   const attachOrbCanvas = (wrap: HTMLDivElement | null, ctx: StageRuntimeContext) => {
@@ -32,18 +39,52 @@ export function createOverviewPanelModule(): StageHostModule {
 
   const unmountHandles = () => {
     orbEngine?.detach();
+    if (quotaTicker !== null) { clearInterval(quotaTicker); quotaTicker = null; }
     mountedPanel?.removeAttribute('data-oasis-pinned');
     mountedPanel = null;
+    appliedPinOnMount = false;
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
     if (pinMount) { render(null, pinMount.container); pinMount.dispose(); pinMount = null; }
   };
 
+  const ensurePinHostCss = (doc: Document) => {
+    if (pinStyleEl?.isConnected) return;
+    const head = doc.head ?? doc.documentElement;
+    if (!head || typeof doc.createElement !== 'function') return;
+    pinStyleEl = (doc.getElementById?.(PIN_HOST_STYLE_ID) as HTMLStyleElement | null) ?? doc.createElement('style');
+    pinStyleEl.id = PIN_HOST_STYLE_ID;
+    pinStyleEl.textContent = PIN_HOST_CSS;
+    if (!pinStyleEl.isConnected) head.appendChild(pinStyleEl);
+  };
+
   const paint = (ctx: StageRuntimeContext) => {
+    lastCtx = ctx;
     const s = ctx.getState();
     const panel = ctx.anchors.findOverviewPanel();
     if (panel !== mountedPanel) unmountHandles();
     if (!panel) return;
     mountedPanel = panel;
+    const pinned = Boolean(s.config.composer.pinOverviewPanel);
+    if (pinned) {
+      ensurePinHostCss(ctx.doc);
+      if (!appliedPinOnMount) {
+        appliedPinOnMount = true;
+        findHostOverviewProvider(ctx.doc)?.setOverlayOpen?.(false);
+      }
+    } else {
+      appliedPinOnMount = false;
+    }
+    const pin = pinned ? '1' : '0';
+    if (panel.getAttribute('data-oasis-pinned') !== pin) panel.setAttribute('data-oasis-pinned', pin);
+    const needTicker = !collapsed.quota && s.config.composer.showOverviewQuota !== false && Boolean((s.quota ?? s.telemetry?.quota)?.primary5h || (s.quota ?? s.telemetry?.quota)?.primary7d);
+    if (needTicker && quotaTicker === null) {
+      quotaTicker = setInterval(() => {
+        if (!mountedPanel?.isConnected) { if (quotaTicker !== null) { clearInterval(quotaTicker); quotaTicker = null; } return; }
+        if (lastCtx) paint(lastCtx);
+      }, 60_000);
+    } else if (!needTicker && quotaTicker !== null) {
+      clearInterval(quotaTicker); quotaTicker = null;
+    }
 
     const { contentHost, customizeTrigger } = resolveOverviewContentHost(panel, ctx.win);
     const isDark = ctx.isDark();
@@ -57,9 +98,6 @@ export function createOverviewPanelModule(): StageHostModule {
         });
       }
       applyShadowScheme(pinMount.host, isDark);
-      const pinned = Boolean(s.config.composer.pinOverviewPanel);
-      const pin = pinned ? '1' : '0';
-      if (panel.getAttribute('data-oasis-pinned') !== pin) panel.setAttribute('data-oasis-pinned', pin);
       render(
         <PinOverviewButton
           pinned={pinned}
@@ -78,7 +116,6 @@ export function createOverviewPanelModule(): StageHostModule {
       render(null, pinMount.container);
       pinMount.dispose();
       pinMount = null;
-      panel.removeAttribute('data-oasis-pinned');
     }
 
     const insertTarget =
@@ -143,7 +180,8 @@ export function createOverviewPanelModule(): StageHostModule {
     },
     dispose() {
       unmountHandles();
-      orbEngine = orbCanvas = orbWrapEl = null;
+      pinStyleEl?.remove(); pinStyleEl = null;
+      orbEngine = orbCanvas = orbWrapEl = lastCtx = null;
     },
   };
 }

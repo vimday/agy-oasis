@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   applySyntaxStyle, generateThemeTokens, getPresetMeta,
@@ -168,11 +169,12 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     const id = palette.preset, dark = colors.mode === 'dark';
     const raw = resolvePresetSyntax(id, dark, colors.syntax);
     const syntax = applySyntaxStyle(raw, palette.syntaxStyle, colors.surfaces.s1, colors.inks.foreground, colors.inks.mutedForeground, colors.accent.primary, dark);
+    const effLoc = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null);
     return {
       ...palette, tokens: colors, syntax, command: id, name: t(`oasis.theme.${id}`),
       surfaceStyle: resolveSurfaceStyle(palette.surfaceStyle, palette.flatBorderless, id),
       bodyFontFamily: active.fontFamily, italicComments: active.italicComments, perimeterRing: snapshot.sensory?.perimeterRing,
-      zh: resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null).startsWith('zh'),
+      zh: effLoc.startsWith('zh'), zhTw: effLoc === 'zh-TW',
     };
   };
   const preview = previewFor(previewPalette, previewTokens);
@@ -262,31 +264,38 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                   onInput={(e) => setPresetQuery(e.currentTarget.value)} />
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
-                {visiblePresets.map(({ id, mode, adaptive, flat, school, preview, previewDark }, idx) => {
+                {visiblePresets.length === 0 ? (
+                  <div class="oasis-empty-box oasis-col" style={{ gridColumn: '1 / -1' }}>
+                    <span>{t('oasis.studio.noResults')}</span>
+                    <button type="button" class="oasis-btn sm" onClick={() => { setPresetQuery(''); selectFilter('all'); }}>{t('oasis.studio.clearFilters')}</button>
+                  </div>
+                ) : visiblePresets.map(({ id, mode, adaptive, flat, school, preview, previewDark }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
                   const grp = school ?? (mode === 'light' ? 'light' : 'classicDark');
                   const showDivider = filter === 'all' && !presetQuery.trim() && (idx === 0 || (visiblePresets[idx - 1]?.school ?? 'classicDark') !== grp);
-                  return <>
-                    {showDivider && (
-                      <div key={'grp-' + grp} class="oasis-preset-group-label" aria-hidden="true">
-                        {t(schoolKeys[grp])} · {visiblePresets.filter((p) => (p.school ?? 'classicDark') === grp).length}
-                      </div>
-                    )}
-                    <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
-                      title={name + ' · ' + t(adaptive ? 'oasis.power.auto' : mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
-                      data-active={String(selected)} data-mode={mode} data-adaptive={adaptive ? '1' : undefined} data-preset={id}
-                      ref={(el) => { cards.current[id] = el; }}
-                      onMouseEnter={() => setHoveredPreset(id)} onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-                      onFocus={() => setHoveredPreset(id)} onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-                      onClick={() => {
-                        setHoveredPreset(null);
-                        if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetColorPatch(id), 'choose');
-                      }}>
-                      <ThemeSwatch colors={preview} darkColors={previewDark} adaptive={adaptive} dark={mode === 'dark'} flat={selected ? curFlat : flat} selected={selected} tokens={selected ? tokens : undefined} />
-                      <span class="oasis-preset-label">{name}</span>
-                    </button>
-                  </>;
+                  return (
+                    <Fragment key={id}>
+                      {showDivider && (
+                        <div class="oasis-preset-group-label" aria-hidden="true">
+                          {t(schoolKeys[grp])} · {visiblePresets.filter((p) => (p.school ?? 'classicDark') === grp).length}
+                        </div>
+                      )}
+                      <button type="button" class="oasis-preset-card" aria-pressed={selected} disabled={applying}
+                        title={name + ' · ' + t(adaptive ? 'oasis.power.auto' : mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
+                        data-active={String(selected)} data-mode={mode} data-adaptive={adaptive ? '1' : undefined} data-preset={id}
+                        ref={(el) => { cards.current[id] = el; }}
+                        onMouseEnter={() => setHoveredPreset(id)} onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                        onFocus={() => setHoveredPreset(id)} onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                        onClick={() => {
+                          setHoveredPreset(null);
+                          if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetColorPatch(id), 'choose');
+                        }}>
+                        <ThemeSwatch colors={preview} darkColors={previewDark} adaptive={adaptive} dark={mode === 'dark'} flat={selected ? curFlat : flat} selected={selected} tokens={selected ? tokens : undefined} />
+                        <span class="oasis-preset-label">{name}</span>
+                      </button>
+                    </Fragment>
+                  );
                 })}
               </div>
             </div>

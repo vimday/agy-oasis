@@ -1,9 +1,9 @@
 import type {
-  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId, UserBubbleStyle,
 } from '@agy-oasis/protocol';
 
 export type {
-  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, ProseAccent, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId, UserBubbleStyle,
 };
 
 export type ThemeMode = 'light' | 'dark';
@@ -289,6 +289,8 @@ export interface CompileThemeOptions {
   editorialHeadings?: boolean;
   /** Optional user bubble tint: hex color or numeric blend strength in [0, 1]. */
   userBubbleTint?: string | number;
+  /** User chat bubble surface style: prism (diagonal corner sheen) | spine (right-edge dual rail) | matte (quiet borderless). */
+  userBubbleStyle?: UserBubbleStyle;
   /** Optional UI font stack override. */
   fontFamily?: string;
   /** Optional monospace font stack override. */

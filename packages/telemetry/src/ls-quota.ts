@@ -200,7 +200,7 @@ async function callLsJson(
       body: '{}',
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return null;
+    if (!res.ok) { void res.body?.cancel?.().catch(() => {}); return null; }
     return (await res.json()) as unknown;
   } catch {
     return null;

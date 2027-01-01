@@ -186,8 +186,8 @@ export function createFooterHudModule(): StageHostModule {
     const showRateGroup = Boolean(s.config.telemetry.hudShowQuota || (layout.showSpeed && speed));
     const showMktGroup = Boolean(layout.showMarket && leadQuote);
     const showExpGroup = Boolean(s.config.telemetry.hudShowExportMd);
-    if (breakdownMode === 'cache' && !showCacheChip && showCtxChip) breakdownMode = 'context';
-    else if (breakdownMode === 'context' && !showCtxChip && showCacheChip) breakdownMode = 'cache';
+    if (breakdownMode === 'cache' && !hasCacheChipData && showCtxChip) breakdownMode = 'context';
+    else if (breakdownMode === 'context' && !showCtxChip && hasCacheChipData) breakdownMode = 'cache';
 
     render(
       <div class="oasis-hud-group" data-density={layout.density} data-compact={layout.compact ? '1' : '0'}>

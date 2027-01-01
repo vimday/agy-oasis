@@ -262,7 +262,7 @@ export function startDaemonMaintenanceLoop(deps: {
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onRestartForUpgrade: () => void;
 }): ReturnType<typeof setInterval> {
   const prune = () => {
-    try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch (err) {
+    try { deps.db.pruneRetention(); deps.db.incrementalVacuum(256); deps.db.checkpoint('TRUNCATE'); } catch (err) {
       deps.diagnostics.record('warn', 'daemon', 'DB_MAINTENANCE_ERROR', err instanceof Error ? err.message : String(err));
     }
   };

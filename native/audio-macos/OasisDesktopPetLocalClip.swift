@@ -148,6 +148,7 @@ final class PetLocalClip {
     var portraitIdlePlayer: AVQueuePlayer? { portrait?.idlePlayer }
     var portraitTalkPlayer: AVPlayer? { portrait?.talkPlayer }
     var portraitIdleFrameCount: Int { portrait?.idleFrameCount ?? 0 }
+    func setPortraitPlaybackSuspended(_ suspended: Bool) { portrait?.setPlaybackSuspended(suspended) }
     var portraitTalkFrameCount: Int { portrait?.talkFrameCount ?? 0 }
     var isPortraitInteractiveResting: Bool { portrait?.isInteractiveResting ?? true }
     var holdingReply: Bool { portrait?.holdingReply == true }
@@ -449,6 +450,11 @@ final class PetLocalClip {
         }
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard snap.effectiveMood != "sleep" else {
+            if let portrait, !reduce, !occluded, portrait.isDisplayed, !portrait.isSleepFadeDone {
+                portrait.beginSleepFade()
+                if request == .project { stop() }
+                return
+            }
             if checkedPortrait || portrait != nil || request == .project {
                 if checkedPortrait || portrait != nil {
                     portrait?.close(animated: false)

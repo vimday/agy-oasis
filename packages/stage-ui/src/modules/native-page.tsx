@@ -85,7 +85,8 @@ export function createNativePageModule(
   let lastKnownTopPx = 0;
   let studioCssApplied = false;
   let cancelLoad: (() => void) | undefined;
-  const stopLoading = () => { cancelLoad?.(); cancelLoad = undefined; };
+  let loadPending = false;
+  const stopLoading = () => { cancelLoad?.(); cancelLoad = undefined; loadPending = false; };
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
     if (!mountHandle) return;
@@ -241,9 +242,18 @@ export function createNativePageModule(
     memoBaseSnapshot = null;
     memoEffectiveSnapshot = null;
     paint(lastCtx);
-    if (!getEmbeddedStudio() && !cancelLoad) {
-      cancelLoad = loadNativeStudio(lastCtx, mountHandle.container, () => Boolean(getEmbeddedStudio()),
-        () => { if (open && lastCtx) paint(lastCtx); }, () => closePage(true));
+    if (!getEmbeddedStudio() && !loadPending) {
+      stopLoading();
+      loadPending = true;
+      cancelLoad = loadNativeStudio(
+        lastCtx,
+        mountHandle.container,
+        () => Boolean(getEmbeddedStudio()),
+        () => { if (open && lastCtx) paint(lastCtx); },
+        () => closePage(true),
+        () => { loadPending = false; },
+        () => { loadPending = true; },
+      );
     }
     mountHandle.container.tabIndex = -1;
     mountHandle.container.focus?.({ preventScroll: true });

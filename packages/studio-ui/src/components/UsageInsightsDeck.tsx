@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
 import { formatCompactTokens, formatCurrency, formatLatencyMs, formatUsageCost } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
@@ -200,8 +200,10 @@ export function ModelIdentityMatrix({ rows, snapshot, activeKey, onSelectBackend
   onSelectBackend: (key: string) => void; onStatus?: (msg: string) => void; t: TranslatorFn;
 }) {
   const tr = copyLocale(snapshot);
+  const [showAll, setShowAll] = useState(false);
   const { entries, swaps } = useMemo(() => summarizeExactModels(rows), [rows]);
   if (!entries.length || (!activeKey && !entries.some((e) => e.hasExactMeta))) return null;
+  const visible = showAll ? entries : entries.slice(0, 8);
   return (
     <section class="oasis-card oasis-model-matrix">
       <div class="oasis-card-head">
@@ -222,7 +224,7 @@ export function ModelIdentityMatrix({ rows, snapshot, activeKey, onSelectBackend
         </div>
       )}
       <div class="oasis-matrix-list">
-        {entries.slice(0, 8).map((entry) => {
+        {visible.map((entry) => {
           const selected = activeKey === entry.key;
           return (
             <div key={entry.key} class="oasis-matrix-item" data-active={String(selected)} data-variant={String(entry.isVariant)}>
@@ -257,6 +259,11 @@ export function ModelIdentityMatrix({ rows, snapshot, activeKey, onSelectBackend
           );
         })}
       </div>
+      {entries.length > 8 && (
+        <button type="button" class="oasis-btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setShowAll((v) => !v)}>
+          {showAll ? tr('Show fewer', '收起') : tr(`Show all ${entries.length}`, `展开全部 ${entries.length} 项`)}
+        </button>
+      )}
     </section>
   );
 }
@@ -267,11 +274,11 @@ export function RequestDetailTelemetry({ r, snapshot, sortBy, latency, speed, an
 }) {
   const tr = copyLocale(snapshot);
   const id = resolveExactModelId(r);
-  const totalTok = Math.max(1, requestTokens(r));
   const thinkTok = r.thinkingTokens && r.thinkingTokens > 0 ? r.thinkingTokens : 0;
   const replyTok = r.responseTokens && r.responseTokens > 0 ? r.responseTokens : Math.max(0, r.outputTokens - thinkTok);
-  const pCache = (r.cacheReadTokens / totalTok) * 100, pFresh = (r.inputTokens / totalTok) * 100;
-  const pThink = (thinkTok / totalTok) * 100, pReply = (replyTok / totalTok) * 100;
+  const segSum = Math.max(1, r.cacheReadTokens + r.inputTokens + thinkTok + replyTok);
+  const pCache = (r.cacheReadTokens / segSum) * 100, pFresh = (r.inputTokens / segSum) * 100;
+  const pThink = (thinkTok / segSum) * 100, pReply = (replyTok / segSum) * 100;
   const ttft = measurement(r.ttftMs) ?? 0, stream = measurement(r.streamingMs ?? 0) ?? 0;
   const totalDur = measurement(r.durationMs ?? 0) ?? (ttft + stream);
   const showWaterfall = totalDur > 0 && (ttft > 0 || stream > 0);
@@ -324,11 +331,7 @@ export function RequestDetailTelemetry({ r, snapshot, sortBy, latency, speed, an
             {streamPct > 0 && <span class="is-stream" style={{ width: `${streamPct}%` }} />}
           </div>
           <div class="oasis-between oasis-mono oasis-muted">
-            <span>
-              {tr('TTFT', '首字')} {formatLatencyMs(ttft || null)}
-              {stream > 0 ? ` · ${tr('Stream', '输出')} ${formatLatencyMs(stream)}` : ''}
-              {` · ${tr('Total', '总耗时')} ${formatLatencyMs(totalDur)}`}
-            </span>
+            <span>{tr('TTFT', '首字')} {formatLatencyMs(ttft || null)}{stream > 0 ? ` · ${tr('Stream', '输出')} ${formatLatencyMs(stream)}` : ''}{` · ${tr('Total', '总耗时')} ${formatLatencyMs(totalDur)}`}</span>
             {r.wholeTps && r.wholeTps > 0 ? <span>{tr('Whole', '全程')} {r.wholeTps.toFixed(1)} {t('oasis.time.speedUnit')}</span> : null}
           </div>
         </div>

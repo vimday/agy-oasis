@@ -11,7 +11,7 @@ export const STUDIO_LOAD_CSS = `
 
 export function loadNativeStudio(
   ctx: StageRuntimeContext, container: HTMLElement,
-  ready: () => boolean, paint: () => void, close: () => void,
+  ready: () => boolean, paint: () => void, close: () => void, onSettled?: () => void, onStart?: () => void,
 ): () => void {
   const doc = container.ownerDocument ?? ctx.doc;
   let generation = 0;
@@ -40,7 +40,8 @@ export function loadNativeStudio(
 
   function start(retry: boolean) {
     const current = ++generation;
-    if (ready()) { paint(); return; }
+    onStart?.();
+    if (ready()) { onSettled?.(); paint(); return; }
     if (retry) show(false);
     // Bound the wait even if the host vanishes mid-request. Never accumulate
     // automatic retries against a bridge that doesn't reply.
@@ -48,15 +49,16 @@ export function loadNativeStudio(
     timer = setTimeout(() => {
       timedOut = true;
       if (current !== generation) return;
-      if (ready()) paint();
-      else show(true);
+      ++generation;
+      if (ready()) { onSettled?.(); paint(); }
+      else { onSettled?.(); show(true); }
     }, 12_000);
     const finish = () => {
       if (current !== generation) return;
       clearTimeout(timer);
-      if (ready()) paint();
+      if (ready()) { onSettled?.(); paint(); }
       else if (retry && !timedOut) timer = setTimeout(() => start(false), 500);
-      else show(true);
+      else { onSettled?.(); show(true); }
     };
     try {
       const task = ctx.bridge.rpc?.('stage.emit', { event: 'loadNativeStudio' });

@@ -171,6 +171,7 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-custom{display:grid;position:relative;grid-template-columns:minmax(0,1fr)}
 .oasis-pet-custom-del{position:absolute;top:4px;left:4px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid transparent;background:none;color:var(--oasis-fg2);font:500 14px/1 var(--oasis-font);cursor:pointer;transition:color 120ms,border-color 120ms}
 .oasis-pet-custom-del:is(:hover,:focus-visible){color:var(--oasis-err);border-color:currentColor;background:var(--oasis-s1)}
+.oasis-pet-custom-del[data-confirm="1"]{color:var(--oasis-err);border-color:var(--oasis-err);background:color-mix(in srgb,var(--oasis-err) 14%,var(--oasis-s1))}
 .oasis-pet-import{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed var(--oasis-b2);background:color-mix(in srgb,var(--oasis-s1) 70%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;transition:border-color 140ms,background-color 140ms}
 .oasis-pet-import[data-drag="1"]{border-color:var(--oasis-accent);background:color-mix(in srgb,var(--oasis-accent) 10%,var(--oasis-s1))}
 .oasis-pet-import-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}

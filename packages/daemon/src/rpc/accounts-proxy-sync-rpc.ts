@@ -6,7 +6,7 @@ import { toProtocolAccountSummary } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import { refreshExportedTheme } from '../cli-theme.js';
 import { getCachedProxyPassword, runProxyProbe, saveVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
-import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
+import { registerTypedRpc, resolveSafeSyncDir, type DaemonRpcDeps } from './types.js';
 
 const VALID_PROXY_MODES = new Set(['direct', 'system', 'http', 'https', 'socks5', 'socks5h']);
 
@@ -17,8 +17,10 @@ export function runUsageFolderSync(
   const { telemetry, sync } = deps.settings.getConfig();
   if (!telemetry.enabled) return { exportedCount: 0, peers: 0, records: 0 };
   const now = Date.now(), startMs = telemetryCutoffMs(now, deps.db.retentionDays);
-  const dest = opts?.target || sync.usageSyncTarget;
-  const src = opts?.source || sync.usageSyncTarget;
+  const rawDest = opts?.target || sync.usageSyncTarget;
+  const rawSrc = opts?.source || sync.usageSyncTarget;
+  const dest = rawDest ? resolveSafeSyncDir(rawDest) : '';
+  const src = rawSrc ? resolveSafeSyncDir(rawSrc) : '';
   const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
   let exportedCount = 0;
   if (!opts?.importOnly && dest) {
@@ -306,14 +308,18 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   registerTypedRpc(registry, 'sync.usageExport', ({ target }) => {
-    const dest = target || deps.settings.getConfig().sync.usageSyncTarget;
-    return { ok: Boolean(dest && exportUsage(dest)) };
+    const configured = deps.settings.getConfig().sync.usageSyncTarget;
+    const raw = target || configured;
+    if (!raw) return { ok: false };
+    const dest = resolveSafeSyncDir(raw);
+    return { ok: Boolean(exportUsage(dest)) };
   });
 
   registerTypedRpc(registry, 'sync.usageImport', ({ source }) => {
     const { telemetry, sync } = deps.settings.getConfig();
-    const dir = source || sync.usageSyncTarget;
-    if (!dir || !telemetry.enabled) return { ok: false };
+    const raw = source || sync.usageSyncTarget;
+    if (!raw || !telemetry.enabled) return { ok: false };
+    const dir = resolveSafeSyncDir(raw);
     const { peers, records } = runUsageFolderSync(deps, { source: dir, importOnly: true });
     if (records) {
       if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);

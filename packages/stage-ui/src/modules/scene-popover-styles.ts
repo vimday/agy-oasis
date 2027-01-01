@@ -13,7 +13,7 @@ ${SHADOW_POLARITY_CSS}
   --oasis-font:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);
   position:fixed;z-index:${FLOATING_Z_INDEX.scenePopover};width:min(380px,100vw - 24px);
   padding:14px 15px 11px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;
-  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:14px;
+  overflow:hidden;border-radius:14px;
   background:var(--oasis-pop-bg);
   backdrop-filter:var(--oasis-pop-filter);-webkit-backdrop-filter:var(--oasis-pop-filter);
   color:var(--oasis-fg);
@@ -21,8 +21,9 @@ ${SHADOW_POLARITY_CSS}
   font:12px/1.4 var(--oasis-font);font-variant-numeric:tabular-nums;
   animation:oasisPopIn var(--oasis-motion-press) var(--oasis-motion-ease);outline:none;overflow-wrap:break-word
 }
+.oasis-pop-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:12px;margin-inline:-4px;padding-inline:4px}
 .oasis-pop *{min-width:0;box-sizing:border-box}
-.oasis-pop>*{flex:none}
+.oasis-pop>*:not(.oasis-pop-body){flex:none}
 .oasis-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .oasis-pop button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;transition:background var(--oasis-motion-press) var(--oasis-motion-ease),color var(--oasis-motion-press) var(--oasis-motion-ease),border-color var(--oasis-motion-press) var(--oasis-motion-ease),transform 90ms var(--oasis-motion-ease)}
 .oasis-pop select:focus-visible,.oasis-pop button:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
@@ -81,11 +82,11 @@ ${SCENE_PICKER_STYLES}
 }
 .oasis-quick-field select{
   max-width:72%;text-overflow:ellipsis;padding-right:28px;
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235f6672' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='rgba(64,72,88,0.78)' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   background-size:12px 12px;background-repeat:no-repeat;background-position:right 9px center
 }
 :host([data-oasis-scheme="dark"]) .oasis-quick-field select{
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%238c95a6' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E")
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='rgba(206,214,228,0.72)' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E")
 }
 .oasis-quick-field select:hover{background-color:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
 .oasis-quick-field option{background:var(--oasis-opaque-surface);color:var(--oasis-fg)}

@@ -9,8 +9,8 @@ import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
 import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
-const SIDECAR_LOOPBACK_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost)(?::(\d{1,5}))?$/;
-const SIDECAR_PLUGIN_HOST_RE = /^(?:agy-oasis|agy-oasis_oasis|oasis|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
+const SIDECAR_LOOPBACK_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/;
+const SIDECAR_PLUGIN_HOST_RE = /^(?:agy-oasis|agy-oasis_oasis|oasis|oasis\.sidecar|agy-oasis\.antigravity\.local)(?::(\d{1,5}))?$/;
 
 function isPublicStudioPath(pathname: string): boolean {
   return pathname === '/' || pathname === '/index.html' || pathname === '/preload.js'

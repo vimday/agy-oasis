@@ -1,0 +1,250 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
+
+describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', async () => {
+  const [protocol, themeEngine, i18n, power, store, sidecarHttp, rpcTypes] = await Promise.all([
+    loadWorkspaceModule('protocol'),
+    loadWorkspaceModule('theme-engine'),
+    loadWorkspaceModule('i18n'),
+    loadWorkspaceModule('power-services'),
+    loadWorkspaceModule('store'),
+    loadWorkspaceModule('daemon', 'sidecar-http'),
+    loadWorkspaceModule('daemon', 'rpc/types'),
+  ]);
+  const { resolveConfinedWorkspaceDir, resolveSafeSyncDir } = rpcTypes;
+
+  it('compiles all 3 userBubbleStyle variants (prism default, spine right-rail, matte quiet) across flat/layered & dark/light and round-trips protocol', () => {
+    assert.deepEqual(protocol.USER_BUBBLE_STYLES, ['prism', 'spine', 'matte']);
+    const defaults = protocol.createDefaultOklchThemeParams();
+    assert.equal(defaults.userBubbleStyle, 'prism');
+    const parsed = protocol.OklchThemeParamsSchema.parse({ userBubbleStyle: 'spine' });
+    assert.equal(parsed.userBubbleStyle, 'spine');
+
+    const seedDark = themeEngine.resolvePresetSeedForMode('prism', 'dark');
+    const seedLight = themeEngine.resolvePresetSeedForMode('prism', 'light');
+    const cssPrism = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'minimal',
+    }).css;
+    assert.match(cssPrism, /background-clip:padding-box,padding-box,border-box!important/, 'prism default must emit diagonal border-box rim even when proseAccent is minimal');
+    assert.match(cssPrism, /border-radius:calc\(var\(--oasis-r-lg,12px\) \+ 2px\) calc\(var\(--oasis-r-lg,12px\) \+ 2px\) 4px calc\(var\(--oasis-r-lg,12px\) \+ 2px\)!important/);
+
+    const cssSpine = themeEngine.compileSeedToCss(seedLight, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'spine',
+    }).css;
+    assert.match(cssSpine, /border-radius:var\(--oasis-r-lg,12px\) 3px 3px var\(--oasis-r-lg,12px\)!important/);
+    assert.match(cssSpine, /background-position:right top,right top!important/);
+
+    const cssMatte = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'matte',
+    }).css;
+    assert.match(cssMatte, /background-image:none!important;border:0!important;border-radius:10px!important;box-shadow:none!important/);
+
+    const patch = themeEngine.buildThemeConfigPatch({ userBubbleStyle: 'spine' });
+    assert.equal(patch.theme?.params?.userBubbleStyle, 'spine');
+  });
+
+  it('guarantees readable Light-mode ANSI white/brightWhite, Dark ANSI black separation, and fixes alabaster:dark, aperture:dark & dark destructiveForeground contrast', () => {
+    for (const preset of themeEngine.THEME_PRESETS) {
+      const modes = preset.adaptive ? ['light', 'dark'] : [preset.mode];
+      for (const mode of modes) {
+        const seed = themeEngine.resolvePresetSeedForMode(preset.id, mode);
+        const tokens = themeEngine.generateThemeTokens(seed);
+        if (mode === 'light') {
+          const wRatio = themeEngine.contrastRatio(tokens.ansi.white, tokens.surfaces.s0);
+          const bwRatio = themeEngine.contrastRatio(tokens.ansi.brightWhite, tokens.surfaces.s0);
+          assert.ok(wRatio >= 4.5, `${preset.id}:light ansi.white contrast ${wRatio.toFixed(2)} must be >= 4.5`);
+          assert.ok(bwRatio >= 6.8, `${preset.id}:light ansi.brightWhite contrast ${bwRatio.toFixed(2)} must be >= 6.8`);
+        } else {
+          const termL = themeEngine.hexToOklch(tokens.surfaces.s0).l;
+          const blkL = themeEngine.hexToOklch(tokens.ansi.black).l;
+          assert.ok(Math.abs(blkL - termL) >= 0.04, `${preset.id}:dark ansi.black L=${blkL.toFixed(3)} must separate from termBg L=${termL.toFixed(3)}`);
+          const destLc = Math.abs(themeEngine.apcaContrast(tokens.accent.destructiveForeground, tokens.status.error));
+          assert.ok(destLc >= 58, `${preset.id}:dark destructiveForeground APCA Lc=${destLc.toFixed(1)} must be >= 58`);
+        }
+      }
+    }
+
+    // alabaster forced to dark must NOT inherit light seed accentL=0.47
+    const alabasterDarkSeed = themeEngine.seedFromOklchParams(
+      { ...protocol.createDefaultOklchThemeParams(), mode: 'dark' },
+      { presetId: 'alabaster', systemMode: 'dark' },
+    );
+    assert.equal(alabasterDarkSeed.accentL, undefined, 'opposite-polarity seed must not leak light accentL into dark mode');
+
+    // aperture:dark must achieve crisp dark-surface APCA & primaryForeground readability
+    const apDark = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('aperture', 'dark'));
+    assert.ok(Math.abs(themeEngine.apcaContrast(apDark.accent.primary, apDark.surfaces.s1)) >= 45);
+    assert.ok(themeEngine.contrastRatio(apDark.accent.primaryForeground, apDark.accent.primary) >= 4.6);
+  });
+
+  it('fixes P0 Shadow DOM flat-theme borders, multiline @font-face splitting, and narrow-pane Cache tab lock', () => {
+    const shadowSrc = fs.readFileSync(path.join(ROOT, 'packages/stage-ui/src/shadow-theme.ts'), 'utf8');
+    assert.ok(shadowSrc.includes('--oasis-border:var(--oasis-b2,var(--border,'), 'Shadow DOM border must survive FLAT_CLEAR_TOKENS');
+    assert.ok(shadowSrc.includes('--oasis-border-soft:var(--oasis-b1,'), 'Shadow DOM soft border must survive FLAT_CLEAR_TOKENS');
+    assert.ok(shadowSrc.includes('--oasis-hi-edge:var(--oasis-glass-hi,var(--oasis-hi,'), 'Shadow DOM top rim must survive FLAT_CLEAR_TOKENS');
+
+    // Multiline @font-face hoisting must preserve subsequent rules intact
+    const styles = [];
+    const fakeDoc = {
+      documentElement: {
+        attrs: new Map(),
+        setAttribute(k, v) { this.attrs.set(k, v); },
+        removeAttribute(k) { this.attrs.delete(k); },
+        getAttribute(k) { return this.attrs.get(k) ?? null; },
+        appendChild(el) { styles.push(el); el.isConnected = true; return el; },
+      },
+      head: { appendChild(el) { styles.push(el); el.isConnected = true; return el; } },
+      querySelector(sel) {
+        if (sel.includes('data-oasis-fonts')) return styles.find((s) => s.attrs.get('data-oasis-fonts') === '1') ?? null;
+        if (sel.includes('data-oasis-theme-style')) return styles.find((s) => s.attrs.get('data-oasis-theme-style') === '1') ?? null;
+        return null;
+      },
+      createElement() {
+        return { attrs: new Map(), textContent: '', isConnected: false, setAttribute(k, v) { this.attrs.set(k, v); }, remove() { this.isConnected = false; } };
+      },
+    };
+    const multilineCss = `@font-face {\n  font-family: "CustomMono";\n  src: url("data:font/woff2;base64,AAA");\n}\nhtml[data-has-browser-hole="true"]{background:transparent!important}`;
+    const handle = themeEngine.applyThemeToDocument(fakeDoc, multilineCss, { themeId: 'prism', scheme: 'dark' });
+    const fontEl = styles.find((s) => s.attrs.get('data-oasis-fonts') === '1');
+    const bodyEl = styles.find((s) => s.attrs.get('data-oasis-theme-style') === '1');
+    assert.ok(fontEl?.textContent.includes('font-family: "CustomMono"') && fontEl.textContent.trim().endsWith('}'));
+    assert.ok(bodyEl?.textContent.includes('data-has-browser-hole="true"') && !bodyEl.textContent.includes('font-family: "CustomMono"'));
+    handle.dispose();
+
+    const hudSrc = fs.readFileSync(path.join(ROOT, 'packages/stage-ui/src/modules/footer-hud.tsx'), 'utf8');
+    assert.ok(hudSrc.includes("if (breakdownMode === 'cache' && !hasCacheChipData && showCtxChip)"), 'narrow pane hiding cache chip must not reset active Cache tab');
+  });
+
+  it('converts all 12 newly audited zh-TW characters/terms cleanly and ships 13-locale userBubbleStyle keys', () => {
+    const converted = i18n.toZhTw('哑光 杂志 双马尾 白龙娘 专业 疲劳 纤维 汝窑 钴蓝 镁黑 玛瑙 徕卡 棱镜折光 右锚书签 伙伴 折纸 导出 导入 应用 重置 点击 配置 注释 扩展包');
+    for (const bad of ['哑', '杂', '马', '龙', '业', '劳', '纤', '窑', '钴', '镁', '玛', '徕', '棱', '锚', '镜']) {
+      assert.ok(!converted.includes(bad), `zh-TW conversion leaked simplified char "${bad}" in: ${converted}`);
+    }
+    assert.ok(converted.includes('雜誌') && converted.includes('稜鏡折光') && converted.includes('夥伴') && converted.includes('摺紙') && converted.includes('匯出') && converted.includes('匯入') && converted.includes('套用') && converted.includes('重設') && converted.includes('擴充套件'));
+    assert.equal(i18n.toZhTw('跟随应用语言'), '跟隨應用程式語言');
+    assert.equal(i18n.toZhTw('已导入设置配置'), '已匯入設定');
+    const controlsCss = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/styles-controls.ts'), 'utf8');
+    assert.ok(controlsCss.includes('.oasis-btn.primary:hover:not(:disabled) { background: var(--oasis-accent);'), 'primary button hover must keep accent background');
+    const studioCss = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/styles.ts'), 'utf8');
+    assert.ok(studioCss.includes('.oasis-shell[data-flat="1"] :where(.oasis-btn:not(.primary)'), 'flat styles must use :where() so keyboard focus rings remain visible');
+    for (const loc of protocol.LOCALE_CODES) {
+      const cat = i18n.createOasisI18n(loc);
+      for (const key of ['oasis.theme.userBubbleStyle', 'oasis.theme.bubblePrism', 'oasis.theme.bubbleSpine', 'oasis.theme.bubbleMatte']) {
+        assert.ok(cat.tOasis(key).length > 0, `Missing ${key} for ${loc}`);
+      }
+    }
+  });
+
+  it('blocks SSRF/loopback probe targets, sandboxes XML preview, enforces workspace confinement, prevents worker races, and hardens SQLite/vault/Swift', async () => {
+    // 1. Proxy probe rejects private/loopback & non-http(s) verifyUrl targets before tunneling
+    const fakeServer = await import('node:net').then(({ createServer }) => new Promise((resolve) => {
+      const srv = createServer((sock) => sock.destroy());
+      srv.listen(0, '127.0.0.1', () => resolve(srv));
+    }));
+    const port = fakeServer.address().port;
+    try {
+      const rLoop = await power.probeProxyConnectivity(`http://127.0.0.1:${port}`, { verifyUrl: 'http://127.0.0.1:47329/api/health' });
+      assert.equal(rLoop.ok, false);
+      assert.equal(rLoop.code, 'INVALID_TARGET_URL');
+      const rMeta = await power.probeProxyConnectivity(`http://127.0.0.1:${port}`, { verifyUrl: 'https://169.254.169.254/latest/meta-data/' });
+      assert.equal(rMeta.ok, false);
+      assert.equal(rMeta.code, 'INVALID_TARGET_URL');
+      const rFtp = await power.probeProxyConnectivity(`http://127.0.0.1:${port}`, { verifyUrl: 'ftp://example.com/file' });
+      assert.equal(rFtp.ok, false);
+      assert.equal(rFtp.code, 'INVALID_TARGET_URL');
+    } finally {
+      fakeServer.close();
+    }
+
+    // 2. Local HTML preview sandboxes application/xml
+    const previewSrc = fs.readFileSync(path.join(ROOT, 'packages/power-services/src/preview/local-html-preview.ts'), 'utf8');
+    assert.ok(previewSrc.includes("file.contentType.includes('xml')"), 'XML files must receive sandbox CSP header');
+
+    // 3. Workspace root confinement & sync-dir restricted path guard
+    const rootA = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-ws-a-'));
+    const rootB = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-ws-b-'));
+    try {
+      assert.equal(resolveConfinedWorkspaceDir(path.join(rootA, 'sub'), [rootA]), path.join(fs.realpathSync(rootA), 'sub'));
+      assert.throws(() => resolveConfinedWorkspaceDir(rootB, [rootA]), /outside active workspace roots/);
+      assert.throws(() => resolveConfinedWorkspaceDir(rootB, []), /outside active workspace roots/);
+      assert.equal(resolveSafeSyncDir(rootB), fs.realpathSync(rootB));
+      assert.throws(() => resolveSafeSyncDir(path.join(os.homedir(), '.ssh')), /restricted system or credential path/);
+      assert.throws(() => resolveSafeSyncDir('~'), /restricted system or credential path/);
+      if (process.platform === 'darwin') {
+        assert.throws(() => resolveSafeSyncDir('/SYSTEM'), /restricted system or credential path/);
+      }
+    } finally {
+      fs.rmSync(rootA, { recursive: true, force: true });
+      fs.rmSync(rootB, { recursive: true, force: true });
+    }
+
+    // 3b. DarwinKeychainVault preserves numeric ASCII passwords while decoding UTF-8/multiline hex
+    for (const numPw of ['123456', '12345678', '0000', '20260417', '01234567']) {
+      const vault = new power.DarwinKeychainVault(async () => ({ status: 0, stdout: Buffer.from(`${numPw}\n`, 'utf8'), stderr: '' }));
+      assert.equal((await vault.read('svc:acct'))?.toString('utf8'), numPw, `numeric password ${numPw} must not be corrupted`);
+    }
+    for (const encodedSecret of ['中文密码', 'line1\nline2', '{"tok":"abc"}']) {
+      const hex = Buffer.from(encodedSecret, 'utf8').toString('hex');
+      const vault = new power.DarwinKeychainVault(async () => ({ status: 0, stdout: Buffer.from(`${hex}\n`, 'utf8'), stderr: '' }));
+      assert.equal((await vault.read('svc:acct'))?.toString('utf8'), encodedSecret);
+    }
+
+    // 3c. RulesEngine.setPacks preserves active rule cooldowns across reloads
+    const re = new store.RulesEngine();
+    const rulePack = {
+      meta: { id: 'user-rules', name: 'User', version: '1.0.0' },
+      rules: [{ id: 'r1', name: 'R1', enabled: true, cooldownMs: 60_000, when: { event: 'Stop' }, then: [{ type: 'scene', scene: 'zen' }] }],
+    };
+    re.setPacks([rulePack]);
+    assert.equal(re.evaluate({ event: { hookEventName: 'Stop' }, nowMs: 1000 }).length, 1);
+    re.setPacks([rulePack]);
+    assert.equal(re.evaluate({ event: { hookEventName: 'Stop' }, nowMs: 2000 }).length, 0, 'cooldown must survive setPacks reload');
+
+    // 4. WakeupCoordinator skips inflight workers and reaps ghost no-PID workers
+    const wStore = new power.InMemoryWakeupStore();
+    const t0 = 1_000_000;
+    wStore.upsertWorker({ workerId: 'wrk_live', ownerConversationId: '', backendId: 'codex', role: 'test', pid: 999999, status: 'running', createdAtMs: t0, updatedAtMs: t0 });
+    wStore.upsertWorker({ workerId: 'wrk_ghost', ownerConversationId: '', backendId: 'api-foo', role: 'test', status: 'running', createdAtMs: t0, updatedAtMs: t0 });
+    const coord = new power.WakeupCoordinator({
+      store: wStore,
+      checkPidAlive: () => false,
+      isInflight: (id) => id === 'wrk_live',
+      now: () => t0 + 30_000,
+    });
+    const reaped = await coord.reconcileDeadWorkers();
+    assert.deepEqual(reaped.map((r) => r.workerId), ['wrk_ghost'], 'must skip inflight worker and reap orphaned API worker');
+    assert.equal(wStore.getWorker('wrk_live')?.status, 'running');
+    assert.equal(wStore.getWorker('wrk_ghost')?.status, 'stale');
+
+    // 5. Sidecar Host guard rejects wildcard *.localhost and *.antigravity
+    assert.equal(sidecarHttp.isAllowedSidecarHost('evil.localhost:47329'), false);
+    assert.equal(sidecarHttp.isAllowedSidecarHost('evil.antigravity:47329'), false);
+    assert.equal(sidecarHttp.isAllowedSidecarHost('127.0.0.1:47329'), true);
+    assert.equal(sidecarHttp.isAllowedSidecarHost('agy-oasis.antigravity.local'), true);
+
+    // 6. OasisDb journal_size_limit + incrementalVacuum, SSH AAD & macOS Swift hardening
+    const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-db-v241-'));
+    try {
+      const db = new store.OasisDb(path.join(dbDir, 'test.db'));
+      assert.equal(Number(db.db.prepare('PRAGMA auto_vacuum;').get().auto_vacuum), 2, 'OasisDb must enable INCREMENTAL auto_vacuum');
+      db.incrementalVacuum(64);
+      db.checkpoint('TRUNCATE');
+      db.close();
+    } finally {
+      fs.rmSync(dbDir, { recursive: true, force: true });
+    }
+    const audioSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisAudioCompanion.swift'), 'utf8');
+    assert.ok(audioSwift.includes('SO_SNDTIMEO') && audioSwift.includes('Darwin.umask(0o077)'));
+    assert.ok(audioSwift.includes('didChangeScreenParametersNotification') && audioSwift.includes('screensDidSleepNotification'));
+    const clipSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetLocalClip.swift'), 'utf8');
+    assert.ok(clipSwift.includes('portrait.beginSleepFade()') && !clipSwift.includes('portrait.beginSleepFade()\n                portrait.update('), 'sleep fade must not be immediately cancelled by portrait.update');
+    const canvasSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetCanvas.swift'), 'utf8');
+    assert.ok(canvasSwift.includes('fallbackCtx = nil') && canvasSwift.includes('backCtx = nil') && canvasSwift.includes('frontCtx = nil'));
+    const physSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetPhysics.swift'), 'utf8');
+    assert.ok(physSwift.includes('strollStartedAt = now - 0.55') && physSwift.includes('strollScreenFrame'));
+  });
+});

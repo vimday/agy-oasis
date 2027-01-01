@@ -306,11 +306,11 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
 
     // 3. Flat borderless user bubbles have border:0, Light-Flat porcelain focus shadow survives [data-oasis-ring], diff syntax preserved & typography clean
     const darkFlatCss = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'dark'), {
-      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'balanced',
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'balanced', userBubbleStyle: 'matte',
       monoFontFamily: 'FiraCode Nerd Font Mono', italicFontFamily: '',
     }).css;
     assert.ok(darkFlatCss.includes('--oasis-glass-filter:blur(20px) saturate(145%);'));
-    assert.match(darkFlatCss, /:is\(\[data-testid="user-message-bubble"\],\.agy-user-bubble\)\{[^}]*border:0!important;/, 'flat borderless user bubble must have zero 4-sided box border');
+    assert.match(darkFlatCss, /:is\(\[data-testid="user-message-bubble"\],\.agy-user-bubble\)\{[^}]*border:0!important;/, 'flat borderless matte user bubble must have zero 4-sided box border');
     assert.ok(darkFlatCss.includes('[data-oasis-scroll-feather="1"][data-oasis-at-top="1"][data-oasis-at-bottom="1"]{mask-image:none!important;-webkit-mask-image:none!important}'));
     assert.ok(!darkFlatCss.includes('.diff-add,.diff-line-add){background-color:color-mix(in srgb,var(--success) 13%,transparent)!important;color:'), 'diff row containers must not flatten inner syntax token colors');
     assert.ok(darkFlatCss.includes(':is(.hljs-addition,.token.inserted):not(:has(*)){color:color-mix(in srgb,var(--success) 34%,var(--foreground))!important}'));
@@ -516,9 +516,9 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     await procLimitsMod.awaitChildTermination(deadChild, 2000);
     assert.ok(Date.now() - t0 < 200, 'awaitChildTermination must resolve immediately when kill fails synchronously');
 
-    // 6. Editorial flat user bubble border:0, shiki body fallback omits attributes, Quick Controls Home/End & Swift fixes
+    // 6. Spine/matte flat user bubble border:0, shiki body fallback omits attributes, Quick Controls Home/End & Swift fixes
     const edFlatCss = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'dark'), {
-      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'editorial',
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'editorial', userBubbleStyle: 'spine',
     }).css;
     assert.match(edFlatCss, /:is\(\[data-testid="user-message-bubble"\],\.agy-user-bubble\)\{[^}]*border:0!important;/);
     const shikiSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/shiki-harmonizer.ts'), 'utf8');

@@ -236,6 +236,10 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted || !this.ctx) {
       this.animating = false; this.lastPhysicsAt = 0; this.physics.reset(); this.clearCanvas(); return false;
     }
+    const win = this.canvas?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : undefined);
+    if (win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+      this.physics.reset(); this.drawFrame(); this.animating = false; this.lastPhysicsAt = 0; return false;
+    }
     let elapsed = this.lastPhysicsAt > 0 ? nowMs - this.lastPhysicsAt : 28;
     if (!Number.isFinite(elapsed) || elapsed < -50) {
       this.lastPhysicsAt = nowMs;

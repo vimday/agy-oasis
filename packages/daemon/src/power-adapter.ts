@@ -8,6 +8,7 @@ import type { OasisDb, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
 import type { DevToolsTarget, WslRelayAdapter } from '@agy-oasis/host-bridge';
 import type { ExternalAgentAdapter } from './mcp-tool-defs.js';
+import { resolveConfinedWorkspaceDir } from './rpc/types.js';
 
 export function assertExternalAgentAllowed(
   extCfg: ExternalAgentsConfig,
@@ -43,8 +44,13 @@ export function createExternalAgentAdapter(
   power: PowerServices,
   _db: OasisDb,
   settings: SettingsStore,
+  getWorkspaceRoots?: () => string[],
 ): ExternalAgentAdapter {
   const orch = power.externalAgents.orchestrator;
+  const safeCwd = (raw: unknown): string => {
+    const s = typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
+    return getWorkspaceRoots ? resolveConfinedWorkspaceDir(s, getWorkspaceRoots()) : (s ?? process.cwd());
+  };
 
   return {
     async listWorkers(args) {
@@ -71,7 +77,7 @@ export function createExternalAgentAdapter(
       const res = await orch.ask({
         target,
         prompt: sysPrompt ? `${sysPrompt}\n\n${rawPrompt}` : rawPrompt,
-        cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : process.cwd(),
+        cwd: safeCwd(args.cwd),
         reasoningEffort: typeof args.reasoningEffort === 'string' ? args.reasoningEffort : undefined,
       });
       return {
@@ -104,7 +110,7 @@ export function createExternalAgentAdapter(
         workerId: sessionId,
         target,
         prompt: String(args.prompt ?? ''),
-        cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : process.cwd(),
+        cwd: safeCwd(args.cwd),
         ownerConversationId: typeof args.conversationId === 'string' ? args.conversationId : undefined,
         maxConcurrentWorkers: cfg.externalAgents.maxConcurrentWorkers,
       });
@@ -129,23 +135,32 @@ export function createExternalAgentAdapter(
   };
 }
 
-function readPostJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+function readPostJson(req: IncomingMessage): Promise<{ body: Record<string, unknown>; tooLarge?: boolean; aborted?: boolean }> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let settled = false;
+    const finish = (val: { body: Record<string, unknown>; tooLarge?: boolean; aborted?: boolean }) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
     req.on('data', (c: Buffer) => {
+      if (settled) return;
       total += c.length;
-      if (total <= 65_536) chunks.push(c);
+      if (total > 65_536) { chunks.length = 0; req.resume(); finish({ body: {}, tooLarge: true }); return; }
+      chunks.push(c);
     });
     req.on('end', () => {
       try {
         const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as unknown;
-        resolve(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {});
+        finish({ body: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} });
       } catch {
-        resolve({});
+        finish({ body: {} });
       }
     });
-    req.on('error', () => resolve({}));
+    req.on('close', () => finish({ body: {}, aborted: !req.complete }));
+    req.on('error', () => finish({ body: {}, aborted: true }));
   });
 }
 
@@ -157,6 +172,7 @@ export function createOfficeHttpHandler(
   return async (req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> => {
     if ((req.method !== 'GET' && req.method !== 'POST') || !url.pathname.startsWith('/office/')) return false;
     const send = (status: number, body: unknown) => {
+      if (res.headersSent || res.writableEnded || res.destroyed) return;
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(body));
     };
@@ -168,7 +184,13 @@ export function createOfficeHttpHandler(
         send(200, { ok: true, files });
         return true;
       }
-      const body = req.method === 'POST' ? await readPostJson(req) : {};
+      let body: Record<string, unknown> = {};
+      if (req.method === 'POST') {
+        const parsed = await readPostJson(req);
+        if (parsed.aborted) return true;
+        if (parsed.tooLarge) { send(413, { ok: false, error: 'Request body too large' }); return true; }
+        body = parsed.body;
+      }
       const filePath = (typeof body.filePath === 'string' ? body.filePath : url.searchParams.get('path') ?? '').trim();
       if (!filePath) {
         send(400, { ok: false, error: 'Missing path parameter' });

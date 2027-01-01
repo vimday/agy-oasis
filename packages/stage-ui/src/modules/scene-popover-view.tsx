@@ -74,13 +74,15 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
           title={t('oasis.action.close')} onClick={onClose}>×</button>
       </header>
 
-      <ScenePicker scene={scene} t={t} isDark={isDark} actual={adjusted ? sound : undefined} suppressed={suppressed}
-        artTheme={theme.applyToHost && state.compiledTheme?.tokens ? { bg0: state.compiledTheme.tokens.surfaces.s2, bg1: state.compiledTheme.tokens.surfaces.s1, well: state.compiledTheme.tokens.surfaces.s0, ink: state.compiledTheme.tokens.inks.foreground, mut: state.compiledTheme.tokens.inks.mutedForeground, ac: state.compiledTheme.tokens.accent.primary } : undefined}
-        onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
-      <ScenePopoverQuick state={state} ctx={ctx} onOpenPage={open} />
-      {telemetry.enabled
-        ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
-        : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>}
+      <div class="oasis-pop-body">
+        <ScenePicker scene={scene} t={t} isDark={isDark} actual={adjusted ? sound : undefined} suppressed={suppressed}
+          artTheme={theme.applyToHost && state.compiledTheme?.tokens ? { bg0: state.compiledTheme.tokens.surfaces.s2, bg1: state.compiledTheme.tokens.surfaces.s1, well: state.compiledTheme.tokens.surfaces.s0, ink: state.compiledTheme.tokens.inks.foreground, mut: state.compiledTheme.tokens.inks.mutedForeground, ac: state.compiledTheme.tokens.accent.primary } : undefined}
+          onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
+        <ScenePopoverQuick state={state} ctx={ctx} onOpenPage={open} />
+        {telemetry.enabled
+          ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
+          : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>}
+      </div>
 
       <footer class="oasis-foot-row">
         <button type="button" class="oasis-foot" data-open-page="live" onClick={() => open('live')}>

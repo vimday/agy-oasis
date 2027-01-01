@@ -193,9 +193,6 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
 
   const wakeupStore = options.db ? createOasisWakeupStore(options.db) : new InMemoryWakeupStore();
   const wakeup = new WakeupCoordinator({ store: wakeupStore, env });
-  if (options.startWakeupReconciler) {
-    wakeup.startReconciliationLoop();
-  }
 
   const backends = new Map<string, WorkerBackend>([
     ['codex', new CodexCliBackend({ env })],
@@ -208,6 +205,10 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
     wakeup,
     llm,
   });
+  wakeup.setInflightChecker((workerId) => orchestrator.isInflight(workerId));
+  if (options.startWakeupReconciler) {
+    wakeup.startReconciliationLoop();
+  }
   if (options.discoverCompanionMods) {
     orchestrator.discoverCompanionMods(join(resolveEffectiveHome(env), '.gemini', 'config', 'plugins'));
   }
@@ -222,7 +223,15 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
       const normalized = parseScopeKey(scope) as S;
       const key = scopeKeyFor(normalized);
       let repo = accountRepos.get(key);
-      if (!repo) {
+      if (repo) {
+        accountRepos.delete(key);
+        accountRepos.set(key, repo);
+      } else {
+        if (accountRepos.size >= 32) {
+          for (const oldest of accountRepos.keys()) {
+            if (oldest !== 'local') { accountRepos.delete(oldest); break; }
+          }
+        }
         repo = new AccountRepository({ scope: normalized, vault, persistence: accountPersistence });
         accountRepos.set(key, repo);
       }

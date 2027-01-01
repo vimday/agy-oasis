@@ -147,6 +147,7 @@ export function synthFeltVoice(
     stop: (nowSec) => {
       try {
         stopGainSmoothly(voiceGain, nowSec, 0.016);
+        if (hammerGain) stopGainSmoothly(hammerGain, nowSec, 0.008);
         oscBody.stop(nowSec + 0.02);
         oscHarm.stop(nowSec + 0.02);
         hammerOsc?.stop(nowSec + 0.01);

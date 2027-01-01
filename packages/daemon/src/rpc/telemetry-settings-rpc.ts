@@ -29,7 +29,7 @@ import { formatLocalDateKey } from '../mcp-focus-recap.js';
 import { resolveHubTargetId } from '../open-studio.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
-import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
+import { registerTypedRpc, resolveConfinedWorkspaceDir, type DaemonRpcDeps } from './types.js';
 
 const ALLOWED_APPEARANCE_VARS = new Set([
   '--background', '--foreground', '--card', '--sidebar', '--secondary',
@@ -236,15 +236,15 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
 
   // 13. Git (3 RPCs)
   registerTypedRpc(registry, 'git.getState', ({ workspacePath, includeBranches }) =>
-    readGitWorkspaceState(workspacePath, { includeBranches: includeBranches ?? true }),
+    readGitWorkspaceState(resolveConfinedWorkspaceDir(workspacePath, deps.getWorkspaceRoots()), { includeBranches: includeBranches ?? true }),
   );
   registerTypedRpc(registry, 'git.switchBranch', async ({ workspacePath, branch }) => {
-    const res = await switchWorkspaceBranch(workspacePath, branch);
+    const res = await switchWorkspaceBranch(resolveConfinedWorkspaceDir(workspacePath, deps.getWorkspaceRoots()), branch);
     if (res.ok) deps.onBroadcastStage();
     return { ok: res.ok, ...(res.error ? { error: res.error } : {}) };
   });
   registerTypedRpc(registry, 'git.listWorktrees', async ({ workspacePath }) => {
-    const res = await listWorkspaceBranches(workspacePath);
+    const res = await listWorkspaceBranches(resolveConfinedWorkspaceDir(workspacePath, deps.getWorkspaceRoots()));
     return { worktrees: res.worktrees };
   });
 

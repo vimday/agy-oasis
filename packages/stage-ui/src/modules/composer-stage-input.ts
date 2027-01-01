@@ -138,8 +138,10 @@ export function createComposerStageInputController(opts: {
     focusListener = null;
     winBlurListener = null;
     winFocusListener = null;
+    const wasBound = Boolean(boundDoc || boundWin);
     boundDoc = null;
     boundWin = null;
+    if (wasBound) opts.onComposerFocusChange?.(false);
   };
 
   const bindInputListeners = (doc: Document, win?: Window | null) => {
@@ -152,8 +154,17 @@ export function createComposerStageInputController(opts: {
       const ctx = lastCtx;
       if (!ctx) return;
       const composer = findComposerTarget(e.target);
+      if (unlockOnly) {
+        opts.onUnlockAudio();
+        if (composer) {
+          const k = e.key;
+          if (k === '/' || k === '@' || k === 'Escape' || k === 'Enter' || k === 'Tab' || k === 'Backspace' || k === ' ' || k === 'Delete' || k === 'ArrowLeft' || k === 'ArrowRight') {
+            scheduleYieldCheck();
+          }
+        }
+        return;
+      }
       if (!composer) return;
-      if (unlockOnly) return opts.onUnlockAudio();
 
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const s = ctx.getState();
@@ -168,18 +179,21 @@ export function createComposerStageInputController(opts: {
         matchesHostSendShortcut(e, s.sendShortcut ?? 'enter') &&
         !hasOpenAutocompletePopup(ctx.doc);
 
+      const throttledRepeat = Boolean(e.repeat) && now - lastKeyAt < 55;
       let pulse: VisualizerPulseEvent | null = null;
-      if (typingMode === 'melody') {
-        if (e.code === 'Backspace') {
-          stopPreview();
-          pulse = melody.backspacePulse();
-        } else if (!isSendShortcut && isMelodyTypingKey(e)) {
-          stopPreview();
-          pulse = melody.nextStep(now);
+      if (!throttledRepeat) {
+        if (typingMode === 'melody') {
+          if (e.code === 'Backspace') {
+            stopPreview();
+            pulse = melody.backspacePulse();
+          } else if (!isSendShortcut && isMelodyTypingKey(e)) {
+            stopPreview();
+            pulse = melody.nextStep(now);
+          }
+        } else if (!isSendShortcut) {
+          pulse = mapKeyToSpatialPulse(e, { allowComposing: true });
+          if (pulse) stopPreview();
         }
-      } else {
-        pulse = mapKeyToSpatialPulse(e, { allowComposing: true });
-        if (pulse) stopPreview();
       }
 
       if (pulse) {
@@ -232,7 +246,7 @@ export function createComposerStageInputController(opts: {
     };
 
     pointerListener = (e: PointerEvent) => {
-      if (findComposerTarget(e.target)) opts.onUnlockAudio();
+      if (unlockOnly || findComposerTarget(e.target)) opts.onUnlockAudio();
     };
 
     focusListener = (e: FocusEvent) => {
@@ -300,20 +314,12 @@ export function createComposerStageInputController(opts: {
           streamTarget = view;
           streamMO = new MutationObserver((records) => {
             if (!lastCtx) return;
-            const pulse = streamSensor.processRecords(
-              records,
-              lastCtx.getState().activeConversation?.conversationId ?? '',
-              performance.now(),
-            );
+            const pulse = streamSensor.processRecords(records, lastCtx.getState().activeConversation?.conversationId ?? '', performance.now());
             if (pulse) lastCtx.dispatchPulse(pulse);
           });
           streamMO.observe(view, { childList: true, characterData: true, subtree: true });
         }
-      } else if (streamMO) {
-        streamMO.disconnect();
-        streamMO = null;
-        streamTarget = null;
-      }
+      } else if (streamMO) { streamMO.disconnect(); streamMO = null; streamTarget = null; }
     },
     preview(trackId) {
       const ctx = lastCtx;
@@ -321,24 +327,12 @@ export function createComposerStageInputController(opts: {
       const targetTrack = trackId ?? ctx.getState().config.sensory.pianoMelodyTrack ?? 'clair-de-lune';
       melody.setTrack(targetTrack);
       opts.onUnlockAudio();
-      melody.previewTrack(
-        targetTrack,
-        (evt) => { lastCtx?.dispatchPulse(evt); },
-        () => { opts.onPreviewStateChange?.(); },
-      );
+      melody.previewTrack(targetTrack, (evt) => { lastCtx?.dispatchPulse(evt); }, () => { opts.onPreviewStateChange?.(); });
       opts.onPreviewStateChange?.();
     },
     stopPreview,
     isPreviewing: () => melody.isPreviewing(),
     getProgress: () => melody.getProgress(),
-    dispose() {
-      stopPreview();
-      unbindInputListeners();
-      streamMO?.disconnect();
-      streamMO = null;
-      streamTarget = null;
-      streamSensor.reset();
-      lastCtx = null;
-    },
+    dispose() { stopPreview(); unbindInputListeners(); streamMO?.disconnect(); streamMO = null; streamTarget = null; streamSensor.reset(); lastCtx = null; },
   };
 }

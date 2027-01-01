@@ -36,7 +36,22 @@ interface ActiveSshSession {
   readyPromise: Promise<void>;
   pending: Map<string, PendingRpc>;
   revCache: Map<string, { rev: string; payload: Record<string, unknown> }>;
+  lastUsedAt: number;
   failAll: (err: Error) => void;
+}
+
+const MAX_SSH_SESSIONS = 8;
+const SSH_IDLE_TTL_MS = 10 * 60_000;
+
+function terminateProcessHard(child: ChildProcess): void {
+  try { child.kill(); } catch { /* ignore */ }
+  const hard = setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+    }
+  }, 1500);
+  hard.unref?.();
+  child.once('exit', () => clearTimeout(hard));
 }
 
 export class SshRemoteManager {
@@ -62,13 +77,40 @@ export class SshRemoteManager {
     return `${spec.host}|${spec.configFile ? sha256Hex(spec.configFile).slice(0, 12) : ''}`;
   }
 
+  private evictIdleSessions(): void {
+    const now = Date.now();
+    for (const [k, s] of this.sessions) {
+      if (s.ready && s.pending.size === 0 && now - s.lastUsedAt > SSH_IDLE_TTL_MS) {
+        this.sessions.delete(k);
+        s.failAll(createCodedError('SSH_IDLE_CLOSED', 'SSH session closed after idle TTL'));
+        try { s.child.stdin?.end(); } catch { /* ignore */ }
+        terminateProcessHard(s.child);
+      }
+    }
+    while (this.sessions.size >= MAX_SSH_SESSIONS) {
+      let oldest: ActiveSshSession | null = null;
+      for (const s of this.sessions.values()) {
+        if (s.ready && s.pending.size === 0 && (!oldest || s.lastUsedAt < oldest.lastUsedAt)) oldest = s;
+      }
+      if (!oldest) break;
+      this.sessions.delete(oldest.key);
+      oldest.failAll(createCodedError('SSH_EVICTED', 'SSH session evicted due to capacity limit'));
+      try { oldest.child.stdin?.end(); } catch { /* ignore */ }
+      terminateProcessHard(oldest.child);
+    }
+  }
+
   private ensureSession(spec: SshConnectionSpec): ActiveSshSession {
     const key = this.sessionKey(spec);
     const existing = this.sessions.get(key);
-    if (existing && !existing.child.killed && existing.child.exitCode === null) return existing;
+    if (existing && !existing.child.killed && existing.child.exitCode === null) {
+      existing.lastUsedAt = Date.now();
+      return existing;
+    }
     if (!this.workerBundleCode) {
       throw createCodedError('SSH_WORKER_BUNDLE_MISSING', 'SSH remote worker esbuild bundle has not been loaded');
     }
+    this.evictIdleSessions();
 
     const child = this.spawnFn(this.sshCommand, buildSshSpawnArgs(spec), {
       windowsHide: true,
@@ -92,7 +134,7 @@ export class SshRemoteManager {
     const connectTimer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      try { child.kill(); } catch { /* ignore */ }
+      terminateProcessHard(child);
       rejectReady(createCodedError('SSH_CONNECT_TIMEOUT', `SSH worker handshake timed out for ${spec.host}`));
     }, this.connectTimeoutMs);
     connectTimer.unref?.();
@@ -108,7 +150,7 @@ export class SshRemoteManager {
       if (this.sessions.get(key) === session) this.sessions.delete(key);
     };
 
-    const session: ActiveSshSession = { key, child, ready: false, readyPromise, pending, revCache, failAll };
+    const session: ActiveSshSession = { key, child, ready: false, readyPromise, pending, revCache, lastUsedAt: Date.now(), failAll };
     this.sessions.set(key, session);
 
     child.stdin?.on('error', (err) => failAll(err));
@@ -218,12 +260,8 @@ export class SshRemoteManager {
     this.sessions.clear();
     for (const session of active) {
       session.failAll(err);
-      try {
-        session.child.stdin?.end();
-        session.child.kill();
-      } catch {
-        // ignore
-      }
+      try { session.child.stdin?.end(); } catch { /* ignore */ }
+      terminateProcessHard(session.child);
     }
   }
 }

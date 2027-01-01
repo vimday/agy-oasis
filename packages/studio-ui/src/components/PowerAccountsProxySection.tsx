@@ -67,7 +67,9 @@ export function PowerAccountsProxySection({
   };
 
   const commitAccountConfig = async (nextEnabled: boolean) => {
-    const clamped = Math.max(1, Math.min(50, Math.round(Number(thresholdPct) || 10)));
+    const fallbackPct = snapshot.accountsAutoSwitch?.thresholdPct ?? 10;
+    const parsedPct = thresholdPct.trim() === '' ? NaN : Number(thresholdPct);
+    const clamped = Math.max(1, Math.min(50, Math.round(Number.isFinite(parsedPct) ? parsedPct : fallbackPct)));
     try {
       checkResult(await studioApi.updateAccountConfig({
         autoSwitchEnabled: nextEnabled, autoSwitchThresholdPct: clamped,

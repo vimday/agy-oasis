@@ -32,7 +32,7 @@ export function buildThemeConfigPatch(body: Record<string, unknown>, currentPres
     ['inkWarmth', 'inkWarmth'], ['radiusScale', 'radiusScale'], ['fontWeightScale', 'fontWeightScale'], ['codeFontSizePx', 'codeFontSizePx'],
   ];
   for (const [src, dst] of numMap) if (Number.isFinite(body[src])) p[dst] = body[src];
-  for (const k of ['mode', 'glassMaterial', 'ambientWash', 'syntaxStyle', 'composerFocusStyle', 'proseAccent', 'fontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures'] as const) {
+  for (const k of ['mode', 'glassMaterial', 'ambientWash', 'syntaxStyle', 'composerFocusStyle', 'proseAccent', 'userBubbleStyle', 'fontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures'] as const) {
     if (typeof body[k] === 'string') p[k] = body[k];
   }
   for (const k of ['circadianWarmth', 'compactLayout', 'userBubbleTint', 'surfaceGrain', 'editorialHeadings', 'ligatures', 'italicComments', 'italicKeywords', 'fontThicken', 'applyMonoToUi'] as const) {

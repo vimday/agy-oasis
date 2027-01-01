@@ -1,7 +1,7 @@
 import { useId, useState } from 'preact/hooks';
 import {
-  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES,
-  type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type ProseAccent, type SurfaceStyle, type SyntaxStyle,
+  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, PROSE_ACCENTS, SURFACE_STYLES, SYNTAX_STYLES, USER_BUBBLE_STYLES,
+  type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type ProseAccent, type SurfaceStyle, type SyntaxStyle, type UserBubbleStyle,
 } from '@agy-oasis/protocol/browser';
 import {
   exportThemeConfig, resolveSurfaceStyle,
@@ -57,6 +57,11 @@ const PROSE_KEYS: Record<ProseAccent, 'oasis.theme.proseMinimal' | 'oasis.theme.
   balanced: 'oasis.theme.proseBalanced',
   editorial: 'oasis.theme.proseEditorial',
 };
+const BUBBLE_KEYS: Record<UserBubbleStyle, 'oasis.theme.bubblePrism' | 'oasis.theme.bubbleSpine' | 'oasis.theme.bubbleMatte'> = {
+  prism: 'oasis.theme.bubblePrism',
+  spine: 'oasis.theme.bubbleSpine',
+  matte: 'oasis.theme.bubbleMatte',
+};
 
 export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, onUpdate, onStatus, t }: Props) {
   const [open, setOpen] = useState(false);
@@ -71,6 +76,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
   const curSyn: SyntaxStyle = theme.syntaxStyle ?? 'preset';
   const curFocus: ComposerFocusStyle = theme.composerFocusStyle ?? 'auto';
   const curProse: ProseAccent = theme.proseAccent ?? 'balanced';
+  const curBubble: UserBubbleStyle = theme.userBubbleStyle ?? 'prism';
   const warmth = values.warmth ?? 0;
   const surfChroma = values.surfaceChroma ?? 0.0045;
   const radius = theme.radiusScale ?? 1.0;
@@ -130,6 +136,7 @@ export function AtelierCraftDrawer({ theme, values, tokens, applying, onCommit, 
         {segment('oasis.theme.ambientWash', AMBIENT_WASHES, curWash, WASH_KEYS, ambientWash => ({ ambientWash }))}
         {segment('oasis.theme.syntaxStyle', SYNTAX_STYLES, curSyn, SYN_KEYS, syntaxStyle => ({ syntaxStyle }))}
         {segment('oasis.theme.proseAccent', PROSE_ACCENTS, curProse, PROSE_KEYS, proseAccent => ({ proseAccent }))}
+        {segment('oasis.theme.userBubbleStyle', USER_BUBBLE_STYLES, curBubble, BUBBLE_KEYS, userBubbleStyle => ({ userBubbleStyle }))}
         <div class="oasis-grid-2x2 oasis-theme-sliders">
           <label class="oasis-slider">
             <span>{t('oasis.theme.warmth')}</span>

@@ -13,6 +13,7 @@ export class TargetManager {
   private readonly opts: TargetManagerOptions;
   private readonly attached = new Map<string, AttachedTarget>();
   private readonly connectingIds = new Set<string>();
+  private readonly targetBackoff = new Map<string, { fails: number; retryAt: number }>();
   private readonly inflightSessions = new Set<CdpSession>();
   private readonly inflightAttaches = new Set<Promise<void>>();
   private readonly bindingName: string;
@@ -160,7 +161,7 @@ export class TargetManager {
       const port = readActiveDebugPort(resolveDevToolsPortFile({ portFile: this.opts.portFile }));
       if (!port) {
         const hadPortOrTargets = this.debugPortReached || this.attached.size > 0;
-        this.debugPortReached = false;
+        this.debugPortReached = false; this.targetBackoff.clear();
         this.lastError = 'DevToolsActivePort unavailable (sidecar-only mode)';
         if (this.attached.size > 0) { for (const [id, entry] of [...this.attached]) this.detachEntry(id, entry); }
         if (hadPortOrTargets) this.emitDiag('warn', 'CDP_PORT_LOST', this.lastError);
@@ -174,7 +175,7 @@ export class TargetManager {
       this.debugPortReached = true;
       this.lastError = '';
 
-      const activeIds = new Set<string>();
+      const activeIds = new Set<string>(), nowMs = Date.now();
       const toAttach: Array<{ target: DevToolsTarget; kind: 'hub' | 'swarm'; origin: string }> = [];
       for (const target of targets) {
         const classified = classifyTarget(target);
@@ -182,10 +183,11 @@ export class TargetManager {
         activeIds.add(target.id);
         const existing = this.attached.get(target.id);
         if (existing && existing.session.isOpen() && existing.session.endpoint === target.webSocketDebuggerUrl) continue;
-        if (this.connectingIds.has(target.id)) continue;
+        if (this.connectingIds.has(target.id) || (this.targetBackoff.get(target.id)?.retryAt ?? 0) > nowMs) continue;
         if (existing) this.detachEntry(target.id, existing);
         toAttach.push({ target, kind: classified.kind, origin: classified.origin });
       }
+      for (const id of this.targetBackoff.keys()) if (!activeIds.has(id)) this.targetBackoff.delete(id);
 
       if (toAttach.length > 0) {
         await Promise.allSettled(toAttach.map((t) => {
@@ -294,6 +296,7 @@ export class TargetManager {
       if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
 
       this.inflightSessions.delete(activeSession);
+      this.targetBackoff.delete(target.id);
       const entry: AttachedTarget = { target, kind, origin, session: activeSession, scriptId: injected.scriptId, scopeStatus, unsubscribe };
       this.attached.set(target.id, entry);
       this.opts.onStatus?.(`Attached ${kind} target ${target.id}`);
@@ -303,6 +306,8 @@ export class TargetManager {
       unsubscribe?.();
       session?.close();
       if (!this.isStale(gen)) {
+        const fails = (this.targetBackoff.get(target.id)?.fails ?? 0) + 1;
+        this.targetBackoff.set(target.id, { fails, retryAt: Date.now() + Math.min(30_000, 4000 * (1 << Math.min(3, fails - 1))) });
         this.lastError = err instanceof Error ? err.message : String(err);
         this.emitDiag('error', 'CDP_ATTACH_ERROR', this.lastError, { targetId: target.id, kind });
       }
@@ -331,7 +336,7 @@ export class TargetManager {
       s.close();
     }
     const entries = [...this.attached.values()];
-    this.attached.clear();
+    this.attached.clear(); this.targetBackoff.clear();
 
     const cleanupTasks = entries.map((entry) => disposeAttachedTarget(entry, { ...options, stageToken: this.stageToken }, this.opts.onTargetDetached));
 

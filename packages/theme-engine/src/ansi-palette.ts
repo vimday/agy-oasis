@@ -1,5 +1,6 @@
 import {
   clamp,
+  hexToOklch,
   normalizeHue,
   oklchToHex,
   oklchToRgba,
@@ -129,15 +130,21 @@ export function buildAnsiPalette(
   const brightMagenta = solve(Lb, cBase * 1.1, 316);
   const brightCyan = solve(Lb, cBase * 1.0, 204);
 
+  const termL = hexToOklch(termBg).l;
+  const darkBlackL = termL <= 0.145 ? clamp(termL + 0.065, 0.16, 0.22) : clamp(termL - 0.07, 0.07, 0.20);
+  const darkBlack = oklchToHex({ l: darkBlackL, c: Math.min(surfC, 0.012), h: surfH });
+  const lightWhite = solveDualContrastOklch(termBg, { l: 0.44, c: Math.min(surfC * 1.1, 0.014), h: surfH }, 4.6, 62, 'darker');
+  const lightBrightWhite = solveDualContrastOklch(termBg, { l: 0.28, c: Math.min(surfC * 0.9, 0.012), h: surfH }, 7.0, 78, 'darker');
+
   return {
-    black: isDark ? oklchToHex({ l: 0.24, c: Math.min(surfC, 0.012), h: surfH }) : foreground,
+    black: isDark ? darkBlack : foreground,
     red: status.error,
     green: status.success,
     yellow: status.warning,
     blue,
     magenta,
     cyan,
-    white: isDark ? secondaryFg : oklchToHex({ l: 0.88, c: Math.min(surfC, 0.01), h: surfH }),
+    white: isDark ? secondaryFg : lightWhite,
     brightBlack: mutedFg,
     brightRed,
     brightGreen,
@@ -145,7 +152,7 @@ export function buildAnsiPalette(
     brightBlue,
     brightMagenta,
     brightCyan,
-    brightWhite: isDark ? foreground : oklchToHex({ l: 0.985, c: Math.min(surfC * 0.5, 0.006), h: surfH }),
+    brightWhite: isDark ? foreground : lightBrightWhite,
     cursor: primary,
     selectionBg: oklchToRgba({ l: isDark ? 0.72 : 0.52, c: clamp(accentC, 0.04, 0.18), h: accentH }, isDark ? 0.26 : 0.20),
   };

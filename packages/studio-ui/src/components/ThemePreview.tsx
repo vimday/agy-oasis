@@ -1,10 +1,11 @@
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import { toZhTw } from '@agy-oasis/i18n/studio';
 import {
   buildSurfaceGrainDataUri, solveProseAccentTokens,
   type AmbientWash, type ComposerFocusStyle, type GeneratedThemeTokens, type GlassMaterial, type ProseAccent,
-  type SurfaceStyle, type SyntaxTokens, type ThemePresetPreviewSwatches,
+  type SurfaceStyle, type SyntaxTokens, type ThemePresetPreviewSwatches, type UserBubbleStyle,
 } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
@@ -72,18 +73,21 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, proseAccent, surfaceGrain, editorialHeadings, bodyFontFamily, zh, perimeterRing, controls, compact, flat }: {
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, userBubbleStyle, italicComments, proseAccent, surfaceGrain, editorialHeadings, bodyFontFamily, zh, zhTw, perimeterRing, controls, compact, flat }: {
   name: string; title: string; command: string; tokens: GeneratedThemeTokens;
   syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
   surfaceStyle?: SurfaceStyle; composerFocusStyle?: ComposerFocusStyle; ambientWash?: AmbientWash;
-  userBubbleTint?: boolean; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean;
-  bodyFontFamily?: string; zh?: boolean; perimeterRing?: boolean;
+  userBubbleTint?: boolean; userBubbleStyle?: UserBubbleStyle; italicComments?: boolean; proseAccent?: ProseAccent; surfaceGrain?: boolean; editorialHeadings?: boolean;
+  bodyFontFamily?: string; zh?: boolean; zhTw?: boolean; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
   const syn = syntax ?? tokens.syntax;
   const curProse: ProseAccent = proseAccent ?? 'balanced';
+  const curBubble: UserBubbleStyle = userBubbleStyle ?? 'prism';
   const proseTok = curProse === 'minimal' ? null : solveProseAccentTokens(tokens, syn, beamOrb.stops[1], curProse);
+  const railEnd = proseTok?.railEnd ?? beamOrb.stops[1];
+  const trZh = (str: string) => (zhTw ? toZhTw(str) : str);
   const ratio = contrastReport.foregroundOnS1;
   const lc = Math.round(Math.abs(contrastReport.foregroundOnS1Lc ?? 90));
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
@@ -129,8 +133,8 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   // Keep the specimen constant so an A/B comparison only changes the palette.
   const specimen = (
     <div class="oasis-specimen">
-      <span style={{ ...italic, color: proseTok?.thoughtInk ?? inks.mutedForeground }}>{zh ? '审阅中…' : 'Reviewing…'}</span>
-      <div>{zh ? <>对照两种配色，<br />检查代码层次。</> : <>Compare colors.<br />Check contrast.</>}</div>
+      <span style={{ ...italic, color: proseTok?.thoughtInk ?? inks.mutedForeground }}>{zh ? trZh('审阅中…') : 'Reviewing…'}</span>
+      <div>{zh ? <>{trZh('对照两种配色，')}<br />{trZh('检查代码层次。')}</> : <>Compare colors.<br />Check contrast.</>}</div>
       <code style={{ background: isFlat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1 }}>
         <span style={{ color: syn.keyword }}>git </span><span style={{ color: syn.fn }}>diff </span>
         <span style={{ color: syn.string }}>src/ui.ts</span><br />
@@ -201,17 +205,35 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           </span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={{
+          <span style={curBubble === 'spine' ? {
             backgroundColor: userBubbleTint === false
-              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 3%, ${s.s1})` : s.s2)
-              : (isFlat ? `color-mix(in srgb, ${accent.primary} ${proseTok ? '8.5%' : '7%'}, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} ${proseTok ? '8%' : '6%'}, ${s.s2})`),
-            borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1,
-            borderLeft: proseTok ? '0' : undefined,
-            borderRadius: proseTok ? '0 7px 7px 0' : (isFlat ? '0 6px 6px 0' : undefined),
-            ...(proseTok ? {
-              backgroundImage: `linear-gradient(180deg, ${accent.primary}, ${proseTok.railEnd})`,
-              backgroundSize: '2px 100%', backgroundPosition: 'left top', backgroundRepeat: 'no-repeat', boxShadow: 'none',
-            } : { boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined }),
+              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s2)
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} 8%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 7%, ${s.s2})`),
+            borderColor: 'transparent', borderRadius: '9px 3px 3px 9px', boxShadow: 'none',
+            backgroundImage: `linear-gradient(180deg, ${accent.primary}, ${railEnd})`,
+            backgroundSize: '2px 100%', backgroundPosition: 'right top', backgroundRepeat: 'no-repeat',
+          } : curBubble === 'matte' ? {
+            backgroundColor: userBubbleTint === false
+              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s2)
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} 6.5%, color-mix(in srgb, ${inks.foreground} 3%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
+            borderColor: isFlat ? 'transparent' : borders.b1, borderRadius: '8px', boxShadow: 'none',
+          } : {
+            backgroundColor: 'transparent',
+            backgroundImage: [
+              userBubbleTint === false
+                ? `radial-gradient(120% 105% at 96% 4%, color-mix(in srgb, ${inks.foreground} 5%, transparent), transparent 74%)`
+                : `radial-gradient(125% 110% at 96% 4%, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '17%' : '12%'}, transparent), transparent 76%)`,
+              userBubbleTint === false
+                ? `linear-gradient(135deg, ${s.s3}, ${s.s2})`
+                : `linear-gradient(135deg, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '9.5%' : '7.5%'}, ${isDarkMode ? s.s3 : '#fff'}), color-mix(in srgb, ${railEnd} 5%, ${isDarkMode ? s.s2 : s.s1}))`,
+              userBubbleTint === false
+                ? `linear-gradient(135deg, color-mix(in srgb, ${inks.foreground} 18%, transparent), color-mix(in srgb, ${inks.foreground} 5%, transparent) 50%, color-mix(in srgb, ${inks.foreground} 14%, transparent))`
+                : `linear-gradient(135deg, color-mix(in srgb, ${accent.primary} ${isDarkMode ? '44%' : '34%'}, transparent), color-mix(in srgb, ${inks.foreground} 6%, transparent) 44%, color-mix(in srgb, ${railEnd} ${isDarkMode ? '32%' : '24%'}, transparent))`,
+            ].join(', '),
+            backgroundOrigin: 'padding-box, padding-box, border-box',
+            backgroundClip: 'padding-box, padding-box, border-box',
+            border: '1px solid transparent', borderRadius: '11px 11px 3px 11px',
+            boxShadow: isDarkMode ? '0 2px 8px -3px rgba(0,0,0,.38)' : '0 2px 6px -3px rgba(15,23,42,.08)',
           }}><strong style={heading}>{name}</strong></span>
           {specimen}
           <div class="oasis-mono" style={{ color: proseTok?.codeInk ?? inks.foreground }}>agy-oasis theme {command}</div>

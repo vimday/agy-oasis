@@ -61,7 +61,8 @@ export class DarwinKeychainVault implements CredentialVault {
     if (/^[0-9a-fA-F]+$/.test(raw) && raw.length % 2 === 0 && raw.length >= 2) {
       const maybe = Buffer.from(raw, 'hex');
       const decoded = maybe.toString('utf8');
-      if (Buffer.from(decoded, 'utf8').equals(maybe) && (decoded.trimStart().startsWith('{') || /[^\x00-\x7f]|[\r\n]/.test(decoded))) {
+      const hasRawControl = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(decoded);
+      if (!hasRawControl && Buffer.from(decoded, 'utf8').equals(maybe) && (decoded.trimStart().startsWith('{') || /[^\x00-\x7f]|[\r\n\t]/.test(decoded))) {
         return maybe;
       }
     }

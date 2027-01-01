@@ -32,6 +32,7 @@ import {
   SyntaxStyleSchema,
   ThemePresetIdSchema,
   UpdateChannelSchema,
+  UserBubbleStyleSchema,
 } from './config-enums.js';
 
 export * from './config-enums.js';
@@ -62,6 +63,7 @@ export const OklchThemeParamsSchema = z.object({
   editorialHeadings: z.boolean().default(false),
   inkWarmth: z.number().min(-0.5).max(1).default(0),
   userBubbleTint: z.boolean().default(true),
+  userBubbleStyle: UserBubbleStyleSchema.default('prism'),
   fontFamily: z.string().max(160).default(''),
   monoFontFamily: z.string().max(180).default(''),
   italicFontFamily: z.string().max(180).default(''),

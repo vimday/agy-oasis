@@ -94,7 +94,10 @@ export class ExchangeRateCache {
       for (const url of FX_SOURCES) {
         try {
           const res = await this.fetcher(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            void (res as { body?: { cancel?: () => Promise<unknown> } | null }).body?.cancel?.().catch(() => {});
+            continue;
+          }
           const parsed = parseExchangeRates(await res.json());
           if (!parsed) continue;
           const prev = this.readRecord();

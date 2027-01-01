@@ -172,8 +172,10 @@ export function readLiveServerInfo(env: OasisPathEnv = process.env): ServerInfo 
       const raw = JSON.parse(readFileSync(filePath, 'utf8')) as unknown;
       const parsed = ServerInfoSchema.safeParse(raw);
       if (!parsed.success) continue;
+      const h = (parsed.data.host || '').trim().toLowerCase();
+      if (h !== '127.0.0.1' && h !== '::1' && h !== '[::1]' && h !== 'localhost') continue;
       if (isPidAlive(parsed.data.pid)) {
-        return parsed.data;
+        return h === '::1' ? { ...parsed.data, host: '[::1]' } : parsed.data;
       }
     } catch {}
   }

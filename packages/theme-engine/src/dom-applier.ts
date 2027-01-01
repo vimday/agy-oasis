@@ -5,14 +5,68 @@ const OASIS_FONT_STYLE_ATTR = 'data-oasis-fonts';
 const OASIS_FONT_STYLE_SELECTOR = `style[${OASIS_FONT_STYLE_ATTR}="1"]`;
 
 function splitFontFaceCss(css: string): { fontCss: string; bodyCss: string } {
-  if (!css.includes('@font-face{')) return { fontCss: '', bodyCss: css };
-  const fontLines: string[] = [];
-  const restLines: string[] = [];
-  for (const line of css.split('\n')) {
-    if (line.startsWith('@font-face{')) fontLines.push(line);
-    else restLines.push(line);
+  if (!/@font-face\b/i.test(css)) return { fontCss: '', bodyCss: css };
+  const fontBlocks: string[] = [];
+  let bodyCss = '';
+  let i = 0;
+  const n = css.length;
+  const skipQuotedOrComment = (pos: number): number => {
+    const ch = css[pos];
+    if (ch === '/' && css[pos + 1] === '*') {
+      const end = css.indexOf('*/', pos + 2);
+      return end < 0 ? n : end + 2;
+    }
+    if (ch === '"' || ch === "'") {
+      let p = pos + 1;
+      while (p < n) {
+        if (css[p] === '\\') { p += 2; continue; }
+        if (css[p] === ch) return p + 1;
+        p++;
+      }
+      return n;
+    }
+    return pos + 1;
+  };
+  let outerDepth = 0;
+  while (i < n) {
+    if ((css[i] === '/' && css[i + 1] === '*') || css[i] === '"' || css[i] === "'") {
+      const next = skipQuotedOrComment(i);
+      bodyCss += css.slice(i, next);
+      i = next;
+      continue;
+    }
+    if (outerDepth === 0 && css[i] === '@' && css.slice(i, i + 10).toLowerCase() === '@font-face') {
+      let p = i + 10;
+      while (p < n) {
+        if (/\s/.test(css[p]!)) { p++; continue; }
+        if (css[p] === '/' && css[p + 1] === '*') { p = skipQuotedOrComment(p); continue; }
+        break;
+      }
+      if (css[p] === '{') {
+        p++;
+        let depth = 1;
+        while (p < n && depth > 0) {
+          const ch = css[p];
+          if ((ch === '/' && css[p + 1] === '*') || ch === '"' || ch === "'") { p = skipQuotedOrComment(p); continue; }
+          if (ch === '{') depth++;
+          else if (ch === '}') depth--;
+          p++;
+        }
+        if (depth === 0) {
+          fontBlocks.push(css.slice(i, p).trim());
+          i = p;
+          while (i < n && (css[i] === '\r' || css[i] === '\n')) i++;
+          continue;
+        }
+        bodyCss += css.slice(i);
+        break;
+      }
+    }
+    if (css[i] === '{') outerDepth++;
+    else if (css[i] === '}' && outerDepth > 0) outerDepth--;
+    bodyCss += css[i++];
   }
-  return { fontCss: fontLines.join('\n'), bodyCss: restLines.join('\n') };
+  return { fontCss: fontBlocks.join('\n'), bodyCss };
 }
 
 function syncFontFaceStyle(doc: Document, fontCss: string, excludeEl: HTMLStyleElement | null): boolean {
@@ -147,7 +201,9 @@ export function applyThemeToDocument(
     else delAttr('data-oasis-compact');
   };
 
+  let mountedThemeId = opts.themeId ?? 'oasis';
   const applySplit = (nextCss: string, nextOpts: ThemeMountOptions): void => {
+    mountedThemeId = nextOpts.themeId ?? 'oasis';
     const { fontCss, bodyCss } = splitFontFaceCss(nextCss);
     const hoisted = fontCss ? syncFontFaceStyle(doc, fontCss, styleEl) : false;
     if (!fontCss && typeof doc.querySelector === 'function' && !doc.querySelector(OASIS_TYPO_STYLE_SELECTOR)) {
@@ -163,8 +219,10 @@ export function applyThemeToDocument(
 
   return {
     isAlive(): boolean {
-      return Boolean(styleEl && styleEl.isConnected !== false)
-        && (typeof html.hasAttribute !== 'function' || html.hasAttribute('data-oasis-theme'));
+      const hasAttr = typeof html.getAttribute === 'function'
+        ? html.getAttribute('data-oasis-theme') === mountedThemeId
+        : (typeof html.hasAttribute !== 'function' || html.hasAttribute('data-oasis-theme'));
+      return Boolean(styleEl && styleEl.isConnected !== false) && hasAttr;
     },
     update(nextCss: string, nextOpts: ThemeMountOptions = opts): void {
       if (!styleEl) return;

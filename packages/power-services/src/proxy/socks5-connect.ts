@@ -158,7 +158,7 @@ export interface DynamicProxyFetcher {
 export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): DynamicProxyFetcher {
   const agents = new Map<string, https.Agent>();
   let overrideProxyUrl: string | undefined = defaults.proxyUrl !== undefined ? (normalizeProxyUrl(defaults.proxyUrl) || '') : undefined;
-  let overrideBypass: string | undefined = defaults.bypass !== undefined ? (normalizeProxyBypass(defaults.bypass) || DEFAULT_PROXY_BYPASS) : undefined;
+  let overrideBypass: string | undefined = defaults.bypass !== undefined ? (defaults.bypass.trim() === '' ? '' : (normalizeProxyBypass(defaults.bypass) || DEFAULT_PROXY_BYPASS)) : undefined;
 
   function resolveActiveProxy(): string {
     const raw = overrideProxyUrl !== undefined ? overrideProxyUrl : (defaults.getProxyUrl?.() ?? '');
@@ -166,7 +166,8 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
   }
 
   function resolveActiveBypass(): string {
-    const raw = overrideBypass !== undefined ? overrideBypass : (defaults.getBypass?.() ?? DEFAULT_PROXY_BYPASS);
+    if (overrideBypass !== undefined) return overrideBypass;
+    const raw = defaults.getBypass?.() ?? DEFAULT_PROXY_BYPASS;
     return normalizeProxyBypass(raw) || DEFAULT_PROXY_BYPASS;
   }
 

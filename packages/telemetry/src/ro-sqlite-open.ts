@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { openSqliteDatabase, type SqliteDatabase } from '@agy-oasis/store';
 
 export const MAX_STAGE_ATTEMPTS = 3;
-export const DEFAULT_MAX_STAGE_SNAPSHOT_BYTES = 64 * 1024 * 1024;
+export const DEFAULT_MAX_STAGE_SNAPSHOT_BYTES = 128 * 1024 * 1024;
 const ROLLBACK_JOURNAL_HEADER_BYTES = 28;
 const STAGE_COPY_CHUNK_BYTES = 64 * 1024;
 
@@ -237,7 +237,7 @@ export function openStrictZeroWriteDb(
       let attemptBytes = 0;
       if (!cloned) {
         if (dBefore.size + walSize > effectiveCap) {
-          if (supportsImmutableUri()) {
+          if (walSize === 0 && supportsImmutableUri()) {
             const uri = `${pathToFileURL(dbPath).href}?mode=ro&immutable=1`;
             try { rmSync(stageDir, { recursive: true, force: true }); } catch {}
             return {
@@ -245,9 +245,11 @@ export function openStrictZeroWriteDb(
               cleanup: null,
               verifyConsistent: () => {
                 const dAfter = sourceFileState(dbPath);
-                return Boolean(dAfter && dAfter !== 'missing' && dAfter.sig === dBefore.sig);
+                const wAfter = sourceFileState(walPath);
+                const jAfter = rollbackJournalState(journalPath);
+                return Boolean(dAfter && dAfter !== 'missing' && dAfter.sig === dBefore.sig && (wAfter === 'missing' || (wAfter && wAfter.size === 0)) && !jAfter.active && jAfter.sig === jBefore.sig);
               },
-              snapshotStamp: null,
+              snapshotStamp: `${dBefore.mtimeMs}:${dBefore.size}|`,
             };
           }
           throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });

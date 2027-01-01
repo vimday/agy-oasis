@@ -141,7 +141,7 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     'Leica anodized silver-magnesium (#F4F4F2) & zero-cast matte darkroom black (#111214) punctuated surgically by optical Leica crimson (#C8322B / #E04F44).',
     'light', 'aperture-leica',
     { surfaceHue: 106, surfaceChroma: 0.0024, baseL: 0.966, stepDeltaL: 0.018, accentHue: 26, accentChroma: 0.178, accentL: 0.520, warmth: 0.0, contrast: 1.05 },
-    { surfaceHue: 258, surfaceChroma: 0.0032, baseL: 0.181, stepDeltaL: 0.019, accentHue: 27, accentChroma: 0.185, accentL: 0.628, warmth: 0.0, contrast: 1.05 },
+    { surfaceHue: 258, surfaceChroma: 0.0032, baseL: 0.181, stepDeltaL: 0.019, accentHue: 27, accentChroma: 0.165, accentL: 0.720, warmth: 0.0, contrast: 1.05 },
     true,
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',

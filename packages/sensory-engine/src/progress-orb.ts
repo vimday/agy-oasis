@@ -141,6 +141,16 @@ export class ProgressOrbEngine {
       this.targetX = 0;
       this.targetY = 0;
     }
+    if (this.prefersReducedMotion()) {
+      this.targetX = 0;
+      this.targetY = 0;
+      this.tiltX = 0;
+      this.tiltY = 0;
+      this.snapToTarget();
+      this.animating = false;
+      this.drawNow();
+      return;
+    }
     if (prev !== mode || this.shouldAnimate()) {
       this.drawNow();
       this.wake();
@@ -148,12 +158,14 @@ export class ProgressOrbEngine {
   }
 
   setHoverTilt(nx: number, ny: number): void {
+    if (this.prefersReducedMotion()) return;
     this.targetY = Math.max(-1, Math.min(1, nx)) * 0.28;
     this.targetX = -Math.max(-1, Math.min(1, ny)) * 0.28;
     this.wake();
   }
 
   clearHoverTilt(): void {
+    if (this.prefersReducedMotion()) return;
     this.targetX = 0;
     this.targetY = 0;
     this.wake();
@@ -208,7 +220,13 @@ export class ProgressOrbEngine {
     return true;
   }
 
+  private prefersReducedMotion(): boolean {
+    const win = this.canvas?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : undefined);
+    return Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  }
+
   private shouldAnimate(): boolean {
+    if (this.prefersReducedMotion()) return false;
     return this.forceAnimate || isOrbModeAnimated(this.mode);
   }
 

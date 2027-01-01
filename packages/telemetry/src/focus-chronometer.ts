@@ -168,11 +168,27 @@ export class FocusChronometer {
     return this.noteSessions(this.transaction(() => this.seedBatch(events, options.nowMs ?? Date.now())));
   }
 
+  private pruneInMemory(nowMs: number): void {
+    const cutoffKey = formatDateKey(new Date(nowMs - 2 * 86_400_000));
+    if (this.sessionsToday.size > 64) {
+      for (const k of this.sessionsToday) if (k.slice(0, 10) < cutoffKey) this.sessionsToday.delete(k);
+    }
+    if (this.toolsByDay.size > 7) {
+      for (const dk of this.toolsByDay.keys()) if (dk < cutoffKey) this.toolsByDay.delete(dk);
+    }
+    while (this.lastStepByConv.size > 2_000) {
+      const oldest = this.lastStepByConv.keys().next().value;
+      if (oldest === undefined) break;
+      this.lastStepByConv.delete(oldest);
+    }
+  }
+
   // Publish in-memory session activity only after the journal commit succeeds.
   private noteSessions(events: readonly FocusRequest[]): number {
     for (const e of events) {
       if (e.conversationId) this.sessionsToday.add(`${formatDateKey(new Date(e.timestampMs))}:${e.conversationId}`);
     }
+    this.pruneInMemory(Date.now());
     return events.length;
   }
 
@@ -269,9 +285,13 @@ export class FocusChronometer {
         bucket.turns += 1;
       }
     });
-    if (countTurn && params.stepKey) this.lastStepByConv.set(convKey, params.stepKey);
+    if (countTurn && params.stepKey) {
+      this.lastStepByConv.delete(convKey);
+      this.lastStepByConv.set(convKey, params.stepKey);
+    }
     if (params.conversationId) this.sessionsToday.add(`${dk}:${params.conversationId}`);
     if (params.toolExecuted) this.toolsByDay.set(dk, (this.toolsByDay.get(dk) ?? 0) + 1);
+    this.pruneInMemory(nowMs);
   }
 
   private days(rows = this.db?.listFocusDaily()): ReadonlyMap<string, StoredFocusDaily> {
