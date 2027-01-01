@@ -2,7 +2,7 @@
   "mcpServers": {
     "oasis": {
       "command": "node",
-      "args": ["./dist/mcp-server.mjs"],
+      "args": ["${PLUGIN_ROOT}/dist/mcp-server.mjs"],
       "env": {
         "NODE_USE_ENV_PROXY": "0"
       }

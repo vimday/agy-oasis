@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { browserCatalogs, flushPackCache, packLosslessString } from './browser-catalogs.mjs';
+import { buildMcpAppViews, stageMarketplaceCore } from './build-mcp-apps.mjs';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 14)) {
@@ -20,6 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const PLUGIN_SRC_DIR = path.join(ROOT, 'plugin');
 const DIST_PLUGIN_DIR = path.join(ROOT, 'dist', 'plugin');
+const DIST_MARKETPLACE_CORE_DIR = path.join(ROOT, 'dist', 'marketplace-core');
 const DIST_MARKETPLACE_THEMES_DIR = path.join(ROOT, 'dist', 'marketplace-themes');
 const DIST_MARKETPLACE_EDITIONS_DIR = path.join(ROOT, 'dist', 'marketplace-themes-editions');
 const DIST_CLI_DIR = path.join(ROOT, 'dist', 'cli');
@@ -572,11 +574,19 @@ async function runBuild({ isWatch = false } = {}) {
   const installScripts = stageInstallScripts();
   const nativeBins = stageNativeBinaries();
   const nativeThemes = await stageNativeThemes(nodeAlias);
+  const mcpApps = await buildMcpAppViews({ root: ROOT, distPluginDir: DIST_PLUGIN_DIR, browserAlias });
+  const marketplaceCore = stageMarketplaceCore({
+    root: ROOT,
+    pluginSrcDir: PLUGIN_SRC_DIR,
+    distPluginDir: DIST_PLUGIN_DIR,
+    outDir: DIST_MARKETPLACE_CORE_DIR,
+  });
   const strictFailures = [];
   if (STRICT) {
     for (const file of installFiles) if (!installScripts.includes(file)) strictFailures.push('Missing scripts/' + file);
     if (missing.length > 0) strictFailures.push(`missing targets: ${missing.join(', ')}`);
     if (hookFallback.status === 'missing') strictFailures.push('hooks/hook-fallback.mjs missing');
+    if (mcpApps.length !== 3) strictFailures.push(`expected 3 MCP App HTML views, got ${mcpApps.length}`);
     if (nativeThemes.count < 28) strictFailures.push(`expected >=28 native themes, got ${nativeThemes.count}`);
     if ((nativeThemes.marketplaceCount ?? 0) !== 32 || (nativeThemes.editionsCount ?? 0) !== 24) {
       strictFailures.push(`expected 32+24 marketplace native themes, got ${nativeThemes.marketplaceCount}+${nativeThemes.editionsCount}`);
@@ -588,11 +598,13 @@ async function runBuild({ isWatch = false } = {}) {
     elapsedMs: Date.now() - startedAt,
     ...(native ? { native } : {}),
     built,
+    mcpApps,
     missing,
     hookFallback,
     installScripts,
     nativeBins,
     nativeThemes,
+    marketplaceCore,
     pluginDist: path.relative(ROOT, DIST_PLUGIN_DIR),
   }, null, 2));
 

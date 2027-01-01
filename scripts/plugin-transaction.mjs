@@ -41,6 +41,20 @@ function checkDestinations() {
       readJson(join(plugin, 'plugin.json')).name !== 'agy-oasis'))) {
     throw new Error('Refusing to replace a different plugin at ' + plugin);
   }
+  const parent = dirname(plugin);
+  if (basename(plugin) === 'agy-oasis' && fs.existsSync(parent)) {
+    for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+      if (!/^-?\d{6,}$/.test(entry.name)) continue;
+      const sibling = join(parent, entry.name);
+      try {
+        if (fs.statSync(sibling).isDirectory() && readJson(join(sibling, 'plugin.json')).name === 'agy-oasis') {
+          throw new Error(`Oasis is already installed via Antigravity Marketplace at ${sibling}; uninstall it in Plugins Manager before installing manually.`);
+        }
+      } catch (e) {
+        if (String(e?.message || '').includes('Antigravity Marketplace')) throw e;
+      }
+    }
+  }
 }
 
 function checkWrapper() {
@@ -106,8 +120,9 @@ function prepare(stage) {
       (pkg?.name === manifest.name && pkg.version !== manifest.version)) {
     throw new Error('Prebuilt plugin version mismatch. Rebuild dist/plugin or use a matching release bundle.');
   }
-  for (const name of ['dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js',
-    'dist/studio-visualizers.js', 'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
+  for (const name of ['dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ui/card.html', 'dist/ui/cockpit.html',
+    'dist/ui/atelier.html', 'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/studio-visualizers.js',
+    'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
     const file = fs.statSync(join(stage, name));
     if (!file.isFile() || !file.size) throw new Error('Incomplete plugin build: ' + name);
   }

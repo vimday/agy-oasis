@@ -1,4 +1,8 @@
-import { OASIS_CARD_RESOURCE_URI } from './mcp-app-card.js';
+import {
+  OASIS_ATELIER_RESOURCE_URI,
+  OASIS_CARD_RESOURCE_URI,
+  OASIS_COCKPIT_RESOURCE_URI,
+} from './mcp-app-resources.js';
 
 export interface McpToolDefinition {
   name: string;
@@ -21,19 +25,33 @@ export interface ExternalAgentAdapter {
   waitWorkers(args: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
-// Inline MCP App card metadata (for tools with arguments or chat-inline presentation).
+// Inline-only MCP App card metadata (never registers redundant global/aux_pane entrypoints).
 const INLINE_CARD_META = {
   ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
 };
 
-// Zero-argument aux_pane entrypoint metadata (inline chat card + optional aux pane; avoids duplicate left-sidebar global entry).
-const STATUS_CARD_META = {
-  ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
+// Dedicated side-pane entrypoints (zero `global` entrypoints while `sidecar.json` ships -> no duplicate sidebar icon).
+const COCKPIT_PANE_META = {
+  ui: { resourceUri: OASIS_COCKPIT_RESOURCE_URI },
   'com.google.antigravity/ui': {
     entrypoints: [
-      { type: 'aux_pane', title: 'Oasis Quick Card', hideFloatingComposer: true },
+      { type: 'aux_pane', title: 'Oasis Cockpit', hideFloatingComposer: true },
     ],
   },
+};
+
+const ATELIER_PANE_META = {
+  ui: { resourceUri: OASIS_ATELIER_RESOURCE_URI },
+  'com.google.antigravity/ui': {
+    entrypoints: [
+      { type: 'aux_pane', title: 'Oasis Atelier', hideFloatingComposer: true },
+    ],
+  },
+};
+
+// Hidden from the model; callable exclusively by Oasis MCP App views via `app.callServerTool`.
+const APP_ONLY_META = {
+  ui: { visibility: ['app'] },
 };
 
 export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
@@ -42,7 +60,21 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
     title: 'Oasis Status',
     description: 'Inspect current Oasis scene preset, active App+CLI sessions, installed packs, rules, and today focus chronometer.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    _meta: STATUS_CARD_META,
+    _meta: INLINE_CARD_META,
+  },
+  {
+    name: 'oasis_open_cockpit',
+    title: 'Oasis Cockpit',
+    description: 'Open the interactive Oasis Cockpit side pane showing live App+CLI sessions, 5h/7d quotas, focus progress, and external workers.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    _meta: COCKPIT_PANE_META,
+  },
+  {
+    name: 'oasis_open_atelier',
+    title: 'Oasis Atelier',
+    description: 'Open the interactive Oasis Atelier side pane to browse all 42 OKLCH theme families, chat bubble styles, and prose optics.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    _meta: ATELIER_PANE_META,
   },
   {
     name: 'oasis_set_scene',
@@ -175,5 +207,45 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
       },
       additionalProperties: false,
     },
+  },
+  {
+    name: 'oasis_app_snapshot',
+    title: 'Oasis App Snapshot',
+    description: 'App-only live Cockpit telemetry snapshot (sessions, quotas, focus, 7d usage, external workers).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    _meta: APP_ONLY_META,
+  },
+  {
+    name: 'oasis_app_theme_catalog',
+    title: 'Oasis App Theme Catalog',
+    description: 'App-only 42-family OKLCH theme catalog and current Atelier configuration.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    _meta: APP_ONLY_META,
+  },
+  {
+    name: 'oasis_app_apply_atelier',
+    title: 'Apply Oasis Atelier Settings',
+    description: 'App-only eager persistence for Oasis theme preset, polarity, surface, bubble style, and typography optics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        preset: { type: 'string' },
+        mode: { type: 'string', enum: ['auto', 'light', 'dark'] },
+        applyToHost: { type: 'boolean' },
+        applyTypographyToHost: { type: 'boolean' },
+        surfaceStyle: { type: 'string', enum: ['layered', 'hairline', 'framed', 'flat'] },
+        flatBorderless: { type: 'boolean' },
+        glassMaterial: { type: 'string', enum: ['opaque', 'subtle', 'liquid'] },
+        ambientWash: { type: 'string', enum: ['off', 'subtle', 'luminous'] },
+        proseAccent: { type: 'string', enum: ['minimal', 'balanced', 'editorial'] },
+        userBubbleStyle: { type: 'string', enum: ['editorial', 'rail', 'plinth', 'etched', 'plain'] },
+        surfaceGrain: { type: 'boolean' },
+        editorialHeadings: { type: 'boolean' },
+        italicComments: { type: 'boolean' },
+        fontThicken: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
+    _meta: APP_ONLY_META,
   },
 ];

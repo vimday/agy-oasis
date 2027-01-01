@@ -1,9 +1,20 @@
 import { getReactFiber } from '../host-fiber.js';
 import { auxiliaryTrack, clippingBounds } from '../host-layout.js';
 
-const SIDECAR_URL = 'sidecar://agy-oasis/oasis/';
+const DEFAULT_SIDECAR_URL = 'sidecar://agy-oasis/oasis/';
 const AUX_TOGGLE = '[data-testid="toggle-aux-sidebar"]';
 const DEFAULT_WAIT_MS = 220;
+
+function resolveOasisSidecarUrl(doc: Document): string {
+  const fromGlobal = (globalThis as { __OasisPluginDirName?: unknown }).__OasisPluginDirName;
+  if (typeof fromGlobal === 'string' && /^[A-Za-z0-9._-]+$/.test(fromGlobal)) {
+    return `sidecar://${fromGlobal}/oasis/`;
+  }
+  const el = doc.querySelector<HTMLElement>('[data-sidecar-url*="/oasis/"], a[href^="sidecar://"][href*="/oasis/"]');
+  const raw = el?.getAttribute('data-sidecar-url') || el?.getAttribute('href') || '';
+  const m = /^sidecar:\/\/([A-Za-z0-9._-]+)\/oasis\/?/.exec(raw.trim());
+  return m ? `sidecar://${m[1]}/oasis/` : DEFAULT_SIDECAR_URL;
+}
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
@@ -36,7 +47,8 @@ function findVisible(doc: Document, selector: string): HTMLElement | null {
 
 function findOasisTabButton(doc: Document): HTMLElement | null {
   return findVisible(doc, 'button[data-tab-id][title="Oasis"]')
-    ?? findVisible(doc, 'button[data-tab-id*="agy-oasis"]');
+    ?? findVisible(doc, 'button[data-tab-id*="agy-oasis"]')
+    ?? findVisible(doc, 'button[data-tab-id*="/oasis"]');
 }
 
 function findPluginsSubmenuOasis(doc: Document): HTMLElement | null {
@@ -65,7 +77,7 @@ function findNewTabOasisItem(doc: Document): HTMLElement | null {
 function findSidecarLinkHandler(doc: Document): ((url: string) => void) | null {
   try {
     const candidates = doc.querySelectorAll(
-      '[data-sidecar-url*="agy-oasis"], a[href*="sidecar://agy-oasis"], [data-testid="conversation-view"] button',
+      '[data-sidecar-url*="/oasis/"], [data-sidecar-url*="agy-oasis"], a[href^="sidecar://"][href*="/oasis/"], [data-testid="conversation-view"] button',
     );
     const limit = Math.min(candidates.length, 40);
     for (let i = 0; i < limit; i++) {
@@ -167,7 +179,7 @@ async function openAntigravitySidecarPaneImpl(
   const linkHandler = findSidecarLinkHandler(doc);
   if (linkHandler) {
     try {
-      linkHandler(SIDECAR_URL);
+      linkHandler(resolveOasisSidecarUrl(doc));
       return { ok: true, method: 'sidecar-link' };
     } catch {}
   }

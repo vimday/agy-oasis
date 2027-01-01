@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  OASIS_NAMED_PIPE_PATH,
+  OASIS_NAMED_PIPE_PREFIX,
   OASIS_PLUGIN_NAME,
   type OasisPathEnv,
   type OasisPaths,
@@ -9,9 +10,27 @@ import {
 
 export * from './path-guards.js';
 
+/** Canonicalizes an Oasis home path identically to native C11 `hook-transport.c` for pipe scoping. */
+export function canonicalizeWindowsHomeForPipe(oasisHome: string): string {
+  let s = oasisHome.trim().replaceAll('/', '\\');
+  while (s.length > 1 && s.endsWith('\\') && !(s.length === 3 && s[1] === ':')) {
+    s = s.slice(0, -1);
+  }
+  return s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}
+
+/** Deterministic per-user / per-home Windows Named Pipe prefix (`\\.\pipe\agy-oasis-hooks-<16hex>`). */
+export function computeScopedNamedPipePath(oasisHome: string): string {
+  const hash = createHash('sha256')
+    .update(canonicalizeWindowsHomeForPipe(oasisHome), 'utf8')
+    .digest('hex')
+    .slice(0, 16);
+  return `${OASIS_NAMED_PIPE_PREFIX}${hash}`;
+}
+
 export function resolveUserHome(env: OasisPathEnv = process.env): string {
-  const fromEnv = env.HOME || env.USERPROFILE;
-  if (fromEnv && fromEnv.trim().length > 0) {
+  const fromEnv = env.HOME?.trim() || env.USERPROFILE?.trim();
+  if (fromEnv) {
     return path.resolve(fromEnv);
   }
   return os.homedir();
@@ -71,7 +90,8 @@ export function getOasisPaths(
     configPath: path.join(oasisHome, 'config.json'),
     spoolPath: path.join(oasisHome, 'spool.jsonl'),
     hooksSockPath: path.join(oasisHome, 'hooks.sock'),
-    namedPipePath: OASIS_NAMED_PIPE_PATH,
+    namedPipePath: computeScopedNamedPipePath(oasisHome),
+    pipeEndpointPath: path.join(oasisHome, 'pipe.name'),
     packsDir,
     entityPacksDir: path.join(packsDir, 'entities'),
     soundPacksDir: path.join(packsDir, 'sounds'),

@@ -1622,12 +1622,17 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
           assert.ok(def?._meta?.ui?.resourceUri === 'ui://oasis/card.html', `${appToolName} missing _meta.ui.resourceUri`);
         }
         const statusTool = tools.result.tools.find((t) => t.name === 'oasis_status');
+        const cockpitTool = tools.result.tools.find((t) => t.name === 'oasis_open_cockpit');
+        const atelierTool = tools.result.tools.find((t) => t.name === 'oasis_open_atelier');
         const setSceneTool = tools.result.tools.find((t) => t.name === 'oasis_set_scene');
+        assert.equal(statusTool?._meta?.['com.google.antigravity/ui']?.entrypoints, undefined);
         assert.deepEqual(
-          statusTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
-          [
-            { type: 'aux_pane', title: 'Oasis Quick Card', hideFloatingComposer: true },
-          ],
+          cockpitTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
+          [{ type: 'aux_pane', title: 'Oasis Cockpit', hideFloatingComposer: true }],
+        );
+        assert.deepEqual(
+          atelierTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
+          [{ type: 'aux_pane', title: 'Oasis Atelier', hideFloatingComposer: true }],
         );
         assert.equal(
           setSceneTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
@@ -1654,7 +1659,7 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         });
         const card = resRead.result.contents[0];
         assert.equal(card.mimeType, 'text/html;profile=mcp-app');
-        assert.ok(card.text.includes('applyHostStyleVariables'));
+        assert.ok(card.text.includes('ui/notifications/host-context-changed') && card.text.includes('--color-background-primary'));
       } finally {
         bridge.close();
         rmTempDir(tmp);

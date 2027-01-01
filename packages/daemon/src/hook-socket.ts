@@ -10,7 +10,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { isPidAlive } from './server-info.js';
 
@@ -88,13 +88,27 @@ export function releaseUnixHookSocket(alloc: AllocatedUnixSocket): void {
   activeLocalSockets.delete(alloc.bindPath);
 }
 
+function renameSyncWinRetry(src: string, dst: string): void {
+  for (let i = 0; ; i++) {
+    try {
+      renameSync(src, dst);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException | null)?.code ?? '';
+      if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i >= 4) throw e;
+      const until = Date.now() + 10 * (i + 1);
+      while (Date.now() < until) { /* bounded spin <= 100ms total on transient Win32 AV lock */ }
+    }
+  }
+}
+
 export function writeUdpPortEndpointFile(oasisHome: string, port: number): string | null {
   if (!Number.isInteger(port) || port <= 0) return null;
   const target = join(oasisHome, 'udp.port');
   const tmp = `${target}.${randomUUID()}.tmp`;
   try {
     writeFileSync(tmp, `${port} ${process.pid}\n`, { mode: 0o600, encoding: 'utf8' });
-    renameSync(tmp, target);
+    renameSyncWinRetry(tmp, target);
     if (process.platform !== 'win32') { try { chmodSync(target, 0o600); } catch {} }
     return target;
   } catch {
@@ -106,6 +120,33 @@ export function writeUdpPortEndpointFile(oasisHome: string, port: number): strin
 export function cleanupUdpPortEndpointFile(filePath: string, expectedPort: number): void {
   try {
     if (readFileSync(filePath, 'utf8').trim().split(/\s+/)[0] === String(expectedPort)) {
+      unlinkSync(filePath);
+    }
+  } catch {}
+}
+
+/** Appends a 128-bit random hex nonce to a user-scoped Windows Named Pipe prefix. */
+export function allocateWindowsNamedPipe(basePipePath: string): string {
+  return `${basePipePath}-${randomBytes(16).toString('hex')}`;
+}
+
+export function writePipeEndpointFile(pipeEndpointPath: string, pipePath: string): string | null {
+  if (!pipeEndpointPath || !pipePath) return null;
+  const tmp = `${pipeEndpointPath}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tmp, `${pipePath} ${process.pid}\n`, { mode: 0o600, encoding: 'utf8' });
+    renameSyncWinRetry(tmp, pipeEndpointPath);
+    if (process.platform !== 'win32') { try { chmodSync(pipeEndpointPath, 0o600); } catch {} }
+    return pipeEndpointPath;
+  } catch {
+    try { unlinkSync(tmp); } catch {}
+    return null;
+  }
+}
+
+export function cleanupPipeEndpointFile(filePath: string, expectedPipePath: string): void {
+  try {
+    if (readFileSync(filePath, 'utf8').trim().split(/\s+/)[0] === expectedPipePath) {
       unlinkSync(filePath);
     }
   } catch {}

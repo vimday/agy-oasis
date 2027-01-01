@@ -59,6 +59,7 @@ async function trySidecarCheck(live: ServerInfo | null, channel: UpdateChannel):
       canAutoUpdate: Boolean(data.canAutoUpdate),
       ...(typeof data.bundleUrl === 'string' ? { bundleUrl: data.bundleUrl } : {}),
       ...(typeof data.sha256Url === 'string' ? { sha256Url: data.sha256Url } : {}),
+      ...(typeof data.sigUrl === 'string' ? { sigUrl: data.sigUrl } : {}),
       releaseUrl: data.releaseUrl || 'https://github.com/vimday/agy-oasis/releases',
       releaseNotes: data.releaseNotes,
       publishedAt: data.publishedAt,

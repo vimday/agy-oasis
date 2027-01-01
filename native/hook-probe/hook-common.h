@@ -33,6 +33,7 @@
 #  include <windows.h>
 #  include <fcntl.h>
 #  include <io.h>
+#  define OASIS_PIPE_PREFIX "\\\\.\\pipe\\agy-oasis-hooks-"
 #  define OASIS_PIPE_PATH "\\\\.\\pipe\\agy-oasis-hooks"
 #else
 #  include <arpa/inet.h>

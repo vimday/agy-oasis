@@ -59,14 +59,14 @@ function Build-NativeHookIfAvailable {
     New-Item -ItemType Directory -Force -Path $hookDist | Out-Null
     Write-Host '[agy-oasis] Building native C hook probe...'
     if ($clCmd) {
-      & $clCmd.Source /nologo /std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS "/Fe:$hookOut" "/Fo:$hookDist\" @hookSrcs | Out-Null
+      & $clCmd.Source /nologo /std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS "/Fe:$hookOut" "/Fo:$hookDist\" @hookSrcs /link advapi32.lib | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "cl exited with code $LASTEXITCODE" }
       Get-ChildItem -Path $hookDist -Filter '*.obj' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     } elseif ($clangCmd) {
-      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut | Out-Null
+      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "clang exited with code $LASTEXITCODE" }
     } elseif ($gccCmd) {
-      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut | Out-Null
+      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "gcc exited with code $LASTEXITCODE" }
     }
   } catch {

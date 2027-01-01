@@ -14,6 +14,10 @@ import {
 import { searchConversationHistory, type HistorySearchScope } from '@agy-oasis/power-services';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { ExchangeRateCache } from '@agy-oasis/telemetry';
+import type { LiveSessionTrack } from './hook-receiver.js';
+import {
+  handleAppApplyAtelier, handleAppSnapshot, handleAppThemeCatalog, handleOpenAtelier, handleOpenCockpit,
+} from './mcp-app-handlers.js';
 import { buildMcpFocusRecapResult, formatLocalDateKey } from './mcp-focus-recap.js';
 import {
   OASIS_MCP_TOOLS,
@@ -32,6 +36,7 @@ export interface OasisToolExecutorDeps {
   paths?: OasisPaths;
   fxCache?: ExchangeRateCache;
   getLiveSessionCount?: () => number;
+  getLiveSessions?: () => LiveSessionTrack[];
   getOwnerMode?: () => 'sidecar' | 'cli';
   getQuotaSnapshot?: () => QuotaSnapshot | null;
   getFocusStats?: () => FocusJournalStats;
@@ -67,6 +72,16 @@ export class OasisToolExecutor {
       switch (name) {
         case 'oasis_status':
           return this.handleStatus();
+        case 'oasis_open_cockpit':
+          return handleOpenCockpit(this.deps);
+        case 'oasis_open_atelier':
+          return handleOpenAtelier(this.deps);
+        case 'oasis_app_snapshot':
+          return handleAppSnapshot(this.deps);
+        case 'oasis_app_theme_catalog':
+          return handleAppThemeCatalog(this.deps);
+        case 'oasis_app_apply_atelier':
+          return handleAppApplyAtelier(this.deps, args);
         case 'oasis_set_scene':
           return this.handleSetScene(args);
         case 'oasis_create_pack':

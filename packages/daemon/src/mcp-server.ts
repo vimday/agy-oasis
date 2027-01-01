@@ -10,11 +10,7 @@ import { createPowerServices, type PowerServices } from '@agy-oasis/power-servic
 import { FocusChronometer } from '@agy-oasis/telemetry';
 import { isSessionActive } from './session-state.js';
 import { HookReceiver } from './hook-receiver.js';
-import {
-  OASIS_CARD_MIME_TYPE,
-  OASIS_CARD_RESOURCE_URI,
-  renderOasisMcpAppHtml,
-} from './mcp-app-card.js';
+import { listMcpAppResources, readMcpAppResourceByUri } from './mcp-app-resources.js';
 import {
   OASIS_MCP_TOOLS,
   OasisToolExecutor,
@@ -52,10 +48,6 @@ const SUPPORTED_MCP_PROTOCOL_VERSIONS = new Set([
   '2025-06-18',
   '2025-11-25',
 ]);
-const CARD_RESOURCE_META = {
-  ui: { prefersBorder: false },
-  'com.google.antigravity/ui': { scrollable: false },
-};
 
 /**
  * Thin Stdio MCP Bridge for `agy-oasis` (zero double-spawning!).
@@ -101,16 +93,25 @@ export class ThinMcpBridge {
     });
     power.externalAgents.orchestrator.syncApiProviders(settings.getConfig().ai.providers);
 
+    const chronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
+    const recordFocus = (convId: string, toolExecuted: boolean, nowMs: number) => {
+      const cfg = settings.getConfig();
+      if (cfg.telemetry.enabled && cfg.telemetry.focusChronometer) {
+        chronometer.recordHookActivity({ conversationId: convId, toolExecuted, nowMs });
+      }
+    };
     const receiver = new HookReceiver({
       paths,
       db,
       settings,
       rulesEngine,
       enableSocket: false,
+      onEvent: (rec) => recordFocus(rec.session.conversationId, rec.envelope.hookEventName === 'PostToolUse', rec.envelope.tsMs),
+      onBatchDrained: (_count, last) => {
+        if (last) recordFocus(last.session.conversationId, last.envelope.hookEventName === 'PostToolUse', last.envelope.tsMs);
+      },
     });
     receiver.drainSpool();
-
-    const chronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
     this.localDb = db;
     this.localPower = power;
     this.localHookReceiver = receiver;
@@ -122,6 +123,7 @@ export class ThinMcpBridge {
       paths,
       getOwnerMode: () => 'cli',
       getLiveSessionCount: () => receiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode)).length,
+      getLiveSessions: () => receiver.getLiveSessions(),
       getFocusStats: () => chronometer.getJournalStats(),
       externalAdapter: this.externalAdapter ?? createExternalAgentAdapter(power, db, settings),
     });
@@ -223,41 +225,15 @@ export class ThinMcpBridge {
         }
 
         case 'resources/list':
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: {
-              resources: [
-                {
-                  uri: OASIS_CARD_RESOURCE_URI,
-                  name: 'Oasis Atelier Card',
-                  description: 'Interactive Oasis status, scene switcher, and focus recap inline card.',
-                  mimeType: OASIS_CARD_MIME_TYPE,
-                  _meta: CARD_RESOURCE_META,
-                },
-              ],
-            },
-          };
+          return { jsonrpc: '2.0', id, result: { resources: listMcpAppResources() } };
 
         case 'resources/read': {
           const uri = typeof msg.params?.uri === 'string' ? msg.params.uri : '';
-          if (uri !== OASIS_CARD_RESOURCE_URI) {
+          const resource = readMcpAppResourceByUri(uri, this.env);
+          if (!resource) {
             return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } };
           }
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: {
-              contents: [
-                {
-                  uri: OASIS_CARD_RESOURCE_URI,
-                  mimeType: OASIS_CARD_MIME_TYPE,
-                  text: renderOasisMcpAppHtml(),
-                  _meta: CARD_RESOURCE_META,
-                },
-              ],
-            },
-          };
+          return { jsonrpc: '2.0', id, result: { contents: [resource] } };
         }
 
         default:

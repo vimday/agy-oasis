@@ -240,7 +240,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const toolExecutor = new OasisToolExecutor({
     db, settings, packs, rulesEngine, paths, fxCache,
     getOwnerMode: () => 'sidecar',
-    getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode) && !aggregator.isSubagent(s.conversationId)).length,
+    getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode) && !aggregator.isSubagent(s.conversationId)).length, getLiveSessions: () => hookReceiver.getLiveSessions(),
     getQuotaSnapshot: () => quotaService.getLatest(),
     getFocusStats: () => focusChronometer.getJournalStats(),
     onConfigChanged: () => { scheduleBroadcastDiff(); scheduleBroadcastStage(); },
@@ -295,7 +295,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     serverInfo = writeServerInfo(paths, {
       host: '127.0.0.1', port: boundPort, pid: process.pid, token, owner: 'sidecar',
       version: OASIS_PROTOCOL_VERSION, startedAt: new Date(startedAtMs).toISOString(),
-      ...(hookReceiver.getSocketPath() && process.platform !== 'win32' ? { udsPath: hookReceiver.getSocketPath()! } : {}),
+      ...(hookReceiver.getSocketPath() ? (process.platform === 'win32' ? { namedPipePath: hookReceiver.getSocketPath()! } : { udsPath: hookReceiver.getSocketPath()! }) : {}),
       ...(hookReceiver.getUdpPort() ? { udpPort: hookReceiver.getUdpPort() } : {}),
       webUiUrl: `http://127.0.0.1:${boundPort}/`,
     });

@@ -91,11 +91,10 @@ describe('v2.38.0 P0-P2 fixes, AI companion parity, asset clipping guards & secu
   });
 
   it('P0 #2: removes duplicate Oasis Cockpit global entrypoint and supports zh-CN / zh-TW / EN + parent-source check in MCP App card', () => {
-    const statusTool = mcpDefs.OASIS_MCP_TOOLS.find((t) => t.name === 'oasis_status');
-    const eps = statusTool._meta['com.google.antigravity/ui'].entrypoints;
-    assert.equal(eps.some((e) => e.type === 'global'), false, 'global Oasis Cockpit entrypoint must be removed');
-    assert.equal(eps.length, 1);
-    assert.equal(eps[0].type, 'aux_pane');
+    const allEntrypoints = mcpDefs.OASIS_MCP_TOOLS.flatMap((t) => t._meta?.['com.google.antigravity/ui']?.entrypoints ?? []);
+    assert.equal(allEntrypoints.some((e) => e.type === 'global'), false, 'global Oasis Cockpit entrypoint must be removed');
+    assert.ok(allEntrypoints.some((e) => e.type === 'aux_pane' && e.title === 'Oasis Cockpit'));
+    assert.ok(allEntrypoints.some((e) => e.type === 'aux_pane' && e.title === 'Oasis Atelier'));
 
     const html = mcpCard.renderOasisMcpAppHtml();
     assert.match(html, /'zh-CN'/);

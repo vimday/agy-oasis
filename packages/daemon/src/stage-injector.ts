@@ -38,10 +38,16 @@ export function resolveStageRpcTimeoutMs(method: string): number {
  * method-aware RPC timeout, chunk-abort rejection, restart-safe teardown-before-mount, and callable
  * `bridge.nativeAudioRelay`, then mounts `AgyOasisStage.mountOasisStage`.
  */
-export function buildStageInjectionSource(stageBundleCode: string, initialState: StageSyncPayload, stageToken?: string): string {
+export function buildStageInjectionSource(
+  stageBundleCode: string,
+  initialState: StageSyncPayload,
+  stageToken?: string,
+  pluginDirName?: string,
+): string {
   if (!stageBundleCode.trim()) return '';
   const stateJson = JSON.stringify(initialState);
   const tokenStmt = stageToken ? `globalThis.__OasisStageToken = ${JSON.stringify(stageToken)};` : '';
+  const dirStmt = pluginDirName ? `globalThis.__OasisPluginDirName = ${JSON.stringify(pluginDirName)};` : '';
   return `(function(){
   try { globalThis.__agyOasisDisposeRpc?.(); } catch {}
   if (globalThis.__OasisStage) {
@@ -49,6 +55,7 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
     try { delete globalThis.__OasisStage; } catch {}
   }
   ${tokenStmt}
+  ${dirStmt}
   const pending = new Map();
   const chunkBufs = new Map();
   // The renderer may survive reinjection, including delayed replies from the old bridge.

@@ -16,7 +16,11 @@ export { DiagnosticsRing } from './diagnostics-ring.js';
 export { openNativeOasisPage, resolveHubTargetId, type OpenStudioResult } from './open-studio.js';
 export { SpoolTailer } from './spool-tailer.js';
 export { LocalHtmlPreviewJail } from './local-html-jail.js';
-export { OASIS_CARD_MIME_TYPE, OASIS_CARD_RESOURCE_URI, renderOasisMcpAppHtml } from './mcp-app-card.js';
+export {
+  listMcpAppResources, OASIS_ATELIER_RESOURCE_URI, OASIS_CARD_MIME_TYPE, OASIS_CARD_RESOURCE_URI,
+  OASIS_COCKPIT_RESOURCE_URI, OASIS_MCP_APP_RESOURCES, readMcpAppHtml, readMcpAppResourceByUri, renderOasisMcpAppHtml,
+  type OasisMcpAppResourceDef, type OasisMcpAppView,
+} from './mcp-app-resources.js';
 export {
   OASIS_MCP_TOOLS,
   OasisToolExecutor,
@@ -70,6 +74,13 @@ export {
   OasisUpdateService, isAllowedGitHubDownloadUrl, formatReleaseNotesForLocale,
   type OasisUpdateServiceOptions, type UpdateCheckSnapshot, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase, type UpdateServiceState,
 } from './update-checker.js';
+export {
+  formatSigningTranscript, verifySignedArtifactEnvelope,
+  type VerifyArtifactSignatureResult,
+} from './artifact-signature.js';
+export {
+  findMarketplaceManagedDir, formatMarketplaceManageHint, isOasisCliLauncherTarget, isOasisManifestDir, resolvePluginDir,
+} from './plugin-location.js';
 export {
   applyPluginUpdate, isMarketplaceManagedInstall, parseSha256Checksum, readInstalledPluginVersion,
   validateAndDecodeReleaseBundle, verifyDetachedEd25519Signature,

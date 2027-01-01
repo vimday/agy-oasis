@@ -63,7 +63,7 @@ jobs:
           if (-not $cc) { throw 'No clang/gcc compiler available on Windows runner for C hook build' }
           New-Item -ItemType Directory -Force -Path native\hook-probe\dist | Out-Null
           $exe = Join-Path (Get-Location) 'native\hook-probe\dist\agy-oasis-hook.exe'
-          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c native/hook-probe/hook-json.c native/hook-probe/hook-transport.c -o $exe
+          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c native/hook-probe/hook-json.c native/hook-probe/hook-transport.c -o $exe -ladvapi32
           if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
           $probe = & $exe --probe
           if ($probe -notmatch '"ok":true') { throw "Unexpected --probe output: $probe" }

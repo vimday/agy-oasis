@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.0.0 (2027-01-02)
+
+## English
+
+### Native Multi-View `ui://` MCP Apps Suite, Marketplace Core Packaging & Supply-Chain / Pipe Hardening
+- **3-View Official `@modelcontextprotocol/ext-apps` Native `ui://` MCP Apps Suite (Zero Duplicate Sidebar Entrypoints):**
+  - **`Oasis Atelier Card` (`ui://oasis/card.html`):** Upgraded onto the official `@modelcontextprotocol/ext-apps` SDK with inline-only presentation (`prefersBorder: false`, `scrollable: false`), live host style/theme syncing, `updateModelContext` context pills, EN/zh-CN/zh-TW localization, and zero redundant `aux_pane` / `global` clutter.
+  - **`Oasis Cockpit` (`ui://oasis/cockpit.html`):** Dedicated zero-arg `aux_pane` Mission Control (`oasis_open_cockpit`, `hideFloatingComposer: true`) displaying live App+CLI sessions, 5h/7d quota bars, daily focus progress & Terrarium stage, 7-day usage metrics, external subagent workers, scene/mute toggles, and context briefing attachment.
+  - **`Oasis Atelier` (`ui://oasis/atelier.html`):** Dedicated zero-arg `aux_pane` visual craft studio (`oasis_open_atelier`, `hideFloatingComposer: true`) browsing all 42 OKLCH theme families with live swatch previews, school filtering, search, polarity/surface/bubble/prose optics controls, and eager server write-through persistence.
+  - **App-Only Server Tools (`visibility: ["app"]`):** Added `oasis_app_snapshot`, `oasis_app_theme_catalog`, and `oasis_app_apply_atelier` (hidden from model context, keeping trajectory payloads lean and persisting every edit immediately without relying on `localStorage` or teardown hooks), plus `OASIS_APP_{CARD,COCKPIT,ATELIER}_HTML` dev hot-reload overrides.
+- **Full Antigravity Marketplace Compliance & Pure Cross-Platform `dist/marketplace-core/`:**
+  - Updated `plugin/mcp_config.json` to official `${PLUGIN_ROOT}/dist/mcp-server.mjs` path expansion.
+  - Upgraded `resolvePluginDir()`, `isMarketplaceManagedInstall()`, `refreshCliLauncher()`, `formatMarketplaceManageHint()` (`[Oasis](customization://<dir>)`), and `sidecar-launcher.ts` to natively support Marketplace numeric `<catalog-id>` install directories and `ANTIGRAVITY_SOURCE_METADATA` / sibling collision guards.
+  - Added `dist/marketplace-core/` (~1.6 MiB pure cross-platform JS bundle with 3 native MCP Apps, 28 native themes, skills, rules, and slim 3-event `SessionStart`/`PostInvocation`/`Stop` hooks + Turn-2 `PostInvocation` session reactivation), passing `agy plugin validate --strict --json` with 0 findings alongside `dist/plugin`, `dist/marketplace-themes`, and `dist/marketplace-themes-editions`.
+- **Visually-Lossless Media Slimming, 3-Layer Windows Named Pipe Isolation & Ed25519 Stage 1 Closure:**
+  - Re-encoded `joi-idle.mov` and `joi-talk.mov` with BT.709-preserved HEVC CRF 20 (`7.81 MiB → 0.74 MiB`, **-7.07 MiB saved**, SSIM > 0.995, bit-identical AAC audio) and stripped macOS `.mov` clips from `universal` release bundles while preserving all 10 built-in desktop companions.
+  - Replaced the global Windows Named Pipe with 3-layer zero-heap isolation: deterministic per-home SHA-256 prefix (`\\.\pipe\agy-oasis-hooks-<16hex>`), 128-bit random session nonce published atomically via `pipe.name`, and stack-only C11 `GetKernelObjectSecurity`/`GetTokenInformation`/`EqualSid` owner-SID verification + `SECURITY_ANONYMOUS` (`-ladvapi32` / `advapi32.lib`).
+  - Completed Ed25519 Stage 1 supply-chain closure: fixed `cli/update.ts` dropping `sigUrl`, introduced data-only `packages/protocol/src/release-keys.ts` + versioned JSON `.sig` envelope verifier (`agy-oasis-sig-v1` transcript + legacy raw Ed25519 fallback), and wired self-verifying `scripts/sign-release.mjs` into the GitHub Release `publish-release` job only.
+
+## 简体中文
+
+### 原生多视图 `ui://` MCP Apps 套件、官方市场合规打包与供应链/管道深度加固
+- **基于官方 `@modelcontextprotocol/ext-apps` SDK 的三视图原生 `ui://` MCP Apps（零侧栏重复入口）：**
+  - **`Oasis Atelier Card`（`ui://oasis/card.html`）：** 升级为官方 SDK 驱动的纯聊天内嵌卡片（`prefersBorder: false`、`scrollable: false`），支持宿主变量实时同步、上下文胶囊附加（`updateModelContext`）与简/繁/英三语适配，移除冗余 `aux_pane` / `global` 入口。
+  - **`Oasis Cockpit`（`ui://oasis/cockpit.html`）：** 全新零参侧栏任务控制台（`oasis_open_cockpit`，`aux_pane` + `hideFloatingComposer: true`），实时展示 App+CLI 活跃会话、5h/7d 配额进度条、今日专注目标与微景缸阶段、近 7 日用量与外部 Worker 状态，并支持场景/静音切换与一键附加简报。
+  - **`Oasis Atelier`（`ui://oasis/atelier.html`）：** 全新零参侧栏视觉工坊（`oasis_open_atelier`），内置 42 套 OKLCH 主题家族实时色卡预览、学派筛选与搜索，支持明暗极性、材质、5 档聊天气泡、正文微彩与排版开关的实时落盘持久化。
+  - **应用专属后端工具（`visibility: ["app"]`）：** 新增 `oasis_app_snapshot`、`oasis_app_theme_catalog` 与 `oasis_app_apply_atelier`（对模型隐藏，避免上下文膨胀并彻底绕开 `localStorage`/无 teardown 限制），并支持 `OASIS_APP_{CARD,COCKPIT,ATELIER}_HTML` 环境变量热替换调试。
+- **全面对齐 Antigravity 官方 Marketplace 规范与纯净跨平台 `dist/marketplace-core/`：**
+  - `plugin/mcp_config.json` 切换为官方 `${PLUGIN_ROOT}/dist/mcp-server.mjs` 展开规范。
+  - 全面兼容官方市场数字 `<catalog-id>` 目录、`ANTIGRAVITY_SOURCE_METADATA` 与同级目录冲突防覆盖，动态生成 `[Oasis](customization://<dir>)` 跳转提示与侧栏定位。
+  - 新增 `dist/marketplace-core/`（约 `1.6 MiB` 纯跨平台 JS 包，含 3 套原生 MCP Apps、28 套原生主题与精简 3 事件 `SessionStart`/`PostInvocation`/`Stop` 钩子，并修复多轮 `PostInvocation` 会话激活与计时重置），4 套插件产物全部以 0 findings 通过 `agy plugin validate --strict --json`；`dist/plugin/` 全量桌面功能 100% 保持不变。
+- **视觉无损视频瘦身、Windows 命名管道三层零堆隔离与 Ed25519 Stage 1 供应链闭环：**
+  - 对 `joi-idle.mov` 与 `joi-talk.mov` 执行保留 BT.709 色彩元数据的 HEVC CRF 20 重编码（`7.81 MiB → 0.74 MiB`，净省 **7.07 MiB**，实测 SSIM > 0.995，AAC 音轨位级无损直通），并在 `universal` 发布包中剔除仅限 macOS 的 `.mov` 文件，完整保留全部 10 位内置桌宠。
+  - Windows 命名管道升级为三层零堆隔离：按用户 `oasisHome` 生成 SHA-256 前缀 + 每次启动随机 128-bit nonce 并原子写入 `pipe.name` + 原生 C11 纯栈空间 `GetKernelObjectSecurity`/`GetTokenInformation`/`EqualSid` 属主 SID 校验与 `SECURITY_ANONYMOUS` 降权（链接 `-ladvapi32` / `advapi32.lib`）。
+  - 补齐 Ed25519 Stage 1 供应链闭环：修复 `cli/update.ts` 丢失 `sigUrl`，新增纯数据公钥表 `release-keys.ts` 与版本化 JSON `.sig` 信封校验器（防版本/范围混淆），并在 Release 的 `publish-release` 阶段安全接线自验签脚本 `scripts/sign-release.mjs`。
+
 ## 2.42.0 (2027-01-01)
 
 ## English

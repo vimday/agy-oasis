@@ -1,5 +1,5 @@
 import {
-  compareSemver, isNewerVersion, normalizeVersionTag,
+  compareSemver, hasActivePinnedSigningKeys, isNewerVersion, normalizeVersionTag,
   OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, OASIS_REPO_NAME, OASIS_REPO_OWNER,
   type UpdateChannel,
 } from '@agy-oasis/protocol';
@@ -177,7 +177,7 @@ export class OasisUpdateService {
         latestVersion: latest || null,
         updateAvailable: avail,
         ...(latest ? { upToDate: !avail } : {}),
-        canAutoUpdate: avail && Boolean(parsed.bundleUrl && parsed.sha256Url),
+        canAutoUpdate: avail && Boolean(parsed.bundleUrl && parsed.sha256Url) && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(parsed.sigUrl)),
         bundleUrl: avail ? parsed.bundleUrl : undefined,
         sha256Url: avail ? parsed.sha256Url : undefined,
         sigUrl: avail ? parsed.sigUrl : undefined,
@@ -300,7 +300,7 @@ export class OasisUpdateService {
     return {
       currentVersion: this.currentVersion, channel, latestVersion: best.ver,
       updateAvailable, upToDate: !updateAvailable,
-      canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url),
+      canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url) && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
       bundleUrl, sha256Url, ...(sigUrl ? { sigUrl } : {}),
       releaseUrl: best.rel.html_url || `${this.defaultReleaseUrl()}/tag/v${best.ver}`,
       releaseNotes: formatReleaseNotesForLocale(best.rel.body, language),
@@ -321,21 +321,24 @@ export class OasisUpdateService {
       if (!ver) return null;
       const updateAvailable = isNewerVersion(ver, this.currentVersion);
       const base = `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/download/v${ver}`;
+      const headOk = async (url: string): Promise<boolean> => {
+        try {
+          const p = await this.fetchFn(url, { method: 'HEAD', headers: ua, timeoutMs: 5000, signal: AbortSignal.timeout(5000) });
+          void p.body?.cancel?.().catch(() => {});
+          return (p.ok || (p.status >= 300 && p.status < 400)) && (!p.url || isAllowedGitHubDownloadUrl(p.url, this.repo));
+        } catch { return false; }
+      };
       let name = `${OASIS_PLUGIN_NAME}-v${ver}.bundle.gz`;
       if (PLATFORM_BUNDLE_OS.has(this.platform)) {
         const platName = `${OASIS_PLUGIN_NAME}-v${ver}-${this.platform}.bundle.gz`;
-        try {
-          const probe = await this.fetchFn(`${base}/${platName}`, { method: 'HEAD', headers: ua, timeoutMs: 5000, signal: AbortSignal.timeout(5000) });
-          void probe.body?.cancel?.().catch(() => {});
-          if ((probe.ok || (probe.status >= 300 && probe.status < 400)) && (!probe.url || isAllowedGitHubDownloadUrl(probe.url, this.repo))) {
-            name = platName;
-          }
-        } catch {}
+        if (await headOk(`${base}/${platName}`)) name = platName;
       }
+      const sigUrl = (await headOk(`${base}/${name}.sig`)) ? `${base}/${name}.sig` : undefined;
       return {
         currentVersion: this.currentVersion, channel, latestVersion: ver,
-        updateAvailable, upToDate: !updateAvailable, canAutoUpdate: updateAvailable,
-        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`, sigUrl: `${base}/${name}.sig`,
+        updateAvailable, upToDate: !updateAvailable,
+        canAutoUpdate: updateAvailable && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
+        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`, ...(sigUrl ? { sigUrl } : {}),
         releaseUrl: `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/tag/v${ver}`,
         checkedAt: this.now(),
       };

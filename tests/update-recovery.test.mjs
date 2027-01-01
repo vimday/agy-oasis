@@ -103,7 +103,8 @@ function updateFixture(t) {
   const src = plugin(path.join(f.root, 'release-plugin'), '3.0.0');
   for (const file of [
     'hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json', 'sidecars/oasis/main.mjs',
-    'dist/mcp-server.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/studio-visualizers.js', 'dist/ssh-remote-worker.mjs',
+    'dist/mcp-server.mjs', 'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html',
+    'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/studio-visualizers.js', 'dist/ssh-remote-worker.mjs',
     'hooks/hook-fallback.mjs', 'rules/AGENTS.md', 'scripts/plugin-transaction.mjs',
   ]) {
     const dest = path.join(src, file);

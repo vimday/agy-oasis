@@ -9,4 +9,5 @@ export * from './focus-recap.js';
 export * from './packs.js';
 export * from './custom-pet.js';
 export * from './semver.js';
+export * from './release-keys.js';
 export * from './rpc.js';

@@ -13,13 +13,9 @@ import type { OasisDb, RulesEngine, SettingsStore, TriggeredRuleAction } from '@
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { dispatchCompanionActions, moodForOrbMode } from './hook-companion-dispatch.js';
 import {
-  abortUnixHookSocket,
-  allocateUnixHookSocket,
-  cleanupUdpPortEndpointFile,
-  publishUnixHookSocket,
-  releaseUnixHookSocket,
-  writeUdpPortEndpointFile,
-  type AllocatedUnixSocket,
+  abortUnixHookSocket, allocateUnixHookSocket, allocateWindowsNamedPipe, cleanupPipeEndpointFile,
+  cleanupUdpPortEndpointFile, publishUnixHookSocket, releaseUnixHookSocket, writePipeEndpointFile,
+  writeUdpPortEndpointFile, type AllocatedUnixSocket,
 } from './hook-socket.js';
 import { hookSessionSource, isSessionActive, orbModeForHook, SESSION_ACTIVE_WINDOW_MS, sessionVisible } from './session-state.js';
 import { SpoolTailer } from './spool-tailer.js';
@@ -35,6 +31,7 @@ export interface LiveSessionTrack {
   stepCount: number;
   lastToolName: string | null;
   lastError: string | null;
+  lastInvocationNum?: number | null;
   startedAt?: number;
   updatedAt: number;
 }
@@ -82,6 +79,7 @@ export class HookReceiver {
   private boundUdpPort = 0;
   private boundSocketPath: string | null = null;
   private unixSocketAlloc: AllocatedUnixSocket | null = null;
+  private pipeEndpointFilePath: string | null = null;
   private udpPortFilePath: string | null = null;
   private ingestedCount = 0;
   private droppedCount = 0;
@@ -116,7 +114,7 @@ export class HookReceiver {
     const isWin = process.platform === 'win32';
     const publicEndpoint = isWin ? this.opts.paths.namedPipePath : this.opts.paths.hooksSockPath;
     const unixAlloc = isWin ? null : allocateUnixHookSocket(publicEndpoint);
-    const bindTarget = unixAlloc ? unixAlloc.bindPath : publicEndpoint;
+    const bindTarget = unixAlloc ? unixAlloc.bindPath : allocateWindowsNamedPipe(publicEndpoint);
 
     const server = createNetServer((conn) => {
       if (this.activeSockets.size >= 64) { try { conn.destroy(); } catch {} return; }
@@ -171,8 +169,11 @@ export class HookReceiver {
       }
       bound = true;
       this.streamServer = server;
-      this.boundSocketPath = publicEndpoint;
+      this.boundSocketPath = isWin ? bindTarget : publicEndpoint;
       this.unixSocketAlloc = unixAlloc;
+      if (isWin && this.opts.paths.pipeEndpointPath) {
+        this.pipeEndpointFilePath = writePipeEndpointFile(this.opts.paths.pipeEndpointPath, bindTarget);
+      }
     });
     if (!bound && unixAlloc) abortUnixHookSocket(unixAlloc);
   }
@@ -188,12 +189,13 @@ export class HookReceiver {
     });
   }
 
+  private writeUdpPortFile(port: number): void {
+    const t = writeUdpPortEndpointFile(this.opts.paths.oasisHome, port);
+    if (t) this.udpPortFilePath = t;
+  }
+
   private async bindHandle(
-    handle: NetServer | UdpSocket,
-    bind: () => void,
-    code: string,
-    label: string,
-    onListening: () => void,
+    handle: NetServer | UdpSocket, bind: () => void, code: string, label: string, onListening: () => void,
   ): Promise<void> {
     await new Promise<void>((resolve) => {
       let settled = false;
@@ -203,20 +205,10 @@ export class HookReceiver {
         try { handle.close(); } catch {}
         done();
       };
-      handle.once('listening', () => {
-        handle.off('error', onError);
-        handle.on('error', () => {});
-        onListening();
-        done();
-      });
+      handle.once('listening', () => { handle.off('error', onError); handle.on('error', () => {}); onListening(); done(); });
       handle.once('error', onError);
       try { bind(); } catch (err) { onError(err instanceof Error ? err : new Error(String(err))); }
     });
-  }
-
-  private writeUdpPortFile(port: number): void {
-    const target = writeUdpPortEndpointFile(this.opts.paths.oasisHome, port);
-    if (target) this.udpPortFilePath = target;
   }
 
   drainSpool(): number { return this.tailer.drain(); }
@@ -280,13 +272,23 @@ export class HookReceiver {
     });
 
     const prev = this.sessions.get(convId);
-    // Delayed spool or same-ms post-tool deliveries must not reopen a stopped session.
-    if (prev && (env.tsMs < prev.updatedAt || (env.tsMs === prev.updatedAt && !isSessionActive(prev.orbMode) && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart'))) {
+    const prevInactive = Boolean(prev && !isSessionActive(prev.orbMode));
+    const postInvReactivates = env.hookEventName === 'PostInvocation' && prevInactive && (
+      env.invocationNum != null && prev?.lastInvocationNum != null
+        ? env.invocationNum > prev.lastInvocationNum
+        : env.tsMs - (prev?.updatedAt ?? 0) >= 1500
+    );
+    // Delayed spool, cold-start PostInvocation race, or same-ms post-tool deliveries must not reopen a stopped session.
+    if (prev && (
+      env.tsMs < prev.updatedAt ||
+      (prevInactive && env.hookEventName === 'PostInvocation' && !postInvReactivates) ||
+      (env.tsMs === prev.updatedAt && prevInactive && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart')
+    )) {
       return { envelope: env, session: prev, actions: [] };
     }
     if (track) this.ingestedCount++;
     const nextOrb = orbModeForHook(env);
-    const isTurnStart = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart';
+    const isTurnStart = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart' || postInvReactivates;
     const clearErr = isTurnStart || (env.hookEventName === 'Stop' && nextOrb !== 'error');
     const startedAt = isTurnStart ? env.tsMs : (prev?.startedAt ?? env.tsMs);
     const session: LiveSessionTrack = {
@@ -295,6 +297,7 @@ export class HookReceiver {
       stepCount: env.stepIdx ?? (prev ? prev.stepCount + (env.hookEventName === 'PreToolUse' ? 1 : 0) : 1),
       lastToolName: toolName ?? prev?.lastToolName ?? null,
       lastError: errText || (clearErr ? null : prev?.lastError ?? null),
+      lastInvocationNum: env.invocationNum ?? prev?.lastInvocationNum ?? null,
       startedAt, updatedAt: env.tsMs,
     };
     if (track) this.sessions.set(convId, session);
@@ -319,30 +322,24 @@ export class HookReceiver {
   async close(): Promise<void> {
     this.tailer.close();
     if (this.udpSocket) {
-      const sock = this.udpSocket;
-      this.udpSocket = null;
+      const sock = this.udpSocket; this.udpSocket = null;
       await new Promise<void>((r) => { try { sock.close(() => r()); } catch { r(); } });
     }
     if (this.udpPortFilePath) {
-      // A replacement daemon may already have published its own endpoint.
-      const filePath = this.udpPortFilePath;
-      this.udpPortFilePath = null;
-      cleanupUdpPortEndpointFile(filePath, this.boundUdpPort);
-      this.boundUdpPort = 0;
+      cleanupUdpPortEndpointFile(this.udpPortFilePath, this.boundUdpPort);
+      this.udpPortFilePath = null; this.boundUdpPort = 0;
     }
     for (const sock of this.activeSockets) { try { sock.destroy(); } catch {} }
     this.activeSockets.clear();
-    if (this.unixSocketAlloc) {
-      const alloc = this.unixSocketAlloc;
-      this.unixSocketAlloc = null;
-      releaseUnixHookSocket(alloc);
+    if (this.pipeEndpointFilePath && this.boundSocketPath) {
+      cleanupPipeEndpointFile(this.pipeEndpointFilePath, this.boundSocketPath);
+      this.pipeEndpointFilePath = null;
     }
+    if (this.unixSocketAlloc) { releaseUnixHookSocket(this.unixSocketAlloc); this.unixSocketAlloc = null; }
     if (this.streamServer) {
-      const srv = this.streamServer;
-      this.streamServer = null;
+      const srv = this.streamServer; this.streamServer = null;
       await new Promise<void>((r) => { try { srv.close(() => r()); } catch { r(); } });
     }
-    // Node removes our own hooks.<pid>.sock on server.close(); hooks.sock was unlinked only if still pointing to us.
     this.boundSocketPath = null;
   }
 }

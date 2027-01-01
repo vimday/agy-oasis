@@ -41,7 +41,7 @@ function fixture(t) {
   write(join(src, 'hooks.json'), '{"command":"node ./hooks/hook-fallback.mjs"}');
   write(join(src, 'sidecars/oasis/sidecar.json'), '{"command":"node","env":{"AGY_OASIS_VERSION":"2.21.0"}}');
   write(join(src, 'mcp_config.json'), '{"command":"node"}');
-  for (const file of ['hooks/hook-fallback.mjs', 'dist/studio-ui.js', 'dist/studio-visualizers.js', 'dist/stage-ui.js', 'dist/mcp-server.mjs', 'sidecars/oasis/main.mjs']) {
+  for (const file of ['hooks/hook-fallback.mjs', 'dist/studio-ui.js', 'dist/studio-visualizers.js', 'dist/stage-ui.js', 'dist/mcp-server.mjs', 'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html', 'sidecars/oasis/main.mjs']) {
     write(join(src, file), '// mock');
   }
   write(join(src, 'dist/agy-oasis.mjs'), `import fs from 'node:fs';

@@ -1,0 +1,303 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { loadWorkspaceModule, makeTempDir, rmTempDir, ROOT } from './_helpers.mjs';
+import { collectReleaseBundle } from '../scripts/package-release.mjs';
+import { detectArtifactMeta, signReleaseArtifacts } from '../scripts/sign-release.mjs';
+
+const [protocol, store, daemon] = await Promise.all([
+  loadWorkspaceModule('protocol'),
+  loadWorkspaceModule('store'),
+  loadWorkspaceModule('daemon'),
+]);
+
+describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1, Marketplace compliance & 3-view MCP Apps', () => {
+  it('1. Visually-lossless Joi videos are slimmed under 1 MiB combined and stripped from universal bundles', () => {
+    const idlePath = path.join(ROOT, 'plugin/assets/pet/joi/joi-idle.mov');
+    const talkPath = path.join(ROOT, 'plugin/assets/pet/joi/joi-talk.mov');
+    const idleBytes = fs.statSync(idlePath).size;
+    const talkBytes = fs.statSync(talkPath).size;
+    assert.ok(idleBytes > 50_000 && idleBytes < 400_000, `joi-idle.mov unexpected size: ${idleBytes}`);
+    assert.ok(talkBytes > 100_000 && talkBytes < 900_000, `joi-talk.mov unexpected size: ${talkBytes}`);
+    assert.ok(idleBytes + talkBytes < 1024 * 1024, 'combined Joi videos should stay under 1 MiB');
+
+    const universal = collectReleaseBundle(path.join(ROOT, 'dist/plugin'), { platform: 'universal' });
+    assert.equal(
+      universal.files.some((f) => f.path.endsWith('joi-idle.mov') || f.path.endsWith('joi-talk.mov')),
+      false,
+      'universal bundle must omit macOS-only joi-*.mov clips',
+    );
+  });
+
+  it('2. Windows Named Pipe 3-layer zero-heap isolation: per-home SHA-256 scope, aligned TokenUser+TokenOwner SID check & Win32 zero-heap APIs', () => {
+    const p1 = protocol.computeScopedNamedPipePath('C:/Users/Alice/.gemini/oasis/');
+    const p2 = protocol.computeScopedNamedPipePath('c:\\users\\alice\\.gemini\\oasis');
+    const p3 = protocol.computeScopedNamedPipePath('C:\\Users\\Bob\\.gemini\\oasis');
+    assert.equal(p1, p2, 'canonicalization must match across slash/case differences');
+    assert.notEqual(p1, p3, 'distinct users must receive distinct pipe prefixes');
+    assert.match(p1, /^\\\\\.\\pipe\\agy-oasis-hooks-[0-9a-f]{16}$/);
+
+    const oasisPaths = protocol.getOasisPaths({ HOME: '/tmp/oasis-pipe-test' }, 'app');
+    assert.match(oasisPaths.namedPipePath, /^\\\\\.\\pipe\\agy-oasis-hooks-[0-9a-f]{16}$/);
+    assert.equal(path.basename(oasisPaths.pipeEndpointPath), 'pipe.name');
+
+    const cSrc = fs.readFileSync(path.join(ROOT, 'native/hook-probe/hook-transport.c'), 'utf8');
+    assert.match(cSrc, /oasis_sha256_hex16/);
+    assert.match(cSrc, /GetEnvironmentVariableW\(/);
+    assert.match(cSrc, /wstr_join\(/);
+    assert.match(cSrc, /SECURITY_SQOS_PRESENT \| SECURITY_ANONYMOUS/);
+    assert.match(cSrc, /GetKernelObjectSecurity\(/);
+    assert.match(cSrc, /GetTokenInformation\(tok, TokenUser/);
+    assert.match(cSrc, /GetTokenInformation\(tok, TokenOwner/);
+    assert.match(cSrc, /FILE_FLAG_OPEN_REPARSE_POINT/);
+    assert.match(cSrc, /GetFileInformationByHandle\(/);
+    assert.match(cSrc, /char utf8_buf\[4096\]/);
+    assert.equal(cSrc.includes('_wgetenv('), false, 'must use Win32 GetEnvironmentVariableW instead of heap-initializing _wgetenv');
+    assert.equal(cSrc.includes('swprintf('), false, 'must use stack-only wstr_join instead of MinGW-fragile swprintf');
+    assert.equal(/\b(?:malloc|calloc|realloc|free)\s*\(/.test(cSrc), false, 'hook-transport.c must remain strictly zero-heap');
+    assert.equal(cSrc.includes('GetSecurityInfo('), false, 'must use stack GetKernelObjectSecurity, not heap-allocating GetSecurityInfo');
+  });
+
+  it('3. Ed25519 Stage 1 supply-chain closure: versioned JSON .sig envelope, macOS ZIP version parse, platform/prototype/validity guards', async () => {
+    assert.equal(protocol.hasActivePinnedSigningKeys('release-bundle'), false, 'Stage 1 ships empty pinned keys');
+
+    // Verify macOS offline ZIP version parsing never captures -darwin-universal inside version
+    assert.deepEqual(detectArtifactMeta('agy-oasis-3.0.0-darwin-universal.zip', '3.0.0'), {
+      scope: 'macos-offline-zip',
+      version: '3.0.0',
+      platform: 'darwin',
+    });
+    assert.deepEqual(detectArtifactMeta('agy-oasis-v3.0.0-beta.1-darwin.bundle.gz', '3.0.0-beta.1'), {
+      scope: 'release-bundle',
+      version: '3.0.0-beta.1',
+      platform: 'darwin',
+    });
+
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const pubPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const privPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const pinnedKeys = {
+      'oasis-test-2026': {
+        keyId: 'oasis-test-2026',
+        algorithm: 'ed25519',
+        publicKeyPem: pubPem,
+        status: 'active',
+        scopes: ['release-bundle', 'macos-offline-zip'],
+        validFrom: '2026-01-01T00:00:00Z',
+        validUntil: '2030-01-01T00:00:00Z',
+      },
+      'oasis-expired': {
+        keyId: 'oasis-expired',
+        algorithm: 'ed25519',
+        publicKeyPem: pubPem,
+        status: 'active',
+        scopes: ['release-bundle'],
+        validFrom: '2020-01-01T00:00:00Z',
+        validUntil: '2021-01-01T00:00:00Z',
+      },
+      'oasis-revoked': {
+        keyId: 'oasis-revoked',
+        algorithm: 'ed25519',
+        publicKeyPem: pubPem,
+        status: 'revoked',
+        scopes: ['release-bundle'],
+        validFrom: '2025-01-01T00:00:00Z',
+      },
+    };
+    assert.equal(protocol.hasActivePinnedSigningKeys('release-bundle', pinnedKeys, Date.parse('2027-01-02T00:00:00Z')), true);
+
+    const tmp = makeTempDir('oasis-v300-sign-');
+    try {
+      const artifact = 'agy-oasis-v3.0.0-darwin.bundle.gz';
+      const gzBytes = gzipSync(Buffer.from('{"format":1,"id":"agy-oasis","version":"3.0.0"}'));
+      fs.writeFileSync(path.join(tmp, artifact), gzBytes);
+
+      // Stage 1 without key skips cleanly
+      const skipped = await signReleaseArtifacts({ dir: tmp, privateKeyPem: '' });
+      assert.equal(skipped.ok, true);
+      assert.equal(skipped.skipped, true);
+
+      // Signing with key creates versioned JSON envelope and self-verifies against pinnedKeys
+      const signed = await signReleaseArtifacts({ dir: tmp, version: '3.0.0', privateKeyPem: privPem, keyId: 'oasis-test-2026', pinnedKeys });
+      assert.equal(signed.ok, true);
+      assert.equal(signed.signed, 1);
+      const sigRaw = fs.readFileSync(path.join(tmp, `${artifact}.sig`), 'utf8');
+      const env = JSON.parse(sigRaw);
+      assert.equal(env.format, 1);
+      assert.equal(env.version, '3.0.0');
+      assert.equal(env.platform, 'darwin');
+      assert.equal(env.sha256, createHash('sha256').update(gzBytes).digest('hex'));
+
+      const okRes = daemon.verifySignedArtifactEnvelope({
+        payload: gzBytes,
+        rawSignature: sigRaw,
+        scope: 'release-bundle',
+        artifactName: artifact,
+        expectedVersion: '3.0.0',
+        expectedPlatform: 'darwin',
+        pinnedKeys,
+        nowMs: Date.parse('2027-01-02T00:00:00Z'),
+      });
+      assert.equal(okRes.ok, true);
+      assert.equal(okRes.mode, 'envelope-v1');
+
+      // Security checks: version/platform/scope mismatch, omitted platform bypass, prototype keyId, expired, revoked, malformed JSON
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: sigRaw, scope: 'release-bundle', expectedVersion: '2.9.9', pinnedKeys }).ok, false);
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: sigRaw, scope: 'release-bundle', expectedPlatform: 'linux', pinnedKeys }).ok, false);
+      const omittedPlat = JSON.stringify({ ...env, platform: undefined });
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: omittedPlat, scope: 'release-bundle', expectedPlatform: 'darwin', pinnedKeys }).ok, false);
+      const protoKey = JSON.stringify({ ...env, keyId: 'constructor' });
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: protoKey, scope: 'release-bundle', pinnedKeys }).ok, false);
+      const expiredEnv = JSON.stringify({ ...env, keyId: 'oasis-expired' });
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: expiredEnv, scope: 'release-bundle', pinnedKeys, nowMs: Date.parse('2027-01-02T00:00:00Z') }).ok, false);
+      const revokedEnv = JSON.stringify({ ...env, keyId: 'oasis-revoked' });
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: revokedEnv, scope: 'release-bundle', pinnedKeys }).ok, false);
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: '{malformed', scope: 'release-bundle', publicKeyPem: pubPem }).ok, false);
+
+      // Legacy raw base64 remains supported only when allowed
+      const legacySig = cryptoSign(null, gzBytes, privateKey).toString('base64');
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: legacySig, scope: 'release-bundle', publicKeyPem: pubPem }).ok, true);
+      assert.equal(daemon.verifySignedArtifactEnvelope({ payload: gzBytes, rawSignature: legacySig, scope: 'release-bundle', publicKeyPem: pubPem, allowLegacyRaw: false }).ok, false);
+    } finally {
+      rmTempDir(tmp);
+    }
+
+    const cliUpdateSrc = fs.readFileSync(path.join(ROOT, 'packages/cli/src/update.ts'), 'utf8');
+    assert.match(cliUpdateSrc, /typeof data\.sigUrl === 'string' \? \{ sigUrl: data\.sigUrl \}/);
+  });
+
+  it('4. Antigravity Marketplace compliance: ${PLUGIN_ROOT}, numeric catalog-id dir handling, PostInvocation race guard & dist/marketplace-core', () => {
+    const mcpCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin/mcp_config.json'), 'utf8'));
+    assert.deepEqual(mcpCfg.mcpServers.oasis.args, ['${PLUGIN_ROOT}/dist/mcp-server.mjs']);
+
+    const tmp = makeTempDir('oasis-v300-mkt-');
+    try {
+      const pluginsRoot = path.join(tmp, '.gemini/config/plugins');
+      const numericDir = path.join(pluginsRoot, '-1870732469773246571');
+      fs.mkdirSync(path.join(numericDir, 'dist'), { recursive: true });
+      fs.writeFileSync(path.join(numericDir, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '3.0.0' }));
+      fs.writeFileSync(path.join(numericDir, 'dist/agy-oasis.mjs'), '// cli\n');
+
+      assert.equal(daemon.resolvePluginDir({ HOME: tmp }), numericDir);
+      assert.equal(daemon.isMarketplaceManagedInstall(numericDir), true);
+      assert.equal(daemon.formatMarketplaceManageHint(numericDir), '[Oasis](customization://-1870732469773246571)');
+      assert.equal(daemon.isOasisCliLauncherTarget(path.join(numericDir, 'dist/agy-oasis.mjs'), path.join(pluginsRoot, 'agy-oasis')), true);
+
+      // Sibling numeric-dir collision hints the ACTUAL numeric Marketplace dir!
+      const manualSibling = path.join(pluginsRoot, 'agy-oasis');
+      assert.equal(daemon.isMarketplaceManagedInstall(manualSibling), true);
+      assert.equal(daemon.formatMarketplaceManageHint(manualSibling), '[Oasis](customization://-1870732469773246571)');
+
+      // Bare numeric dir OUTSIDE plugins/ without metadata is NOT falsely treated as Marketplace-managed
+      const arbitraryNumeric = path.join(tmp, '12345678');
+      fs.mkdirSync(arbitraryNumeric, { recursive: true });
+      fs.writeFileSync(path.join(arbitraryNumeric, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '3.0.0' }));
+      assert.equal(daemon.isMarketplaceManagedInstall(arbitraryNumeric), false);
+
+      // PostInvocation race guard: delayed 40ms Turn-1 PostInvocation must NOT reopen Stop; Turn-2 invocationNum advance DOES reactivate
+      const paths = protocol.getOasisPaths({ AGY_OASIS_HOME: path.join(tmp, 'oasis') }, 'cli');
+      const db = new store.OasisDb({ dbPath: paths.dbPath });
+      try {
+        const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+        const receiver = new daemon.HookReceiver({ paths, db, settings, rulesEngine: new store.RulesEngine(), enableSocket: false });
+        receiver.ingestObject({ v: 2, tsMs: 1000, hookEventName: 'SessionStart', conversationId: 'conv-slim', invocationNum: 1 }, { silent: true });
+        receiver.ingestObject({ v: 2, tsMs: 2000, hookEventName: 'Stop', conversationId: 'conv-slim', invocationNum: 1, error: 'turn1-err', terminationReason: 'ERROR' }, { silent: true });
+        const delayedSameTurn = receiver.ingestObject({ v: 2, tsMs: 2040, hookEventName: 'PostInvocation', conversationId: 'conv-slim', invocationNum: 1 }, { silent: true });
+        assert.equal(delayedSameTurn?.session.orbMode, 'error', 'delayed same-turn PostInvocation must NOT reopen stopped session');
+        assert.equal(delayedSameTurn?.session.lastError, 'turn1-err');
+
+        const turn2 = receiver.ingestObject({ v: 2, tsMs: 2500, hookEventName: 'PostInvocation', conversationId: 'conv-slim', invocationNum: 2, modelName: 'gemini-3-pro' }, { silent: true });
+        assert.equal(turn2?.session.orbMode, 'composing');
+        assert.equal(turn2?.session.startedAt, 2500, 'turn 2 PostInvocation must reset startedAt');
+        assert.equal(turn2?.session.lastError, null, 'turn 2 PostInvocation must clear stale turn 1 error');
+      } finally {
+        db.close();
+      }
+    } finally {
+      rmTempDir(tmp);
+    }
+
+    // Verify dist/marketplace-core structure & clean Marketplace-Core AGENTS.md (zero broken sidecar:// links)
+    const mktCore = path.join(ROOT, 'dist/marketplace-core');
+    assert.equal(fs.existsSync(path.join(mktCore, 'bin')), false, 'marketplace-core must contain no native binaries');
+    assert.equal(fs.existsSync(path.join(mktCore, 'sidecars')), false, 'marketplace-core must omit sidecar');
+    const slimHooks = JSON.parse(fs.readFileSync(path.join(mktCore, 'hooks.json'), 'utf8'))['agy-oasis-telemetry'];
+    assert.deepEqual(Object.keys(slimHooks).filter((k) => k !== 'enabled').sort(), ['PostInvocation', 'SessionStart', 'Stop']);
+    const coreRules = fs.readFileSync(path.join(mktCore, 'rules/AGENTS.md'), 'utf8');
+    assert.equal(coreRules.includes('sidecar://'), false, 'marketplace-core AGENTS.md must not emit broken sidecar:// links');
+    assert.match(coreRules, /oasis_open_cockpit/);
+    assert.match(coreRules, /oasis_open_atelier/);
+    for (const view of ['card.html', 'cockpit.html', 'atelier.html']) {
+      assert.ok(fs.statSync(path.join(mktCore, 'dist/ui', view)).size > 5000, `marketplace-core missing dist/ui/${view}`);
+    }
+  });
+
+  it('5. v3.0 Multi-View Native ui:// MCP Apps: 3 resources, zero global duplication, strict Atelier validation & surfaceStyle fallback', async () => {
+    const tmp = makeTempDir('oasis-v300-mcp-');
+    const env = { ...process.env, AGY_OASIS_HOME: path.join(tmp, 'oasis'), PLUGIN_DATA: path.join(tmp, 'pdata'), AGY_OASIS_VAULT: 'memory' };
+    const bridge = new daemon.ThinMcpBridge({ env });
+    try {
+      const toolsResp = await bridge.handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      const tools = toolsResp.result.tools;
+      assert.equal(tools.length, 15);
+      for (const t of tools) {
+        const eps = t._meta?.['com.google.antigravity/ui']?.entrypoints ?? [];
+        assert.equal(eps.some((e) => e.type === 'global'), false, `${t.name} must not declare a duplicate global entrypoint`);
+      }
+
+      const resList = await bridge.handleMessage({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
+      assert.deepEqual(
+        resList.result.resources.map((r) => r.uri),
+        ['ui://oasis/card.html', 'ui://oasis/cockpit.html', 'ui://oasis/atelier.html'],
+      );
+      for (const uri of ['ui://oasis/card.html', 'ui://oasis/cockpit.html', 'ui://oasis/atelier.html']) {
+        const read = await bridge.handleMessage({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri } });
+        const doc = read.result.contents[0];
+        assert.equal(doc.mimeType, 'text/html;profile=mcp-app');
+        assert.ok(doc.text.startsWith('<!doctype html>'));
+        assert.ok(doc.text.length < 1024 * 1024);
+        assert.equal(/https?:\/\/cdn|unpkg\.com|cdnjs\.cloudflare/i.test(doc.text), false);
+      }
+
+      // Default surfaceStyle is always concrete ('flat' or 'layered'), never undefined
+      const atelierOpen = await bridge.callTool('oasis_open_atelier', {});
+      assert.ok(typeof atelierOpen.result.structuredContent.theme.surfaceStyle === 'string');
+      assert.equal(atelierOpen.result.structuredContent.summary.includes('undefined'), false);
+
+      // Strict validation rejects unknown preset and unlisted properties
+      const badPreset = await bridge.callTool('oasis_app_apply_atelier', { preset: 'nonexistent-theme' });
+      assert.equal(badPreset.result.isError, true);
+      const extraField = await bridge.callTool('oasis_app_apply_atelier', { resetToNative: true });
+      assert.equal(extraField.result.isError, true);
+
+      // Valid eager write-through persists to config.json
+      const applyRes = await bridge.callTool('oasis_app_apply_atelier', {
+        preset: 'celadon',
+        mode: 'dark',
+        surfaceStyle: 'flat',
+        userBubbleStyle: 'rail',
+        proseAccent: 'editorial',
+        surfaceGrain: true,
+      });
+      assert.equal(applyRes.result.isError, undefined);
+      assert.equal(applyRes.result.structuredContent.ok, true);
+      assert.equal(applyRes.result.structuredContent.theme.preset, 'celadon');
+      assert.equal(applyRes.result.structuredContent.theme.surfaceStyle, 'flat');
+
+      const savedCfg = JSON.parse(fs.readFileSync(path.join(tmp, 'oasis/config.json'), 'utf8'));
+      assert.equal(savedCfg.theme.preset, 'celadon');
+      assert.equal(savedCfg.theme.params.userBubbleStyle, 'rail');
+
+      // Dev env override works cleanly
+      const customHtml = path.join(tmp, 'custom-card.html');
+      fs.writeFileSync(customHtml, '<!doctype html><title>Dev Card Override</title>');
+      assert.ok(daemon.readMcpAppHtml('card', { OASIS_APP_CARD_HTML: customHtml }).includes('Dev Card Override'));
+    } finally {
+      await bridge.close();
+      rmTempDir(tmp);
+    }
+  });
+});

@@ -77,6 +77,9 @@ function createSyntheticPluginDir(rootDir, version = '1.2.0') {
   write('sidecars/oasis/main.mjs', `// sidecar ${version}\n`);
   write('dist/agy-oasis.mjs', `#!/usr/bin/env node\nconsole.log('${version}');\n`, 0o755);
   write('dist/mcp-server.mjs', '// mcp\n');
+  write('dist/ui/card.html', '<!doctype html><title>card</title>\n');
+  write('dist/ui/cockpit.html', '<!doctype html><title>cockpit</title>\n');
+  write('dist/ui/atelier.html', '<!doctype html><title>atelier</title>\n');
   write('dist/stage-ui.js', '// stage\n');
   write('dist/studio-ui.js', '// studio\n');
   write('dist/studio-visualizers.js', '// viz\n');

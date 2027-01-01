@@ -5,6 +5,7 @@ export * from './market-helpers.js';
 export * from './formatters.js';
 export * from './focus-recap.js';
 export * from './semver.js';
+export * from './release-keys.js';
 
 export type * from './path-guards.js';
 export type * from './hooks.js';

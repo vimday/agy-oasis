@@ -24,6 +24,9 @@ const REQUIRED_FILES = [
   'sidecars/oasis/main.mjs',
   'dist/agy-oasis.mjs',
   'dist/mcp-server.mjs',
+  'dist/ui/card.html',
+  'dist/ui/cockpit.html',
+  'dist/ui/atelier.html',
   'dist/stage-ui.js',
   'dist/studio-ui.js',
   'dist/studio-visualizers.js',
@@ -84,7 +87,7 @@ export function collectReleaseBundle(pluginDir = DEFAULT_PLUGIN_DIR, opts = {}) 
       if (!st.isFile()) throw new Error(`Unsupported entry in plugin dir: ${full}`);
       const rel = path.relative(pluginDir, full).replaceAll('\\', '/');
       if (!isSafeBundlePath(rel)) throw new Error(`Unsafe bundle path: ${rel}`);
-      if (platform === 'universal' && rel.startsWith('bin/')) continue;
+      if (platform === 'universal' && (rel.startsWith('bin/') || /^assets\/pet\/joi\/joi-(?:idle|talk)\.mov$/.test(rel))) continue;
       if (platform === 'darwin' && rel === 'bin/agy-oasis-hook.exe') continue;
       if (platform === 'linux' && (rel === 'bin/agy-oasis-hook.exe' || rel === 'bin/OasisAudioCompanion' || /^assets\/pet\/joi\/joi-(?:idle|talk)\.mov$/.test(rel))) continue;
       if (platform === 'win32' && (rel === 'bin/agy-oasis-hook' || rel === 'bin/OasisAudioCompanion' || /^assets\/pet\/joi\/joi-(?:idle|talk)\.mov$/.test(rel))) continue;
@@ -128,9 +131,23 @@ export function writeReleaseBundle({
   let sigPath;
   const trimmedKey = String(signKeyPem || '').trim();
   if (trimmedKey) {
-    const sigB64 = cryptoSign(null, encoded, trimmedKey).toString('base64');
+    const keyId = (process.env.OASIS_RELEASE_SIGNING_KEY_ID || 'oasis-release-2026').trim();
+    const transcript = Buffer.from([
+      'agy-oasis-sig-v1',
+      'scope=release-bundle',
+      `artifact=${fileName}`,
+      `version=${bundle.version}`,
+      `platform=${platform}`,
+      `sha256=${sha256}`,
+    ].join('\n') + '\n', 'utf8');
+    const sigB64 = cryptoSign(null, transcript, trimmedKey).toString('base64');
+    const envelope = {
+      format: 1, algorithm: 'ed25519', keyId, scope: 'release-bundle',
+      artifact: fileName, version: bundle.version, platform, sha256,
+      signedAt: new Date().toISOString(), signature: sigB64,
+    };
     sigPath = `${outPath}.sig`;
-    fs.writeFileSync(sigPath, `${sigB64}\n`, 'utf8');
+    fs.writeFileSync(sigPath, JSON.stringify(envelope, null, 2) + '\n', 'utf8');
   }
   return {
     ok: true, version: bundle.version, platform, fileName, output: outPath, sha256,

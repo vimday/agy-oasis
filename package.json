@@ -1,6 +1,6 @@
 {
   "name": "agy-oasis",
-  "version": "2.42.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Track Antigravity and agy sessions, quota and model usage. Compare OKLCH themes, play the typing piano and save daily focus cards.",
   "author": "agy-oasis Contributors",
@@ -48,6 +48,7 @@
     "validate:dist": "agy plugin validate ./dist/plugin --strict --json"
   },
   "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@types/node": "^22.13.10",
     "esbuild": "^0.25.0",
     "preact": "^10.26.4",

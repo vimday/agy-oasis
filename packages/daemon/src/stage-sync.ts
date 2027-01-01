@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { OasisConfig, OasisPaths } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
@@ -14,6 +14,7 @@ import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { MarketBridge } from './market-bridge.js';
 import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
+import { resolvePluginDir } from './plugin-location.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import { buildConversations } from './rpc/session-metrics.js';
 import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
@@ -320,7 +321,7 @@ export function createCdpTargetManager(opts: {
         config: cfg,
         desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
         ...(desktopPetPoses ? { desktopPetPoses } : {}),
-      }, tm.getStageToken());
+      }, tm.getStageToken(), basename(resolvePluginDir()));
     },
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();

@@ -1,6 +1,6 @@
 {
   "name": "@agy-oasis/theme-engine",
-  "version": "2.42.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "sideEffects": false,

@@ -14,10 +14,11 @@ export interface RollbackUpdateResult {
   fromVersion?: string | null; restoredVersion?: string; message?: string; error?: string;
 }
 
-export function resolvePluginDir(env: NodeJS.ProcessEnv = process.env): string {
-  const userHome = path.resolve(env.HOME || env.USERPROFILE || homedir());
-  return path.resolve(env.AGY_OASIS_PLUGIN_DIR || path.join(userHome, '.gemini', 'config', 'plugins', OASIS_PLUGIN_NAME));
-}
+import {
+  formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir,
+} from './plugin-location.js';
+
+export { formatMarketplaceManageHint, isMarketplaceManagedInstall, resolvePluginDir };
 
 export function quoteShellPath(p: string, win: boolean): string {
   return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`;
@@ -169,11 +170,8 @@ export function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): v
     const existing = fs.lstatSync(wrapper, { throwIfNoEntry: false });
     if (existing) {
       if (existing.isSymbolicLink()) {
-        const target = path.resolve(path.dirname(wrapper), fs.readlinkSync(wrapper)).replaceAll('\\', '/');
-        const normPlugin = path.resolve(pluginDir).replaceAll('\\', '/');
-        const okLink = target === cliPath.replaceAll('\\', '/') || target.startsWith(`${normPlugin}/`) ||
-          new RegExp(`/${OASIS_PLUGIN_NAME}/dist/agy-oasis\\.mjs$`).test(target);
-        if (!okLink) return;
+        const target = path.resolve(path.dirname(wrapper), fs.readlinkSync(wrapper));
+        if (!isOasisCliLauncherTarget(target, pluginDir)) return;
       } else if (existing.isFile()) {
         if (!/[\\/]dist[\\/]agy-oasis\.mjs/.test(fs.readFileSync(wrapper, 'utf8'))) return;
       } else { return; }
@@ -316,14 +314,6 @@ export async function swapStagedPlugin(opts: {
   return { fromVersion, message, restarting };
 }
 
-/** Detects Marketplace-managed installations so out-of-band update/rollback never overwrites them. */
-export function isMarketplaceManagedInstall(pluginDir: string): boolean {
-  try {
-    return fs.existsSync(path.join(pluginDir, '.marketplace-managed')) ||
-      (JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { managedBy?: unknown }).managedBy === 'marketplace';
-  } catch { return false; }
-}
-
 export async function rollbackPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<RollbackUpdateResult> {
@@ -332,7 +322,13 @@ export async function rollbackPluginUpdate(opts: {
   try {
     releaseLock = acquireUpdateLock(path.join(opts.paths.oasisHome, 'update.lock'));
     assertSafePluginDir(pluginDir);
-    if (isMarketplaceManagedInstall(pluginDir)) return { ok: false, status: 'failed', error: 'Oasis is managed by Antigravity Marketplace; manage it from the Plugins Manager.' };
+    if (isMarketplaceManagedInstall(pluginDir)) {
+      return {
+        ok: false,
+        status: 'failed',
+        error: `Oasis is managed by Antigravity Marketplace; manage it from ${formatMarketplaceManageHint(pluginDir)} in the Plugins Manager.`,
+      };
+    }
     const info = getRollbackInfo(opts.paths);
     if (!info.available || !info.version) return { ok: false, status: 'failed', error: 'No previous Oasis version is saved for rollback.' };
     const { message, restarting, fromVersion } = await swapStagedPlugin({

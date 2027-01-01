@@ -17,6 +17,7 @@ const NATIVE_THEME_RE = /^themes\/oasis-[a-z0-9-]+\.json$/;
 const basePayload = [
   ...native, ...installers, 'scripts/install.ps1', 'scripts/uninstall.ps1', 'README.md', 'plugin.json',
   'assets/logo.svg', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
+  'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html',
   'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/studio-visualizers.js', 'hooks.json', 'hooks/hook-fallback.mjs', 'mcp_config.json',
   'sidecars/oasis/main.mjs', 'sidecars/oasis/sidecar.json', 'rules/AGENTS.md',
   'skills/branch-session/SKILL.md', 'skills/oasis-atelier/SKILL.md',

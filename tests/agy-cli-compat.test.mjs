@@ -71,9 +71,9 @@ describe('agy CLI compatibility (MCP protocol + 25 OKLCH themes)', () => {
       });
       assert.deepEqual(logLevel.result, {});
 
-      // Desktop App capabilities remain 100% preserved
+      // Desktop App capabilities remain 100% preserved (+ v3.0 multi-view MCP Apps tools)
       const tools = await bridge.handleMessage({ jsonrpc: '2.0', id: 7, method: 'tools/list' });
-      assert.equal(tools.result.tools.length, 10);
+      assert.equal(tools.result.tools.length, 15);
       const statusTool = tools.result.tools.find((t) => t.name === 'oasis_status');
       assert.equal(statusTool?._meta?.ui?.resourceUri, 'ui://oasis/card.html');
     } finally {

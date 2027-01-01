@@ -1,15 +1,20 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
+import {
+  getPinnedSigningKeys, hasActivePinnedSigningKeys, isValidPluginVersion, normalizeVersionTag,
+  OASIS_PLUGIN_NAME, type OasisPaths, type ReleaseSigningKeyRecord, type UpdateChannel,
+} from '@agy-oasis/protocol';
+import {
+  sha256Hex, timingSafeHex64Equal as timingSafeHexEqual, verifyDetachedEd25519Signature, verifySignedArtifactEnvelope,
+} from './artifact-signature.js';
 import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase } from './update-checker.js';
 import {
-  acquireUpdateLock, assertSafePluginDir, isMarketplaceManagedInstall, quoteShellPath, readPluginManifestVersion,
-  resolvePluginDir, swapStagedPlugin,
+  acquireUpdateLock, assertSafePluginDir, formatMarketplaceManageHint, isMarketplaceManagedInstall,
+  quoteShellPath, readPluginManifestVersion, resolvePluginDir, swapStagedPlugin,
 } from './update-rollback.js';
-export { isMarketplaceManagedInstall };
+export { formatMarketplaceManageHint, isMarketplaceManagedInstall, verifyDetachedEd25519Signature, verifySignedArtifactEnvelope };
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
 const MAX_UPDATER_RESPONSE_BYTES = 64 * 1024 * 1024;
@@ -17,7 +22,7 @@ const MAX_BUNDLE_UNZIPPED_BYTES = 72 * 1024 * 1024;
 const REQUIRED_RELEASE_FILES = [
   'plugin.json', 'hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json',
   'sidecars/oasis/main.mjs', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
-  'dist/stage-ui.js', 'dist/studio-ui.js', 'hooks/hook-fallback.mjs',
+  'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html', 'hooks/hook-fallback.mjs',
 ];
 
 export interface DecodedReleaseFile {
@@ -28,15 +33,6 @@ export interface DecodedReleaseBundle {
 }
 export interface ApplyUpdateResult {
   ok: boolean; status: UpdateInstallPhase; targetVersion?: string; message?: string; error?: string;
-}
-
-const sha256Hex = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex');
-
-function timingSafeHexEqual(a: string, b: string): boolean {
-  const ca = a.trim().toLowerCase();
-  const cb = b.trim().toLowerCase();
-  if (ca.length !== 64 || cb.length !== 64 || !/^[0-9a-f]{64}$/.test(ca) || !/^[0-9a-f]{64}$/.test(cb)) return false;
-  return timingSafeEqual(Buffer.from(ca, 'hex'), Buffer.from(cb, 'hex'));
 }
 
 export function parseSha256Checksum(rawText: string, expectedFileName?: string): string | null {
@@ -135,23 +131,6 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   }
 }
 
-/** Verifies a detached Ed25519 signature (base64) against raw bundle bytes using a pinned PEM public key. */
-export function verifyDetachedEd25519Signature(
-  payload: Buffer,
-  signatureBase64: string,
-  publicKeyPem: string,
-): boolean {
-  try {
-    const clean = signatureBase64.trim();
-    if (!clean || !/^[A-Za-z0-9+/=]+$/.test(clean)) return false;
-    const sig = Buffer.from(clean, 'base64');
-    if (sig.byteLength !== 64) return false;
-    return cryptoVerify(null, payload, publicKeyPem, sig);
-  } catch {
-    return false;
-  }
-}
-
 async function fetchAllowedGitHub(
   fetchFn: UpdateFetchFn,
   initialUrl: string,
@@ -208,6 +187,7 @@ export async function applyPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
   channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
   sigUrl?: string; signatureBase64?: string; publicKeyPem?: string;
+  pinnedKeys?: Readonly<Record<string, ReleaseSigningKeyRecord>>;
   swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<ApplyUpdateResult> {
   const env = opts.env ?? process.env;
@@ -222,7 +202,7 @@ export async function applyPluginUpdate(opts: {
     releaseLock = acquireUpdateLock(lockPath);
     assertSafePluginDir(pluginDir);
     if (isMarketplaceManagedInstall(pluginDir)) {
-      throw new Error('Oasis is managed by Antigravity Marketplace; update it from the Plugins Manager.');
+      throw new Error(`Oasis is managed by Antigravity Marketplace; update it from ${formatMarketplaceManageHint(pluginDir)} in the Plugins Manager.`);
     }
 
     let bundleUrl = opts.bundleUrl;
@@ -281,22 +261,45 @@ export async function applyPluginUpdate(opts: {
     const gzBytes = await readBoundedBytes(binRes, MAX_BUNDLE_DOWNLOAD_BYTES);
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
-    let sigB64 = opts.signatureBase64?.trim();
-    if (opts.publicKeyPem) {
-      if (!sigB64 && sigUrl) {
+    let sigRaw = opts.signatureBase64?.trim();
+    const requireSig = Boolean(opts.publicKeyPem) || hasActivePinnedSigningKeys('release-bundle', opts.pinnedKeys);
+    const hasVerifyKeys = requireSig || getPinnedSigningKeys('release-bundle', opts.pinnedKeys, true).length > 0;
+    if (requireSig || (hasVerifyKeys && (sigRaw || sigUrl))) {
+      let sigMissingOptional = false;
+      if (!sigRaw && sigUrl) {
         if (!isAllowedGitHubDownloadUrl(sigUrl, opts.updateService.repo, { allowRedirectHosts: false })) {
           throw new Error('Blocked untrusted signature URL');
         }
-        const sigInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, maxResponseBytes: 4096, signal: AbortSignal.timeout(20_000) };
+        const sigInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, maxResponseBytes: 8192, signal: AbortSignal.timeout(20_000) };
         const sigRes = await fetchAllowedGitHub(fetchFn, sigUrl, opts.updateService.repo, sigInit, 'signature URL');
         if (!sigRes.ok) {
           await sigRes.body?.cancel?.().catch(() => {});
-          throw new Error(`Failed to fetch release signature (HTTP ${sigRes.status})`);
+          if (!requireSig && sigRes.status === 404) sigMissingOptional = true;
+          else throw new Error(`Failed to fetch release signature (HTTP ${sigRes.status})`);
+        } else {
+          sigRaw = (await readBoundedBytes(sigRes, 8192)).toString('utf8').trim();
         }
-        sigB64 = (await readBoundedBytes(sigRes, 4096)).toString('utf8').trim();
       }
-      if (!sigB64 || !verifyDetachedEd25519Signature(gzBytes, sigB64, opts.publicKeyPem)) {
-        throw new Error('Release archive Ed25519 signature verification failed');
+      if (!sigMissingOptional) {
+        const artifactName = path.basename(new URL(bundleUrl).pathname);
+        const platMatch = /-(darwin|linux|win32)\.bundle\.gz$/.exec(artifactName);
+        const expectedPlatform = platMatch ? platMatch[1]! : 'universal';
+        const sigResult = sigRaw
+          ? verifySignedArtifactEnvelope({
+              payload: gzBytes,
+              rawSignature: sigRaw,
+              scope: 'release-bundle',
+              artifactName,
+              expectedVersion: targetVersion,
+              expectedPlatform,
+              publicKeyPem: opts.publicKeyPem,
+              pinnedKeys: opts.pinnedKeys,
+              allowLegacyRaw: Boolean(opts.publicKeyPem),
+            })
+          : { ok: false, reason: 'Missing release signature' };
+        if (!sigResult.ok) {
+          throw new Error(`Release archive Ed25519 signature verification failed${sigResult.reason ? `: ${sigResult.reason}` : ''}`);
+        }
       }
     }
     const decoded = validateAndDecodeReleaseBundle(gzBytes, expectedSha!, targetVersion);
