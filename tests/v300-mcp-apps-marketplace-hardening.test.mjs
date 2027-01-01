@@ -6,7 +6,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { loadWorkspaceModule, makeTempDir, rmTempDir, ROOT } from './_helpers.mjs';
 import { collectReleaseBundle } from '../scripts/package-release.mjs';
-import { detectArtifactMeta, signReleaseArtifacts } from '../scripts/sign-release.mjs';
+import { detectArtifactMeta, parsePinnedSigningKeysFromSource, signReleaseArtifacts } from '../scripts/sign-release.mjs';
 
 const [protocol, store, daemon] = await Promise.all([
   loadWorkspaceModule('protocol'),
@@ -15,14 +15,20 @@ const [protocol, store, daemon] = await Promise.all([
 ]);
 
 describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1, Marketplace compliance & 3-view MCP Apps', () => {
-  it('1. Visually-lossless Joi videos are slimmed under 1 MiB combined and stripped from universal bundles', () => {
+  it('1. Joi videos preserve genuine Apple HEVC-with-Alpha (depth=32 + almo) while slimmed under 2.8 MiB and stripped from universal bundles', () => {
     const idlePath = path.join(ROOT, 'plugin/assets/pet/joi/joi-idle.mov');
     const talkPath = path.join(ROOT, 'plugin/assets/pet/joi/joi-talk.mov');
-    const idleBytes = fs.statSync(idlePath).size;
-    const talkBytes = fs.statSync(talkPath).size;
-    assert.ok(idleBytes > 50_000 && idleBytes < 400_000, `joi-idle.mov unexpected size: ${idleBytes}`);
-    assert.ok(talkBytes > 100_000 && talkBytes < 900_000, `joi-talk.mov unexpected size: ${talkBytes}`);
-    assert.ok(idleBytes + talkBytes < 1024 * 1024, 'combined Joi videos should stay under 1 MiB');
+    const idleBuf = fs.readFileSync(idlePath);
+    const talkBuf = fs.readFileSync(talkPath);
+    assert.ok(idleBuf.length > 100_000 && idleBuf.length < 900_000, `joi-idle.mov unexpected size: ${idleBuf.length}`);
+    assert.ok(talkBuf.length > 300_000 && talkBuf.length < 2_200_000, `joi-talk.mov unexpected size: ${talkBuf.length}`);
+    assert.ok(idleBuf.length + talkBuf.length < 2.8 * 1024 * 1024, 'combined Joi HEVC-with-Alpha clips should stay under 2.8 MiB');
+    for (const [label, buf] of [['joi-idle.mov', idleBuf], ['joi-talk.mov', talkBuf]]) {
+      const hvc1Idx = buf.indexOf(Buffer.from('hvc1'));
+      const depth = hvc1Idx >= 0 && hvc1Idx + 80 <= buf.length ? buf.readUInt16BE(hvc1Idx + 78) : 0;
+      assert.equal(depth, 32, `${label} must retain 32-bit RGBA depth for macOS HEVC-with-Alpha`);
+      assert.equal(buf.includes(Buffer.from('almo')), true, `${label} must carry QuickTime StraightAlpha almo atom`);
+    }
 
     const universal = collectReleaseBundle(path.join(ROOT, 'dist/plugin'), { platform: 'universal' });
     assert.equal(
@@ -167,6 +173,26 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
 
     const cliUpdateSrc = fs.readFileSync(path.join(ROOT, 'packages/cli/src/update.ts'), 'utf8');
     assert.match(cliUpdateSrc, /typeof data\.sigUrl === 'string' \? \{ sigUrl: data\.sigUrl \}/);
+
+    // Stage 2 source-only parser works in publish-release without packages/protocol/dist/,
+    // ignores comments with apostrophes & commented-out blocks, and supports array.join PEMs.
+    const parsedSource = parsePinnedSigningKeysFromSource(`
+      export const OASIS_RELEASE_SIGNING_KEYS = Object.freeze({
+        // Don't revoke before 2028; commented-out block below must be ignored:
+        /* 'fake-key': { keyId: 'fake-key', status: 'active', publicKeyPem: '-----BEGIN PUBLIC KEY-----' }, */
+        'oasis-release-2027': {
+          keyId: 'oasis-release-2027',
+          algorithm: 'ed25519',
+          status: 'active',
+          scopes: ['release-bundle', 'macos-offline-zip'],
+          publicKeyPem: ['-----BEGIN PUBLIC KEY-----', 'TEST', '-----END PUBLIC KEY-----'].join('\\n'),
+        },
+      });
+    `);
+    assert.equal(parsedSource['fake-key'], undefined);
+    assert.equal(parsedSource['oasis-release-2027']?.status, 'active');
+    assert.deepEqual(parsedSource['oasis-release-2027']?.scopes, ['release-bundle', 'macos-offline-zip']);
+    assert.equal(parsedSource['oasis-release-2027']?.publicKeyPem, '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----');
   });
 
   it('4. Antigravity Marketplace compliance: ${PLUGIN_ROOT}, numeric catalog-id dir handling, PostInvocation race guard & dist/marketplace-core', () => {
@@ -176,9 +202,13 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     const tmp = makeTempDir('oasis-v300-mkt-');
     try {
       const pluginsRoot = path.join(tmp, '.gemini/config/plugins');
+      // Non-numeric user backup folder must NEVER hijack resolvePluginDir() over a numeric Marketplace dir
+      const backupDir = path.join(pluginsRoot, 'agy-oasis-backup');
+      fs.mkdirSync(backupDir, { recursive: true });
+      fs.writeFileSync(path.join(backupDir, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '2.9.0' }));
       const numericDir = path.join(pluginsRoot, '-1870732469773246571');
       fs.mkdirSync(path.join(numericDir, 'dist'), { recursive: true });
-      fs.writeFileSync(path.join(numericDir, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '3.0.0' }));
+      fs.writeFileSync(path.join(numericDir, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '3.0.1' }));
       fs.writeFileSync(path.join(numericDir, 'dist/agy-oasis.mjs'), '// cli\n');
 
       assert.equal(daemon.resolvePluginDir({ HOME: tmp }), numericDir);
@@ -213,6 +243,15 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
         assert.equal(turn2?.session.orbMode, 'composing');
         assert.equal(turn2?.session.startedAt, 2500, 'turn 2 PostInvocation must reset startedAt');
         assert.equal(turn2?.session.lastError, null, 'turn 2 PostInvocation must clear stale turn 1 error');
+
+        // Real Antigravity 0-based per-turn invocationNum reset + Stop(fullyIdle: false -> breathing) race guard
+        receiver.ingestObject({ v: 2, tsMs: 10_000, hookEventName: 'PostInvocation', conversationId: 'conv-reset', invocationNum: 3 }, { silent: true });
+        receiver.ingestObject({ v: 2, tsMs: 11_000, hookEventName: 'Stop', conversationId: 'conv-reset', fullyIdle: false }, { silent: true });
+        const lateBreathPost = receiver.ingestObject({ v: 2, tsMs: 11_040, hookEventName: 'PostInvocation', conversationId: 'conv-reset', invocationNum: 0 }, { silent: true });
+        assert.equal(lateBreathPost?.session.orbMode, 'breathing', 'delayed 40ms same-turn PostInvocation must NOT flip breathing back to composing');
+        const nextTurnResetZero = receiver.ingestObject({ v: 2, tsMs: 14_000, hookEventName: 'PostInvocation', conversationId: 'conv-reset', invocationNum: 0, modelName: 'gemini-4-neon' }, { silent: true });
+        assert.equal(nextTurnResetZero?.session.orbMode, 'composing', 'Turn-2 PostInvocation resetting invocationNum to 0 after >=1500ms MUST reactivate');
+        assert.equal(nextTurnResetZero?.session.startedAt, 14_000);
       } finally {
         db.close();
       }
@@ -230,8 +269,11 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     assert.equal(coreRules.includes('sidecar://'), false, 'marketplace-core AGENTS.md must not emit broken sidecar:// links');
     assert.match(coreRules, /oasis_open_cockpit/);
     assert.match(coreRules, /oasis_open_atelier/);
+    const coreBranchSkill = fs.readFileSync(path.join(mktCore, 'skills/branch-session/SKILL.md'), 'utf8');
+    assert.equal(/sidecar|session\.fork/i.test(coreBranchSkill), false, 'marketplace-core branch-session skill must not reference unavailable sidecar RPCs');
     for (const view of ['card.html', 'cockpit.html', 'atelier.html']) {
-      assert.ok(fs.statSync(path.join(mktCore, 'dist/ui', view)).size > 5000, `marketplace-core missing dist/ui/${view}`);
+      const sz = fs.statSync(path.join(mktCore, 'dist/ui', view)).size;
+      assert.ok(sz > 5000 && sz < 220 * 1024, `marketplace-core dist/ui/${view} expected 5..220 KB (zod locales stripped), got ${(sz / 1024).toFixed(1)} KB`);
     }
   });
 
@@ -266,6 +308,35 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
       const atelierOpen = await bridge.callTool('oasis_open_atelier', {});
       assert.ok(typeof atelierOpen.result.structuredContent.theme.surfaceStyle === 'string');
       assert.equal(atelierOpen.result.structuredContent.summary.includes('undefined'), false);
+
+      // Cockpit snapshot includes non-empty summary & theme catalog exposes s1 canvas swatch
+      const snapRes = await bridge.callTool('oasis_app_snapshot', {});
+      assert.ok(typeof snapRes.result.structuredContent.summary === 'string' && snapRes.result.structuredContent.summary.length > 0);
+      assert.equal(snapRes.result.structuredContent.owner, 'cli');
+      const catRes = await bridge.callTool('oasis_app_theme_catalog', {});
+      assert.equal(catRes.result.structuredContent.presets.length, 42);
+      assert.ok(typeof catRes.result.structuredContent.presets[0].preview.s1 === 'string');
+      assert.ok(typeof catRes.result.structuredContent.presets[0].previewDark.s1 === 'string');
+
+      // set_scene and focus_recap both preserve owner pill metadata
+      const sceneRes = await bridge.callTool('oasis_set_scene', { scene: 'zen' });
+      assert.equal(sceneRes.result.structuredContent.owner, 'cli');
+      const recapRes = await bridge.callTool('oasis_focus_recap', { days: 7 });
+      assert.equal(recapRes.result.structuredContent.owner, 'cli');
+
+      // SQL LIMIT works on db.listExternalWorkers
+      const dbLimit = new store.OasisDb({ dbPath: path.join(tmp, 'limit-check.db') });
+      try {
+        for (let i = 0; i < 5; i++) {
+          dbLimit.upsertExternalWorker({
+            workerId: `w-${i}`, backend: 'codex', status: 'done',
+            createdAtMs: 1000 + i * 100, updatedAtMs: 1000 + i * 100,
+          });
+        }
+        assert.equal(dbLimit.listExternalWorkers(undefined, undefined, 2).length, 2);
+      } finally {
+        dbLimit.close();
+      }
 
       // Strict validation rejects unknown preset and unlisted properties
       const badPreset = await bridge.callTool('oasis_app_apply_atelier', { preset: 'nonexistent-theme' });

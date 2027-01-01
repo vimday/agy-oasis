@@ -8,34 +8,38 @@ import {
   type McpAppLang,
   type OasisAppClient,
 } from './sdk-bridge.js';
+import { formatMinutes, formatStage, localizeOwner, OasisMark } from './mcp-app-ui.js';
 
 const I18N: Record<McpAppLang, Record<string, string>> = {
   en: {
     title: 'Oasis System', updated: 'Oasis Scene Updated', recapTitle: 'Oasis Focus Recap',
     zen: 'Zen', studio: 'Studio', stage: 'Stage', refresh: 'Refresh', recap: '7d Recap',
     compact: 'Send /compact', attach: 'Attach Context', attached: 'Attached Oasis status to next message.',
-    scene: 'Scene', sessions: 'Sessions', focus: 'Focus Today', packs: 'Packs', quota: 'Quota',
+    attachFailed: 'Unable to attach context in this view.', compactFailed: 'Unable to send /compact in this view.', toolFailed: 'Tool execution failed.',
+    sessions: 'Sessions', focus: 'Focus Today', packs: 'Packs', quota: 'Quota',
     cache: 'Cache Hit', cost: 'Est. Cost', tokens: 'Tokens', terrarium: 'Terrarium', off: 'Off',
     connecting: 'Connecting to Oasis host…', synced: 'Oasis state synchronized.', updating: 'Updating Oasis view…',
-    sentCompact: 'Sent /compact to conversation.', standalone: 'Standalone preview mode.', stagePrefix: 'Stage ',
+    sentCompact: 'Sent /compact to conversation.', standalone: 'Standalone preview mode.',
   },
   'zh-CN': {
     title: 'Oasis 系统', updated: '场景已切换', recapTitle: 'Oasis 专注复盘',
     zen: '禅静', studio: '工作室', stage: '舞台', refresh: '刷新', recap: '7 日复盘',
     compact: '发送 /compact', attach: '附加到上下文', attached: '已将 Oasis 状态附加到下一条消息。',
-    scene: '场景', sessions: '会话', focus: '今日专注', packs: '扩展包', quota: '额度',
+    attachFailed: '当前视图无法附加到上下文。', compactFailed: '当前视图无法发送 /compact。', toolFailed: '工具调用失败。',
+    sessions: '活跃会话', focus: '今日专注', packs: '扩展包', quota: '配额余量',
     cache: '缓存命中', cost: '预估费用', tokens: 'Token 用量', terrarium: '微景缸', off: '关闭',
     connecting: '正在连接 Oasis 服务…', synced: 'Oasis 状态已同步。', updating: '正在刷新 Oasis 视图…',
-    sentCompact: '已向当前会话发送 /compact。', standalone: '独立预览模式。', stagePrefix: '第 ',
+    sentCompact: '已向当前会话发送 /compact。', standalone: '独立预览模式。',
   },
   'zh-TW': {
     title: 'Oasis 系統', updated: '場景已切換', recapTitle: 'Oasis 專注回顧',
     zen: '禪靜', studio: '工作室', stage: '舞台', refresh: '重新整理', recap: '7 日回顧',
     compact: '傳送 /compact', attach: '附加至上下文', attached: '已將 Oasis 狀態附加至下一則訊息。',
-    scene: '場景', sessions: '工作階段', focus: '今日專注', packs: '擴充包', quota: '額度',
+    attachFailed: '目前檢視無法附加至上下文。', compactFailed: '目前檢視無法傳送 /compact。', toolFailed: '工具呼叫失敗。',
+    sessions: '活躍工作階段', focus: '今日專注', packs: '擴充包', quota: '配額餘量',
     cache: '快取命中', cost: '預估費用', tokens: 'Token 用量', terrarium: '微景缸', off: '關閉',
     connecting: '正在連線至 Oasis 服務…', synced: 'Oasis 狀態已同步。', updating: '正在重新整理 Oasis 檢視…',
-    sentCompact: '已向目前對話傳送 /compact。', standalone: '獨立預覽模式。', stagePrefix: '第 ',
+    sentCompact: '已向目前對話傳送 /compact。', standalone: '獨立預覽模式。',
   },
 };
 
@@ -49,34 +53,30 @@ function OasisCardApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
   const [data, setData] = useState<Record<string, unknown>>({});
   const [hostLocale, setHostLocale] = useState('');
-  const [noteKey, setNoteKey] = useState<string>('');
+  const [noteKey, setNoteKey] = useState('');
   const [errorNote, setErrorNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [caps, setCaps] = useState<{ connected: boolean; serverTools: boolean; message: boolean; updateContext: boolean }>({
-    connected: false,
-    serverTools: false,
-    message: false,
-    updateContext: false,
-  });
+  const [caps, setCaps] = useState({ connected: false, serverTools: false, message: false, updateContext: false });
 
   const lang = detectAppLang(data.locale, hostLocale);
   const t = I18N[lang];
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
     const client = connectOasisMcpApp('Oasis Card', {
       onToolInput: () => { setErrorNote(''); setNoteKey('updating'); },
-      onToolResult: (sc) => {
+      onToolResult: (sc, text, isError) => {
+        if (isError) {
+          setNoteKey(text ? '' : 'toolFailed');
+          setErrorNote(text || '');
+          return;
+        }
         setData(sc);
         setNoteKey('');
         setErrorNote('');
       },
-      onHostContext: (ctx) => {
-        if (ctx.locale) setHostLocale(ctx.locale);
-      },
+      onHostContext: (ctx) => { if (ctx.locale) setHostLocale(ctx.locale); },
       onConnected: (hostCaps, ctx) => {
         if (ctx.locale) setHostLocale(ctx.locale);
         setCaps({
@@ -109,19 +109,29 @@ function OasisCardApp() {
     }
   };
 
+  const hasData = Object.keys(data).length > 0;
   const scene = typeof data.scene === 'string' ? data.scene : 'studio';
   const sceneLabel = t[scene] ?? scene;
+  const ownerRaw = typeof data.owner === 'string' ? data.owner : '';
+  const ownerLabel = ownerRaw ? localizeOwner(ownerRaw, lang) : '';
   const rawTitle = typeof data.title === 'string' ? data.title : 'Oasis System';
   const heading = (TITLE_MAP[rawTitle] ? t[TITLE_MAP[rawTitle]] : rawTitle) || t.title;
-  const summary = errorNote || (noteKey && t[noteKey]) || (typeof data.summary === 'string' && data.summary) || (Object.keys(data).length ? t.synced : t.connecting);
+  const activeCount = isFiniteNum(data.activeSessions) ? data.activeSessions : 0;
+  const focusVal = data.focusEnabled === false ? t.off : formatMinutes(isFiniteNum(data.focusMinutes) ? data.focusMinutes : 0, lang);
+  const packsCount = isFiniteNum(data.packCount) ? data.packCount : 0;
+
+  const localizedSummary = lang === 'en' && typeof data.summary === 'string' && data.summary
+    ? data.summary
+    : hasData
+      ? `${sceneLabel}${ownerLabel ? ` (${ownerLabel})` : ''} · ${activeCount} ${t.sessions} · ${packsCount} ${t.packs}${data.focusEnabled === false ? '' : ` · ${t.focus} ${focusVal}`}`
+      : t.connecting;
+  const statusLine = errorNote || (noteKey && t[noteKey]) || localizedSummary;
 
   const metrics: Array<{ label: string; val: string }> = [
-    { label: t.scene, val: sceneLabel },
-    { label: t.sessions, val: String(isFiniteNum(data.activeSessions) ? data.activeSessions : 0) },
-    { label: t.focus, val: data.focusEnabled === false ? t.off : `${isFiniteNum(data.focusMinutes) ? data.focusMinutes : 0}m` },
-    { label: t.packs, val: String(isFiniteNum(data.packCount) ? data.packCount : 0) },
+    { label: t.sessions, val: String(activeCount) },
+    { label: t.focus, val: focusVal },
+    { label: t.packs, val: String(packsCount) },
   ];
-
   if (isFiniteNum(data.quota5hRemainingPct) || isFiniteNum(data.quota7dRemainingPct)) {
     const parts: string[] = [];
     if (isFiniteNum(data.quota5hRemainingPct)) parts.push(`5h ${data.quota5hRemainingPct}%`);
@@ -135,29 +145,28 @@ function OasisCardApp() {
     metrics.push({ label: t.cost, val: allUnpriced ? '—' : `$${data.totalCostUsd.toFixed(2)}` });
   }
   if (isFiniteNum(data.totalTokens)) metrics.push({ label: t.tokens, val: fmtTokens(data.totalTokens) });
-  if (isFiniteNum(data.terrariumStage)) {
-    const val = lang === 'en' ? `${t.stagePrefix}${data.terrariumStage}` : `${t.stagePrefix}${data.terrariumStage}${lang === 'zh-TW' ? ' 階' : ' 阶'}`;
-    metrics.push({ label: t.terrarium, val });
-  }
+  if (isFiniteNum(data.terrariumStage)) metrics.push({ label: t.terrarium, val: formatStage(data.terrariumStage, lang) });
 
   const handleAttachContext = async () => {
     if (!clientRef.current) return;
     const lines = [
-      `Oasis Status (${scene}, owner: ${String(data.owner ?? 'cli')})`,
+      `Oasis Status (${scene}, owner: ${ownerRaw || 'cli'})`,
       ...metrics.map((m) => `- ${m.label}: ${m.val}`),
     ].join('\n');
     const ok = await clientRef.current.attachContextPill({
       label: `Oasis · ${sceneLabel}`,
-      description: summary,
+      description: localizedSummary,
       text: lines,
     });
     if (ok) { setErrorNote(''); setNoteKey('attached'); }
+    else { setNoteKey(''); setErrorNote(t.attachFailed); }
   };
 
   const handleCompact = async () => {
     if (!clientRef.current) return;
     const ok = await clientRef.current.sendChatMessage('/compact');
     if (ok) { setErrorNote(''); setNoteKey('sentCompact'); }
+    else { setNoteKey(''); setErrorNote(t.compactFailed); }
   };
 
   return (
@@ -165,12 +174,12 @@ function OasisCardApp() {
       <div class="card">
         <div class="row">
           <div class="title">
-            <span class="dot" />
+            <OasisMark />
             <span>{heading}</span>
           </div>
           <div class="row-start">
-            {typeof data.owner === 'string' && <span class="pill">{data.owner}</span>}
-            <span class="pill">{sceneLabel}</span>
+            {ownerLabel && <span class="pill">{ownerLabel}</span>}
+            <span class="pill pill-accent">{sceneLabel}</span>
           </div>
         </div>
         <div class="grid">
@@ -181,32 +190,37 @@ function OasisCardApp() {
             </div>
           ))}
         </div>
-        <div class="actions">
-          {(['zen', 'studio', 'stage'] as const).map((sc) => (
-            <button
-              key={sc}
-              type="button"
-              class={scene === sc ? 'active' : ''}
-              disabled={!caps.serverTools || busy}
-              onClick={() => void runTool('oasis_set_scene', { scene: sc })}
-            >
-              {t[sc]}
+        <div class="row">
+          <div class="seg" role="group" aria-label={heading}>
+            {(['zen', 'studio', 'stage'] as const).map((sc) => (
+              <button
+                key={sc}
+                type="button"
+                aria-pressed={scene === sc}
+                class={scene === sc ? 'active' : ''}
+                disabled={!caps.serverTools || busy}
+                onClick={() => void runTool('oasis_set_scene', { scene: sc })}
+              >
+                {t[sc]}
+              </button>
+            ))}
+          </div>
+          <div class="actions">
+            <button type="button" disabled={!caps.serverTools || busy} onClick={() => void runTool('oasis_status')}>
+              {t.refresh}
             </button>
-          ))}
-          <button type="button" disabled={!caps.serverTools || busy} onClick={() => void runTool('oasis_status')}>
-            {t.refresh}
-          </button>
-          <button type="button" disabled={!caps.serverTools || busy} onClick={() => void runTool('oasis_focus_recap', { days: 7 })}>
-            {t.recap}
-          </button>
-          {caps.updateContext && (
-            <button type="button" onClick={() => void handleAttachContext()}>{t.attach}</button>
-          )}
-          {caps.message && (
-            <button type="button" onClick={() => void handleCompact()}>{t.compact}</button>
-          )}
+            <button type="button" disabled={!caps.serverTools || busy} onClick={() => void runTool('oasis_focus_recap', { days: 7 })}>
+              {t.recap}
+            </button>
+            {caps.updateContext && (
+              <button type="button" onClick={() => void handleAttachContext()}>{t.attach}</button>
+            )}
+            {caps.message && (
+              <button type="button" onClick={() => void handleCompact()}>{t.compact}</button>
+            )}
+          </div>
         </div>
-        <div class="note">{summary}</div>
+        <div class={errorNote || noteKey === 'toolFailed' ? 'note error' : 'note'} role={errorNote || noteKey === 'toolFailed' ? 'alert' : undefined}>{statusLine}</div>
       </div>
     </div>
   );

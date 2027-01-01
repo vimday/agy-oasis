@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.0.1 (2027-01-02)
+
+## English
+
+### Post-v3.0 Deep Audit Remediation: Joi HEVC-with-Alpha Restoration, Multi-Turn Hook & SQLite Speedup, and MCP App Craft Polish
+- **P0 — Restored Genuine Apple HEVC-with-Alpha on Volumetric Hologram Joi (`joi-{idle,talk}.mov`):**
+  - Re-encoded `joi-idle.mov` (`663 KB`) and `joi-talk.mov` (`1.71 MiB`) from the original StraightAlpha masters via Apple VideoToolbox `AVVideoCodecType.hevcWithAlpha` (`--bitrate 1500000 --alpha-quality 0.85`, `StraightAlpha`, `depth=32`, `almo` atom, 0 B-frames, 1.0s GOP, >41.3 dB RGB PSNR, >54.2 dB Alpha PSNR, untouched AAC audio), restoring full macOS `OasisDesktopPetPortrait` alpha transparency while still saving **5.45 MiB (-70%)** vs `v2.42.0`.
+  - Added `--alpha-quality` to `scripts/encode-pet-clip.swift` and added an automated `depth === 32 && almo` verification gate in `scripts/package-macos.mjs` and `tests/v300-mcp-apps-marketplace-hardening.test.mjs`.
+- **Critical Hook, SQLite & Bundle Performance Fixes:**
+  - Fixed `HookReceiver` `PostInvocation` session reactivation for Antigravity's real 0-based per-turn `invocationNum` reset (re-activating Turn 2+ cleanly after `>= 1500ms`) and extended the same-turn `< 1500ms` race guard to `Stop(fullyIdle: false)` (`breathing`) so delayed Turn-1 hooks never flap `breathing` back to `composing`.
+  - Stripped 39 unused `zod/v4/locales/*` packs from `@modelcontextprotocol/ext-apps` builds in `scripts/build-mcp-apps.mjs`, cutting `dist/ui/{card,cockpit,atelier}.html` by **~113 KB each (~339 KB total, -37%)** while keeping 100% of the official SDK intact.
+  - Switched `Oasis Cockpit` and `oasis_focus_recap` 7-day usage queries from full-row `SELECT *` to SQL `GROUP BY` `queryUsageGroups` + `summarizeUsageGroups` (**~13.7× faster** at 10k rows), added SQL `LIMIT` to `db.listExternalWorkers`, fixed `handleAppSnapshot` omitting `summary`, eliminated Cockpit's open-time double-fetch and scene-switch 7-day SQLite rescan, cached `readBoundedHtmlFile` by `(mtimeMs, size)`, wired cached `OfficialQuotaService`/`ExchangeRateCache` and full-batch spool focus replay in headless `ThinMcpBridge`, and replaced `renameSyncWinRetry`'s busy-spin with `Atomics.wait`.
+  - Fixed Stage 2 source-only pinned key parsing in `scripts/sign-release.mjs` (when `packages/protocol/dist/` is absent in `publish-release`), hardened `resolvePluginDir()` to ignore non-numeric user backup directories, aligned `stage-sync.ts` and `cli/doctor.ts` to use resolved plugin directories, cleaned Marketplace-Core `branch-session/SKILL.md`, and bumped root `zod` to `^3.25.0`.
+- **Flagship Craft & UX Polish Across All 3 Native `ui://` MCP Apps:**
+  - Upgraded `card.html`, `cockpit.html`, and `atelier.html` with `light-dark(...)` WCAG AA+ surfaces and inverse-contrast segmented controls, inline Oasis SVG emblem, `@container` narrow-pane layout (`320–420px`), `:focus-visible` and `prefers-reduced-motion` support, and complete EN / zh-CN / zh-TW localization (including Traditional Chinese `toZhTw` preset names, all 9 session states, worker statuses, owner/source pills, and localized summaries).
+  - Upgraded `Oasis Atelier` with a sticky 1:1 Live Specimen previewing all 5 `userBubbleStyle` geometries (`editorial`, `rail`, `plinth`, `etched`, `plain`), `surfaceStyle`, `s1` canvas floor, `surfaceGrain`, `editorialHeadings`, `proseAccent`, `italicComments`, `fontThicken`, proportional swatch bars, dual-polarity diagonal badges, instant optimistic preview without dim flashes, and `"Clear filters"`.
+  - Upgraded `Oasis Cockpit` with top-3 model hairline breakdown (`usage7d.topModels`), honest hidden bars when quota is unavailable, accurate `dotTone` mapping (`timeout`/`stale`/`queued`/`completed`), loading skeletons, and `role="alert"` error banners.
+
+## 简体中文
+
+### `v3.0` 深度全栈自查修复：Joi HEVC-with-Alpha 透明通道无损恢复、多轮钩子/SQLite 提速与三视图 MCP Apps 审美精修
+- **P0 — 恢复全息桌宠 Joi 原生 Apple HEVC-with-Alpha 透明通道（`joi-{idle,talk}.mov`）：**
+  - 基于原始 StraightAlpha 母片通过 Apple VideoToolbox `AVVideoCodecType.hevcWithAlpha`（`--bitrate 1500000 --alpha-quality 0.85`、`depth=32`、`almo` 原子、零 B 帧、1.0s 关键帧间隔，RGB PSNR > 41.3 dB / Alpha PSNR > 54.2 dB、AAC 音轨原样直通）重编码为 `663 KB` + `1.71 MiB`，彻底恢复 macOS 透明体积光全息播放，同时相比 `v2.42.0` 依然净省 **5.45 MiB（-70%）**。
+  - 为 `scripts/encode-pet-clip.swift` 新增 `--alpha-quality` 参数，并在 `scripts/package-macos.mjs` 与单测中加入 `depth === 32 && almo` 强校验门禁，杜绝透明通道回退。
+- **核心钩子、SQLite 性能与打包瘦身修复：**
+  - 修复 `HookReceiver` 在 Antigravity 真实每轮归零 `invocationNum: 0` 行为下的多轮 `PostInvocation` 重新激活，同时把同轮 `< 1500ms` 防抖守卫扩展到 `Stop(fullyIdle: false)`（`breathing`），避免延迟钩子把等待态误翻回生成态。
+  - 在 `scripts/build-mcp-apps.mjs` 中剥离 `@modelcontextprotocol/ext-apps` 隐式带入的 39 份未使用 `zod/v4/locales/*` 语言包，三个 MCP App HTML **单文件立减 ~113 KB（累计减重 ~339 KB / -37%）** 且 100% 保留官方 SDK 协议校验。
+  - 将 `Oasis Cockpit` 与 `oasis_focus_recap` 近 7 日用量聚合切换为 SQL `GROUP BY` `queryUsageGroups` + `summarizeUsageGroups`（万行查询提速 **~13.7 倍**），为 `db.listExternalWorkers` 补齐 SQL `LIMIT`，修复 `handleAppSnapshot` 缺失 `summary` 导致页脚卡在加载态，消除 Cockpit 打开双请求与切换场景触发全量重扫，缓存 `readBoundedHtmlFile`、补齐无头模式配额与批量补录专注计时，并将 Windows 重命名重试改用 `Atomics.wait`。
+  - 修复 `scripts/sign-release.mjs` 无 `packages/protocol/dist/` 时的 Stage 2 源码公钥解析，强化 `resolvePluginDir()` 忽略非数字备份目录，对齐 `stage-sync.ts` / `cli/doctor.ts` 插件目录解析，清理 `marketplace-core` 的 `branch-session/SKILL.md`，并将根目录 `zod` 对齐至 `^3.25.0`。
+- **三视图原生 `ui://` MCP Apps 旗舰级审美与交互精修：**
+  - 全面采用 `light-dark(...)` 浅/暗双极高对比色阶与反色分段控件（WCAG AA+）、内联 Oasis 几何标志、`@container` 窄侧栏响应式布局（`320–420px`）、`:focus-visible` 与 `prefers-reduced-motion`，补齐简/繁/英 100% 完整本地化（含繁体 `toZhTw` 主题名、全部 9 种会话态与 Worker 状态、无英文串漏）。
+  - `Oasis Atelier` 升级吸顶 1:1 实时样本卡，完整还原 5 种聊天气泡、材质、`s1` 画布、哑光微颗粒、展示体标题、正文微彩与连体斜体，并支持零闪烁乐观即时预览与「清除筛选」；`Oasis Cockpit` 新增 Top 3 模型用量占比条、无配额时隐藏空进度条、状态灯色精准映射与骨架屏。
+
 ## 3.0.0 (2027-01-02)
 
 ## English

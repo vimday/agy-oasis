@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { OasisConfig, OasisPaths } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
@@ -316,12 +316,13 @@ export function createCdpTargetManager(opts: {
       if (desktopPetPoses) sentMap.set(target.id, Object.keys(desktopPetPoses)[0]!);
       else sentMap.delete(target.id);
       const initial = cfg.telemetry.enabled ? (opts.getInitialPayload?.() ?? {}) : {};
+      const fromBase = resolve(opts.baseDir, '../..'), fallbackDir = resolvePluginDir();
+      const pluginDirName = basename(dirname(fromBase)).toLowerCase() === 'plugins' ? basename(fromBase)
+        : basename(dirname(fallbackDir)).toLowerCase() === 'plugins' ? basename(fallbackDir) : 'agy-oasis';
       return buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
-        ...initial,
-        config: cfg,
-        desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
+        ...initial, config: cfg, desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
         ...(desktopPetPoses ? { desktopPetPoses } : {}),
-      }, tm.getStageToken(), basename(resolvePluginDir()));
+      }, tm.getStageToken(), pluginDirName || 'agy-oasis');
     },
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();

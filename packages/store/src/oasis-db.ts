@@ -233,7 +233,7 @@ export class OasisDb {
   }
   upsertExternalWorker(w: StoredExternalWorker): void { upsertExternalWorkerRow((q) => this.stmt(q), w); }
   getExternalWorker(workerId: string): StoredExternalWorker | null { return getExternalWorkerRow((q) => this.stmt(q), workerId); }
-  listExternalWorkers(ownerConversationId?: string, status?: string): StoredExternalWorker[] { return listExternalWorkerRows((q) => this.stmt(q), ownerConversationId, status); }
+  listExternalWorkers(ownerConversationId?: string, status?: string, limit?: number): StoredExternalWorker[] { return listExternalWorkerRows((q) => this.stmt(q), ownerConversationId, status, limit); }
   getScanWatermark(sourceKey: string): StoredScanWatermark | null { return getScanWatermarkRow((q) => this.stmt(q), sourceKey); }
   listScanWatermarks(): StoredScanWatermark[] { return listScanWatermarkRows((q) => this.stmt(q)); }
   listScanWatermarkStamps(): Map<string, string> { return listScanWatermarkStampMap((q) => this.stmt(q)); }

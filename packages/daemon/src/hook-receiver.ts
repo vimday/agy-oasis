@@ -55,7 +55,7 @@ export interface HookReceiverOptions {
   enableSocket?: boolean;
   enablePipe?: boolean;
   onEvent?: (event: HookIngestEvent) => void;
-  onBatchDrained?: (count: number, lastEvent: HookIngestEvent | null) => void;
+  onBatchDrained?: (count: number, lastEvent: HookIngestEvent | null, events?: readonly HookIngestEvent[]) => void;
   onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
 }
 
@@ -228,13 +228,17 @@ export class HookReceiver {
     const telemetry = this.opts.settings.getConfig().telemetry;
     const prevSessions = new Map(this.sessions), prevIngested = this.ingestedCount;
     let ingested = 0, lastEvent: HookIngestEvent | null = null;
+    const accepted: HookIngestEvent[] = [];
     try {
       this.opts.db.transaction(() => {
         for (const line of lines) {
           const rec = this.ingestRawLine(line, true, telemetry);
           if (rec) {
             ingested += 1;
-            if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) lastEvent = rec;
+            if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) {
+              lastEvent = rec;
+              accepted.push(rec);
+            }
           }
         }
       });
@@ -244,10 +248,8 @@ export class HookReceiver {
       this.ingestedCount = prevIngested;
       throw err;
     }
-    if (lastEvent) {
-      if (this.opts.onBatchDrained) this.opts.onBatchDrained(ingested, lastEvent);
-      else this.opts.onEvent?.(lastEvent);
-    }
+    if (this.opts.onBatchDrained) { if (lastEvent) this.opts.onBatchDrained(ingested, lastEvent, accepted); }
+    else if (lastEvent) this.opts.onEvent?.(lastEvent);
     return ingested;
   }
 
@@ -273,19 +275,17 @@ export class HookReceiver {
 
     const prev = this.sessions.get(convId);
     const prevInactive = Boolean(prev && !isSessionActive(prev.orbMode));
-    const postInvReactivates = env.hookEventName === 'PostInvocation' && prevInactive && (
-      env.invocationNum != null && prev?.lastInvocationNum != null
-        ? env.invocationNum > prev.lastInvocationNum
-        : env.tsMs - (prev?.updatedAt ?? 0) >= 1500
+    const sameTurnPostInv = Boolean(
+      prev?.lastEventName === 'Stop' && env.hookEventName === 'PostInvocation' && env.tsMs - prev.updatedAt < 1500 &&
+      (env.invocationNum == null || prev.lastInvocationNum == null || env.invocationNum <= prev.lastInvocationNum),
     );
-    // Delayed spool, cold-start PostInvocation race, or same-ms post-tool deliveries must not reopen a stopped session.
-    if (prev && (
-      env.tsMs < prev.updatedAt ||
+    const postInvReactivates = env.hookEventName === 'PostInvocation' &&
+      Boolean(prev && (prevInactive || prev.orbMode === 'breathing')) && !sameTurnPostInv;
+    // Guard delayed spool, cold-start/breathing same-turn PostInvocation races (Antigravity resets invocationNum to 0 each turn).
+    if (prev && (env.tsMs < prev.updatedAt || sameTurnPostInv ||
       (prevInactive && env.hookEventName === 'PostInvocation' && !postInvReactivates) ||
       (env.tsMs === prev.updatedAt && prevInactive && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart')
-    )) {
-      return { envelope: env, session: prev, actions: [] };
-    }
+    )) return { envelope: env, session: prev, actions: [] };
     if (track) this.ingestedCount++;
     const nextOrb = orbModeForHook(env);
     const isTurnStart = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart' || postInvReactivates;

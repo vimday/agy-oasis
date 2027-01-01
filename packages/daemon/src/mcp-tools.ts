@@ -181,6 +181,7 @@ export class OasisToolExecutor {
     const quota7dRemainingPct = quota?.primary7d ? Math.round(quota.primary7d.remainingFraction * 100) : undefined;
     const payload = {
       title: 'Oasis Scene Updated',
+      owner: this.deps.getOwnerMode?.() ?? 'cli',
       scene: cfg.scene,
       muted: cfg.sensory.muted,
       locale: cfg.locale.locale,
@@ -238,6 +239,7 @@ export class OasisToolExecutor {
       packs: this.deps.packs,
       cfg: this.deps.settings.getConfig(),
       fxCache: this.deps.fxCache,
+      getOwnerMode: this.deps.getOwnerMode,
       getLiveSessionCount: this.deps.getLiveSessionCount,
       getQuotaSnapshot: this.deps.getQuotaSnapshot,
       getFocusStats: this.deps.getFocusStats,

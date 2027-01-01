@@ -96,8 +96,13 @@ function renameSyncWinRetry(src: string, dst: string): void {
     } catch (e) {
       const code = (e as NodeJS.ErrnoException | null)?.code ?? '';
       if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i >= 4) throw e;
-      const until = Date.now() + 10 * (i + 1);
-      while (Date.now() < until) { /* bounded spin <= 100ms total on transient Win32 AV lock */ }
+      const waitMs = 10 * (i + 1);
+      try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+      } catch {
+        const until = Date.now() + waitMs;
+        while (Date.now() < until) { /* fallback */ }
+      }
     }
   }
 }

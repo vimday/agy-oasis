@@ -11,6 +11,7 @@ export const OASIS_ATELIER_RESOURCE_URI = 'ui://oasis/atelier.html' as const;
 export type OasisMcpAppView = 'card' | 'cockpit' | 'atelier';
 
 const MAX_MCP_APP_HTML_BYTES = 10 * 1024 * 1024;
+const htmlFileCache = new Map<string, { mtimeMs: number; size: number; html: string }>();
 
 const CARD_RESOURCE_META = {
   ui: { prefersBorder: false },
@@ -69,7 +70,15 @@ function readBoundedHtmlFile(filePath: string): string | null {
   try {
     const st = fs.statSync(filePath);
     if (!st.isFile() || st.size <= 0 || st.size > MAX_MCP_APP_HTML_BYTES) return null;
-    return fs.readFileSync(filePath, 'utf8');
+    const cached = htmlFileCache.get(filePath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.html;
+    const html = fs.readFileSync(filePath, 'utf8');
+    if (htmlFileCache.size >= 16) {
+      const oldest = htmlFileCache.keys().next().value;
+      if (oldest !== undefined) htmlFileCache.delete(oldest);
+    }
+    htmlFileCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, html });
+    return html;
   } catch {
     return null;
   }

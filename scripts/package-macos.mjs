@@ -58,6 +58,12 @@ function verifyBuild() {
       `Missing bundled pet asset for character: ${ch}`,
     );
   }
+  for (const clip of ['assets/pet/joi/joi-idle.mov', 'assets/pet/joi/joi-talk.mov']) {
+    const buf = fs.readFileSync(join(plugin, clip));
+    const hvc1Idx = buf.indexOf(Buffer.from('hvc1'));
+    const depth = hvc1Idx >= 0 && hvc1Idx + 80 <= buf.length ? buf.readUInt16BE(hvc1Idx + 78) : 0;
+    check(depth === 32 && buf.includes(Buffer.from('almo')), `${clip} must be Apple HEVC-with-Alpha (depth=32 + almo atom)`);
+  }
   const { version } = json(join(root, 'package.json'));
   const manifest = json(join(plugin, 'plugin.json'));
   const sidecar = json(join(plugin, 'sidecars/oasis/sidecar.json'));

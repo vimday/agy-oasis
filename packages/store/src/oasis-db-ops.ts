@@ -158,14 +158,20 @@ export function getExternalWorkerRow(stmt: StmtFn, workerId: string): StoredExte
   return row ? mapExternalWorkerRow(row) : null;
 }
 
-export function listExternalWorkerRows(stmt: StmtFn, ownerConversationId?: string, status?: string): StoredExternalWorker[] {
+export function listExternalWorkerRows(
+  stmt: StmtFn, ownerConversationId?: string, status?: string, limit?: number,
+): StoredExternalWorker[] {
+  const limInt = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : 0;
+  const hasLimit = limInt > 0;
+  const limClause = hasLimit ? ' LIMIT ?' : '';
+  const limArgs = hasLimit ? [limInt] : [];
   const rows = ownerConversationId && status
-    ? stmt('SELECT * FROM external_workers WHERE owner_conversation_id = ? AND status = ? ORDER BY created_at_ms DESC').all(ownerConversationId, status)
+    ? stmt(`SELECT * FROM external_workers WHERE owner_conversation_id = ? AND status = ? ORDER BY created_at_ms DESC${limClause}`).all(ownerConversationId, status, ...limArgs)
     : ownerConversationId
-      ? stmt('SELECT * FROM external_workers WHERE owner_conversation_id = ? ORDER BY created_at_ms DESC').all(ownerConversationId)
+      ? stmt(`SELECT * FROM external_workers WHERE owner_conversation_id = ? ORDER BY created_at_ms DESC${limClause}`).all(ownerConversationId, ...limArgs)
       : status
-        ? stmt('SELECT * FROM external_workers WHERE status = ? ORDER BY created_at_ms DESC').all(status)
-        : stmt('SELECT * FROM external_workers ORDER BY created_at_ms DESC').all();
+        ? stmt(`SELECT * FROM external_workers WHERE status = ? ORDER BY created_at_ms DESC${limClause}`).all(status, ...limArgs)
+        : stmt(`SELECT * FROM external_workers ORDER BY created_at_ms DESC${limClause}`).all(...limArgs);
   return rows.map(mapExternalWorkerRow);
 }
 

@@ -40,7 +40,7 @@ export function resolvePluginDir(env: NodeJS.ProcessEnv = process.env): string {
   try {
     if (fs.existsSync(pluginsRoot)) {
       for (const entry of fs.readdirSync(pluginsRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        if (!isDirectoryEntry(pluginsRoot, entry)) continue;
+        if (!NUMERIC_MARKETPLACE_DIR_RE.test(entry.name) || !isDirectoryEntry(pluginsRoot, entry)) continue;
         const candidate = path.join(pluginsRoot, entry.name);
         if (isOasisManifestDir(candidate)) return candidate;
       }

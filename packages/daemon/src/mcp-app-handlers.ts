@@ -13,7 +13,7 @@ import {
 } from '@agy-oasis/protocol';
 import { z } from 'zod';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
-import { buildUsageSummary, ExchangeRateCache, FocusChronometer, OfficialQuotaService } from '@agy-oasis/telemetry';
+import { FocusChronometer, OfficialQuotaService, summarizeUsageGroups, type ExchangeRateCache } from '@agy-oasis/telemetry';
 import { buildThemeConfigPatch, getPresetMeta } from '@agy-oasis/theme-engine';
 import { refreshExportedTheme } from './cli-theme.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
@@ -106,7 +106,7 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
     : [];
   const activeSessions = cfg.telemetry.enabled ? (deps.getLiveSessionCount?.() ?? sessions.length) : 0;
 
-  const workers = deps.db.listExternalWorkers().slice(0, 12).map((w) => ({
+  const workers = deps.db.listExternalWorkers(undefined, undefined, 12).map((w) => ({
     workerId: w.workerId,
     backend: w.backend,
     status: w.status,
@@ -119,21 +119,20 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
     const startDay = new Date();
     startDay.setHours(0, 0, 0, 0);
     startDay.setDate(startDay.getDate() - 6);
-    const reqs = deps.db.queryRequestEvents({
-      startMs: startDay.getTime(),
-      endMs: Date.now(),
+    const groups = deps.db.queryUsageGroups(startDay.getTime(), Date.now(), {
       includeCli: cfg.telemetry.includeCli,
       includeAcp: cfg.telemetry.includeAcp,
     });
-    const fxRate = (deps.fxCache ?? new ExchangeRateCache({ db: deps.db })).getRate(cfg.telemetry.currency);
-    const u = buildUsageSummary(reqs, { window: 'all', currency: cfg.telemetry.currency, fxRate });
-    const totalTokens = u.totalInputTokens + u.totalOutputTokens + u.totalCacheReadTokens;
+    const u = summarizeUsageGroups(groups);
+    const totalIn = u.totalInputTokens + u.totalCacheReadTokens;
+    const cacheHitRate = totalIn > 0 ? u.totalCacheReadTokens / totalIn : 0;
+    const totalTokens = totalIn + u.totalOutputTokens;
     usage7d = {
       sinceDate: formatLocalDateKey(startDay),
       totalRequests: u.totalRequests,
       unpricedRequests: u.unpricedRequests,
       totalTokens,
-      cacheHitPct: Number((u.cacheHitRate * 100).toFixed(1)),
+      cacheHitPct: Number((cacheHitRate * 100).toFixed(1)),
       totalCostUsd: Number(u.totalCostUsd.toFixed(4)),
       currency: cfg.telemetry.currency,
       topModels: u.byModel.slice(0, 5).map((m) => ({
@@ -144,6 +143,13 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
       })),
     };
   }
+
+  const qStr = [
+    quota5hRemainingPct != null ? `5h ${quota5hRemainingPct}%` : '',
+    quota7dRemainingPct != null ? `7d ${quota7dRemainingPct}%` : '',
+  ].filter(Boolean).join(' / ');
+  const todayMinutes = focusStats ? Math.round(focusStats.activeMinutes) : 0;
+  const summary = `Oasis Cockpit (${cfg.scene}, ${owner}): ${activeSessions} active session(s)${focusEnabled ? ` · ${todayMinutes}/${cfg.telemetry.dailyGoalMinutes}m focus` : ''}${qStr ? ` · quota ${qStr}` : ''}.`;
 
   return {
     title: 'Oasis Cockpit',
@@ -163,7 +169,7 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
     },
     focus: {
       enabled: focusEnabled,
-      todayMinutes: focusStats ? Math.round(focusStats.activeMinutes) : 0,
+      todayMinutes,
       dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes,
       streakDays: focusStats?.streakDays ?? 0,
       turnsToday: focusStats?.turnsCompleted ?? 0,
@@ -175,24 +181,18 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
       runningCount: workers.filter((w) => w.status === 'running').length,
       items: workers,
     },
+    summary,
   };
 }
 
 export function handleOpenCockpit(deps: McpAppHandlerDeps): McpToolCallResult {
   const payload = buildCockpitPayload(deps, true);
-  const q = payload.quota as { quota5hRemainingPct: number | null; quota7dRemainingPct: number | null };
-  const f = payload.focus as { enabled: boolean; todayMinutes: number; dailyGoalMinutes: number };
-  const qStr = [
-    q.quota5hRemainingPct != null ? `5h ${q.quota5hRemainingPct}%` : '',
-    q.quota7dRemainingPct != null ? `7d ${q.quota7dRemainingPct}%` : '',
-  ].filter(Boolean).join(' / ');
-  const summary = `Oasis Cockpit (${payload.scene}, ${payload.owner}): ${payload.activeSessions} active session(s)${f.enabled ? ` · ${f.todayMinutes}/${f.dailyGoalMinutes}m focus` : ''}${qStr ? ` · quota ${qStr}` : ''}.`;
-  return ok(summary, { ...payload, summary });
+  return ok(String(payload.summary), payload);
 }
 
 export function handleAppSnapshot(deps: McpAppHandlerDeps): McpToolCallResult {
   const payload = buildCockpitPayload(deps, true);
-  return ok('Oasis Cockpit snapshot refreshed.', payload);
+  return ok(String(payload.summary), payload);
 }
 
 export function handleOpenAtelier(deps: McpAppHandlerDeps): McpToolCallResult {
@@ -223,6 +223,7 @@ export function handleAppThemeCatalog(deps: McpAppHandlerDeps): McpToolCallResul
     flat: Boolean(meta.flat),
     preview: {
       s0: meta.preview.s0,
+      s1: meta.preview.s1,
       s2: meta.preview.s2,
       fg: meta.preview.foreground,
       accent: meta.preview.primary,
@@ -231,6 +232,7 @@ export function handleAppThemeCatalog(deps: McpAppHandlerDeps): McpToolCallResul
     ...(meta.previewDark ? {
       previewDark: {
         s0: meta.previewDark.s0,
+        s1: meta.previewDark.s1,
         s2: meta.previewDark.s2,
         fg: meta.previewDark.foreground,
         accent: meta.previewDark.primary,

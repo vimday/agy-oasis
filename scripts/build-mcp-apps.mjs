@@ -15,6 +15,21 @@ const MCP_APP_SPECS = [
 
 const MAX_APP_HTML_BYTES = 1024 * 1024; // 1 MiB internal ceiling (10x stricter than Antigravity's 10 MiB cap)
 
+/**
+ * Strips 39 unused `zod/v4/locales/*` language packs (~113 KB per MCP App HTML)
+ * pulled in by `@modelcontextprotocol/ext-apps`'s dynamic `import("zod/v4")`,
+ * while keeping 100% of the official SDK and default English validation intact.
+ */
+const stripZodLocalesPlugin = {
+  name: 'strip-zod-v4-locales',
+  setup(build) {
+    build.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/ }, () => ({
+      contents: 'export { default as en } from "./en.js";\n',
+      loader: 'js',
+    }));
+  },
+};
+
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
@@ -61,7 +76,7 @@ export async function buildMcpAppViews({ root, distPluginDir, browserAlias }) {
       sourcemap: false,
       write: false,
       entryPoints: [entryAbs],
-      plugins: [browserAlias],
+      plugins: [browserAlias, stripZodLocalesPlugin],
       logLevel: 'warning',
     });
     const jsCode = res.outputFiles[0].text;
@@ -146,6 +161,26 @@ export function stageMarketplaceCore({ root, pluginSrcDir, distPluginDir, outDir
       '3. Call `oasis_open_atelier` to open the **Oasis Atelier** side pane for 42 OKLCH theme families, bubble styles, and prose optics.',
       '4. Call `oasis_set_scene` (`zen` / `studio` / `stage`), `oasis_focus_recap`, `oasis_create_pack`, or `oasis_update_rules` to automate workspace state.',
       '5. For zero-CDP native host styling, select any of the 28 bundled Oasis themes in **Settings > Appearance > Preset**.',
+    ].join('\n') + '\n', 'utf8');
+  }
+
+  const coreBranchSkill = path.join(outDir, 'skills', 'branch-session', 'SKILL.md');
+  if (fs.existsSync(coreBranchSkill)) {
+    fs.writeFileSync(coreBranchSkill, [
+      '---',
+      'name: branch-session',
+      'description: Create a new Antigravity conversation branched cleanly from the full local transcript through a selected turn.',
+      '---',
+      '',
+      '# Session Branching',
+      '',
+      'When the user invokes `/branch-session` or asks to branch or fork the current conversation from an earlier turn:',
+      '',
+      '1. Use Antigravity\'s native **Fork conversation** action in the conversation menu, which invokes Antigravity\'s native `ForkConversation` operation against the current workspace.',
+      '2. Return the new conversation ID to the user. A native fork preserves stored steps, generation metadata, and tool calls/outputs without sending a new prompt to the model.',
+      '3. Do not substitute a manual markdown summary, replayed prompt, or `startConversation` for a true conversation fork.',
+      '',
+      'A forked conversation shares the current workspace files and does not revert files or create a separate Git worktree.',
     ].join('\n') + '\n', 'utf8');
   }
 

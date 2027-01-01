@@ -7,7 +7,7 @@ import {
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import { createPowerServices, type PowerServices } from '@agy-oasis/power-services';
-import { FocusChronometer } from '@agy-oasis/telemetry';
+import { ExchangeRateCache, FocusChronometer, OfficialQuotaService } from '@agy-oasis/telemetry';
 import { isSessionActive } from './session-state.js';
 import { HookReceiver } from './hook-receiver.js';
 import { listMcpAppResources, readMcpAppResourceByUri } from './mcp-app-resources.js';
@@ -94,6 +94,7 @@ export class ThinMcpBridge {
     power.externalAgents.orchestrator.syncApiProviders(settings.getConfig().ai.providers);
 
     const chronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
+    const fxCache = new ExchangeRateCache({ db });
     const recordFocus = (convId: string, toolExecuted: boolean, nowMs: number) => {
       const cfg = settings.getConfig();
       if (cfg.telemetry.enabled && cfg.telemetry.focusChronometer) {
@@ -107,8 +108,10 @@ export class ThinMcpBridge {
       rulesEngine,
       enableSocket: false,
       onEvent: (rec) => recordFocus(rec.session.conversationId, rec.envelope.hookEventName === 'PostToolUse', rec.envelope.tsMs),
-      onBatchDrained: (_count, last) => {
-        if (last) recordFocus(last.session.conversationId, last.envelope.hookEventName === 'PostToolUse', last.envelope.tsMs);
+      onBatchDrained: (_count, last, events) => {
+        for (const rec of (events && events.length ? events : last ? [last] : [])) {
+          recordFocus(rec.session.conversationId, rec.envelope.hookEventName === 'PostToolUse', rec.envelope.tsMs);
+        }
       },
     });
     receiver.drainSpool();
@@ -121,7 +124,9 @@ export class ThinMcpBridge {
       packs,
       rulesEngine,
       paths,
+      fxCache,
       getOwnerMode: () => 'cli',
+      getQuotaSnapshot: () => new OfficialQuotaService({ db, env: this.env, binaryPath: null, lsQuotaFetcher: null }).getLatest(),
       getLiveSessionCount: () => receiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode)).length,
       getLiveSessions: () => receiver.getLiveSessions(),
       getFocusStats: () => chronometer.getJournalStats(),

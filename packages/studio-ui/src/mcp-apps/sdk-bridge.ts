@@ -5,7 +5,6 @@ import {
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
 import { OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
-import { z } from 'zod/v4';
 
 export type McpAppLang = 'en' | 'zh-CN' | 'zh-TW';
 
@@ -28,7 +27,7 @@ export interface OasisHostContext {
 
 export interface OasisAppCallbacks {
   onToolInput?: (args: Record<string, unknown>) => void;
-  onToolResult?: (data: Record<string, unknown>, rawText?: string) => void;
+  onToolResult?: (data: Record<string, unknown>, rawText?: string, isError?: boolean) => void;
   onHostContext?: (ctx: OasisHostContext) => void;
   onConnected?: (caps: OasisHostCapabilities, ctx: OasisHostContext) => void;
   onStandalone?: () => void;
@@ -44,7 +43,6 @@ export interface OasisAppClient {
   ): Promise<{ ok: boolean; data?: T; text?: string; error?: string }>;
   sendChatMessage(text: string): Promise<boolean>;
   attachContextPill(opts: { label: string; description?: string; text: string }): Promise<boolean>;
-  openWorkspaceFile(filePath: string): Promise<boolean>;
 }
 
 export function detectAppLang(raw?: unknown, hostLocale?: string): McpAppLang {
@@ -83,21 +81,6 @@ function extractToolText(result: { content?: Array<{ type?: string; text?: strin
     .join('\n');
 }
 
-function encodeFilePath(raw: string): string {
-  return encodeURI(raw).replaceAll('#', '%23').replaceAll('?', '%3F');
-}
-
-function toFileUri(rawPath: string): string | null {
-  const trimmed = rawPath.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('file://')) return trimmed;
-  if (trimmed.startsWith('/')) return `file://${encodeFilePath(trimmed)}`;
-  if (/^[A-Za-z]:[\\/]/.test(trimmed)) return `file:///${encodeFilePath(trimmed.replaceAll('\\', '/'))}`;
-  return null;
-}
-
-const TOGGLE_AUX_RESULT = z.object({ isError: z.boolean().optional() }).passthrough();
-
 /**
  * Connects a Preact view to the Antigravity / SEP-1865 host via the official
  * `@modelcontextprotocol/ext-apps` SDK. Registers all handlers BEFORE `connect()`
@@ -119,7 +102,8 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
     const sc = result?.structuredContent && typeof result.structuredContent === 'object'
       ? (result.structuredContent as Record<string, unknown>)
       : {};
-    callbacks.onToolResult?.(sc, extractToolText(result as { content?: Array<{ type?: string; text?: string }> }));
+    const text = extractToolText(result as { content?: Array<{ type?: string; text?: string }> });
+    callbacks.onToolResult?.(sc, text, Boolean(result?.isError));
   };
 
   app.onhostcontextchanged = (ctx) => {
@@ -188,23 +172,6 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
           ],
         });
         return true;
-      } catch {
-        return false;
-      }
-    },
-    async openWorkspaceFile(filePath: string): Promise<boolean> {
-      const uri = toFileUri(filePath);
-      if (!uri) return false;
-      try {
-        const proto = app as unknown as {
-          request?: (req: { method: string; params: Record<string, unknown> }, schema: unknown) => Promise<{ isError?: boolean }>;
-        };
-        if (typeof proto.request !== 'function') return false;
-        const res = await proto.request(
-          { method: 'com.google.antigravity/toggle-aux-pane', params: { tabType: 'fileView', uri } },
-          TOGGLE_AUX_RESULT,
-        );
-        return !res?.isError;
       } catch {
         return false;
       }

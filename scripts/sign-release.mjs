@@ -62,6 +62,89 @@ export function detectArtifactMeta(fileName, fallbackVersion) {
   return null;
 }
 
+function stripJsComments(input) {
+  let out = '';
+  let inStr = null, escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i], next = input[i + 1];
+    if (inStr) {
+      out += ch;
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') { inStr = ch; out += ch; continue; }
+    if (ch === '/' && next === '/') {
+      while (i < input.length && input[i] !== '\n') i++;
+      if (i < input.length) out += '\n';
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < input.length && !(input[i] === '*' && input[i + 1] === '/')) i++;
+      i += 1;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+export function parsePinnedSigningKeysFromSource(src) {
+  const clean = stripJsComments(src);
+  const start = clean.indexOf('OASIS_RELEASE_SIGNING_KEYS');
+  const freezeIdx = start >= 0 ? clean.indexOf('Object.freeze({', start) : -1;
+  if (freezeIdx < 0) return {};
+  const openBrace = clean.indexOf('{', freezeIdx);
+  let depth = 0, endBrace = -1, inStr = null, escaped = false;
+  for (let i = openBrace; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inStr) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') { inStr = ch; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') { depth -= 1; if (depth === 0) { endBrace = i; break; } }
+  }
+  if (endBrace <= openBrace) return {};
+  const body = clean.slice(openBrace + 1, endBrace);
+  const out = {};
+  const entryRe = /(?:['"]([^'"]+)['"]|([A-Za-z0-9_-]+))\s*:\s*\{([\s\S]*?)\}/g;
+  let m;
+  const decodeStr = (s) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\'/g, '\'').replace(/\\"/g, '"');
+  while ((m = entryRe.exec(body)) !== null) {
+    const key = m[1] || m[2];
+    const block = m[3];
+    const strField = (name) => {
+      const fm = new RegExp(`\\b${name}\\s*:\\s*(?:'((?:[^'\\\\]|\\\\.)*)'|"((?:[^"\\\\]|\\\\.)*)"|\`([\\s\\S]*?)\`)`).exec(block);
+      if (fm) return decodeStr(fm[1] ?? fm[2] ?? fm[3] ?? '');
+      const arr = new RegExp(`\\b${name}\\s*:\\s*\\[([\\s\\S]*?)\\]\\s*\\.join\\(\\s*(?:'([^']*)'|"([^"]*)")\\s*\\)`).exec(block);
+      if (arr) {
+        const sep = decodeStr(arr[2] ?? arr[3] ?? '\n');
+        const parts = [...arr[1].matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((p) => decodeStr(p[1] ?? p[2] ?? ''));
+        return parts.join(sep);
+      }
+      return '';
+    };
+    const keyId = strField('keyId') || key;
+    const status = strField('status');
+    const algorithm = strField('algorithm') || 'ed25519';
+    const publicKeyPem = strField('publicKeyPem');
+    const scopesMatch = /\bscopes\s*:\s*\[([^\]]*)\]/.exec(block);
+    const scopes = scopesMatch
+      ? [...scopesMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map((s) => s[1])
+      : [];
+    if (key && status && key === keyId) {
+      out[key] = { keyId, algorithm, status, publicKeyPem, scopes };
+    }
+  }
+  return out;
+}
+
 async function loadPinnedSigningKeys() {
   if (fs.existsSync(RELEASE_KEYS_DIST)) {
     try {
@@ -72,14 +155,7 @@ async function loadPinnedSigningKeys() {
     } catch {}
   }
   try {
-    const src = fs.readFileSync(RELEASE_KEYS_SRC, 'utf8');
-    const start = src.indexOf('OASIS_RELEASE_SIGNING_KEYS');
-    const freezeIdx = start >= 0 ? src.indexOf('Object.freeze({', start) : -1;
-    const endIdx = freezeIdx >= 0 ? src.indexOf('});', freezeIdx) : -1;
-    const body = freezeIdx >= 0 && endIdx > freezeIdx ? src.slice(freezeIdx, endIdx) : '';
-    if (/status\s*:\s*['"]active['"]/.test(body) && /BEGIN PUBLIC KEY/.test(body)) {
-      return { __pinned_source_active__: { status: 'active', algorithm: 'ed25519', scopes: ['release-bundle'], publicKeyPem: '' } };
-    }
+    return parsePinnedSigningKeysFromSource(fs.readFileSync(RELEASE_KEYS_SRC, 'utf8'));
   } catch {}
   return {};
 }
@@ -116,7 +192,7 @@ export async function signReleaseArtifacts({
     if (!pinnedRec || pinnedRec.status !== 'active') {
       throw new Error(`Signing keyId "${keyId}" is not an active pinned key in OASIS_RELEASE_SIGNING_KEYS.`);
     }
-    if (pinnedRec.publicKeyPem && normalizePem(pinnedRec.publicKeyPem) !== pubPem) {
+    if (!pinnedRec.publicKeyPem || normalizePem(pinnedRec.publicKeyPem) !== pubPem) {
       throw new Error(`Signing private key does not match pinned public key for keyId "${keyId}".`);
     }
   }

@@ -15,7 +15,7 @@ import {
 import { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
 import { hasExpiredResetWindow, OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
-import { hostAutoRelaunchEnabled, OasisUpdateService, readLiveServerInfo } from '@agy-oasis/daemon';
+import { hostAutoRelaunchEnabled, OasisUpdateService, readLiveServerInfo, resolvePluginDir } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
 function probeFirstBinary(candidates: string[], args: string[]): { ok: boolean; path: string | null; output?: string } {
@@ -69,7 +69,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const cdpPort = readActiveDebugPort(portFile);
     const here = dirname(fileURLToPath(import.meta.url));
     const userHome = env.HOME || env.USERPROFILE || homedir();
-    const installedPluginDir = env.AGY_OASIS_PLUGIN_DIR || join(userHome, '.gemini', 'config', 'plugins', 'agy-oasis');
+    const installedPluginDir = resolvePluginDir(env);
     const installedPluginBin = join(installedPluginDir, 'bin');
     const pluginInstalled = existsSync(join(installedPluginDir, 'plugin.json'));
     const dbVersion = db ? db.getMigrationVersion() : 0;
