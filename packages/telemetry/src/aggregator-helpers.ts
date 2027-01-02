@@ -2,6 +2,7 @@ import { closeSync, constants as fsConstants, existsSync, openSync, readSync } f
 import { join } from 'node:path';
 import type { ContextBreakdown, ConversationMetrics, DataSourceKind } from '@agy-oasis/protocol';
 import type { StoredRequestEvent } from '@agy-oasis/store';
+import { isAuxiliaryRequest } from './anomalies.js';
 import {
   isSummarySubagent,
   type ConversationSummaryRow,
@@ -9,6 +10,7 @@ import {
 import { contextGenerations, contextSnapshot, modelContexts, priorContextCapacity, toProtocolContextBreakdown } from './context.js';
 import { averageRequestTtft, summarizeRequestSpeed } from './dashboard.js';
 import { estimateCost } from './pricing.js';
+import { extractEventTps } from './request-events.js';
 import type { DecodedConversationDb } from './ro-sqlite.js';
 import { classifyPrimaryTranscriptHeader } from './transcript.js';
 
@@ -32,6 +34,8 @@ export interface AggregatedConversationSummary {
   unpricedRequests?: number;
   cacheHitRate: number;
   avgDecodeTps: number;
+  latestDecodeTps?: number;
+  latestEventMs?: number;
   avgTtftMs: number;
   ctxPercent: number;
   usedTokens: number;
@@ -105,6 +109,8 @@ export function buildConversationSummary(params: {
   let costUsd = 0, unpricedRequests = 0;
   let createdAtMs = mtimeMs;
   let lastError: string | null = null;
+  let latestDecodeTps = 0;
+  let latestEventMs = 0;
 
   for (const e of events) {
     inTok += e.inputTokens;
@@ -114,6 +120,13 @@ export function buildConversationSummary(params: {
     if (cost === null) unpricedRequests++;
     else costUsd += cost;
     if (Number.isFinite(e.timestampMs) && e.timestampMs > 0 && e.timestampMs < createdAtMs) createdAtMs = e.timestampMs;
+    if (!isAuxiliaryRequest(e)) {
+      const tps = extractEventTps(e);
+      if (tps != null && tps > 0 && Number.isFinite(e.timestampMs) && e.timestampMs >= latestEventMs) {
+        latestDecodeTps = tps;
+        latestEventMs = Math.floor(e.timestampMs);
+      }
+    }
     lastError = e.error || null;
   }
 
@@ -141,6 +154,8 @@ export function buildConversationSummary(params: {
     costUsd: Number(costUsd.toFixed(6)), unpricedRequests,
     cacheHitRate: totalIn > 0 ? Number((cacheTok / totalIn).toFixed(4)) : 0,
     avgDecodeTps: speed.avgTps ?? 0,
+    latestDecodeTps,
+    latestEventMs,
     avgTtftMs: averageRequestTtft(events),
     ctxPercent: context.usagePct,
     usedTokens: context.totalTokens,

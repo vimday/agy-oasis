@@ -5,7 +5,7 @@ import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
 import { TargetManager, type RpcRegistry } from '@agy-oasis/host-bridge';
 import {
-  computeSparklineSeries, readConversationOverview, readGitWorkspaceState,
+  computeSparklineSeries, readConversationOverview, readConversationSummaries, readGitWorkspaceState,
   type FocusChronometer, type OfficialQuotaService, type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
 import { listCustomCssThemeIds, loadThemeCss, themeCssFileStamp } from '@agy-oasis/theme-engine/node.js';
@@ -17,7 +17,8 @@ import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseU
 import { resolvePluginDir } from './plugin-location.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import { buildConversations } from './rpc/session-metrics.js';
-import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
+import { resolveSessionLiveSpeed, type SessionLiveSpeed } from './session-speed.js';
+import { isSessionActive, liveChildStates, sessionDataDirs, sessionVisible, workerStatus } from './session-state.js';
 import { beginStageGitBatch } from './stage-git.js';
 import {
   buildStageInjectionSource, buildStageSyncExpression, buildSwarmInjectionSource, type StageSyncPayload,
@@ -164,19 +165,19 @@ function projectStage(
     prompt: typeof w.meta?.prompt === 'string' ? w.meta.prompt : undefined,
   }));
 
-  let overview: unknown = null;
+  let overview: unknown = null, liveSpeed: SessionLiveSpeed | null = null;
+  const dataDirs = activeId ? sessionDataDirs(deps.paths, deps.aggregator, cfg.telemetry) : [];
+  const liveSessions = activeId ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
+  let overviewSubagents: ReturnType<typeof readConversationOverview>['subagents'] = [];
   if (activeId) {
     const baseOverview = readConversationOverview(deps.paths.appDataDir, activeId, {
       isRunning: Boolean(activeConv && isSessionActive(activeConv.orbMode) && activeConv.orbMode !== 'breathing'),
-      isWaitingUser: activeConv?.orbMode === 'breathing',
-      hasError: activeConv?.orbMode === 'error',
-      liveToolName: activeConv?.lastToolName ?? null,
-      liveChildren: liveChildStates(deps.hookReceiver.getLiveSessions(cfg.telemetry)),
-      dataDirs: sessionDataDirs(deps.paths, deps.aggregator, cfg.telemetry),
+      isWaitingUser: activeConv?.orbMode === 'breathing', hasError: activeConv?.orbMode === 'error',
+      liveToolName: activeConv?.lastToolName ?? null, liveChildren: liveChildStates(liveSessions), dataDirs,
     });
+    overviewSubagents = baseOverview.subagents;
     const seenIds = new Set(baseOverview.subagents.map((s) => s.id));
-    const workerSubs = rawWorkers
-      .filter((w) => !seenIds.has(w.workerId))
+    const workerSubs = rawWorkers.filter((w) => !seenIds.has(w.workerId))
       .map((w) => ({ id: w.workerId, name: w.label || w.backend, status: workerStatus(w.status), tokens: 0 }));
     overview = { ...baseOverview, subagents: [...baseOverview.subagents, ...workerSubs] };
   }
@@ -188,20 +189,18 @@ function projectStage(
         includeCli: cfg.telemetry.includeCli, includeAcp: cfg.telemetry.includeAcp,
       }), { limit: 24 })
     : { speedHistory: [], cacheHistory: [] };
+  if (activeId) liveSpeed = resolveSessionLiveSpeed({
+    activeId, activeConv, parentLatestTps: speedHistory[speedHistory.length - 1] ?? 0, overviewSubagents,
+    summaries: readConversationSummaries(dataDirs), liveSessions,
+    aggregated: deps.aggregator.listConversations({ includeSubagents: true }).filter((c) => sessionVisible(c.source, cfg.telemetry)),
+  });
 
   const payload: StageSyncPayload = {
-    config: cfg,
-    activeConversation: activeConv,
+    config: cfg, activeConversation: activeConv,
     quota: enabled ? deps.quotaService.getLatest() : null,
     market: enabled && cfg.telemetry.marketTickerEnabled ? deps.marketBridge?.getLatest(cfg.telemetry) ?? null : null,
-    overview,
-    focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
-    speedHistory,
-    cacheHistory,
-    sidebarStates,
-    entitySpriteUris,
-    externalWorkers,
-    customCss,
+    overview, focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
+    speedHistory, cacheHistory, liveSpeed, sidebarStates, entitySpriteUris, externalWorkers, customCss,
     isScreenMirrored: cfg.sensory.autoMuteOnMirror && deps.audioBridge.isScreenMirrored(),
   };
   return { payload, wsRoot };

@@ -4,7 +4,7 @@ import type { StageState } from '../types.js';
 
 export type SidebarRowVisualState = 'running' | 'waiting' | 'idle';
 
-const CONVERSATION_HREF_RE = /^\/c\/([^/?#]+)/;
+const CONVERSATION_HREF_RE = /^\/(?:(?:app|remote\/[^/]+|w\/[^/]+|workspaces?\/[^/]+)\/)?c\/([^/?#]+)\/?$/;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function formatShortDate(tsMs: number): string {
@@ -51,9 +51,9 @@ export function extractSidebarConversationId(row: Element): string {
   if (direct) return direct;
   const ownHref = parseConversationHref(row.getAttribute('href'));
   if (ownHref) return ownHref;
-  const childHref = parseConversationHref(row.querySelector('a[href^="/c/"]')?.getAttribute('href'));
+  const childHref = parseConversationHref(row.querySelector('a[href*="/c/"]')?.getAttribute('href'));
   if (childHref) return childHref;
-  return parseConversationHref(row.closest('a[href^="/c/"]')?.getAttribute('href'));
+  return parseConversationHref(row.closest('a[href*="/c/"]')?.getAttribute('href'));
 }
 
 const RUNNING_SECTION_RE = /^(?:(?:running|active|in progress)\b|运行中|進行中|进行中)/i;
@@ -226,17 +226,24 @@ export function detectSidebarRowDomState(row: Element, allowPulse = true, win?: 
 export interface SidebarRowTracker {
   domActiveCids: Set<string>;
   domStoppedAt: Map<string, number>;
+  rowDomState: WeakMap<Element, { key: string; state: 'running' | 'waiting' }>;
 }
 
 export function createSidebarRowTracker(): SidebarRowTracker {
-  return { domActiveCids: new Set(), domStoppedAt: new Map() };
+  return { domActiveCids: new Set(), domStoppedAt: new Map(), rowDomState: new WeakMap() };
+}
+
+function isSidebarRowHovered(row: Element): boolean {
+  try { return Boolean(row.matches?.(':hover') || row.querySelector?.('[aria-expanded="true"], [data-state="open"]')); } catch { return false; }
 }
 
 /**
  * Resolves a sidebar row's visual state by combining live Antigravity DOM indicators
  * with daemon `sidebarStates` & `activeConversation`:
  * - Live DOM spinner/waiting cues light up immediately (<50ms).
- * - When a row's live DOM indicator disappears (Cancel/Stop clicked), stale daemon
+ * - Hovering a row hides Antigravity's right-side spinner in favor of action icons;
+ *   preserve the row's active state while `:hover` is active instead of treating it as Stop.
+ * - When a non-hovered row's live DOM indicator disappears (Cancel/Stop clicked), stale daemon
  *   `'running'`/`'waiting'` state is suppressed immediately until a newer daemon update arrives.
  */
 export function resolveSidebarRowState(
@@ -248,8 +255,10 @@ export function resolveSidebarRowState(
   win?: Window | null,
 ): SidebarRowVisualState {
   const section = detectSidebarRowSection(row);
+  const rowKey = cid || (row.textContent?.trim().slice(0, 32) ?? '');
   const domState = detectSidebarRowDomState(row, section !== 'idle' && section !== 'waiting', win);
   if (domState !== 'idle') {
+    tracker.rowDomState.set(row, { key: rowKey, state: domState });
     if (cid) {
       tracker.domActiveCids.add(cid);
       tracker.domStoppedAt.delete(cid);
@@ -258,6 +267,7 @@ export function resolveSidebarRowState(
   }
 
   if (section === 'running' || section === 'waiting') {
+    tracker.rowDomState.set(row, { key: rowKey, state: section });
     if (cid) {
       tracker.domActiveCids.add(cid);
       tracker.domStoppedAt.delete(cid);
@@ -265,6 +275,7 @@ export function resolveSidebarRowState(
     return section;
   }
   if (section === 'idle') {
+    tracker.rowDomState.delete(row);
     if (cid) {
       tracker.domActiveCids.delete(cid);
       tracker.domStoppedAt.set(cid, nowMs);
@@ -272,9 +283,13 @@ export function resolveSidebarRowState(
     return 'idle';
   }
 
-  if (cid && tracker.domActiveCids.has(cid)) {
-    tracker.domActiveCids.delete(cid);
-    tracker.domStoppedAt.set(cid, nowMs);
+  const hovered = isSidebarRowHovered(row);
+  if (!hovered) {
+    tracker.rowDomState.delete(row);
+    if (cid && tracker.domActiveCids.has(cid)) {
+      tracker.domActiveCids.delete(cid);
+      tracker.domStoppedAt.set(cid, nowMs);
+    }
   }
 
   const info = cid ? state.sidebarStates?.[cid] : undefined;
@@ -284,6 +299,10 @@ export function resolveSidebarRowState(
     : (info?.state ?? 'idle');
 
   if (daemonState === 'idle') {
+    if (hovered) {
+      const prior = tracker.rowDomState.get(row);
+      if (prior && prior.key === rowKey) return prior.state;
+    }
     if (cid) tracker.domStoppedAt.delete(cid);
     return 'idle';
   }

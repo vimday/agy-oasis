@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.0.8 (2027-01-02)
+
+## English
+
+### Pure-Memory Subagent Aggregate Throughput, Sidebar Hover Stability & Flat Prose Protection
+- **Pure-Memory Session Aggregate Token Rate (`session-speed.ts` / `aggregator-helpers.ts` / `request-events.ts` / `stage-sync.ts` / `footer-hud-views.tsx` / `footer-hud.tsx` / `state-helpers.ts` / `band-physics.ts`):**
+  - Added `latestDecodeTps` and `latestEventMs` tracking inside `buildConversationSummary()` via shared `extractEventTps()` (zero extra SQL queries, zero `oasis.db` growth), and implemented pure-memory `O(k)` `resolveSessionLiveSpeed()` to aggregate decode throughput across the active conversation and its running descendant subagents.
+  - Correctly distinguishes paused parents waiting on subagents from concurrently streaming parents, supports nested subagent trees, and enforces terminal-ancestor, expired-`Stop`, 4s terminal-grace, 5m staleness, and `PreToolUse`-scoped waiting-tool guards so zombie/historical subagents never inflate TPS or keep the Band awake.
+  - Unified Footer HUD, `ContextBreakdownPopover`, and Vibe Band speed readouts with source breakdown tooltips (`main + N subagents`), widened HUD layout reservation for `>=1000 t/s` aggregate throughput, and raised `BandPhysics.liveTps` display cap to `9999 t/s` while keeping animation tempo bounded at `<= 1.95x`.
+- **Sidebar Running Row Hover Persistence (`sidebar-row-state.ts`):**
+  - Preserved a running/waiting sidebar row's active visual state in `SidebarRowTracker` while `:hover` or an open row action menu (`[aria-expanded="true"]` / `[data-state="open"]`) causes Antigravity to swap the right-side spinner for action icons, preventing false `domStoppedAt` suppression on both local and remote conversations.
+- **Titlebar Oasis Command Search Icon (`sidebar-nav.tsx`):**
+  - Replaced the misleading `[>_]` terminal-like titlebar command palette glyph with a crisp Oasis search-sparkle icon so it is unmistakably recognized as Oasis Quick Search rather than a terminal.
+- **Flat Mode Blockquote / Code Block Protection & Route/Overview Hardening (`flat-shell-seam.ts` / `preset-syntax.ts` / `host-fiber.ts` / `overview-panel.tsx`):**
+  - Exempted AI/Markdown prose containers and descendants (`planner-response-text`, `agent-response`, `artifact-view *`, `.markdown-body`, `.prose`, `blockquote`, `pre`, `table`) across all 3 stages of `syncFlatShellSeamMarkers()` and `THEME_FLAT_CSS` (including `::before`/`::after` and `flat-rim`), eliminating the ~48ms flash-and-strip bug on long Flat-mode blockquotes and `<pre>` blocks without affecting scroll viewport detection.
+  - Anchored `/c/<id>` and known prefixed conversation routes in `host-fiber.ts` and `sidebar-row-state.ts`, and hardened `overview-panel.tsx`'s DOM running fallback to respect `waiting` states and re-sync on `onRemountCheck`.
+
+## 简体中文
+
+### 纯内存 Subagent 聚合速率、侧栏悬停保活与 Flat 正文护栏
+- **纯内存会话总 Token 速率（主 Agent + 活跃 Subagent，`session-speed.ts` / `aggregator-helpers.ts` / `request-events.ts` / `stage-sync.ts` / `footer-hud-views.tsx` / `footer-hud.tsx` / `state-helpers.ts` / `band-physics.ts`）：**
+  - 在既有增量摘要 `buildConversationSummary()` 中复用共享 `extractEventTps()` 记录 `latestDecodeTps` 与 `latestEventMs`（零额外 SQL 查询、`oasis.db` 体积零增长），新增纯内存 `O(k)` `resolveSessionLiveSpeed()` 聚合当前会话及运行中后代 subagent 的总解码吞吐。
+  - 精确区分“主 Agent 暂停等子 Agent”与“主子并发”，支持多层嵌套子 Agent，并补齐父终止/空闲祖先守卫、过期 `Stop` 防复活、4 秒终止宽限、5 分钟陈旧剔除与 `PreToolUse` 限定等待工具判定，杜绝历史或孤儿 subagent 虚标速率或误唤醒乐队。
+  - 统一底部 HUD、`ContextBreakdownPopover` 与 Vibe Band 速率读数，悬浮 Tooltip 展示来源拆解（如 `560.0 t/s (3 subagents)` / `main 205.0 + 3 subagents 560.0`），为 `>=1000 t/s` 预留宽位，并将 `BandPhysics.liveTps` 展示上限放开至 `9999 t/s` 同时保持动作节奏 `<= 1.95x`。
+- **修复左侧运行中会话悬停丢失动效（`sidebar-row-state.ts`）：**
+  - 鼠标悬停或展开 `⋮` 菜单导致宿主把右侧 `::` 旋转点切换为操作按钮时，按行/会话键保留活跃视觉态且不误记 `domStoppedAt`，彻底修复本地与远端运行会话悬停掉特效的问题，移开后若已结束仍立即干净消隐。
+- **更换右上角 Oasis 搜索图标消除终端误解（`sidebar-nav.tsx`）：**
+  - 将右上角命令面板入口的 `[>_]` 终端风格图标替换为 **Oasis 星芒放大镜**，清晰表意为 Oasis 快捷搜索且与左上角会话搜索明显区分。
+- **根治 Flat 模式长引用/代码块 ~48ms 闪现消失与路由/Overview 收口（`flat-shell-seam.ts` / `preset-syntax.ts` / `host-fiber.ts` / `overview-panel.tsx`）：**
+  - 在 `syncFlatShellSeamMarkers()` 全部三阶段及 `THEME_FLAT_CSS`（含 `::before`/`::after` 与 `flat-rim`）中全面豁免 AI/Markdown 正文及后代（`planner-response-text`、`agent-response`、`artifact-view *`、`.markdown-body`、`.prose`、`blockquote`、`pre`、`table`），保留滚动容器查找行为不变。
+  - 严格锚定 `host-fiber.ts` 与 `sidebar-row-state.ts` 的 `/c/<id>` 及已知前缀会话路由；为 `overview-panel.tsx` 的 DOM 运行态兜底补齐 `waiting` 避让与 `onRemountCheck` 复位同步。
+
 ## 3.0.7 (2027-01-02)
 
 ## English

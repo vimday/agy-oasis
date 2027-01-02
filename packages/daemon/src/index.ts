@@ -1,4 +1,5 @@
 export { orbModeForHook, isSessionActive } from './session-state.js';
+export { resolveSessionLiveSpeed, type ResolveSessionLiveSpeedInput, type SessionLiveSpeed } from './session-speed.js';
 export {
   NativeAudioCompanionBridge,
   type AudioCompanionProbeResult,

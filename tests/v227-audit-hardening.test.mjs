@@ -319,4 +319,120 @@ describe('v2.27.4 Full-Stack Engineering, Aesthetic & Cross-Platform Hardening A
       assert.equal(el.getAttribute('data-oasis-flat-rim'), null);
     }
   });
+
+  it('Flat seam markers never strip full-height AI/Markdown blockquote rails, pre blocks, tables, or artifact descendants while still stripping outer host shells', async () => {
+    const [flatSeamMod, themeEngine] = await Promise.all([
+      loadWorkspaceModule('stage-ui', 'modules/flat-shell-seam'),
+      loadWorkspaceModule('theme-engine', 'index'),
+    ]);
+    const paneRect = { left: 420, top: 40, right: 1500, bottom: 1060, width: 1080, height: 1020 };
+    const mk = (tag, attrs = {}, styles = {}, rect = paneRect) => {
+      const map = new Map(Object.entries(attrs));
+      return {
+        tagName: tag.toUpperCase(),
+        parentElement: null,
+        children: [],
+        textContent: '',
+        _styles: styles,
+        getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+        setAttribute: (k, v) => map.set(k, String(v)),
+        removeAttribute: (k) => map.delete(k),
+        getBoundingClientRect: () => rect,
+      };
+    };
+    const append = (p, c) => { c.parentElement = p; p.children.push(c); return c; };
+
+    const body = mk('body');
+    const outerHostShell = append(body, mk('div', { class: 'surface-opaque' }, {
+      backgroundImage: 'linear-gradient(180deg, rgba(16,20,30,0.9), rgba(10,12,18,0.95))',
+      borderTopLeftRadius: '14px',
+    }));
+    const convView = append(outerHostShell, mk('div', { 'data-testid': 'conversation-view' }, { overflowY: 'auto' }));
+    const scrollWrap = append(convView, mk('div', {}, { overflowY: 'auto' }));
+    const plannerResp = append(scrollWrap, mk('div', { 'data-testid': 'planner-response-text' }));
+    const longBlockquote = append(plannerResp, mk('blockquote', {}, {
+      backgroundImage: 'linear-gradient(180deg, color-mix(in srgb, var(--primary) 88%, transparent) 0%, transparent 100%)',
+      borderTopRightRadius: '7px',
+    }));
+    longBlockquote.textContent = 'Long quoted section spanning more than one viewport height';
+    const longPre = append(plannerResp, mk('pre', {}, {
+      backgroundImage: 'linear-gradient(180deg, rgba(20,24,32,0.8), rgba(20,24,32,0.8))',
+      borderTopLeftRadius: '8px',
+    }));
+    longPre.textContent = 'const x = 1;';
+    const quoteOverlay = append(plannerResp, mk('div', {}, { pointerEvents: 'none', position: 'absolute', backgroundColor: 'rgba(100,140,255,0.2)' }));
+    const agentResp = append(scrollWrap, mk('div', { 'data-testid': 'agent-response' }));
+    const longTable = append(agentResp, mk('table', {}, { borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: 'rgba(255,255,255,0.1)' }));
+    const proseBox = append(scrollWrap, mk('div', { class: 'prose' }));
+    const proseMain = append(proseBox, mk('main', {}, { backgroundImage: 'linear-gradient(90deg, #111, #222)' }));
+    const artView = append(outerHostShell, mk('div', { 'data-testid': 'artifact-view' }));
+    const artInnerQuote = append(artView, mk('div', {}, { backgroundImage: 'linear-gradient(180deg, #48f, #24c)' }));
+
+    const allNodes = [outerHostShell, convView, scrollWrap, plannerResp, longBlockquote, longPre, quoteOverlay, agentResp, longTable, proseBox, proseMain, artView, artInnerQuote];
+    const matchesAtom = (el, raw) => {
+      const s = raw.trim();
+      if (!s) return false;
+      if (s.startsWith('[') && s.endsWith(']')) {
+        const inner = s.slice(1, -1);
+        const eq = inner.indexOf('=');
+        if (eq < 0) return el.getAttribute(inner) !== null;
+        return el.getAttribute(inner.slice(0, eq)) === inner.slice(eq + 1).replace(/^"|"$/g, '');
+      }
+      if (s.startsWith('.')) return (el.getAttribute('class') || '').split(/\s+/).includes(s.slice(1));
+      return (el.tagName || '').toLowerCase() === s.toLowerCase();
+    };
+    const matchesSel = (el, sel) => sel.split(',').some((s) => matchesAtom(el, s));
+    const walkDesc = (root, out = []) => {
+      for (const ch of root.children) { out.push(ch); walkDesc(ch, out); }
+      return out;
+    };
+    for (const el of allNodes) {
+      el.closest = (sel) => {
+        for (let c = el; c; c = c.parentElement) if (matchesSel(c, sel)) return c;
+        return null;
+      };
+      el.querySelectorAll = (sel) => walkDesc(el).filter((d) => matchesSel(d, sel));
+      el.querySelector = (sel) => walkDesc(el).find((d) => matchesSel(d, sel)) ?? null;
+    }
+
+    const fakeDoc = {
+      documentElement: mk('html'),
+      body,
+      querySelectorAll: (sel) => allNodes.filter((el) => matchesSel(el, sel)),
+      querySelector: (sel) => allNodes.find((el) => matchesSel(el, sel)) ?? null,
+      elementsFromPoint: () => [longBlockquote, longPre, quoteOverlay, longTable, proseMain, artInnerQuote, plannerResp, agentResp, convView, outerHostShell, body],
+    };
+    const fakeWin = {
+      innerWidth: 1920,
+      innerHeight: 1080,
+      getComputedStyle: (el, pseudo) => (pseudo ? { content: 'none' } : {
+        borderTopLeftRadius: '0px', borderTopRightRadius: '0px', borderBottomLeftRadius: '0px', borderBottomRightRadius: '0px',
+        borderTopWidth: '0px', borderTopStyle: 'none', borderTopColor: 'rgba(0, 0, 0, 0)',
+        borderRightWidth: '0px', borderRightStyle: 'none', borderRightColor: 'rgba(0, 0, 0, 0)',
+        borderBottomWidth: '0px', borderBottomStyle: 'none', borderBottomColor: 'rgba(0, 0, 0, 0)',
+        borderLeftWidth: '0px', borderLeftStyle: 'none', borderLeftColor: 'rgba(0, 0, 0, 0)',
+        borderImageSource: 'none', boxShadow: 'none', outlineStyle: 'none', outlineWidth: '0px', outlineColor: 'rgba(0, 0, 0, 0)',
+        backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', pointerEvents: 'auto', position: 'static', filter: 'none', overflowY: 'visible',
+        ...(el._styles || {}),
+      }),
+    };
+
+    flatSeamMod.syncFlatShellSeamMarkers(fakeDoc, fakeWin, true);
+    for (const protectedEl of [plannerResp, longBlockquote, longPre, quoteOverlay, agentResp, longTable, proseBox, proseMain, artInnerQuote]) {
+      assert.equal(protectedEl.getAttribute('data-oasis-flat-shell'), null, `${protectedEl.tagName} must never receive flat-shell`);
+      assert.equal(protectedEl.getAttribute('data-oasis-flat-bg'), null, `${protectedEl.tagName} must never receive flat-bg`);
+      assert.equal(protectedEl.getAttribute('data-oasis-flat-rim'), null, `${protectedEl.tagName} must never receive flat-rim`);
+    }
+    assert.equal(outerHostShell.getAttribute('data-oasis-flat-shell'), '1', 'outer host shell still stripped');
+    assert.equal(outerHostShell.getAttribute('data-oasis-flat-bg'), '1', 'outer host gradient bezel still stripped');
+
+    // findConversationScrollViewports remains unaffected and still resolves the conversation viewport
+    const viewports = flatSeamMod.findConversationScrollViewports(fakeDoc, fakeWin);
+    assert.ok(viewports.includes(convView), 'findConversationScrollViewports still finds conversation scroll viewport');
+
+    // Defense-in-depth CSS excludes blockquote/pre/table/response containers from flat-bg and flat-shell overrides
+    const flatCss = themeEngine.compileThemeCss(themeEngine.generateThemeTokens(themeEngine.getThemePreset('atelier').seed), { flatBorderless: true });
+    assert.ok(flatCss.includes('[data-oasis-flat-bg="1"]:not(.agy-sheet):not([data-testid="conversation-view"]):not(blockquote):not(pre):not(table):not([data-testid="planner-response-text"]):not([data-testid="agent-response"])'));
+    assert.ok(flatCss.includes('[data-oasis-flat-shell="1"]:not(.agy-sheet):not([data-testid="conversation-view"]):not(blockquote):not(pre):not(table):not([data-testid="planner-response-text"]):not([data-testid="agent-response"])'));
+  });
 });

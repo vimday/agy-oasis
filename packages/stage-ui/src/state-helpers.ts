@@ -260,13 +260,17 @@ export function resolveStageBandTelemetry(s: StageState, domRunning = false, dom
     if (key && !ids.has(w.id) && !extraIds.has(w.id) && !extraIds.has(key)) extraIds.add(key);
   }
   const telSubs = Math.round(finPos(s.telemetry?.activeSubagentCount));
-  const rawWorkers = ids.size + Math.max(telSubs, extraIds.size);
+  const liveSubs = Math.round(finPos(s.liveSpeed?.runningSubagents));
+  const rawWorkers = ids.size + Math.max(telSubs, extraIds.size, liveSubs);
   const domWorkers = Math.max(Math.round(finPos(domTaskCount)), domRunning ? 1 : 0);
   const activeWorkers = Math.min(10, Math.max(rawWorkers, domWorkers));
   if (activeWorkers <= 0) return { activeWorkers: 0, tokensPerSec: 0 };
   const latestTps = s.speedHistory?.length ? finPos(s.speedHistory[s.speedHistory.length - 1]) : 0;
   const activeConvTps = (s.activeConversation?.isActive || domRunning) ? finPos(s.activeConversation?.avgDecodeTps) : 0;
-  return { activeWorkers, tokensPerSec: Math.max(latestTps || activeConvTps, totalTps) };
+  const activeTabLive = Boolean(s.liveSpeed?.mainRunning || (s.liveSpeed?.activeSubagentStreams ?? 0) > 0 || s.activeConversation?.isActive || domRunning);
+  const sessionLiveTps = activeTabLive || totalTps <= 0 ? finPos(s.liveSpeed?.totalTps) : 0;
+  const tabTps = activeTabLive || totalTps <= 0 ? (sessionLiveTps || latestTps || activeConvTps) : 0;
+  return { activeWorkers, tokensPerSec: Math.max(tabTps, totalTps) };
 }
 
 export function syncHostThemeAndLocale(

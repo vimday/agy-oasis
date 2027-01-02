@@ -1,10 +1,31 @@
 import { formatCompactTokens, formatResetCountdown, type QuotaSnapshot } from '@agy-oasis/protocol';
-import type { StageRuntimeContext } from '../types.js';
+import type { StageRuntimeContext, StageState } from '../types.js';
 export { ContextBreakdownPopover, Sparkline, type ContextBreakdownPopoverProps } from './footer-hud-popover.js';
+
+export function resolveHudSpeedDisplay(
+  s: Pick<StageState, 'activeConversation' | 'speedHistory' | 'liveSpeed'>,
+  t: StageRuntimeContext['t'],
+): { liveTps: number; unit: string; title: string } {
+  const latestTps = s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1]! : 0;
+  const avgTps = s.activeConversation?.avgDecodeTps ?? 0;
+  const ls = s.liveSpeed;
+  const liveTps = (ls && Number.isFinite(ls.totalTps) && ls.totalTps > 0 ? ls.totalTps : 0) || (latestTps > 0 ? latestTps : avgTps);
+  const unit = t('oasis.time.speedUnit');
+  const label = t('oasis.telemetry.speed');
+  if (ls && ls.activeSubagentStreams > 0 && Number.isFinite(ls.totalTps) && ls.totalTps > 0 && Number.isFinite(ls.subagentTps)) {
+    const subWord = ls.activeSubagentStreams === 1 ? 'subagent' : 'subagents';
+    const detail = ls.mainTps > 0
+      ? `main ${ls.mainTps.toFixed(1)} + ${ls.activeSubagentStreams} ${subWord} ${ls.subagentTps.toFixed(1)}`
+      : `${ls.activeSubagentStreams} ${subWord}`;
+    return { liveTps, unit, title: `${label} · ${liveTps.toFixed(1)} ${unit} (${detail})` };
+  }
+  const title = liveTps > 0 && avgTps > 0 ? `${label} · ${liveTps.toFixed(1)} ${unit} (avg ${avgTps.toFixed(1)})` : liveTps > 0 ? `${label} · ${liveTps.toFixed(1)} ${unit}` : label;
+  return { liveTps, unit, title };
+}
 
 export interface FooterHudLayoutInput {
   toolbarW: number; availW?: number; hasCtx: boolean; hasCache: boolean; hasQuota5h: boolean; hasQuota7d: boolean;
-  hasSpeed: boolean; hasMarket: boolean; hasMarketDelta: boolean;
+  hasSpeed: boolean; wideSpeed?: boolean; hasMarket: boolean; hasMarketDelta: boolean;
   hasCompact: boolean; hasExport: boolean; hasSubagent: boolean;
 }
 
@@ -33,10 +54,11 @@ export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLa
     showSpeed: input.hasSpeed, showCache: input.hasCache,
     showQuota7d: input.hasQuota7d, showQuotaWindows: hasQuota, showSubagent: input.hasSubagent,
   });
+  const speedW = (c: boolean) => (input.wideSpeed ? (c ? 45 : 51) : (c ? 39 : 44));
   const widthOf = (c: boolean) =>
     (input.hasCtx ? (c ? 38 : 45) : 0) + (input.hasCache ? (c ? 38 : 45) : 0) +
     (hasQuota ? (c ? 40 : 46) + (hasBothQuota ? (c ? 28 : 34) : 0) + (hasBothQuota ? (c ? 32 : 42) : (c ? 18 : 22)) : 0) +
-    (input.hasSpeed ? (c ? 39 : 44) : 0) +
+    (input.hasSpeed ? speedW(c) : 0) +
     (input.hasMarket ? (c ? 60 : 66) + (input.hasMarketDelta ? (c ? 38 : 40) : 0) : 0) +
     (input.hasSubagent ? (c ? 60 : 64) : 0) + (input.hasCompact ? (c ? 58 : 60) : 0) + (input.hasExport ? (c ? 24 : 26) : 0);
 
@@ -50,7 +72,7 @@ export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLa
   shed(out.showMarketDelta, 38, () => { out.showMarketDelta = false; });
   shed(out.showQuotaWindows, hasBothQuota ? 32 : 18, () => { out.showQuotaWindows = false; });
   shed(out.showMarket, 60, () => { out.showMarket = false; });
-  shed(out.showSpeed, 39, () => { out.showSpeed = false; });
+  shed(out.showSpeed, speedW(true), () => { out.showSpeed = false; });
   shed(out.showCache, 38, () => { out.showCache = false; });
   shed(out.showSubagent, 60, () => { out.showSubagent = false; });
   shed(hasBothQuota && out.showQuota7d, 28, () => { out.showQuota7d = false; });

@@ -21,8 +21,13 @@ const SEMANTIC_SKIP = new Set(['HEADER', 'ASIDE', 'NAV', 'MAIN', 'FOOTER', 'FORM
 const CORNERS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'] as const;
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 
+const SEAM_CONTENT_SKIP_SEL = `${tid(['planner-response-text', 'agent-response'])},.markdown-body,.prose,blockquote,pre,table`;
 const isSkipped = (el: Element | null, doc: Document): boolean =>
   !el || el === doc.documentElement || el === doc.body || (typeof el.closest === 'function' && Boolean(el.closest(SKIP_SEL)));
+const isSeamSkipped = (el: Element | null, doc: Document): boolean =>
+  isSkipped(el, doc)
+  || (typeof el?.closest === 'function' && Boolean(el.closest(SEAM_CONTENT_SKIP_SEL)))
+  || (typeof el?.parentElement?.closest === 'function' && Boolean(el.parentElement.closest('[data-testid="artifact-view"]')));
 
 function isTransparent(c: string | undefined): boolean {
   if (!c) return true;
@@ -259,10 +264,10 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
   if (!enabled) { clearFlatSeamAttrsOnly(doc); return; }
   const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null, anchors = new Set<Element>();
-  for (const a of Array.from(doc.querySelectorAll(PANE_SEL))) if (!isSkipped(a, doc)) anchors.add(a);
+  for (const a of Array.from(doc.querySelectorAll(PANE_SEL))) if (!isSeamSkipped(a, doc)) anchors.add(a);
   const comp = typeof doc.querySelector === 'function' ? doc.querySelector('[data-testid="agent-input-box"]') : null;
   for (let cur = comp?.parentElement ?? null, h = 0; cur && h < 10 && cur !== doc.body; h++, cur = cur.parentElement) {
-    if (isSkipped(cur, doc)) continue;
+    if (isSeamSkipped(cur, doc)) continue;
     const r = cur.getBoundingClientRect?.();
     if (r && r.width >= 320 && r.height >= 260) { anchors.add(cur); break; }
   }
@@ -276,7 +281,7 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
 
   for (const anchor of anchors) {
     for (let cur: Element | null = anchor, h = 0; cur && h < 14 && cur !== doc.body; h++, cur = cur.parentElement) {
-      if (isSkipped(cur, doc)) continue;
+      if (isSeamSkipped(cur, doc)) continue;
       shells.add(cur);
       if (cur.getAttribute(A_BG) === '1' || (getCS && hasNonWashBg(getCS(cur)))) bgs.add(cur);
     }
@@ -294,7 +299,7 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
         let hits: Element[] = [];
         try { hits = doc.elementsFromPoint(clamp(px, maxW), clamp(py, maxH)); } catch { continue; }
         for (const c of hits) {
-          if (seen.has(c) || isSkipped(c, doc)) continue;
+          if (seen.has(c) || isSeamSkipped(c, doc)) continue;
           seen.add(c);
           if (!fitsPane(c.getBoundingClientRect?.())) continue;
           const cs = getCS(c);
@@ -309,7 +314,7 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
 
   if (getCS && rects.length > 0) {
     const scan = (ch: Element, depth: number): void => {
-      if (shells.has(ch) || rims.has(ch) || isSkipped(ch, doc)) return;
+      if (shells.has(ch) || rims.has(ch) || isSeamSkipped(ch, doc)) return;
       const cs = getCS(ch);
       if (!isDecorOverlay(ch, cs) || !fitsPane(ch.getBoundingClientRect?.())) return;
       const isSvg = (ch.tagName || '').toLowerCase() === 'svg' || Boolean(ch.querySelector?.('svg'));

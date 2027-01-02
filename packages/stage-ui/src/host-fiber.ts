@@ -146,14 +146,18 @@ export function resolveActiveConversationId(
 ): string {
   const fromStep = readUserStepFiber(stepEl)?.cascadeId;
   if (fromStep) return fromStep;
-  const pathMatch = win.location?.pathname?.match(/^\/c\/([^/?#]+)/);
-  if (pathMatch?.[1]) { try { return decodeURIComponent(pathMatch[1]); } catch { return pathMatch[1]; } }
+  const exactPath = win.location?.pathname?.match(/^\/c\/([^/?#]+)\/?$/);
+  if (exactPath?.[1]) { try { return decodeURIComponent(exactPath[1]); } catch { return exactPath[1]; } }
   const fromOverview = findHostOverviewProvider(doc)?.cascadeId;
   if (typeof fromOverview === 'string' && fromOverview.trim()) return fromOverview.trim();
   const userStep = doc.querySelector?.('[data-testid="user-input-step"]');
   const fromUserStep = userStep ? readUserStepFiber(userStep)?.cascadeId : '';
   if (fromUserStep) return fromUserStep;
-  return anchors.detectActiveCascadeId();
+  const anchored = anchors.detectActiveCascadeId();
+  if (anchored) return anchored;
+  const prefixedPath = win.location?.pathname?.match(/^\/(?:app|remote\/[^/]+|w\/[^/]+|workspaces?\/[^/]+)\/c\/([^/?#]+)\/?$/);
+  if (prefixedPath?.[1]) { try { return decodeURIComponent(prefixedPath[1]); } catch { return prefixedPath[1]; } }
+  return '';
 }
 
 export function findHostRouter(doc: Document): HostRouterHandle | null {

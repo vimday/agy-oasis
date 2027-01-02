@@ -80,6 +80,19 @@ export function resolveRequestSpeed(params: {
   return { durationMs: resolvedDurationMs, tpsDurationMs, tps, wholeTps, tpsMode: tps == null ? null : isStreamed ? 'stream' : 'whole', isStreamed };
 }
 
+export function extractEventTps(e: StoredRequestEvent): number | null {
+  if (!Number.isFinite(e.outputTokens) || e.outputTokens <= 0) return null;
+  const dur = requestDuration(e);
+  // Old rows can contain burst TPS computed before buffered replies were identified.
+  if (dur && isBufferedTailFlush(e.outputTokens, e.streamingMs, dur, e.ttftMs)) {
+    return Number(((e.outputTokens * 1000) / dur).toFixed(1));
+  }
+  if (typeof e.tps === 'number' && Number.isFinite(e.tps) && e.tps > 0) return Number(e.tps.toFixed(1));
+  if (typeof e.wholeTps === 'number' && Number.isFinite(e.wholeTps) && e.wholeTps > 0) return Number(e.wholeTps.toFixed(1));
+  if (dur && dur > 0) return Number(((e.outputTokens * 1000) / dur).toFixed(1));
+  return null;
+}
+
 export function extractRequestEvents(
   database: DecodedConversationDb,
   conversationId: string,

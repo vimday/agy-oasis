@@ -145,9 +145,10 @@ export function createSidebarNavModule(): StageHostModule {
           title={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')} (${PALETTE_SHORTCUT_LABEL})`}
           onClick={(e) => { e.stopPropagation(); ctx.toggleCommandPalette(); }}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
-            <path d="m5 6 2 2-2 2m4 0h2" />
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10.2" cy="11.2" r="6.2" />
+            <path d="m14.6 15.6 5 5" />
+            <path d="M19.2 2.2c.25 1.55.9 2.2 2.45 2.45-1.55.25-2.2.9-2.45 2.45-.25-1.55-.9-2.2-2.45-2.45 1.55-.25 2.2-.9 2.45-2.45Z" fill="currentColor" stroke="none" />
           </svg>
         </button>,
         commandMount.container,

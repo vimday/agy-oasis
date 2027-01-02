@@ -39,6 +39,15 @@ export interface OfficePreviewSheetData {
   paragraphs?: string[];
 }
 
+export interface SessionLiveSpeed {
+  totalTps: number;
+  mainTps: number;
+  subagentTps: number;
+  activeSubagentStreams: number;
+  runningSubagents: number;
+  mainRunning: boolean;
+}
+
 export interface StageState {
   config: OasisConfig;
   telemetry?: TelemetrySnapshot | null;
@@ -64,6 +73,7 @@ export interface StageState {
   formation?: SquadFormation;
   speedHistory?: readonly number[];
   cacheHistory?: readonly number[];
+  liveSpeed?: SessionLiveSpeed | null;
   recentTurnIds?: readonly string[];
   sidebarStates?: Readonly<Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }>>;
   autoAllowScope?: 'once' | 'session';

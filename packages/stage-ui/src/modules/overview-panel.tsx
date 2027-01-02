@@ -5,6 +5,7 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostOverviewProvider, resolveOverviewContentHost } from '../host-fiber.js';
 import { applyShadowScheme, hexToRgb255 } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { resolveComposerLiveActivity } from './composer-dom-running.js';
 import { wantsThoughtCursive } from './thought-cursive.js';
 import { OVERVIEW_CSS, OverviewPanelView, PIN_BTN_CSS, PinOverviewButton } from './overview-panel-views.js';
 
@@ -22,6 +23,7 @@ export function createOverviewPanelModule(): StageHostModule {
   let quotaTicker: ReturnType<typeof setInterval> | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   let appliedPinOnMount = false;
+  let lastDomRunning = false;
   const collapsed = { mission: false, quota: true, agents: false };
 
   const attachOrbCanvas = (wrap: HTMLDivElement | null, ctx: StageRuntimeContext) => {
@@ -43,6 +45,7 @@ export function createOverviewPanelModule(): StageHostModule {
     mountedPanel?.removeAttribute('data-oasis-pinned');
     mountedPanel = null;
     appliedPinOnMount = false;
+    lastDomRunning = false;
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
     if (pinMount) { render(null, pinMount.container); pinMount.dispose(); pinMount = null; }
   };
@@ -131,7 +134,7 @@ export function createOverviewPanelModule(): StageHostModule {
     }
     applyShadowScheme(mountHandle.host, isDark);
 
-    const overview: OverviewTaskState = s.overview ?? {
+    const baseOverview: OverviewTaskState = s.overview ?? {
       conversationId: s.activeConversation?.conversationId ?? '',
       orbMode: s.activeConversation?.orbMode ?? 'idle',
       focusText: s.activeConversation?.title || '',
@@ -141,6 +144,13 @@ export function createOverviewPanelModule(): StageHostModule {
       retryCount: 0,
       unreadCount: s.activeConversation?.unreadCount ?? 0,
     };
+    const activeCid = baseOverview.conversationId || s.activeConversation?.conversationId || '';
+    const isWaiting = Boolean(s.activeConversation?.isWaitingUser || (activeCid && s.sidebarStates?.[activeCid]?.state === 'waiting'));
+    const domLive = baseOverview.orbMode === 'idle' && !isWaiting
+      ? resolveComposerLiveActivity(ctx, s, ctx.anchors.findOuterComposerCard?.() ?? null)
+      : null;
+    lastDomRunning = Boolean(domLive?.domRunning);
+    const overview: OverviewTaskState = domLive?.domRunning ? { ...baseOverview, orbMode: 'working' } : baseOverview;
 
     const orbCore = s.compiledTheme?.tokens?.beamOrb.orbCore ?? s.compiledTheme?.tokens?.accent.primary;
     render(
@@ -175,7 +185,17 @@ export function createOverviewPanelModule(): StageHostModule {
     onRemountCheck(ctx) {
       const panel = ctx.anchors.findOverviewPanel();
       if (!panel) { if (mountHandle || pinMount) unmountHandles(); return; }
-      if (panel === mountedPanel && mountHandle?.host.isConnected && (!pinMount || pinMount.host.isConnected)) return;
+      if (panel === mountedPanel && mountHandle?.host.isConnected && (!pinMount || pinMount.host.isConnected)) {
+        const s = ctx.getState();
+        const baseMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? 'idle';
+        if (baseMode === 'idle') {
+          const cid = s.overview?.conversationId || s.activeConversation?.conversationId || '';
+          const waiting = Boolean(s.activeConversation?.isWaitingUser || (cid && s.sidebarStates?.[cid]?.state === 'waiting'));
+          const nowDom = !waiting && resolveComposerLiveActivity(ctx, s, ctx.anchors.findOuterComposerCard?.() ?? null).domRunning;
+          if (nowDom !== lastDomRunning) paint(ctx);
+        }
+        return;
+      }
       paint(ctx);
     },
     dispose() {

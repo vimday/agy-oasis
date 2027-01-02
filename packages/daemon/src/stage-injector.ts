@@ -1,4 +1,5 @@
 import type { OasisConfig } from '@agy-oasis/protocol';
+import type { SessionLiveSpeed } from './session-speed.js';
 import {
   compileFromThemeConfig, compileStandaloneTypographyCss, typographyOptionsFromParams,
 } from '@agy-oasis/theme-engine/node.js';
@@ -13,6 +14,7 @@ export interface StageSyncPayload {
   focus?: unknown;
   speedHistory?: number[];
   cacheHistory?: number[];
+  liveSpeed?: SessionLiveSpeed | null;
   sidebarStates?: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }>;
   entityPack?: unknown;
   entitySpriteUris?: Record<string, Record<string, string>> | null;

@@ -9,10 +9,10 @@ import { createFooterHostDock } from './footer-hud-overlay.js';
 import { createFooterMarketController, FooterMarketPill } from './footer-market.js';
 import {
   CacheZapIcon, ContextBreakdownPopover, CtxLayersIcon, DualQuotaRing,
-  formatCompactResetWindow, formatTokenCount, resolveFooterHudLayout,
+  formatCompactResetWindow, formatTokenCount, resolveFooterHudLayout, resolveHudSpeedDisplay,
 } from './footer-hud-views.js';
 
-export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits, resolveFooterHudLayout } from './footer-hud-views.js';
+export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits, resolveFooterHudLayout, resolveHudSpeedDisplay } from './footer-hud-views.js';
 
 export function createFooterHudModule(): StageHostModule {
   const dock = createFooterHostDock();
@@ -96,7 +96,7 @@ export function createFooterHudModule(): StageHostModule {
     const anchorRect = (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl ?? dock.handle?.host))?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 300, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
-    const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
+    const popTps = resolveHudSpeedDisplay(s, ctx.t).liveTps;
     render(
       <ContextBreakdownPopover
         mode={breakdownMode}
@@ -129,10 +129,8 @@ export function createFooterHudModule(): StageHostModule {
     const f7 = q?.primary7d ? Math.round(q.primary7d.remainingFraction * 100) : null;
     const ctxWarn = pct >= 80;
     const quotaWarn = (f5 !== null && f5 <= 20) || (f7 !== null && f7 <= 20);
-    const latestTps = s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0;
-    const avgTps = conv?.avgDecodeTps ?? 0, liveTps = latestTps > 0 ? latestTps : avgTps, unit = ctx.t('oasis.time.speedUnit');
+    const { liveTps, unit, title: speedTitle } = resolveHudSpeedDisplay(s, ctx.t);
     const hasSpeed = Boolean(s.config.telemetry.hudShowSpeed && liveTps > 0);
-    const speedTitle = latestTps > 0 && avgTps > 0 ? `${ctx.t('oasis.telemetry.speed')} · ${latestTps.toFixed(1)} ${unit} (avg ${avgTps.toFixed(1)})` : ctx.t('oasis.telemetry.speed');
     const hasCacheData = Boolean(conv && ((conv.totalInputTokens + conv.totalCacheReadTokens) > 0 || conv.cacheHitRate > 0));
     const cachePct = hasCacheData ? Math.round((conv?.cacheHitRate ?? 0) * 100) : null;
     const cacheTier = cachePct === null ? null : cachePct >= 80 ? 'high' : cachePct >= 50 ? 'mid' : cachePct >= 20 ? 'low' : 'cold';
@@ -147,7 +145,7 @@ export function createFooterHudModule(): StageHostModule {
     const hasCacheChipData = Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier);
     const showCtxChip = Boolean(s.config.telemetry.hudShowCtx && (hasCtxData || !(s.config.telemetry.hudShowQuota || leadQuote || s.config.telemetry.hudShowExportMd || activeSubs.length > 0 || hasCacheChipData || hasSpeed)));
     const options = {
-      hasCtx: showCtxChip, hasSpeed, hasCache: hasCacheChipData,
+      hasCtx: showCtxChip, hasSpeed, wideSpeed: Math.round(liveTps) >= 1000, hasCache: hasCacheChipData,
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
       hasQuota7d: Boolean(s.config.telemetry.hudShowQuota && f7 !== null),
       hasMarket: Boolean(leadQuote),

@@ -61,10 +61,10 @@ export class BandPhysics implements BandState {
       for (let i = this.bubbles.length - 1; i >= 0; i--) if (this.bubbles[i]!.memberIdx >= target) this.bubbles.splice(i, 1);
       if (!snap && target > prev) { this.energy = Math.max(this.energy, 0.65); this.startWave(); }
     }
-    const tps = typeof tokensPerSec === 'number' && Number.isFinite(tokensPerSec) && tokensPerSec > 0 ? Math.min(400, tokensPerSec) : 0;
+    const tps = typeof tokensPerSec === 'number' && Number.isFinite(tokensPerSec) && tokensPerSec > 0 ? Math.min(9999, tokensPerSec) : 0;
     this.liveTps = tps;
     if (tps <= 0 && !this.aiWorking) { this.smoothTps = 0; this.tempoMul = 1; this.tempoTier = 0; }
-    else if (this.aiWorking && this.smoothTps <= 0 && tps > 0) { this.smoothTps = tps; this.tempoMul = bandTempoMul(tps); this.tempoTier = bandTempoTier(tps, true); }
+    else if (this.aiWorking && this.smoothTps <= 0 && tps > 0) { const p = Math.min(400, tps); this.smoothTps = p; this.tempoMul = bandTempoMul(p); this.tempoTier = bandTempoTier(p, true); }
     return changed && !snap;
   }
 
@@ -178,7 +178,7 @@ export class BandPhysics implements BandState {
     if (this.interactCooldownMs > 0) this.interactCooldownMs = Math.max(0, this.interactCooldownMs - dt);
     if (this.swapCooldownMs > 0) this.swapCooldownMs = Math.max(0, this.swapCooldownMs - dt);
     if (this.bubbleCooldownMs > 0) this.bubbleCooldownMs = Math.max(0, this.bubbleCooldownMs - dt);
-    const tpsTarget = this.aiWorking ? this.liveTps : 0;
+    const tpsTarget = this.aiWorking ? Math.min(400, this.liveTps) : 0;
     this.smoothTps += (tpsTarget - this.smoothTps) * Math.min(1, dtSec * 3.0);
     if (this.smoothTps < 0.5) this.smoothTps = 0;
     this.tempoMul = this.smoothTps > 0 ? bandTempoMul(this.smoothTps) : 1;
