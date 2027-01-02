@@ -66,7 +66,7 @@ export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
   const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
   const sensory = snapshot.sensory;
   const entityMode = sensory?.entityMode ?? 'off';
-  const archetype = sensory?.instrumentArchetype ?? 'orbital-core';
+  const archetype = sensory?.instrumentArchetype ?? 'progress-orb';
   const showInstruments = entityMode === 'instrument' || entityMode === 'hybrid';
   const showCompanions = entityMode === 'companion' || entityMode === 'hybrid';
   const builtins = useMemo(() => showCompanions ? BUILTIN_COMPANION_IDS.map((id) => ({

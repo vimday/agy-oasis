@@ -129,18 +129,15 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     }
   });
 
-  it('[P0 #3] Overview fixes: market price alignment + pin indicator, opaque Focus landmasses, progressive LakeArt stage 0..5, unified session seg control', (t) => {
+  it('[P0 #3] Overview fixes: market price alignment + pin indicator, precision Focus chronometer dial stage 0..5 + overtime lap, unified session seg control', (t) => {
     const css = pageStyles.STUDIO_PAGE_STYLES;
     // (a) No margin-left: auto on .oasis-market-price
     const priceMatch = css.match(/\.oasis-market-price\s*\{([^}]*)\}/);
     assert.ok(priceMatch);
     assert.doesNotMatch(priceMatch[1], /margin-left\s*:\s*auto/);
-    // (b) All [data-native="false"] .oasis-focus bank/island/crown color-mix weights sum to 100%
-    for (const token of ['--focus-bank', '--focus-island', '--focus-crown']) {
-      const m = css.match(new RegExp(`${token}:\\s*color-mix\\(in srgb,\\s*var\\(--oasis-accent\\)\\s*(\\d+)%,\\s*var\\(--oasis-fg\\)\\s*(\\d+)%\\)`));
-      assert.ok(m, `${token} color-mix rule found`);
-      assert.equal(Number(m[1]) + Number(m[2]), 100, `${token} weights must sum to 100%`);
-    }
+    // (b) Precision matte Focus chronometer uses theme tokens without legacy landscape masks
+    assert.match(css, /\.oasis-focus-dial\s*\{[^}]*aspect-ratio:\s*1/s);
+    assert.doesNotMatch(css, /\.oasis-landscape/);
     // (d) No solid accent override on .oasis-sessions .oasis-seg
     assert.doesNotMatch(css, /\.oasis-sessions\s+\.oasis-seg\s+button\[data-active="true"\]/);
 
@@ -163,26 +160,47 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.ok(tiles[0].by('class', 'oasis-market-pin'), 'pinned tile shows subtle pin glyph');
     assert.equal(tiles[1].by('class', 'oasis-market-pin'), undefined);
 
-    // (c) LakeArt responds progressively to stage 0..5 while keeping light circle count === 2
-    const stagePathCounts = [];
+    // (c) FocusChronometerDial responds progressively to stage 0..5 and switches to overtime lap ring above 100%
     for (let stage = 0; stage <= 5; stage++) {
       const darkRoot = mountApp(t, 'live', {
         hostAppearance: { isDark: true },
-        chronometer: { todayMinutes: stage * 25, dailyGoalMinutes: 120, streakDays: 2, terrariumStage: stage, terrariumLabel: 'Stage', completedTasks: stage * 3 },
+        chronometer: { todayMinutes: stage * 20, dailyGoalMinutes: 120, streakDays: 2, terrariumStage: stage, terrariumLabel: 'Stage', completedTasks: stage * 3 },
       });
-      const svgDark = darkRoot.by('class', 'oasis-landscape');
-      assert.equal(svgDark.by('data-stage', String(stage)) !== undefined, true);
-      assert.ok(svgDark.all((el) => el.tagName === 'circle').length > 2);
-      stagePathCounts.push(svgDark.all((el) => el.tagName === 'path').length + svgDark.all((el) => el.tagName === 'circle').length);
+      const dial = darkRoot.by('class', 'oasis-focus-dial');
+      assert.equal(dial.getAttribute('data-stage'), String(stage));
+      assert.equal(dial.getAttribute('data-tone'), 'night');
+      assert.equal(dial.all((el) => el.tagName === 'path' && el.getAttribute('data-lit') === 'true').length, stage);
+      assert.equal(darkRoot.by('class', 'oasis-focus-stage').all((el) => el.getAttribute('data-lit') === 'true').length, stage);
 
       const lightRoot = mountApp(t, 'live', {
         hostAppearance: { isDark: false },
-        chronometer: { todayMinutes: stage * 25, dailyGoalMinutes: 120, streakDays: 2, terrariumStage: stage, terrariumLabel: 'Stage', completedTasks: stage * 3 },
+        chronometer: { todayMinutes: stage * 20, dailyGoalMinutes: 120, streakDays: 2, terrariumStage: stage, terrariumLabel: 'Stage', completedTasks: stage * 3 },
       });
-      assert.equal(lightRoot.by('class', 'oasis-landscape').all((el) => el.tagName === 'circle').length, 2, `light stage ${stage} keeps 2 circles`);
+      assert.equal(lightRoot.by('class', 'oasis-focus-dial').getAttribute('data-tone'), 'dawn');
     }
-    assert.ok(stagePathCounts[5] > stagePathCounts[0], `stage 5 (${stagePathCounts[5]}) must have richer strata than stage 0 (${stagePathCounts[0]})`);
-    assert.ok(stagePathCounts[3] > stagePathCounts[1], 'progressive growth across intermediate stages');
+    const overRoot = mountApp(t, 'live', {
+      hostAppearance: { isDark: true },
+      chronometer: { todayMinutes: 230, dailyGoalMinutes: 120, streakDays: 17, terrariumStage: 5, terrariumLabel: 'Zen', completedTasks: 639 },
+    });
+    const overDial = overRoot.by('class', 'oasis-focus-dial');
+    assert.equal(overDial.getAttribute('data-over'), 'true');
+    assert.equal(overDial.getAttribute('aria-hidden'), 'true');
+    assert.equal(overDial.by('class', 'oasis-focus-dial-readout').textContent, '192%');
+    assert.equal(overRoot.by('role', 'progressbar').getAttribute('aria-valuetext'), '192%');
+    // Boundary guards: ratio 1.004 (rounds to 100%) stays non-overtime; goal=0 stays 0%; 1250% compacts
+    const edgeRoot = mountApp(t, 'live', {
+      chronometer: { todayMinutes: 251, dailyGoalMinutes: 250, streakDays: 1, terrariumStage: 4, terrariumLabel: 'L4', completedTasks: 9 },
+    });
+    assert.equal(edgeRoot.by('class', 'oasis-focus-dial').getAttribute('data-over'), 'false');
+    const zeroGoalRoot = mountApp(t, 'live', {
+      chronometer: { todayMinutes: 60, dailyGoalMinutes: 0, streakDays: 0, terrariumStage: 0, terrariumLabel: '', completedTasks: 0 },
+    });
+    assert.equal(zeroGoalRoot.by('class', 'oasis-focus-dial-readout').textContent, '0%');
+    const hugeRoot = mountApp(t, 'live', {
+      chronometer: { todayMinutes: 1500, dailyGoalMinutes: 120, streakDays: 3, terrariumStage: 5, terrariumLabel: 'L5', completedTasks: 99 },
+    });
+    assert.equal(hugeRoot.by('class', 'oasis-focus-dial-readout').getAttribute('data-compact'), 'true');
+    assert.equal(hugeRoot.by('class', 'oasis-focus-dial-readout').textContent, '1250%');
   });
 
   it('[P1 #4 & #5] Narrow sidecar layout fixes, scoped @container content, 3-weight ladder, and zero ALL-CAPS micro-noise', () => {
@@ -400,7 +418,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.match(STUDIO_STYLES, /\.oasis-topbar-search\s+\.oasis-input[^}]*border-radius:\s*999px/s);
     assert.doesNotMatch(fullStyles.STUDIO_FULL_LAYOUT_STYLES, /\.oasis-rail-item\[aria-current\]::before/);
     assert.match(fullStyles.STUDIO_FULL_LAYOUT_STYLES, /\.oasis-connection\[data-online="true"\][^}]*background:\s*transparent/s);
-    assert.match(pageStyles.STUDIO_PAGE_STYLES, /\[data-native="true"\]\[data-oasis-scheme="dark"\]\s+\.oasis-focus[^}]*--lake:\s*color-mix\(/s);
+    assert.match(pageStyles.STUDIO_PAGE_STYLES, /\.oasis-card\.oasis-focus\s*\{[^}]*--meter:\s*var\(--oasis-accent\)/s);
     assert.match(stageUi.POPOVER_CSS, /border-radius:14px/);
     assert.match(stageUi.POPOVER_CSS, /backdrop-filter:var\(--oasis-pop-filter\)/);
     assert.match(stageUi.POPOVER_CSS, /blur\(20px\)/);

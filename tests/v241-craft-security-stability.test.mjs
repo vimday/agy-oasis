@@ -33,7 +33,15 @@ describe('v2.41.0 Full-Codebase Craft, Security, Storage & Native Hardening', as
     const cssEditorial = themeEngine.compileSeedToCss(seedDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, proseAccent: 'minimal',
     }).css;
-    assert.match(cssEditorial, /background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important/, 'editorial default emits de-bubbled top drafting rule even when proseAccent is minimal');
+    assert.match(cssEditorial, /background-size:100% 1px,100% 100%!important;background-position:top 1px center,center!important;background-repeat:no-repeat!important;border:0!important;border-radius:12px 12px 4px 12px!important;box-shadow:inset 0 0 0 1px /, 'editorial default emits satin-glass architectural bubble + unobstructed top optical filament even when proseAccent is minimal');
+    const cssEditorialLight = themeEngine.compileSeedToCss(seedLight, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'editorial',
+    }).css;
+    assert.ok(!cssEditorialLight.includes('inset 0 1px 0 rgba(255,255,255,.96)'), 'light editorial must not paint white inset catchlight over the top optical filament');
+    const cssCustomTint = themeEngine.compileSeedToCss(seedDark, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'editorial', userBubbleTint: '#1e3a5f',
+    }).css;
+    assert.ok(cssCustomTint.includes('background-color:var(--oasis-bubble-bg)!important'), 'editorial respects explicit hex userBubbleTint');
 
     const cssRail = themeEngine.compileSeedToCss(seedDark, {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, userBubbleStyle: 'rail',

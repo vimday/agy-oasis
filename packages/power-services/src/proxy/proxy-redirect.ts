@@ -68,15 +68,12 @@ function isPrivateIpv4Host(ip: string): boolean {
 
 function isPrivateIpv6Bytes(buf: Buffer): boolean {
   const b0 = buf[0]!, b1 = buf[1]!, b2 = buf[2]!, b3 = buf[3]!;
-  if (buf.subarray(0, 12).every((b) => b === 0)) {
-    return (buf[12] === 0 && buf[13] === 0 && buf[14] === 0 && (buf[15] === 0 || buf[15] === 1))
-      || isPrivateIpv4Bytes(buf[12]!, buf[13]!, buf[14]!, buf[15]!);
-  }
-  if ((buf.subarray(0, 10).every((b) => b === 0) && buf[10] === 0xff && buf[11] === 0xff)
-    || (buf.subarray(0, 8).every((b) => b === 0) && buf[8] === 0xff && buf[9] === 0xff && buf[10] === 0 && buf[11] === 0)) {
+  if (buf.subarray(0, 12).every((b) => b === 0)) return true;
+  if (buf.subarray(0, 8).every((b) => b === 0) && buf[8] === 0xff && buf[9] === 0xff && buf[10] === 0 && buf[11] === 0) return true;
+  if (buf.subarray(0, 10).every((b) => b === 0) && buf[10] === 0xff && buf[11] === 0xff) {
     return isPrivateIpv4Bytes(buf[12]!, buf[13]!, buf[14]!, buf[15]!);
   }
-  return (b0 & 0xfe) === 0xfc || (b0 === 0xfe && (b1 & 0xc0) === 0x80) || b0 === 0xff
+  return (b0 & 0xfe) === 0xfc || (b0 === 0xfe && ((b1 & 0xc0) === 0x80 || (b1 & 0xc0) === 0xc0)) || b0 === 0xff
     || (b0 === 0x01 && b1 === 0x00 && buf.subarray(2, 8).every((b) => b === 0))
     || (b0 === 0x00 && b1 === 0x64 && b2 === 0xff && b3 === 0x9b)
     || (b0 === 0x20 && b1 === 0x02) || (b0 === 0x20 && b1 === 0x01 && ((b2 === 0x00 && b3 === 0x00) || (b2 === 0x0d && b3 === 0xb8)));
@@ -159,7 +156,7 @@ export function wrapIncomingMessage(
 ): ProxyFetchResponse {
   const headers = new Headers();
   for (const [k, v] of Object.entries(res.headers)) {
-    if (Array.isArray(v)) headers.set(k, v.join(', '));
+    if (Array.isArray(v)) v.forEach((item) => headers.append(k, item));
     else if (v !== undefined) headers.set(k, v);
   }
   const noBody = method?.toUpperCase() === 'HEAD' || res.statusCode === 204 || res.statusCode === 304;
@@ -325,7 +322,7 @@ export async function runProxyFetchWithRedirects(params: {
           if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
           if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);
           const next = prepareRedirectRequest({ status, location, currentUrl, method, headers, body });
-          await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal, true);
+          await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal, !activeProxy || shouldBypassProxy(next.nextUrl.hostname, bypass));
           currentUrl = next.nextUrl; method = next.method; headers = next.headers; body = next.body;
           continue;
         }
@@ -339,7 +336,7 @@ export async function runProxyFetchWithRedirects(params: {
       if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
       if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);
       const next = prepareRedirectRequest({ status, location, currentUrl, method, headers, body });
-      await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal, false);
+      await assertResolvedRedirectPublic(currentUrl, next.nextUrl, scoped.signal, !activeProxy || shouldBypassProxy(next.nextUrl.hostname, bypass));
       currentUrl = next.nextUrl; method = next.method; headers = next.headers; body = next.body;
     }
   } catch (err) {

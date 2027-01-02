@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.0.4 (2027-01-02)
+
+## English
+
+### Pure OKLCH Jewel Optics, Liquid Water-Ripple Ring, Focus Chronometer Dial & 4-Track Deep-Audit Closure (29 Fixes)
+- **Elevated Visual Craft & Layout Precision:**
+  - **Hue-Ordered OKLCH Sidebar Optics (`sidebar-beam.ts`):** Replaced sRGB complementary mixing with pure hue-ordered OKLCH jewel stops (`--oasis-beam-2 -> --oasis-beam-0 -> --oasis-beam-1 -> --oasis-beam-3`) and calm tidal pacing (`6.8s` orbit / `5.6s` sweep), adding `z-index: -1` to running `::before` surfaces and mirroring `monoLightRule`'s scheme fallback in `oasisLightRule`.
+  - **Liquid Water-Ripple Composer Ring (`perimeter-ring.ts`):** Replaced bright chasing marquee dashes and per-frame CSS `filter: blur()` on SVG wave rects (which triggered main-thread Gaussian blur and `objectBoundingBox` horizontal clipping) with smooth, zero-blur feathered liquid waves (`9.2s` / `12.6s` clockwise) that hide cleanly under `prefers-reduced-motion: reduce`.
+  - **Architectural Satin-Glass User Bubble (`css-editorial.ts` / `css-compiler.ts`):** Upgraded the default `editorial` user bubble to an architectural `12px 12px 4px 12px` satin-glass silhouette with an unobstructed `top 1px center` optical filament (removing the colliding `inset 0 1px 0` catchlight), honored `flat`/`hairline` zero-drop-shadow rules, and wired custom hex `userBubbleTint` overrides across `editorial`/`etched`/`plinth`.
+  - **Top-Right Progress Orb Default & Zero Text-Overlap Guarantee (`flat-shell-seam.ts` / `living-stage-dom.ts` / `composer-stage.tsx`):** Restored `'progress-orb'` as the default top-right stage instrument, expanded bottom scroll reserve to `footPx + actorPx + 30px`, excluded `data-oasis-turn-bar` and MCP App `<iframe>` cards from reserve blocking, invalidated cached `scrollPad = 0` when short threads grow (`vpBottom`), selected the outermost non-blocked scroll viewport, fixed `column-reverse` feather edges, and immediately re-synced active visualizers/orb upon un-yielding from `/` or `@` popups.
+  - **Horological `Focus today` Chronometer (`FocusChronometerDial.tsx`):** Replaced the mismatched moon/lake card artwork in Overview with a precision horological chronometer dial harmonized with `DualQuotaRing` (preserving `LakeArt` for exported `FocusPostcard` cards) and trimmed dead theme/illustration CSS.
+- **Full-Repo 4-Track Deep-Audit Hardening (1 P0 · 11 P1 · 17 P2):**
+  - **macOS Native Swift & C Hook Probe:** Fixed a **P0** macOS 13 `CVDisplayLink` Use-After-Free in `OasisDesktopPetDisplayLink.swift` by retaining a dedicated `LegacyCallbackBox` until after `CVDisplayLinkStop` + callback clear; added `preferredFps` / Low Power Mode / thermal pacing and monotonic `generation` anti-race guards to legacy `CVDisplayLink`; added `fgHex`/`surfaceHex` to `PetPillLayer.CacheKey`; self-healed `OasisRelayPanel.screenAsleep` via `CGDisplayIsAsleep` + `NSWorkspace.didWakeNotification` in `OasisAudioCompanion.swift`; removed a Metal buffer force-unwrap in `OasisDesktopPetMetal.swift`; and fixed a Windows Named Pipe timeout-vs-completion duplicate delivery race in `hook-transport.c`.
+  - **Daemon, Spool, Vault, SSH & Proxy Security:** Fixed `runVaultCommand()` to fail closed (`VAULT_OUTPUT_TOO_LARGE` + `killHard()`) on `> 1 MiB` output; hardened `readSshEnvelopeFile()` with no-follow bounded reads, `extractCredentialMeta()` cross-layer email conflict detection, and Windows CredMan `-LiteralPath` + `try/finally`; closed `SshRemoteManager` timeout/stdin/stdout-overflow leaks; fixed `proxy-redirect.ts` next-hop `directHop` bypass check, multi-value `Set-Cookie` preservation, and IPv6 `fec0::/10` + `::/96` + SIIT `::ffff:0:0:0/96` parity; guarded `SpoolTailer` against deleting `drainingPath` on transient read/retry errors; enforced `expectedPort` for implicit port `80` in `isAllowedLoopbackHost()`; and added Windows rename retry in `atomicWriteFileSync()`.
+  - **Studio, Protocol & Build Packer Guards:** Fixed `App.tsx` offline Retry banner persistence and prototype-safe `t()` interpolation; blocked prototype keys in `isSafePackId()`; fixed packed empty-chord rests (`[]`) and widened `assertPackedRefs` / `assertExportParity` / delimiter invariants in `scripts/browser-catalogs.mjs`.
+
+## 简体中文
+
+### 纯净 OKLCH 宝石光影、水波纹输入框、精密专注表盘与 4 路深度自查 29 项缺陷清零
+- **高定光学审美与防遮挡布局升级：**
+  - **左侧栏色相顺排 OKLCH 宝石流光（`sidebar-beam.ts`）**：告别 sRGB 互补色混浊发灰，改用源自各主题原生色相顺排的 `--oasis-beam-2 -> --oasis-beam-0 -> --oasis-beam-1 -> --oasis-beam-3` 净色与舒缓潮汐节奏（`6.8s` 轨道 / `5.6s` 扫光），为运行态 `::before` 补齐 `z-index: -1` 避免压盖文字与左轨，并补齐浅色 `oasisLightRule` 兜底。
+  - **输入框静谧水波纹外环（`perimeter-ring.ts`）**：彻底移除抢眼“跑马灯”短线段与 SVG 矩形逐帧 CSS `filter: blur()`（消除主线程高斯模糊与 `objectBoundingBox` 水平裁切），改为零模糊羽化双层顺时针水波纹（`9.2s` / `12.6s`），并在 `prefers-reduced-motion: reduce` 下干净隐去静态残弧。
+  - **建筑感缎面玻璃聊天气泡（`css-editorial.ts` / `css-compiler.ts`）**：默认 `editorial` 气泡升级为 `12px 12px 4px 12px` 缎面玻璃轮廓与无遮挡 `top 1px center` 顶部光学细丝（移除冲突的 `inset 0 1px 0` 高光），在 `flat`/`hairline` 模式下严守零外投影，并打通 `editorial`/`etched`/`plinth` 对自定义十六进制 `userBubbleTint` 的支持。
+  - **顶部能量圆球回归默认 & 彻底杜绝文字撞球（`flat-shell-seam.ts` / `living-stage-dom.ts` / `composer-stage.tsx`）**：恢复 `'progress-orb'` 为默认右上仪器，按 `footPx + actorPx + 30px` 精确留白，豁免 `data-oasis-turn-bar` 与 MCP App `<iframe>` 触发的留白误清，新增短对话增长（`vpBottom`）缓存失效、最外层无阻塞滚动容器定位、`column-reverse` 羽化边修正，并在 `/` 或 `@` 弹窗收起后立刻恢复舞台动效与圆球同步。
+  - **精密制表 `Focus today` 专注表盘（`FocusChronometerDial.tsx`）**：以与 `DualQuotaRing` 一脉相承的精密表盘替换概览页不统一的月湖插画（保留 `FocusPostcard` 导出明信片插画），并精简冗余样式代码。
+- **全仓库 4 路深度自查 29 项缺陷清零（1 P0 · 11 P1 · 17 P2）：**
+  - **macOS 原生 Swift 与 C 探针**：根治 macOS 13 `CVDisplayLink` 析构 UAF（**P0**，`LegacyCallbackBox` 持有至 `CVDisplayLinkStop` 且清空回调后释放），补齐旧版 `CVDisplayLink` 30 fps / 低电量 / 温控节流与单调 `generation` 防竞态，在 `PetPillLayer.CacheKey` 纳入 `fgHex`/`surfaceHex`，在 `OasisAudioCompanion.swift` 为 `screenAsleep` 增加 `CGDisplayIsAsleep` 自愈与 `didWakeNotification` 监听，消除 `OasisDesktopPetMetal.swift` 强制解包，并修复 Windows 命名管道超时并发完成导致的重复投递竞态（`hook-transport.c`）。
+  - **守护进程、Spool、钥匙串、SSH 与代理安全**：`runVaultCommand()` 超过 `1 MiB` 严格 fail-closed 并强杀子进程；`readSshEnvelopeFile()` 改用禁跟随符号链接的有界读取，`extractCredentialMeta()` 补齐跨层邮箱冲突检测，Windows CredMan 补齐 `-LiteralPath` 与 `try/finally`；修复 `SshRemoteManager` 超时/stdin/stdout 溢出进程泄漏；修复 `proxy-redirect.ts` 下一跳 `directHop` 判定、多值 `Set-Cookie` 保留以及 IPv6 `fec0::/10`、`::/96`、SIIT `::ffff:0:0:0/96` 对齐；为 `SpoolTailer` 补齐读取/重试失败防误删保护；`isAllowedLoopbackHost()` 严审隐式 `80` 端口；`atomicWriteFileSync()` 补齐 Windows 重命名重试。
+  - **Studio、协议与构建打包守卫**：修复 `App.tsx` 离线重试横幅误消失与 `t()` 原型键注入防护；`isSafePackId()` 屏蔽原型污染保留字；修复 `scripts/browser-catalogs.mjs` 空和弦休止符解码（`[]`）并扩充 camelCase 引用、导出一致性与分隔符静态守卫。
+
 ## 3.0.3 (2027-01-02)
 
 ## English

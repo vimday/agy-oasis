@@ -196,7 +196,7 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
     assert.equal(harmonized.hammerCore, darkPiano.hammerCore);
 
     // Sidebar beam oasis palette inherits --oasis-beam-0..3
-    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis[0].includes('--oasis-beam-0'));
+    assert.ok(['--oasis-beam-0', '--oasis-beam-1', '--oasis-beam-2', '--oasis-beam-3'].every((v) => sensory.SIDEBAR_BEAM_PALETTES.oasis.some((s) => s.includes(v))));
 
     // All 13 locales include oasis.theme.atelier
     for (const locale of i18n.SUPPORTED_LOCALES) {

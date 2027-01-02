@@ -289,7 +289,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
     buildSpatialGlassCss(R, tokens.mode === 'dark', options.glassMaterial, surfaceStyle),
-    buildUserBubbleCss(R, tokens.mode === 'dark', options.userBubbleStyle ?? 'editorial', surfaceStyle, options.userBubbleTint !== 0),
+    buildUserBubbleCss(R, tokens.mode === 'dark', options.userBubbleStyle ?? 'editorial', surfaceStyle, options.userBubbleTint !== 0, typeof options.userBubbleTint === 'string' && options.userBubbleTint.trim().length > 0),
     buildProseAccentCss(R, tokens.mode === 'dark', options.proseAccent ?? 'balanced'),
     buildEditorialHeadingsCss(R, options.editorialHeadings, options.fontFamily),
     focusCss,

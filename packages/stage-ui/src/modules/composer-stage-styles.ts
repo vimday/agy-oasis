@@ -1,6 +1,7 @@
 import { isAudioSuppressed } from '@agy-oasis/protocol';
 import {
-  LIVING_STAGE_CSS, PAD_X, PERIMETER_RING_CSS, PIANO_KEYBED_TOP, isExtraStageMode,
+  LIVING_STAGE_CSS, PAD_X, PERIMETER_RING_CSS, PIANO_KEYBED_TOP, isExtraStageMode, resolveStageTopFootY,
+  type LivingStageState,
 } from '@agy-oasis/sensory-engine';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import { wantsAmbient } from '../stage-audio.js';
@@ -52,9 +53,7 @@ export function resolveStageBottomReservePx(s: StageState, suppressed: boolean, 
       : pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk' ? 34
         : pm === 'spectrum' || pm === 'pulse' ? 18 : 0;
   if (!hasEnt) return visPx;
-  const entPx = pm === 'band' || pm === 'duel' || isExtraStageMode(pm) ? 86
-    : pm === 'melodyhop' ? 72
-      : pm === 'piano' || pm === 'cyberrun' || pm === 'spacewalk' || pm === 'cyberpunk' ? 59
-        : pm === 'spectrum' || pm === 'pulse' ? 46 : 42;
-  return Math.max(visPx, entPx);
+  const footPx = Math.abs(resolveStageTopFootY({ visualizerMode: pm, muted: false } as LivingStageState));
+  const actorPx = s.petScale === 4 ? 64 : s.petScale === 3 ? 48 : 40;
+  return Math.max(visPx, footPx + actorPx + 30);
 }

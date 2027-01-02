@@ -1,4 +1,4 @@
-export const OASIS_PROTOCOL_VERSION = '3.0.3' as const;
+export const OASIS_PROTOCOL_VERSION = '3.0.4' as const;
 export const OASIS_HOOK_SCHEMA_VERSION = 2 as const;
 export const OASIS_PLUGIN_NAME = 'agy-oasis' as const;
 export const OASIS_NAMED_PIPE_PREFIX = '\\\\.\\pipe\\agy-oasis-hooks-' as const;
@@ -62,6 +62,7 @@ const WINDOWS_RESERVED_BASENAMES = new Set([
 ]);
 
 const SAFE_PACK_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const PROTOTYPE_RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty']);
 
 export function isWindowsReservedName(segment: string): boolean {
   const stem = segment.trim().toLowerCase().split('.')[0] ?? '';
@@ -71,6 +72,7 @@ export function isWindowsReservedName(segment: string): boolean {
 export function isSafePackId(id: string): boolean {
   if (!SAFE_PACK_ID_RE.test(id)) return false;
   if (id.includes('..')) return false;
+  if (PROTOTYPE_RESERVED_IDS.has(id.toLowerCase())) return false;
   if (isWindowsReservedName(id)) return false;
   return true;
 }

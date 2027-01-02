@@ -363,7 +363,7 @@ test('missing measurements break lines without reordering later samples', async 
   assert.ok(points[3].y > points[2].y);
 });
 
-test('embedded Studio updates the lake and palette in the same render as the parent theme', async (t) => {
+test('embedded Studio updates the focus chronometer tone and palette in the same render as the parent theme', async (t) => {
   const restore = installDocument();
   const root = new TestElement('div');
   const show = (isDark) => render(h(OasisApp, { layoutMode: 'full', externalSnapshot: {
@@ -372,10 +372,10 @@ test('embedded Studio updates the lake and palette in the same render as the par
   t.after(() => { render(null, root); restore(); });
   show(true);
   assert.ok(root.by('data-oasis-scheme', 'dark'));
-  assert.ok(root.by('class', 'oasis-landscape').all((el) => el.tagName === 'circle').length > 2);
+  assert.equal(root.by('class', 'oasis-focus-dial').getAttribute('data-tone'), 'night');
   show(false);
   assert.ok(root.by('data-oasis-scheme', 'light'));
-  assert.equal(root.by('class', 'oasis-landscape').all((el) => el.tagName === 'circle').length, 2);
+  assert.equal(root.by('class', 'oasis-focus-dial').getAttribute('data-tone'), 'dawn');
 });
 
 test('heatmap arrows move by a day or a week and End returns to today', async (t) => {

@@ -189,16 +189,22 @@ export class SpoolTailer {
     }
 
     this.draining = true;
+    let unlinkSafe = false;
     try {
       let lines: string[];
-      try { lines = this.readBoundedLines(drainingPath); } catch { return 0; }
-      if (lines.length === 0) return 0;
+      try { lines = this.readBoundedLines(drainingPath); } catch {
+        this.consecutiveFailures += 1;
+        this.nextAllowedDrainAtMs = this.now() + Math.min(this.maxBackoffMs, this.baseBackoffMs * 2 ** (this.consecutiveFailures - 1));
+        return 0;
+      }
+      if (lines.length === 0) { unlinkSafe = true; return 0; }
 
       this.pendingLines = lines.length;
       try {
         const count = this.onBatch(lines);
         this.consecutiveFailures = 0;
         this.nextAllowedDrainAtMs = 0;
+        unlinkSafe = true;
         return count;
       } catch {
         this.consecutiveFailures += 1;
@@ -208,9 +214,11 @@ export class SpoolTailer {
           this.appendDeadLetter(payload);
           this.consecutiveFailures = 0;
           this.nextAllowedDrainAtMs = 0;
+          unlinkSafe = true;
         } else {
           try {
             appendFileSync(retryPath, payload, { mode: 0o600 });
+            unlinkSafe = true;
           } catch {}
           const delayMs = Math.min(this.maxBackoffMs, this.baseBackoffMs * 2 ** (this.consecutiveFailures - 1));
           this.nextAllowedDrainAtMs = this.now() + delayMs;
@@ -218,9 +226,7 @@ export class SpoolTailer {
         return 0;
       }
     } finally {
-      try {
-        unlinkSync(drainingPath);
-      } catch {}
+      if (unlinkSafe) { try { unlinkSync(drainingPath); } catch {} }
       this.pendingLines = 0;
       this.draining = false;
     }

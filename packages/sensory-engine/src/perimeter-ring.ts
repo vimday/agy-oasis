@@ -100,12 +100,13 @@ function iridescentFromBase(baseHex: string, isDark: boolean, mood: PerimeterRin
   const c2 = hslToHex(h0 + spread * 0.85, Math.min(isMono ? 0.24 : 0.86, sat * 1.03), hiL);
   const c3 = hslToHex(h0 + spread * 1.65, Math.min(isMono ? 0.22 : 0.84, sat * 0.96), midL);
   const c4 = hslToHex(h0 - (isMono ? 6 : 24 + tier * 4), Math.min(isMono ? 0.20 : 0.82, sat * 0.94), midL);
-  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(isMono ? 0.24 : 0.88, sat * 1.04), 0.28);
-  const glowA = isDark ? 0.22 + tier * 0.05 : 0.15 + tier * 0.038;
+  const cometCore = isDark ? `rgba(${Math.round(r * 0.4 + 152)},${Math.round(g * 0.4 + 152)},${Math.round(b * 0.4 + 152)},0.92)` : hslToHex(h0, Math.min(isMono ? 0.24 : 0.88, sat * 1.04), 0.28);
+  const glowA = isDark ? 0.16 + tier * 0.036 : 0.11 + tier * 0.026;
+  const silkR = Math.round(r * 0.50 + 124), silkG = Math.round(g * 0.50 + 120), silkB = Math.round(b * 0.50 + 114);
   return {
     c1: baseHex, c2, c3, c4, comet: c2, cometCore, glow: `rgba(${r},${g},${b},${glowA.toFixed(3)})`, tick: `rgba(${r},${g},${b},0)`,
-    sheen: isDark ? `rgba(255,255,255,${(0.44 + tier * 0.07).toFixed(2)})` : `rgba(${r},${g},${b},${(0.46 + tier * 0.07).toFixed(2)})`,
-    track: isDark ? `rgba(${Math.round(r * 0.35 + 150)},${Math.round(g * 0.35 + 150)},${Math.round(b * 0.35 + 150)},0.09)` : `rgba(${Math.round(r * 0.25 + 24)},${Math.round(g * 0.25 + 24)},${Math.round(b * 0.25 + 24)},0.09)`,
+    sheen: isDark ? `rgba(${silkR},${silkG},${silkB},${(0.46 + tier * 0.06).toFixed(2)})` : `rgba(${r},${g},${b},${(0.44 + tier * 0.06).toFixed(2)})`,
+    track: isDark ? `rgba(${Math.round(r * 0.35 + 140)},${Math.round(g * 0.35 + 140)},${Math.round(b * 0.35 + 140)},0.065)` : `rgba(${Math.round(r * 0.25 + 24)},${Math.round(g * 0.25 + 24)},${Math.round(b * 0.25 + 24)},0.065)`,
   };
 }
 
@@ -126,12 +127,13 @@ export function resolvePerimeterStops(
     const [r, g, b] = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '') ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
     return {
       c1: beamStops[0], c2: beamStops[1], c3: shiftStopForTier(beamStops[2], tier, 1, isDark), c4: shiftStopForTier(beamStops[3], tier, -1, isDark),
-      sheen: d?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : `rgba(${r},${g},${b},0.46)`), comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
+      sheen: d?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : `rgba(${r},${g},${b},0.46)`), comet: beamStops[1], cometCore: d?.cometCore ?? (isDark ? '#ffffff' : beamStops[0]),
       glow: d?.glow ?? `rgba(${r},${g},${b},${(isDark ? 0.26 + tier * 0.06 : 0.17 + tier * 0.04).toFixed(3)})`,
       track: d?.track ?? (isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)'), tick: `rgba(${r},${g},${b},0)`,
     };
   }
-  if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood, tier); if (d) return d; }
+  const effectiveHex = mood === 'waiting' ? (isDark ? '#E8A849' : '#B45309') : accentHex;
+  if (effectiveHex) { const d = iridescentFromBase(effectiveHex, isDark, mood, tier); if (d) return d; }
   const presets: Record<string, string> = {
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', inkslate: isDark ? '#22D3EE' : '#0E7490',
     nocturne: isDark ? '#C29DF7' : '#663EB8', monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
@@ -157,26 +159,28 @@ export const PERIMETER_RING_CSS = `
 @keyframes oasis-pr-orbit-rev{0%{stroke-dashoffset:-50}100%{stroke-dashoffset:-150}}
 .oasis-pr-wrap{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible;user-select:none}
 .oasis-pr-svg{display:block;width:100%;height:100%;overflow:visible}
-.oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.07));stroke-width:.95;transition:stroke .28s ease}
-.oasis-pr-prog{fill:none;stroke-width:1.05;opacity:.42;stroke-linecap:round;filter:none;transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
-.oasis-pr-sheen{fill:none;stroke-width:1.2;opacity:.28;stroke-linecap:round;transition:opacity .26s ease,stroke-width .26s ease}
-.oasis-pr-spark{fill:none;stroke-width:1.4;opacity:0;stroke-linecap:round;transition:opacity .26s ease}
-.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.40}
-.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog{stroke-width:1.30;opacity:.68;filter:drop-shadow(0 0 3.2px var(--oasis-ring-glow,rgba(120,152,240,.24)))}
-.oasis-pr-wrap[data-focused="1"] .oasis-pr-sheen{opacity:.46}.oasis-pr-wrap[data-focused="1"] .oasis-pr-comet{opacity:.60}
-.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.38;opacity:.76;filter:drop-shadow(0 0 3.8px var(--oasis-ring-glow,rgba(120,152,240,.28)))}
-.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.48;opacity:.82;filter:drop-shadow(0 0 4.6px var(--oasis-ring-glow,rgba(120,152,240,.34)))}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.38;opacity:.72;filter:drop-shadow(0 0 3.6px var(--oasis-ring-glow,rgba(120,152,240,.26)))}
-.oasis-pr-wrap:is([data-mood="working"],[data-mood="typing"],[data-spotlight="1"]) .oasis-pr-sheen{stroke-width:1.75;opacity:.70;animation:oasis-pr-orbit 5.6s linear infinite}
-.oasis-pr-wrap:is([data-mood="working"],[data-spotlight="1"]) .oasis-pr-spark{stroke-width:1.85;opacity:.68;filter:drop-shadow(0 0 4.2px var(--oasis-ring-glow,rgba(120,152,240,.36)));animation:oasis-pr-orbit-rev 5.6s linear infinite}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-sheen{stroke-width:1.45;opacity:.50;animation:oasis-pr-orbit 7.2s linear infinite}
-.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.58;opacity:.88;filter:drop-shadow(0 0 5.4px var(--oasis-ring-glow,rgba(120,152,240,.38)))}
-.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] :is(.oasis-pr-sheen,.oasis-pr-spark){opacity:.80;animation-duration:4.4s}
-.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.68;opacity:.92;filter:drop-shadow(0 0 6.4px var(--oasis-ring-glow,rgba(120,152,240,.42)))}
-.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark){stroke-width:1.95;opacity:.88;animation-duration:3.4s}
-.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.38}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:1.88;opacity:.96;filter:drop-shadow(0 0 5.6px var(--oasis-ring-glow,rgba(120,152,240,.44)))}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.88}
+.oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.05));stroke-width:.85;transition:stroke .32s ease}
+.oasis-pr-prog{fill:none;stroke-width:.88;opacity:.20;stroke-linecap:round;filter:none;transition:stroke-width .34s ease,opacity .34s ease,filter .34s ease}
+.oasis-pr-sheen{fill:none;stroke-width:1.15;opacity:.10;stroke-linecap:round;transition:opacity .36s ease,stroke-width .36s ease}
+.oasis-pr-spark{fill:none;stroke-width:1.45;opacity:0;stroke-linecap:round;transition:opacity .42s ease}
+.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.18}
+.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog{stroke-width:1.02;opacity:.26;filter:none}
+.oasis-pr-wrap[data-focused="1"] .oasis-pr-sheen{opacity:.18}.oasis-pr-wrap[data-focused="1"] .oasis-pr-comet{opacity:.38}
+.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.06;opacity:.32;filter:drop-shadow(0 0 1.8px var(--oasis-ring-glow,rgba(120,152,240,.14)))}
+.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.08;opacity:.28;filter:drop-shadow(0 0 2.0px var(--oasis-ring-glow,rgba(120,152,240,.14)))}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.06;opacity:.28;filter:drop-shadow(0 0 2.0px var(--oasis-ring-glow,rgba(228,190,132,.16)))}
+.oasis-pr-wrap:is([data-mood="working"],[data-mood="typing"],[data-spotlight="1"]) .oasis-pr-sheen{stroke-width:1.28;opacity:.36;animation:oasis-pr-orbit 9.2s linear infinite}
+.oasis-pr-wrap:is([data-mood="working"],[data-spotlight="1"]) .oasis-pr-spark{stroke-width:1.55;opacity:.18;animation:oasis-pr-orbit-rev 12.6s linear infinite}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-sheen{stroke-width:1.22;opacity:.34;animation:oasis-pr-orbit 10.8s linear infinite}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.14;opacity:.33;filter:drop-shadow(0 0 2.4px var(--oasis-ring-glow,rgba(120,152,240,.18)))}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] .oasis-pr-sheen{opacity:.42;animation-duration:7.8s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] .oasis-pr-spark{opacity:.22;animation-duration:10.8s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.20;opacity:.38;filter:drop-shadow(0 0 2.8px var(--oasis-ring-glow,rgba(120,152,240,.22)))}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark){opacity:.48;animation-duration:6.6s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-spark{opacity:.24;animation-duration:9.4s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.20}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:1.24;opacity:.62;filter:drop-shadow(0 0 3.0px var(--oasis-ring-glow,rgba(120,152,240,.24)))}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.52}
 .oasis-pr-comet-halo{fill:var(--oasis-comet,#8AB4F8);opacity:0;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 .oasis-pr-comet{fill:var(--oasis-comet,#8AB4F8);opacity:.40;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 .oasis-pr-comet-core{fill:var(--oasis-comet-core,#fff);opacity:.84;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
@@ -187,7 +191,7 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap[data-flat="1"] .oasis-pr-track{stroke:transparent}
 .oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"]) :is(.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-spark,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core),.oasis-pr-wrap[data-hide-comet="1"]:not([data-spotlight="1"]) :is(.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core){opacity:0}
 .oasis-pr-wrap[data-resizing="1"] :is(.oasis-pr-prog,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core){transition:none!important}
-@media (prefers-reduced-motion:reduce){.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-spark,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core,.oasis-pr-spotbadge{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-spark,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core,.oasis-pr-spotbadge{transition:none!important;animation:none!important}.oasis-pr-sheen,.oasis-pr-spark{opacity:0!important}}
 `;
 
 export interface PerimeterRingRenderState {
@@ -201,7 +205,7 @@ export class PerimeterRingController {
   readonly element: HTMLDivElement;
   private readonly grad: SVGLinearGradientElement;
   private readonly stops: readonly [SVGStopElement, SVGStopElement, SVGStopElement, SVGStopElement];
-  private readonly sheenMid: SVGStopElement;
+  private readonly sheenStops: readonly [SVGStopElement, SVGStopElement, SVGStopElement, SVGStopElement, SVGStopElement];
   private readonly rects: SVGRectElement[];
   private readonly progRect: SVGRectElement;
   private readonly halo: SVGCircleElement; private readonly dot: SVGCircleElement; private readonly core: SVGCircleElement;
@@ -222,16 +226,22 @@ export class PerimeterRingController {
     this.grad = mk('linearGradient', { id: gradId, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
     this.stops = (['0%', '34%', '68%', '100%'] as const).map((offset) => { const s = mk('stop', { offset }); this.grad.appendChild(s); return s; }) as [SVGStopElement, SVGStopElement, SVGStopElement, SVGStopElement];
     const sheenGrad = mk('linearGradient', { id: sheenId, x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
-    this.sheenMid = mk('stop', { offset: '50%', 'stop-color': 'rgba(255,255,255,0.56)' });
-    sheenGrad.append(mk('stop', { offset: '8%', 'stop-color': '#fff', 'stop-opacity': '0' }), this.sheenMid, mk('stop', { offset: '92%', 'stop-color': '#fff', 'stop-opacity': '0' }));
+    this.sheenStops = [
+      mk('stop', { offset: '0%', 'stop-color': '#7BB3FF', 'stop-opacity': '0' }),
+      mk('stop', { offset: '22%', 'stop-color': '#7BB3FF', 'stop-opacity': '0.26' }),
+      mk('stop', { offset: '50%', 'stop-color': 'rgba(216,228,248,0.44)' }),
+      mk('stop', { offset: '78%', 'stop-color': '#E0A2F4', 'stop-opacity': '0.24' }),
+      mk('stop', { offset: '100%', 'stop-color': '#E0A2F4', 'stop-opacity': '0' }),
+    ];
+    sheenGrad.append(...this.sheenStops);
     defs.append(this.grad, sheenGrad); svg.appendChild(defs);
     const track = mk('rect', { class: 'oasis-pr-track', pathLength: '100' });
     this.progRect = mk('rect', { class: 'oasis-pr-prog', pathLength: '100', 'stroke-dasharray': '100', 'stroke-dashoffset': '0' });
     this.progRect.style.stroke = `url(#${gradId})`;
-    const sheenRect = mk('rect', { class: 'oasis-pr-sheen', pathLength: '100', 'stroke-dasharray': '28 72', 'stroke-dashoffset': '-4' });
+    const sheenRect = mk('rect', { class: 'oasis-pr-sheen', pathLength: '100', 'stroke-dasharray': '46 54', 'stroke-dashoffset': '-4' });
     sheenRect.style.stroke = `url(#${sheenId})`;
-    const sparkRect = mk('rect', { class: 'oasis-pr-spark', pathLength: '100', 'stroke-dasharray': '16 84', 'stroke-dashoffset': '-50' });
-    sparkRect.style.stroke = `url(#${gradId})`;
+    const sparkRect = mk('rect', { class: 'oasis-pr-spark', pathLength: '100', 'stroke-dasharray': '52 48', 'stroke-dashoffset': '-50' });
+    sparkRect.style.stroke = `url(#${sheenId})`;
     this.rects = [track, this.progRect, sheenRect, sparkRect]; svg.append(...this.rects);
     this.halo = mk('circle', { class: 'oasis-pr-comet-halo', r: '6.0' }); this.dot = mk('circle', { class: 'oasis-pr-comet', r: '2.55' }); this.core = mk('circle', { class: 'oasis-pr-comet-core', r: '1.15' });
     svg.append(this.halo, this.dot, this.core);
@@ -242,7 +252,6 @@ export class PerimeterRingController {
   private computeGlint(xRatio: number): number {
     return this.cometEdge === 'bottom' ? computeBottomEdgeGlintPct(this.geom, xRatio) : computeTopEdgeGlintPct(this.geom, xRatio);
   }
-
   resize(width: number, height: number, borderRadius: number, suppressTransition = true): void {
     const inset = 1.0, rw = Math.max(10, width - inset * 2), rh = Math.max(10, height - inset * 2);
     const rr = Math.min(Math.max(4, borderRadius), rh / 2);
@@ -269,7 +278,6 @@ export class PerimeterRingController {
     if (this.typingResetTimer !== null) { clearTimeout(this.typingResetTimer); this.typingResetTimer = null; }
     this.element.remove();
   }
-
   setSpotlight(active: boolean): void { this.element.setAttribute('data-spotlight', active ? '1' : '0'); }
   setFocused(active: boolean): void { this.element.setAttribute('data-focused', active ? '1' : '0'); }
 
@@ -305,7 +313,7 @@ export class PerimeterRingController {
 
     this.stops[0].setAttribute('stop-color', stops.c1); this.stops[1].setAttribute('stop-color', stops.c2);
     this.stops[2].setAttribute('stop-color', stops.c3); this.stops[3].setAttribute('stop-color', stops.c4);
-    this.sheenMid.setAttribute('stop-color', stops.sheen);
+    this.sheenStops[0].setAttribute('stop-color', stops.c2); this.sheenStops[1].setAttribute('stop-color', stops.c2); this.sheenStops[2].setAttribute('stop-color', stops.sheen); this.sheenStops[3].setAttribute('stop-color', stops.c4); this.sheenStops[4].setAttribute('stop-color', stops.c4);
     this.element.style.setProperty('--oasis-ring-glow', stops.glow);
     this.element.style.setProperty('--oasis-comet', stops.comet);
     this.element.style.setProperty('--oasis-comet-core', stops.cometCore);

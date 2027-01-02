@@ -175,6 +175,10 @@ export class ProgressOrbEngine {
     return this.animating;
   }
 
+  ensureAwake(): void {
+    if (this.shouldAnimate()) this.wake();
+  }
+
   step(dtSec: number): boolean {
     const dt = Math.min(0.05, Math.max(0.001, dtSec));
     const animated = this.shouldAnimate();

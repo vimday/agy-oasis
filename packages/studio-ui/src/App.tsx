@@ -129,17 +129,18 @@ export function OasisEmbeddedApp({
   }, []);
   useEffect(() => {
     if (connected || full || externalSnapshot !== undefined) { setConnectStalled(false); return; }
+    if (connectStalled) return;
     const timer = setTimeout(() => { if (mountedRef.current && typeof document !== 'undefined') setConnectStalled(true); }, 5_000);
     (timer as unknown as { unref?: () => void }).unref?.();
     return () => clearTimeout(timer);
-  }, [connected, full, externalSnapshot]);
+  }, [connected, full, externalSnapshot, connectStalled]);
 
   const effectiveLang = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null);
   const i18n = useMemo(() => createStudioI18n(effectiveLang), [effectiveLang]);
   const t: TranslatorFn = (key, fallback, params) => {
     const res = i18n.tOasis(key, params);
     if (res === key && fallback) {
-      return params ? fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m)) : fallback;
+      return params ? fallback.replace(/\{([a-zA-Z0-9_.-]+)\}/g, (m, k) => (Object.hasOwn(params, k) ? String(params[k]) : m)) : fallback;
     }
     return res;
   };
@@ -287,7 +288,7 @@ export function OasisEmbeddedApp({
                   if (!connected && connectStalled) {
                     banners.push({
                       title: t('oasis.studio.reconnecting', 'Reconnecting to sidecar…'), desc: t('oasis.studio.unavailable', 'Waiting for Oasis daemon response'), cta: t('oasis.action.refresh', 'Retry'),
-                      onClick: () => { setConnectStalled(false); void studioApi.getSnapshot().then((s) => { if (mountedRef.current && s) { setSnapshot(s); setOnline(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } }); },
+                      onClick: () => { setConnectStalled(false); void studioApi.getSnapshot().then((s) => { if (!mountedRef.current) return; if (s) { setSnapshot(s); setOnline(true); } else { setOnline(false); setConnectStalled(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } }); },
                     });
                   }
                   if (connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false))) {

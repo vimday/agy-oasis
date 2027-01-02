@@ -507,7 +507,9 @@ final class PetMetalRenderer {
             layers.reserveCapacity(Int(count) * (PetSleeve.capacity + 4))
             for arm in sleeves.arms { arm.append(to: &layers) }
             layers.withUnsafeBytes { bytes in
-                enc.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+                if let base = bytes.baseAddress, bytes.count > 0 {
+                    enc.setFragmentBytes(base, length: bytes.count, index: 1)
+                }
             }
         } else {
             // No per-frame arrays or textures on idle frames.

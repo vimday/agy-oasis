@@ -159,7 +159,17 @@ export function atomicWriteFileSync(
   const tmpPath = join(parent, `.tmp-${process.pid}-${randomBytes(6).toString('hex')}`);
   try {
     writeFileSync(tmpPath, data, { mode });
-    renameSync(tmpPath, filePath);
+    let lastErr: unknown = null;
+    const maxTries = process.platform === 'win32' ? 5 : 1;
+    for (let i = 0; i < maxTries; i++) {
+      try { renameSync(tmpPath, filePath); lastErr = null; break; } catch (e) {
+        const code = (e as NodeJS.ErrnoException | undefined)?.code;
+        if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i + 1 >= maxTries) throw e;
+        lastErr = e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * (i + 1));
+      }
+    }
+    if (lastErr) throw lastErr;
   } catch (err) {
     try {
       unlinkSync(tmpPath);

@@ -471,6 +471,42 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     assert.equal(vp2.getAttribute('data-oasis-stage-vp'), 'rev');
     assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, false), 60);
     assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, true), 0);
+    // Progress Orb / top-stage entity sits at topFootY (-52px in band) + 40/48/64px height; reserve must clear orb + 30px breathing gap
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 2 }, false, false), 122);
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 4 }, false, false), 146);
+    // Embedded MCP App <iframe> AND Oasis turn-ops fork bar inside chat must NOT strip stage bottom reserve
+    const { doc: d3, win: w3, vp: vp3, head: h3 } = mkScrollDoc('column', 12);
+    const mcpFrame = d3.createElement('iframe');
+    const turnBar = d3.createElement('span');
+    turnBar.setAttribute('data-oasis-root', 'turn-ops-1');
+    turnBar.setAttribute('data-oasis-turn-bar', '1');
+    vp3.appendChild(mcpFrame);
+    vp3.appendChild(turnBar);
+    const origQS = vp3.querySelector.bind(vp3);
+    vp3.querySelector = (sel) => {
+      if (sel.includes('iframe')) return mcpFrame;
+      if (sel.includes('[data-oasis-root]') && !sel.includes(':not([data-oasis-turn-bar])')) return turnBar;
+      return origQS(sel);
+    };
+    flatSeamMod.syncScrollFeatherMarker(d3, w3, true);
+    assert.equal(vp3.getAttribute('data-oasis-scroll-feather'), null, 'iframe keeps scroll-feather disabled');
+    flatSeamMod.syncStageBottomReserve(d3, w3, 116, { top: 704, bottom: 800, left: 0, right: 800, width: 800, height: 96 });
+    assert.equal(vp3.getAttribute('data-oasis-stage-vp'), '1', 'iframe & turn-ops bar inside conversation must not strip stage bottom reserve');
+    assert.ok(h3.textContent.includes('--oasis-stage-pad:100px') && h3.textContent.includes('--oasis-stage-scroll-pad:112px'));
+    // When existingPad >= scrollPad, spacer is omitted (vp="pad") while scroll-padding-bottom remains active
+    const { doc: d4, win: w4, vp: vp4, head: h4 } = mkScrollDoc('column', 140);
+    assert.equal(flatSeamMod.syncStageBottomReserve(d4, w4, 116, { top: 704, bottom: 800, left: 0, right: 800, width: 800, height: 96 }), true);
+    assert.equal(vp4.getAttribute('data-oasis-stage-vp'), 'pad');
+    assert.equal(flatSeamMod.hasActiveStageBottomReserve(d4), true);
+    assert.ok(h4.textContent.includes('--oasis-stage-scroll-pad:112px'));
+    // Short thread starting well above composer (scrollPad=0) re-syncs automatically once vpRect.bottom grows
+    const { doc: d5, win: w5, vp: vp5 } = mkScrollDoc('column', 0);
+    let vp5Bot = 400;
+    vp5.getBoundingClientRect = () => ({ left: 0, right: 800, top: 0, bottom: vp5Bot, width: 800, height: vp5Bot });
+    assert.equal(flatSeamMod.syncStageBottomReserve(d5, w5, 116, { top: 700, bottom: 800, left: 0, right: 800, width: 800, height: 100 }), true);
+    assert.equal(flatSeamMod.hasActiveStageBottomReserve(d5), true);
+    vp5Bot = 700;
+    assert.equal(flatSeamMod.hasActiveStageBottomReserve(d5), false, 'vpRect.bottom growth invalidates zero-reserve cache');
 
     // 3. Width-capped Vibe Band still reflects true concurrent crew count in captions
     const band = new bandMod.BandPhysics();

@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "3.0.3"
+private let companionVersion = "3.0.4"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -478,10 +478,12 @@ final class OasisRelayPanel {
     private var screenObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var sysWakeObserver: NSObjectProtocol?
     private init() {}
 
     fileprivate func apply(_ next: RelayState) {
         if next.visible { ensureObservers() }
+        if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
         if !next.visible || screenAsleep || isAnyDisplayMirrored() { currentState = next; hideAndRelease(); return }
         let needsLayout = panel == nil || panel?.isVisible != true
             || currentState.anchor != next.anchor || currentState.label != next.label || currentState.ctxPct != next.ctxPct
@@ -511,6 +513,7 @@ final class OasisRelayPanel {
     }
 
     private func restoreVisibleIfNeeded() {
+        if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
         guard currentState.visible, !screenAsleep else { return }
         if isAnyDisplayMirrored() { hideAndRelease(); return }
         ensurePanelCreated()
@@ -531,6 +534,9 @@ final class OasisRelayPanel {
         ) { [weak self] _ in self?.screenAsleep = true; self?.hideAndRelease() }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.screenAsleep = false; self?.restoreVisibleIfNeeded() }
+        sysWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.screenAsleep = false; self?.restoreVisibleIfNeeded() }
     }
 

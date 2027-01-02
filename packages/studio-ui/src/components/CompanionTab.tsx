@@ -9,7 +9,7 @@ import { CacheAdvisorBanner } from './CacheAdvisorCard.js';
 import { MarketPulseCard } from './MarketPulseCard.js';
 import { MissionLanesCard } from './MissionLanesCard.js';
 import { SessionRowList } from './SessionRowList.js';
-import { FocusLandscape } from './FocusLandscape.js';
+import { FocusChronometerDial } from './FocusChronometerDial.js';
 import { requiresAttention, type SessionView } from './view-state.js';
 
 interface CompanionTabProps {
@@ -43,7 +43,10 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
       default: return t('oasis.status.working');
     }
   };
-  const goal = Math.min(100, Math.round((focus.todayMinutes / Math.max(1, focus.dailyGoalMinutes)) * 100));
+  const safeFocusMins = Number.isFinite(focus.todayMinutes) && focus.todayMinutes > 0 ? focus.todayMinutes : 0;
+  const safeFocusGoal = Number.isFinite(focus.dailyGoalMinutes) && focus.dailyGoalMinutes > 0 ? focus.dailyGoalMinutes : 0;
+  const rawFocusPct = safeFocusGoal > 0 ? Math.round((safeFocusMins / safeFocusGoal) * 100) : 0;
+  const goal = Math.max(0, Math.min(100, rawFocusPct));
   const attention = sessions.filter(requiresAttention);
   const attentionButton = useRef<HTMLButtonElement>(null);
   useSearchTarget('oasis.studio.attention', () => {
@@ -61,34 +64,50 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
     ['attention', 'oasis.studio.attention'],
   ] as const;
 
-  const focusFirst = snapshot.scene === 'zen' && snapshot.focusEnabled !== false;
+  const focusEnabled = snapshot.focusEnabled !== false;
+  const stageLevel = focusEnabled ? Math.max(0, Math.min(5, Math.round(Number.isFinite(focus.terrariumStage) ? focus.terrariumStage : 0))) : 0;
+  const focusTone = snapshot.scene === 'stage' && !snapshot.theme.applyToHost ? 'dusk' : isDark ? 'night' : 'dawn';
+  const focusFirst = snapshot.scene === 'zen' && focusEnabled;
   const quota = <QuotaCard snapshot={snapshot} t={t} isDark={isDark} accentRgb={accentRgb}
     onLocalPatch={onLocalPatch} onStatus={onStatus} />;
   return (
     <>
       <div class="oasis-overview" data-focus-first={String(focusFirst)}>
         {!focusFirst && quota}
-        <section class="oasis-card oasis-focus" title={snapshot.focusEnabled !== false && focus.terrariumLabel ? `${t('oasis.telemetry.terrarium')} · ${focus.terrariumStage}/5` : undefined}>
-          <FocusLandscape stage={snapshot.focusEnabled === false ? 0 : focus.terrariumStage}
-            tone={snapshot.scene === 'stage' && !snapshot.theme.applyToHost ? 'dusk' : isDark ? 'night' : 'dawn'} />
-          <div class="oasis-focus-copy">
+        <section class="oasis-card oasis-focus" data-tone={focusTone} title={focusEnabled && focus.terrariumLabel ? `${t('oasis.telemetry.terrarium')} · ${stageLevel}/5` : undefined}>
+          <div class="oasis-card-head">
             <h3>{t('oasis.studio.focus')}</h3>
-            {snapshot.focusEnabled === false ? <span>{t('oasis.studio.focusOff')}</span> : <>
-              <div class="oasis-focus-time">
-                <strong>{formatDurationMinutes(focus.todayMinutes, units)}</strong>
-                <span>/ {formatDurationMinutes(focus.dailyGoalMinutes, units)}</span>
-              </div>
-              <div class="oasis-focus-goal">
-                <div class="oasis-bar" role="progressbar" aria-label={t('oasis.studio.focus')} aria-valuenow={goal}>
-                  <span style={{ width: `${goal}%` }} />
+            {focusEnabled && (
+              <span class="oasis-focus-stage" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => <i key={n} data-lit={String(n <= stageLevel)} />)}
+              </span>
+            )}
+          </div>
+          <div class="oasis-focus-instrument">
+            <div class="oasis-focus-copy">
+              {!focusEnabled ? <span class="oasis-focus-off">{t('oasis.studio.focusOff')}</span> : <>
+                <div class="oasis-focus-time">
+                  <strong>{formatDurationMinutes(focus.todayMinutes, units)}</strong>
+                  <span>/ {formatDurationMinutes(focus.dailyGoalMinutes, units)}</span>
                 </div>
-                <span>{goal}%</span>
-              </div>
-              <div class="oasis-focus-detail">
-                <span>{focus.completedTasks} {t('oasis.time.turnsUnit')}</span>
-                {focus.streakDays > 0 && <span>{t('oasis.studio.streak', undefined, { n: focus.streakDays })}</span>}
-              </div>
-            </>}
+                <div class="oasis-focus-goal">
+                  <div class="oasis-bar" role="progressbar" aria-label={t('oasis.studio.focus')} aria-valuenow={goal} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${rawFocusPct}%`}>
+                    <span style={{ width: `${goal}%` }} />
+                  </div>
+                </div>
+                <div class="oasis-focus-detail">
+                  <span>{focus.completedTasks} {t('oasis.time.turnsUnit')}</span>
+                  {focus.streakDays > 0 && <span>{t('oasis.studio.streak', undefined, { n: focus.streakDays })}</span>}
+                </div>
+              </>}
+            </div>
+            <FocusChronometerDial
+              todayMinutes={focus.todayMinutes}
+              dailyGoalMinutes={focus.dailyGoalMinutes}
+              stage={stageLevel}
+              enabled={focusEnabled}
+              tone={focusTone}
+            />
           </div>
         </section>
         {focusFirst && quota}

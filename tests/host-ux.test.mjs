@@ -367,7 +367,7 @@ describe('Quick Controls', () => {
     state.isScreenMirrored = true;
     assert.equal(audioPaths(), mutePaths, 'suppressed Auto-Zen renders IconMute');
 
-    // FocusLandscape adaptive CSS vars (live Studio) vs FocusPostcard standalone hex
+    // Live FocusChronometerDial uses theme CSS vars (no hardcoded hex) while FocusPostcard keeps standalone hex
     const { h, render, OasisApp, createDefaultSnapshot } = await loadStudio();
     const restore = installDocument();
     const mountRoot = new TestElement('div');
@@ -377,8 +377,8 @@ describe('Quick Controls', () => {
       heatmap: [{ date: '2026-12-20', turns: 12, focusMinutes: 65, level: 4 }],
     };
     render(h(OasisApp, { layoutMode: 'full', initialSection: 'live', externalSnapshot: snap, transport: {} }), mountRoot);
-    const liveStops = mountRoot.by('class', 'oasis-landscape').all((n) => n.tagName === 'stop').map((n) => n.getAttribute('stop-color'));
-    assert.ok(liveStops.length > 0 && liveStops.every((c) => String(c).startsWith('var(--focus-')), 'live FocusLandscape uses --focus-* vars');
+    const dialStrokes = mountRoot.by('class', 'oasis-focus-dial').all((n) => n.getAttribute('stroke')).map((n) => String(n.getAttribute('stroke')));
+    assert.ok(dialStrokes.length > 0 && dialStrokes.every((c) => c.includes('var(--') && !/#[0-9a-f]/i.test(c)), 'live FocusChronometerDial uses pure theme CSS vars');
     await mountRoot.by('data-page', 'stats').fire('click');
     await mountRoot.by('class', 'oasis-postcard').firstChild.fire('click');
     const cardStops = mountRoot.by('class', 'oasis-print-art').all((n) => n.tagName === 'stop').map((n) => n.getAttribute('stop-color'));

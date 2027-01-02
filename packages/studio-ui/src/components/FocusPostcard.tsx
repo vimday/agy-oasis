@@ -49,7 +49,7 @@ export function PostcardArt({ date, turns, focusMinutes, t, tone }: CardProps) {
         </linearGradient>
       </defs>
       <g transform="translate(-126 0) scale(1.407)">
-        <LakeArt stage={Math.min(5, 1 + Math.floor(focusMinutes / 30))} tone={tone} adaptiveColors={false} />
+        <LakeArt stage={Math.min(5, 1 + Math.floor(focusMinutes / 30))} tone={tone} />
       </g>
       <path d="M0 0H600V315H0Z" fill={`url(#${id})`} />
       <g font-family='-apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif' fill={ink}>

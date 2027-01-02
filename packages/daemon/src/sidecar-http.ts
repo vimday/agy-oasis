@@ -24,7 +24,7 @@ export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPo
   const match = /^(\[::1\]|127\.0\.0\.1|localhost)(?::(\d+))?$/.exec(raw);
   if (!match) return false;
   const portStr = match[2];
-  if (portStr !== undefined && expectedPort && expectedPort > 0 && Number(portStr) !== expectedPort) return false;
+  if (expectedPort && expectedPort > 0 && (portStr !== undefined ? Number(portStr) : 80) !== expectedPort) return false;
   return true;
 }
 

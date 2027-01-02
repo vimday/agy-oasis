@@ -223,7 +223,7 @@ test('the editor and overview follow each mode without mounting unused effects',
   assert.equal(Boolean(piano()), false, 'Zen keeps piano preview folded');
   await page('live');
   assert.equal(particles(), 0);
-  assert.ok(overview().firstChild.by('class', 'oasis-landscape'));
+  assert.ok(overview().firstChild.by('class', 'oasis-focus-dial'));
   await finish(0);
   await page('stage');
   await scene('stage').fire('click');
@@ -231,7 +231,7 @@ test('the editor and overview follow each mode without mounting unused effects',
   assert.ok(editors()[0].by('class', 'oasis-piano-stage'));
   await finish(1);
   await page('live');
-  assert.ok(overview().by('stop-color', '#916792'));
+  assert.ok(overview().by('data-tone', 'dusk'));
   assert.equal(particles(), 1);
   await page('stage');
   await scene('studio').fire('click');

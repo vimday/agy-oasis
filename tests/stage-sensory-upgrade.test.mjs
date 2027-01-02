@@ -742,7 +742,14 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
     assert.ok(lightCore && lightCore.toLowerCase() !== '#ffffff' && lightCore.toLowerCase() !== '#fff', `Light comet core must be tinted, got ${lightCore}`);
 
     ring.update({ pct: 35, usedLabel: '35K', limitLabel: '100K', contextLabel: 'Context', themeSlug: 'obsidian', isDark: true, accentHex: '#6FD8B6', mood: 'idle' });
-    assert.equal(ring.element.style.getPropertyValue('--oasis-comet-core'), '#ffffff');
+    const darkCore = ring.element.style.getPropertyValue('--oasis-comet-core');
+    assert.match(darkCore, /^rgba\(\d+,\d+,\d+,0\.92\)$/, `Dark comet core uses pearl theme tint, got ${darkCore}`);
+    // Native waiting mood (no beamStops) switches to warm amber instead of cyan/green hue shift
+    const nativeWait = sensory.resolvePerimeterStops('atelier', true, 40, '#64b0cd', 'waiting');
+    assert.equal(nativeWait.c1, '#E8A849');
+    const beamStyle = sensory.buildSidebarBeamStylesheet();
+    assert.match(beamStyle, /\.oasis-sb-orbit-ring\{[^}]*transform:translate3d\(-50%,-50%,0\)/);
+    assert.ok(beamStyle.includes('html[data-oasis-sb-palette="oasis"][data-oasis-sb-scheme="light"]:not([data-oasis-theme])'));
 
     // pulse() sets typing and returns to idle after 1.4s
     const origSetTimeout = globalThis.setTimeout;

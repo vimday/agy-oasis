@@ -127,6 +127,7 @@ export function buildUserBubbleCss(
   style: UserBubbleStyle | 'prism' | 'spine' | 'matte' = 'editorial',
   surfaceStyle: SurfaceStyle = 'layered',
   userBubbleTint = true,
+  customBubbleTint = false,
 ): string {
   const R = `${rootSel}[data-oasis-theme]`;
   const isFlat = surfaceStyle === 'flat';
@@ -181,25 +182,60 @@ export function buildUserBubbleCss(
   }
 
   if (resolved === 'editorial') {
-    const bg = userBubbleTint
-      ? `color-mix(in srgb,var(--primary) ${isDark ? '2.6%' : '2.8%'},color-mix(in srgb,var(--foreground) ${isDark ? '2.8%' : '2.4%'},var(--oasis-s1)))`
-      : `color-mix(in srgb,var(--foreground) ${isDark ? '3.0%' : '2.8%'},var(--oasis-s1))`;
-    const hoverBg = userBubbleTint
-      ? `color-mix(in srgb,var(--primary) ${isDark ? '3.8%' : '4.0%'},color-mix(in srgb,var(--foreground) ${isDark ? '3.8%' : '3.4%'},var(--oasis-s1)))`
-      : `color-mix(in srgb,var(--foreground) ${isDark ? '4.2%' : '3.8%'},var(--oasis-s1))`;
+    const bg = customBubbleTint
+      ? 'var(--oasis-bubble-bg)'
+      : isDark
+        ? (userBubbleTint
+          ? 'color-mix(in srgb,var(--oasis-beam-0,var(--primary)) 6.2%,var(--oasis-s2))'
+          : 'color-mix(in srgb,var(--foreground) 4.2%,var(--oasis-s1))')
+        : (userBubbleTint
+          ? 'color-mix(in srgb,var(--oasis-beam-0,var(--primary)) 4.4%,#fff)'
+          : 'color-mix(in srgb,#fff 90%,var(--oasis-s1))');
+    const wash = isDark
+      ? (userBubbleTint
+        ? 'linear-gradient(150deg,color-mix(in srgb,var(--oasis-beam-0,var(--primary)) 9%,transparent) 0%,color-mix(in srgb,var(--oasis-beam-1,var(--oasis-rail-end)) 4.5%,transparent) 48%,transparent 100%)'
+        : 'linear-gradient(150deg,color-mix(in srgb,var(--foreground) 4%,transparent) 0%,transparent 72%)')
+      : (userBubbleTint
+        ? 'linear-gradient(150deg,color-mix(in srgb,var(--oasis-beam-0,var(--primary)) 6.5%,transparent) 0%,color-mix(in srgb,var(--oasis-beam-1,var(--oasis-rail-end)) 3%,transparent) 52%,transparent 100%)'
+        : 'linear-gradient(150deg,rgba(255,255,255,.72) 0%,transparent 76%)');
     const topRule = userBubbleTint
-      ? `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--primary) ${isDark ? '46%' : '38%'},transparent) 20%,color-mix(in srgb,var(--foreground) ${isDark ? '12%' : '10%'},transparent) 62%,transparent 100%)`
-      : `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--foreground) ${isDark ? '20%' : '16%'},transparent) 32%,transparent 100%)`;
+      ? `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--oasis-beam-0,var(--primary)) ${isDark ? '62%' : '52%'},transparent) 22%,color-mix(in srgb,var(--oasis-beam-1,var(--oasis-rail-end)) ${isDark ? '44%' : '36%'},transparent) 58%,transparent 96%)`
+      : `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--foreground) ${isDark ? '26%' : '20%'},transparent) 34%,transparent 92%)`;
+    const isHairline = surfaceStyle === 'hairline';
+    const drop = isFlat || isHairline ? '' : (isDark ? ',0 6px 18px -11px rgba(0,0,0,.48)' : ',0 4px 14px -8px rgba(15,23,42,.10)');
+    const hoverDrop = isFlat || isHairline ? '' : (isDark ? ',0 8px 22px -10px rgba(0,0,0,.56)' : ',0 6px 18px -8px rgba(15,23,42,.13)');
+    const rim = isHairline
+      ? 'none'
+      : isDark
+        ? (userBubbleTint
+          ? `inset 0 0 0 1px color-mix(in srgb,var(--primary) 13%,color-mix(in srgb,var(--foreground) 7.5%,transparent))${drop}`
+          : `inset 0 0 0 1px color-mix(in srgb,var(--foreground) 9%,transparent)${drop}`)
+        : (userBubbleTint
+          ? `inset 0 0 0 1px color-mix(in srgb,var(--primary) 14%,color-mix(in srgb,var(--foreground) 7%,transparent))${drop}`
+          : `inset 0 0 0 1px color-mix(in srgb,var(--foreground) 8%,transparent)${drop}`);
+    const hoverRim = isHairline
+      ? 'none'
+      : isDark
+        ? (userBubbleTint
+          ? `inset 0 0 0 1px color-mix(in srgb,var(--primary) 22%,color-mix(in srgb,var(--foreground) 10%,transparent))${hoverDrop}`
+          : `inset 0 0 0 1px color-mix(in srgb,var(--foreground) 13%,transparent)${hoverDrop}`)
+        : (userBubbleTint
+          ? `inset 0 0 0 1px color-mix(in srgb,var(--primary) 22%,color-mix(in srgb,var(--foreground) 10%,transparent))${hoverDrop}`
+          : `inset 0 0 0 1px color-mix(in srgb,var(--foreground) 12%,transparent)${hoverDrop}`);
+    const border = isHairline ? 'border:1px solid var(--oasis-b1)!important;' : 'border:0!important;';
+    const topPos = isHairline ? 'top center' : 'top 1px center';
     return [
-      `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:${topRule}!important;background-size:100% 1px!important;background-position:top center!important;background-repeat:no-repeat!important;border:0!important;border-radius:6px!important;box-shadow:none!important;${tr}}`,
-      `${R} ${BUBBLE_SEL}:hover{background-color:${hoverBg}!important}`,
+      `${R} ${BUBBLE_SEL}{background-color:${bg}!important;background-image:${topRule},${wash}!important;background-size:100% 1px,100% 100%!important;background-position:${topPos},center!important;background-repeat:no-repeat!important;${border}border-radius:12px 12px 4px 12px!important;box-shadow:${rim}!important;${tr}}`,
+      `${R} ${BUBBLE_SEL}:hover{box-shadow:${hoverRim}!important}`,
     ].join('\n');
   }
 
   if (resolved === 'etched') {
-    const bg = isDark
-      ? 'color-mix(in srgb,var(--foreground) 4.2%,var(--oasis-s1))'
-      : 'color-mix(in srgb,#fff 88%,var(--oasis-s1))';
+    const bg = customBubbleTint
+      ? 'var(--oasis-bubble-bg)'
+      : isDark
+        ? 'color-mix(in srgb,var(--foreground) 4.2%,var(--oasis-s1))'
+        : 'color-mix(in srgb,#fff 88%,var(--oasis-s1))';
     const filament = userBubbleTint
       ? `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--primary) ${isDark ? '74%' : '68%'},transparent) 55%,color-mix(in srgb,var(--primary) ${isDark ? '24%' : '20%'},transparent) 100%)`
       : `linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--foreground) ${isDark ? '34%' : '28%'},transparent) 55%,transparent 100%)`;
@@ -212,9 +248,11 @@ export function buildUserBubbleCss(
   }
 
   // Default: `plinth` — CNC Matte Plinth (pure solid matte tonal step + 1px precision hairline + 1px overhead top-bevel catchlight)
-  const bg = isDark
-    ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 4.2%,var(--oasis-s2))' : 'var(--oasis-s2)')
-    : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 2.5%,#fff)' : 'color-mix(in srgb,#fff 92%,var(--oasis-s1))');
+  const bg = customBubbleTint
+    ? 'var(--oasis-bubble-bg)'
+    : isDark
+      ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 4.2%,var(--oasis-s2))' : 'var(--oasis-s2)')
+      : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 2.5%,#fff)' : 'color-mix(in srgb,#fff 92%,var(--oasis-s1))');
   const borderCol = isDark
     ? (userBubbleTint ? 'color-mix(in srgb,var(--primary) 16%,color-mix(in srgb,var(--foreground) 8.5%,transparent))' : 'color-mix(in srgb,var(--foreground) 9.5%,transparent)')
     : (userBubbleTint ? 'color-mix(in srgb,var(--primary) 14%,color-mix(in srgb,var(--foreground) 8%,transparent))' : 'color-mix(in srgb,var(--foreground) 8.5%,transparent)');

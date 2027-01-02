@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWriteFileSync, createCodedError, hashSecretShort, zeroBuffer } from '../shared/security.js';
+import { atomicWriteFileSync, createCodedError, hashSecretShort, readFileNoFollowBounded, zeroBuffer } from '../shared/security.js';
 import type { CredentialMeta } from './types.js';
 
 export const ACTIVE_SERVICE = 'gemini';
@@ -69,7 +69,7 @@ export function extractCredentialMeta(raw: Buffer | string | null | undefined, d
     const tokenJwtEmail = extractJwtEmail(tokenObj?.id_token);
     let emailConflict = [jwtEmail, tokenJwtEmail].some(
       (claim) => Boolean(claim) && ((Boolean(direct) && claim !== direct) || (Boolean(outerEmail) && claim !== outerEmail)),
-    ) || Boolean(jwtEmail && tokenJwtEmail && jwtEmail !== tokenJwtEmail);
+    ) || Boolean(jwtEmail && tokenJwtEmail && jwtEmail !== tokenJwtEmail) || Boolean(direct && outerEmail && direct !== outerEmail);
     let email = direct;
     let emailSource: 'direct' | 'unverified-jwt' | undefined = direct ? 'direct' : undefined;
     if (!email) {
@@ -86,8 +86,8 @@ export function extractCredentialMeta(raw: Buffer | string | null | undefined, d
       const innerBuf = decodeStrictBase64(parsed.token);
       if (innerBuf) {
         try {
-          const nested = extractCredentialMeta(innerBuf, depth + 1, outerEmail || direct);
-          emailConflict = emailConflict || nested.emailConflict === true;
+          const nested = extractCredentialMeta(innerBuf, depth + 1, outerEmail || email);
+          emailConflict = emailConflict || nested.emailConflict === true || Boolean(email && nested.email && email !== nested.email);
           if (!email && nested.email) {
             email = nested.email;
             emailSource = nested.emailSource;
@@ -180,10 +180,10 @@ export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete'): 
     '$entropy = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("agy-oasis:dpapi:v1:" + $target))',
     '$file = Join-Path $dir $name',
     action === 'read'
-      ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); try { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser) } catch { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); try { $upgraded = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $upgraded); Move-Item -Force -LiteralPath $tmp -Destination $file } catch {} }; [Console]::Out.Write([Convert]::ToBase64String($raw))'
+      ? 'if (-not (Test-Path -LiteralPath $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); try { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser) } catch { $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); try { $upgraded = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; try { [IO.File]::WriteAllBytes($tmp, $upgraded); Move-Item -Force -LiteralPath $tmp -Destination $file } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -Force -LiteralPath $tmp -ErrorAction SilentlyContinue } } } catch {} }; [Console]::Out.Write([Convert]::ToBase64String($raw))'
       : action === 'write'
-        ? '$secretB64 = [Console]::In.ReadLine(); if ([string]::IsNullOrEmpty($secretB64)) { exit 2 }; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($secretB64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; [IO.File]::WriteAllBytes($tmp, $enc); Move-Item -Force -LiteralPath $tmp -Destination $file'
-        : 'if (Test-Path $file) { Remove-Item -Force $file }',
+        ? '$secretB64 = [Console]::In.ReadLine(); if ([string]::IsNullOrEmpty($secretB64)) { exit 2 }; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($secretB64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $entropy, [Security.Cryptography.DataProtectionScope]::CurrentUser); $tmp = "$file.tmp.$PID"; try { [IO.File]::WriteAllBytes($tmp, $enc); Move-Item -Force -LiteralPath $tmp -Destination $file } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -Force -LiteralPath $tmp -ErrorAction SilentlyContinue } }'
+        : 'if (Test-Path -LiteralPath $file) { Remove-Item -Force -LiteralPath $file }',
   ].join('\n');
 }
 
@@ -206,28 +206,26 @@ export function runVaultCommand(
       stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
     const outChunks: Buffer[] = [];
-    let outLen = 0;
-    let stderr = '';
+    let outLen = 0, overflowed = false, stderr = '';
     const maxBytes = 1024 * 1024;
     let hardTimer: ReturnType<typeof setTimeout> | null = null;
-    const timer = setTimeout(() => {
+    const killHard = () => {
       try { child.kill(); } catch { /* ignore */ }
-      hardTimer = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) {
-          try { child.kill('SIGKILL'); } catch { /* ignore */ }
-        }
-      }, 1000);
-      hardTimer.unref?.();
-    }, options.timeout ?? 8000);
+      if (!hardTimer) {
+        hardTimer = setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch { /* ignore */ } }
+        }, 1000);
+        hardTimer.unref?.();
+      }
+    };
+    const timer = setTimeout(killHard, options.timeout ?? 8000);
     timer.unref?.();
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      if (outLen + chunk.length > maxBytes) {
-        try {
-          child.kill();
-        } catch {
-          // ignore
-        }
+      if (overflowed || outLen + chunk.length > maxBytes) {
+        overflowed = true;
+        outChunks.length = 0;
+        killHard();
         return;
       }
       outChunks.push(chunk);
@@ -245,6 +243,10 @@ export function runVaultCommand(
     child.once('close', (status) => {
       clearTimeout(timer);
       if (hardTimer) clearTimeout(hardTimer);
+      if (overflowed) {
+        resolvePromise({ status: null, stdout: Buffer.alloc(0), stderr, error: createCodedError('VAULT_OUTPUT_TOO_LARGE', 'Vault command stdout exceeded 1 MiB cap') });
+        return;
+      }
       resolvePromise({ status, stdout: Buffer.concat(outChunks), stderr });
     });
     if (child.stdin && options.input !== undefined) {
@@ -265,12 +267,14 @@ export function hasBinarySync(command: string, args: string[] = ['--version'], o
 
 export function readSshEnvelopeFile(envelopeDir: string, target: string): Buffer | null {
   const file = join(envelopeDir, `${createHash('sha256').update(target).digest('hex')}.env`);
-  if (!existsSync(file)) return null;
-  const raw = readFileSync(file);
-  if (raw.byteLength > MAX_SSH_ENVELOPE_BYTES) {
-    throw createCodedError('ENVELOPE_TOO_LARGE', 'SSH credential envelope exceeds 256 KiB cap');
+  try {
+    return readFileNoFollowBounded(file, MAX_SSH_ENVELOPE_BYTES);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === 'ENOENT') return null;
+    if (code === 'FILE_TOO_LARGE') throw createCodedError('ENVELOPE_TOO_LARGE', 'SSH credential envelope exceeds 256 KiB cap');
+    throw err;
   }
-  return raw;
 }
 
 export function writeSshEnvelopeFile(envelopeDir: string, target: string, payload: Buffer): void {

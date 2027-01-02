@@ -419,7 +419,7 @@ async function buildPackedLabelModules(locales) {
           "    const [id, i18nKey, bass, prev, rawSteps] = R[i].split('|');",
           "    const steps = Object.freeze(rawSteps.split(';').map((s) => {",
           "      const p = s.split(':');",
-          "      const st = { n: p[0].split(',').map(Number), v: Number(p[1]) };",
+          "      const st = { n: p[0] ? p[0].split(',').map(Number) : [], v: Number(p[1]) };",
           '      if (p[2]) st.r = Number(p[2]);',
           '      if (p[3]) st.d = Number(p[3]);',
           '      if (p[4]) st.g = Number(p[4]);',
@@ -442,17 +442,17 @@ async function buildPackedLabelModules(locales) {
     }
   };
   const assertPackedRefs = (label, block, tail, names) => {
-    const declared = [...block.matchAll(/\bconst\s+([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]);
+    const declared = [...block.matchAll(/^(?:export\s+)?(?:const|let|function)\s+([A-Za-z_$][\w$]*)\b/gm)].map((m) => m[1]);
     const missing = declared.filter((id) => !names.includes(id) && new RegExp(`\\b${id}\\b`).test(tail));
     if (missing.length) {
-      throw new Error(`browser-catalogs ${label} pack omitted referenced const(s): ${missing.join(', ')}`);
+      throw new Error(`browser-catalogs ${label} pack omitted referenced symbol(s): ${missing.join(', ')}`);
     }
   };
   const assertExportParity = (label, srcSlice, expectedExports) => {
-    const found = [...srcSlice.matchAll(/^export\s+const\s+([A-Z][A-Z0-9_]*)\b/gm)].map((m) => m[1]);
+    const found = [...srcSlice.matchAll(/^export\s+(?:const|let|function)\s+([A-Za-z_$][\w$]*)\b/gm)].map((m) => m[1]);
     const missing = found.filter((id) => !expectedExports.includes(id));
     if (missing.length) {
-      throw new Error(`browser-catalogs ${label} omitted exported const(s): ${missing.join(', ')}`);
+      throw new Error(`browser-catalogs ${label} omitted exported symbol(s): ${missing.join(', ')}`);
     }
   };
   const splitStaticTemplate = (body) => {
@@ -497,6 +497,10 @@ async function buildPackedLabelModules(locales) {
         for (const s of [p.seed, p.seeds?.light, p.seeds?.dark].filter(Boolean)) {
           const extraS = Object.keys(s).filter((k) => !allowedSeedKeys.has(k));
           if (extraS.length) throw new Error(`browser-catalogs presets-meta.ts unexpected seed key(s) on ${p.id}: ${extraS.join(', ')}`);
+          if ((s.radiusScale ?? 1) !== 1 || (s.fontWeightScale ?? 1) !== 1) throw new Error(`browser-catalogs presets-meta.ts non-unit radiusScale/fontWeightScale on ${p.id}`);
+        }
+        if (p.seeds && (p.mode !== 'light' || JSON.stringify(p.seeds.light) !== JSON.stringify(p.seed))) {
+          throw new Error(`browser-catalogs presets-meta.ts adaptive preset ${p.id} must use light default matching seeds.light`);
         }
         assertNoDelim(`presets-meta.ts (${p.id})`, [p.id, p.name, p.zhName, p.description, p.school, p.beamPaletteId], SEP, '\x1e');
       }
@@ -551,7 +555,8 @@ async function buildPackedLabelModules(locales) {
       out.set(studioStylesPath, [
         "import { __u } from 'oasis:unpack';",
         ...(hasSplit ? ["import { SCENE_PICKER_STYLES } from './styles-scenes.js';"] : []),
-        `export const STUDIO_STYLES = /* @__PURE__ */ (${expr}${hasSplit ? ' + SCENE_PICKER_STYLES' : ''});`,
+        `export const STUDIO_CORE_STYLES = /* @__PURE__ */ (${expr});`,
+        `export const STUDIO_STYLES = /* @__PURE__ */ (STUDIO_CORE_STYLES${hasSplit ? ' + SCENE_PICKER_STYLES' : ''});`,
         'export const STUDIO_CSS = STUDIO_STYLES;',
       ].join('\n'));
     }
@@ -708,10 +713,15 @@ async function buildPackedLabelModules(locales) {
       if (Array.isArray(ids) && typeof mod.getVectorCompanionQuipPool === 'function') {
         const rows = [];
         for (const id of ids) {
-          rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'en').join('|')).join(';'));
-          rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'zh-CN').join('|')).join(';'));
+          for (const lang of ['en', 'zh-CN']) {
+            const pools = moods.map((m) => {
+              const items = mod.getVectorCompanionQuipPool(id, m, lang);
+              assertNoDelim(`vector-companions.ts (${id}/${m}/${lang})`, items, SEP, '|', ';');
+              return items.join('|');
+            });
+            rows.push(pools.join(';'));
+          }
         }
-        assertNoDelim('vector-companions.ts', rows, SEP);
         const packed = packLosslessString(rows.join(SEP), { maxEntries: 220, maxLen: 26 });
         if (packed.dict) {
           const replacement = `const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = /* @__PURE__ */ (() => {\n  const I = ${JSON.stringify(ids)}, R = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};\n  for (let i = 0; i < I.length; i++) o[I[i]!] = [R[i * 2]!, R[i * 2 + 1]!];\n  return o as Readonly<Record<VectorCompanionId, readonly [string, string]>>;\n})();`;
@@ -742,9 +752,12 @@ async function buildPackedLabelModules(locales) {
         const synFn = "const syn=(s)=>{const p=s.split(',');return p.join(',');};";
         const rawBlock = synBlock.replace(/:\s*Readonly<Record<string,\s*SyntaxTokens>>/g, '');
         const cMod = await import('data:text/javascript;base64,' + Buffer.from(`${synFn}\n${rawBlock}\nexport { CURATED_DARK, CURATED_LIGHT };`).toString('base64'));
-        const encodeMap = (m) => Object.entries(m).map(([k, v]) => `${k}:${v}`).join(';');
+        const encodeMap = (m) => Object.entries(m).map(([k, v]) => {
+          assertNoDelim(`preset-syntax.ts (${k})`, [k], SEP, ';', ':');
+          assertNoDelim(`preset-syntax.ts (${k})`, [v], SEP, ';');
+          return `${k}:${v}`;
+        }).join(';');
         const synBlobs = [encodeMap(cMod.CURATED_DARK), encodeMap(cMod.CURATED_LIGHT)];
-        assertNoDelim('preset-syntax.ts (curated)', synBlobs, SEP);
         const synPacked = packLosslessString(synBlobs.join(SEP), { maxEntries: 200, maxLen: 26 });
         const synArrExpr = synPacked.dict
           ? `/* @__PURE__ */ (() => __u(${JSON.stringify(synPacked.data)},${JSON.stringify(synPacked.dict)}).split('\\x1f'))()`
@@ -810,7 +823,11 @@ async function buildPackedLabelModules(locales) {
       assertPackedRefs('band-quips.ts', block, tail, names);
       const evalCode = `${block}\nexport { ${names.join(', ')} };`;
       const mod = await import('data:text/javascript;base64,' + Buffer.from(evalCode).toString('base64'));
-      const vals = names.map((n) => (Array.isArray(mod[n]) ? mod[n].join(';') : null));
+      const vals = names.map((n) => {
+        if (!Array.isArray(mod[n])) return null;
+        assertNoDelim(`band-quips.ts (${n})`, mod[n], SEP, ';');
+        return mod[n].join(';');
+      });
       if (vals.every((v) => typeof v === 'string' && !v.includes(SEP))) {
         const packed = packLosslessString(vals.join(SEP), { maxEntries: 180, maxLen: 26 });
         if (packed.dict) {
@@ -894,6 +911,7 @@ async function buildPackedLabelModules(locales) {
     const pEnd = src.indexOf('\nconst CJK_RANGE =');
     const fnStart = src.indexOf('\nexport function buildEditorialCjkFontFace(');
     if (pStart > 0 && pEnd > pStart && fnStart > pEnd && Array.isArray(mod.TYPOGRAPHY_PRESETS) && typeof mod.buildEditorialCjkFontFace === 'function') {
+      assertExportParity('typography-presets.ts', src.slice(pStart), ['TYPOGRAPHY_PRESETS', 'buildEditorialCjkFontFace']);
       const allowedTpKeys = new Set(['id', 'name', 'zhName', 'description', 'uiFontFamily', 'monoFontFamily', 'italicFontFamily', 'fontFeatures', 'ligatures', 'italicComments', 'italicKeywords', 'fontThicken', 'editorialHeadings']);
       for (const p of mod.TYPOGRAPHY_PRESETS) {
         const extra = Object.keys(p).filter((k) => !allowedTpKeys.has(k));

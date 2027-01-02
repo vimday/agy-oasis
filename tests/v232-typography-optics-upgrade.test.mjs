@@ -117,8 +117,8 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
 
   it('elevates active Perimeter Ring luminous cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {
     // Serene clockwise orbital Perimeter Ring cadence (0 fps at rest)
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.48;opacity:.82;'), 'working ring shines with serene 1.48px aura');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.68;opacity:.92;'), 'tier 3 working ring shines at 1.68px');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.08;opacity:.28;'), 'working ring rests at serene 1.08px water-ripple guide');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.20;opacity:.38;'), 'tier 3 working ring swells gently to 1.20px');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'), 'active ring includes GPU clockwise orbital wave animation');
 
     // Curated complete typography suites (incl. 3 Chinese editorial flagships)

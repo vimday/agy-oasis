@@ -1,4 +1,3 @@
-import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 
 const night = {
@@ -25,38 +24,18 @@ const dusk: typeof day = {
   island: '#402d51', crown: '#271f40', aurora: '#ffdab7',
 };
 
-export const landscapes = { dawn: day, dusk, night };
+const landscapes = { dawn: day, dusk, night };
 export type LandscapeTone = keyof typeof landscapes;
 
-// Postcards use literal pigments so exported SVGs have zero external variable dependencies.
-function withTheme(palette: typeof day) {
-  const result = { ...palette };
-  for (const key of Object.keys(palette) as Array<keyof typeof day>) {
-    if (key === 'sky' || key === 'water') {
-      result[key] = palette[key].map((v, i) => `var(--focus-${key}-${i}, ${v})`);
-    } else result[key] = `var(--focus-${key}, ${palette[key]})`;
-  }
-  return result;
-}
-
-const adaptive = { dawn: withTheme(day), night: withTheme(night) };
 const zenithDots = [[292, 42], [336, 26], [372, 22], [446, 30], [488, 48]] as const;
 const bloomDots = [[258, 34], [318, 52], [420, 18], [468, 22], [502, 36]] as const;
 
-// Minimalist architectural topography & horizon strata responsive to focus stage (0..5).
-export const FocusLandscape = memo(function FocusLandscape({ stage, tone }: { stage: number; tone: LandscapeTone }) {
-  return (
-    <svg class="oasis-landscape" viewBox="0 0 520 224" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <LakeArt stage={stage} tone={tone} adaptiveColors />
-    </svg>
-  );
-});
-
-export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; stage: number; adaptiveColors?: boolean }) {
+// Postcard landscape uses literal pigments so exported SVGs have zero external CSS variable dependencies.
+export function LakeArt({ tone, stage }: { tone: LandscapeTone; stage: number }) {
   const id = useId();
   const level = Math.max(0, Math.min(5, Math.round(Number.isFinite(stage) ? stage : 0)));
   const dark = tone === 'night';
-  const c = adaptiveColors && tone !== 'dusk' ? adaptive[tone] : landscapes[tone];
+  const c = landscapes[tone];
   const gradient = (key: string) => `url(#${id}-${key})`;
   const haloPeak = (0.28 + level * 0.03).toFixed(2);
   const auroraPeak = (0.045 + level * 0.014).toFixed(3);

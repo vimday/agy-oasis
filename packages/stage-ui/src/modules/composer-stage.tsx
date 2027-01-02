@@ -12,7 +12,6 @@ import { clearStageBottomReserve, hasActiveStageBottomReserve, syncStageBottomRe
 import { resolveQuotaTone } from './sidebar-row-state.js';
 
 export { isStageVisualSuppressed };
-
 export function createComposerStageModule(
   registerPreviewer?: (ctrl: MelodyPreviewController | null) => void,
 ): StageHostModule {
@@ -41,7 +40,7 @@ export function createComposerStageModule(
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
     const yielded = card && ctx.anchors.detectComposerTopObstruction(card) ? '1' : '0';
-    if (shellEl.getAttribute('data-yielded') !== yielded) { shellEl.setAttribute('data-yielded', yielded); ctx.bridge.emit?.({ event: 'stageYield', yielded: yielded === '1' }); syncStageReserve(ctx, card); }
+    if (shellEl.getAttribute('data-yielded') !== yielded) { shellEl.setAttribute('data-yielded', yielded); ctx.bridge.emit?.({ event: 'stageYield', yielded: yielded === '1' }); syncStageReserve(ctx, card); if (yielded === '0' && lastIsWorking) syncEngines(ctx); }
   };
 
   const inputCtrl = createComposerStageInputController({
@@ -203,7 +202,7 @@ export function createComposerStageModule(
         const ringMood = !domRunning && s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle', contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
         composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
-        const ringStops = tokens ? ([tokens.beamOrb.stops[0], tokens.beamOrb.stops[1], tokens.syntax.keyword, tokens.syntax.string] as const) : undefined;
+        const ringStops = tokens ? (ringMood === 'waiting' ? ([tokens.status.warning, tokens.syntax.number, tokens.status.warning, tokens.beamOrb.stops[1]] as const) : ([tokens.beamOrb.stops[2], tokens.beamOrb.stops[0], tokens.beamOrb.stops[1], tokens.beamOrb.stops[3]] as const)) : undefined;
         ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: ringStops, pianoActive: pianoInteractive, hideComet: !visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringMood === 'working' || ringMood === 'waiting'), flat, focused: composerFocused, mood: ringMood, tokensPerSec: ringMood === 'working' ? bandTel.tokensPerSec : 0 });
       }
     }
@@ -290,7 +289,6 @@ export function createComposerStageModule(
     preview: (id) => inputCtrl.preview(id), stop: () => inputCtrl.stopPreview(),
     isPreviewing: () => inputCtrl.isPreviewing(), getProgress: () => inputCtrl.getProgress(),
   };
-
   const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean, checkYield = false) => {
     lastCtx = ctx;
     if (!card) {
@@ -329,8 +327,9 @@ export function createComposerStageModule(
         const cr = card.getBoundingClientRect?.(), inView = !cr || (cr.bottom > 0 && cr.top < (ctx.win.innerHeight || 9999));
         const loopVis = pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm);
         const needsClock = loopVis || (st.config.theme.borderBeamEnabled && beamAttached) || (hasFocus && st.config.sensory.entityMode === 'instrument' && st.config.sensory.instrumentArchetype === 'progress-orb');
-        const wake = act.isWorking && !reduced && inView && needsClock && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (!ctx.clock.isRunning() || (loopVis && pianoEngine && !pianoEngine.isAnimating()));
+        const wake = act.isWorking && !reduced && inView && needsClock && !ctx.clock.hidden && !isStageVisualSuppressed(st) && shellEl?.getAttribute('data-yielded') !== '1' && (!ctx.clock.isRunning() || (loopVis && pianoEngine && !pianoEngine.isAnimating()));
         if (act.domRunning !== lastDomRunning || act.domTaskCount !== lastDomTaskCount || wake) syncEngines(ctx);
+        else if (computeReservePx(ctx) > 0 && (lastReservePx <= 0 || !hasActiveStageBottomReserve(ctx.doc))) syncStageReserve(ctx);
         return;
       }
       syncCardMount(card, ctx, false, Boolean(meta?.obstructionChanged));

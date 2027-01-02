@@ -270,8 +270,7 @@ static bool write_verified_pipe_win(const wchar_t *pipe_name, const char *line, 
                 ok = GetOverlappedResult(h, &ov, &written, FALSE);
             } else {
                 (void)CancelIoEx(h, &ov);
-                (void)GetOverlappedResult(h, &ov, &written, TRUE);
-                ok = FALSE;
+                ok = GetOverlappedResult(h, &ov, &written, TRUE);
             }
         }
     }

@@ -138,7 +138,7 @@ function OasisCockpitApp() {
         `Oasis Cockpit Briefing (${data.scene ?? 'studio'})`,
         `- Active sessions: ${data.activeSessions ?? 0}`,
         `- Quota: 5h=${fmtQ(q?.quota5hRemainingPct)}, 7d=${fmtQ(q?.quota7dRemainingPct)}`,
-        `- Focus today: ${f?.enabled === false ? 'off' : `${Math.round(f?.todayMinutes ?? 0)}/${f?.dailyGoalMinutes ?? 60}m (streak ${f?.streakDays ?? 0}d, Stage ${f?.terrariumStage ?? 1})`}`,
+        `- Focus today: ${f?.enabled === false ? 'off' : `${Math.round(Math.max(0, f?.todayMinutes ?? 0))}/${f?.dailyGoalMinutes ?? 120}m (streak ${f?.streakDays ?? 0}d, Stage ${f?.terrariumStage ?? 1})`}`,
         ...(data.usage7d ? [`- 7d usage: ${data.usage7d.totalRequests} reqs, ${fmtTokens(data.usage7d.totalTokens)} tokens, ${data.usage7d.cacheHitPct}% cache`] : []),
       ].join('\n');
       const ok = await clientRef.current.attachContextPill({
@@ -162,9 +162,9 @@ function OasisCockpitApp() {
   const clampPct = (v: number | null) => (isFiniteNum(v) ? Math.max(0, Math.min(100, v)) : 0);
   const toolsDisabled = !caps.connected || !caps.serverTools || busy;
   const focus = data.focus;
-  const focusPct = focus && focus.dailyGoalMinutes > 0
-    ? Math.min(100, Math.round((focus.todayMinutes / focus.dailyGoalMinutes) * 100))
-    : 0;
+  const focusGoal = focus && isFiniteNum(focus.dailyGoalMinutes) && focus.dailyGoalMinutes > 0 ? focus.dailyGoalMinutes : 120;
+  const focusMins = focus && isFiniteNum(focus.todayMinutes) && focus.todayMinutes > 0 ? focus.todayMinutes : 0;
+  const focusPct = focus?.enabled !== false ? Math.min(100, Math.round((focusMins / focusGoal) * 100)) : 0;
   const sessions = data.sessions ?? [];
   const workers = data.externalWorkers?.items ?? [];
   const usage = data.usage7d;
@@ -233,12 +233,12 @@ function OasisCockpitApp() {
             </div>
             <div class="metric">
               <div class="metric-label">{t.focus}</div>
-              <div class="metric-val">{focus?.enabled === false ? t.off : `${Math.round(focus?.todayMinutes ?? 0)}/${formatMinutes(focus?.dailyGoalMinutes ?? 60, lang)}`}</div>
+              <div class="metric-val">{focus?.enabled === false ? t.off : `${Math.round(focusMins)}/${formatMinutes(focusGoal, lang)}`}</div>
               {focus?.enabled !== false && <div class="bar-track"><div class="bar-fill" style={{ width: `${focusPct}%` }} /></div>}
             </div>
             <div class="metric">
               <div class="metric-label">{t.streak}</div>
-              <div class="metric-val">{`${formatDays(focus?.streakDays ?? 0, lang)} · ${formatStage(focus?.terrariumStage ?? 1, lang)}`}</div>
+              <div class="metric-val">{focus?.enabled === false ? '—' : `${formatDays(focus?.streakDays ?? 0, lang)} · ${formatStage(focus?.terrariumStage ?? 1, lang)}`}</div>
             </div>
           </div>
         )}

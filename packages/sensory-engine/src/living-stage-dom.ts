@@ -187,7 +187,7 @@ export function renderActorContents(
   if (artUri && actor.getAttribute('data-portrait') !== poseKey) actor.setAttribute('data-portrait', poseKey);
   else if (!artUri) { actor.removeAttribute('data-portrait'); renderedArt.delete(actor); }
   if (useMiniOrb && miniOrb) {
-    if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) return;
+    if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) { miniOrb.engine.ensureAwake(); return; }
     if (miniOrb.canvas.parentElement !== visualHost) {
       visualHost.replaceChildren(miniOrb.canvas);
       miniOrb.engine.attach(miniOrb.canvas, px, s.isDark);

@@ -133,9 +133,8 @@ export class SshRemoteManager {
 
     const connectTimer = setTimeout(() => {
       if (settled) return;
-      settled = true;
       terminateProcessHard(child);
-      rejectReady(createCodedError('SSH_CONNECT_TIMEOUT', `SSH worker handshake timed out for ${spec.host}`));
+      failAll(createCodedError('SSH_CONNECT_TIMEOUT', `SSH worker handshake timed out for ${spec.host}`));
     }, this.connectTimeoutMs);
     connectTimer.unref?.();
 
@@ -153,7 +152,7 @@ export class SshRemoteManager {
     const session: ActiveSshSession = { key, child, ready: false, readyPromise, pending, revCache, lastUsedAt: Date.now(), failAll };
     this.sessions.set(key, session);
 
-    child.stdin?.on('error', (err) => failAll(err));
+    child.stdin?.on('error', (err) => { terminateProcessHard(child); failAll(err); });
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', (chunk: string) => {
       stderrTail = (stderrTail + chunk).slice(-4096);
@@ -162,8 +161,10 @@ export class SshRemoteManager {
     child.stdout?.on('data', (chunk: string) => {
       stdoutBuf += chunk;
       if (Buffer.byteLength(stdoutBuf, 'utf8') > MAX_SSH_STDOUT_BUFFER_BYTES) {
+        stdoutBuf = '';
+        child.stdout?.destroy();
+        terminateProcessHard(child);
         failAll(createCodedError('SSH_BUFFER_OVERFLOW', 'SSH remote worker stdout exceeded 32 MiB'));
-        try { child.kill(); } catch { /* ignore */ }
         return;
       }
       let nl = stdoutBuf.indexOf('\n');

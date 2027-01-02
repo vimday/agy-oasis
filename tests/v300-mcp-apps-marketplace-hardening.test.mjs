@@ -644,9 +644,9 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
       rmTempDir(tmpHook);
     }
 
-    // Aesthetic #1 + #2 + P1-1 + Low-1: bi-chromatic sidebar palette, waiting light exclusion, clockwise ring & non-regressing pulse
-    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-syn-keyword')), 'oasis sidebar palette must include secondary keyword accent');
-    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-syn-number')), 'oasis sidebar palette must include warm number accent');
+    // Aesthetic #1 + #2 + P1-1 + Low-1: pure hue-ordered OKLCH sidebar palette, waiting light exclusion, water-ripple ring & non-regressing pulse
+    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-beam-2')) && sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-beam-3')), 'oasis sidebar palette uses pure hue-ordered OKLCH beam stops');
+    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.every((c) => !c.includes('--oasis-syn-number')), 'oasis sidebar palette avoids muddy complementary sRGB mixing');
     let sbCss = '';
     const sbDoc = {
       documentElement: { style: { setProperty: () => {}, removeProperty: () => {} }, setAttribute: () => {}, removeAttribute: () => {} },
@@ -660,6 +660,28 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     assert.ok(sbCss.includes(':not([data-oasis-sb-state="waiting"])'), 'light monochrome override must preserve waiting amber cue');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark)'), 'speed-tier spark must scope to working mood');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit-rev{0%{stroke-dashoffset:-50}100%{stroke-dashoffset:-150}}'), 'secondary perimeter wave must also travel clockwise');
+    assert.ok(!/(?:^|[{;\s])filter:blur\(/.test(sensory.PERIMETER_RING_CSS), 'animated SVG perimeter rects avoid per-frame CSS blur clipping');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-sheen,.oasis-pr-spark{opacity:0!important}'), 'reduced-motion hides static arc smears');
+    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]::before{content:"";position:absolute;inset:0;z-index:-1;'), 'sidebar running ::before paints behind row text & rail');
+    assert.equal(protocol.isSafePackId('constructor'), false, 'isSafePackId blocks prototype keys');
+    assert.equal(protocol.isSafePackId('toString'), false, 'isSafePackId blocks toString');
+    const [sidecarHttpMod, proxyRedirectMod, vaultPlatformMod] = await Promise.all([
+      loadWorkspaceModule('daemon', 'sidecar-http'),
+      loadWorkspaceModule('power-services', 'proxy/proxy-redirect'),
+      loadWorkspaceModule('power-services', 'accounts/vault-platform'),
+    ]);
+    assert.equal(sidecarHttpMod.isAllowedLoopbackHost('localhost', 65337), false, 'implicit port 80 rejected when expectedPort differs');
+    assert.equal(sidecarHttpMod.isAllowedLoopbackHost('127.0.0.1:65337', 65337), true);
+    assert.equal(proxyRedirectMod.isLocalOrPrivateHost('fec0::1'), true, 'blocks deprecated IPv6 site-local fec0::/10');
+    assert.equal(proxyRedirectMod.isLocalOrPrivateHost('::ffff:0:8.8.8.8'), true, 'blocks SIIT ::ffff:0:0:0/96');
+    assert.equal(proxyRedirectMod.isLocalOrPrivateHost('::127.0.0.1'), true, 'blocks IPv4-compatible ::/96');
+    const fakeRes = { statusCode: 200, statusMessage: 'OK', headers: { 'set-cookie': ['a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT', 'b=2; Path=/'] }, readableEnded: true, complete: true, on: () => {}, once: () => {}, resume: () => {} };
+    const wrapped = proxyRedirectMod.wrapIncomingMessage(fakeRes, () => {}, 'https://example.com/', 1024, undefined, 'HEAD');
+    assert.deepEqual(wrapped.headers.getSetCookie(), ['a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT', 'b=2; Path=/']);
+    const innerTok = Buffer.from(JSON.stringify({ id_token_email: 'b@example.com' })).toString('base64');
+    const meta = vaultPlatformMod.extractCredentialMeta(Buffer.from(JSON.stringify({ id_token_email: 'a@example.com', token: innerTok })));
+    assert.equal(meta.emailConflict, true, 'cross-layer direct email conflict must be flagged');
+    assert.equal(meta.email, '');
 
     const attrs = new Map();
     const mkSvgNode = () => {

@@ -136,8 +136,20 @@ final class DisplayTickDriver {
         var running = false
         var mainQueued = false
         var latestOutputSec: Double = 0
+        var minIntervalSec: Double = 0
+        var lastDispatchedSec: Double = 0
+        var generation: UInt64 = 0
+        weak var driver: DisplayTickDriver?
     }
-    private let legacyLock = OSAllocatedUnfairLock(initialState: LegacyState())
+    private final class LegacyCallbackBox {
+        let lock: OSAllocatedUnfairLock<LegacyState>
+        init(driver: DisplayTickDriver) {
+            var initial = LegacyState()
+            initial.driver = driver
+            self.lock = OSAllocatedUnfairLock(initialState: initial)
+        }
+    }
+    private var legacyBox: Unmanaged<LegacyCallbackBox>?
 
     init(onTick: @escaping (Double) -> Void) {
         self.onTick = onTick
@@ -201,20 +213,33 @@ final class DisplayTickDriver {
         }
 
         if let dl = legacyLink {
+            let minInterval = targetHigh ? 0.0 : (1.0 / 30.0)
             if active && !isRunning {
                 isRunning = true
                 isHighRate = targetHigh
                 lastTimestamp = 0
-                legacyLock.withLock { $0.running = true; $0.mainQueued = false }
+                legacyBox?.takeUnretainedValue().lock.withLock {
+                    $0.running = true
+                    $0.mainQueued = false
+                    $0.minIntervalSec = minInterval
+                    $0.lastDispatchedSec = 0
+                    $0.generation &+= 1
+                }
                 CVDisplayLinkStart(dl)
             } else if !active && isRunning {
                 isRunning = false
                 isHighRate = false
                 lastTimestamp = 0
-                legacyLock.withLock { $0.running = false }
+                legacyBox?.takeUnretainedValue().lock.withLock {
+                    $0.running = false
+                    $0.generation &+= 1
+                }
                 CVDisplayLinkStop(dl)
             } else {
                 isHighRate = targetHigh
+                legacyBox?.takeUnretainedValue().lock.withLock {
+                    $0.minIntervalSec = minInterval
+                }
             }
             return
         }
@@ -251,10 +276,16 @@ final class DisplayTickDriver {
             link.invalidate()
         }
         if let dl = legacyLink {
-            legacyLock.withLock { $0.running = false }
+            legacyBox?.takeUnretainedValue().lock.withLock {
+                $0.running = false
+                $0.driver = nil
+                $0.generation &+= 1
+            }
             CVDisplayLinkStop(dl)
             CVDisplayLinkSetOutputCallback(dl, nil, nil)
         }
+        legacyBox?.release()
+        legacyBox = nil
         modernLink = nil
         legacyLink = nil
         stopFallbackTimer()
@@ -278,33 +309,43 @@ final class DisplayTickDriver {
     private func attachLegacyCVDisplayLink() {
         var dl: CVDisplayLink?
         guard CVDisplayLinkCreateWithActiveCGDisplays(&dl) == kCVReturnSuccess, let dl else { return }
-        let ctx = Unmanaged.passUnretained(self).toOpaque()
-        CVDisplayLinkSetOutputCallback(dl, { _, _, outTime, _, _, userInfo in
+        let box = LegacyCallbackBox(driver: self)
+        let retained = Unmanaged.passRetained(box)
+        let status = CVDisplayLinkSetOutputCallback(dl, { _, _, outTime, _, _, userInfo in
             guard let userInfo else { return kCVReturnSuccess }
-            let driver = Unmanaged<DisplayTickDriver>.fromOpaque(userInfo).takeUnretainedValue()
+            let box = Unmanaged<LegacyCallbackBox>.fromOpaque(userInfo).takeUnretainedValue()
             let ts = outTime.pointee
             let outSec = Double(ts.videoTime) / Double(max(1, ts.videoTimeScale))
-            let shouldDispatch = driver.legacyLock.withLock { s -> Bool in
+            let dispatchGen: UInt64? = box.lock.withLock { s -> UInt64? in
                 s.latestOutputSec = outSec
-                if !s.running || s.mainQueued { return false }
+                if !s.running || s.mainQueued { return nil }
+                if s.minIntervalSec > 0 && s.lastDispatchedSec > 0 && (outSec - s.lastDispatchedSec) < (s.minIntervalSec - 0.002) {
+                    return nil
+                }
+                s.lastDispatchedSec = outSec
                 s.mainQueued = true
-                return true
+                return s.generation
             }
-            if shouldDispatch {
-                DispatchQueue.main.async { [weak driver] in
-                    guard let driver else { return }
-                    let (active, sec) = driver.legacyLock.withLock { s -> (Bool, Double) in
-                        s.mainQueued = false
-                        return (s.running, s.latestOutputSec)
+            if let gen = dispatchGen {
+                DispatchQueue.main.async {
+                    let (driver, active, sec, matches) = box.lock.withLock { s -> (DisplayTickDriver?, Bool, Double, Bool) in
+                        let sameGen = (s.generation == gen)
+                        if sameGen { s.mainQueued = false }
+                        return (s.driver, s.running, s.latestOutputSec, sameGen)
                     }
-                    guard active else { return }
+                    guard matches, active, let driver else { return }
                     let rawDt = (driver.lastTimestamp > 0) ? (sec - driver.lastTimestamp) : (1.0 / 60.0)
                     driver.lastTimestamp = sec
                     driver.onTick(min(max(rawDt, 1.0 / 240.0), 1.0 / 20.0))
                 }
             }
             return kCVReturnSuccess
-        }, ctx)
+        }, retained.toOpaque())
+        guard status == kCVReturnSuccess else {
+            retained.release()
+            return
+        }
+        legacyBox = retained
         legacyLink = dl
     }
 }
@@ -318,6 +359,8 @@ final class PetPillLayer: CALayer {
         let leadDir: String
         let mood: String
         let accentHex: String?
+        let fgHex: String?
+        let surfaceHex: String?
         let isDark: Bool
         let isChinese: Bool
         let priceOnly: Bool
@@ -384,6 +427,8 @@ final class PetPillLayer: CALayer {
             leadDir: pill.leadDir,
             mood: snap.effectiveMood,
             accentHex: snap.state.accentHex,
+            fgHex: snap.state.fgHex,
+            surfaceHex: snap.state.surfaceHex,
             isDark: isDark,
             isChinese: snap.state.isChinese,
             priceOnly: snap.state.marketPriceOnly,
