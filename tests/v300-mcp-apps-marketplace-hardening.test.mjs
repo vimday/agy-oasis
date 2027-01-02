@@ -661,8 +661,20 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark)'), 'speed-tier spark must scope to working mood');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit-rev{0%{stroke-dashoffset:-50}100%{stroke-dashoffset:-150}}'), 'secondary perimeter wave must also travel clockwise');
     assert.ok(!/(?:^|[{;\s])filter:blur\(/.test(sensory.PERIMETER_RING_CSS), 'animated SVG perimeter rects avoid per-frame CSS blur clipping');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-sheen,.oasis-pr-spark{opacity:0!important}'), 'reduced-motion hides static arc smears');
-    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]::before{content:"";position:absolute;inset:0;z-index:-1;'), 'sidebar running ::before paints behind row text & rail');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-ripple{') && sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-ripple{'), 'seamless 360-degree conic water-ripple ring CSS is present');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-ripple,.oasis-pr-sheen,.oasis-pr-spark{opacity:0!important}'), 'reduced-motion hides ripple & arc layers');
+    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]::before{content:"";position:absolute;inset:0;z-index:-1;') && sbCss.includes('box-shadow:none;opacity:.46;'), 'sidebar running ::before paints behind row text without 4-sided box border');
+    assert.ok(sbCss.includes('.oasis-sb-orbit{position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;opacity:0}'), 'unselected running sidebar rows hide 4-sided orbit box border');
+    assert.ok(sbCss.includes(') .oasis-sb-orbit{opacity:.24}'), 'selected+running sidebar row keeps restrained orbit accent');
+    assert.ok(sbCss.includes('.oasis-sb-sheen-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:.035}') && sbCss.includes('.dark .oasis-sb-sheen-wrap,html[data-oasis-sb-scheme="dark"] .oasis-sb-sheen-wrap{opacity:.045}'), 'sheen wrapper caps animated sheen opacity so keyframes never blast glare over row titles');
+    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]:is([data-selected="true"],[aria-selected="true"],[aria-current="page"],[data-active="true"])::before{opacity:0!important;animation:none!important}'), 'selected+running sidebar row hushes duplicate running wash');
+    // Non-selected running sidebar rows with custom CSS/WAAPI infinite dot spinners (e.g. 2x2 dot grid) are detected while Oasis's own nodes are ignored
+    const dotChild = { getAttribute: () => '', closest: () => null };
+    const oasisChild = { getAttribute: () => 'animate-pulse', closest: (s) => (s.includes('oasis-sb-beam-layer') ? {} : null) };
+    const dotRow = { matches: () => false, querySelector: () => null, querySelectorAll: (sel) => (sel === '*' ? [oasisChild, dotChild] : [oasisChild]) };
+    const dotWin = { getComputedStyle: (el) => (el === dotChild ? { animationName: 'agy-dots', animationPlayState: 'running', animationIterationCount: 'infinite' } : { animationName: 'none', animationPlayState: 'running', animationIterationCount: '1' }) };
+    assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, true, dotWin), 'running', 'detects non-Tailwind infinite CSS spinner in Pinned/unselected running rows');
+    assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, false, dotWin), 'idle', 'suppresses pulse/dot spinner under Idle/Waiting sections');
     assert.equal(protocol.isSafePackId('constructor'), false, 'isSafePackId blocks prototype keys');
     assert.equal(protocol.isSafePackId('toString'), false, 'isSafePackId blocks toString');
     const [sidecarHttpMod, proxyRedirectMod, vaultPlatformMod] = await Promise.all([
@@ -836,5 +848,61 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     const importSchema = protocol.RpcSchemaMap['pet.importCustom'].params;
     assert.equal(importSchema.safeParse({ fileName: 'pack.zip', dataBase64: 'A'.repeat(22_369_624) }).success, true);
     assert.equal(importSchema.safeParse({ fileName: 'pack.zip', dataBase64: 'A'.repeat(22_369_625) }).success, false);
+
+    // v3.0.4 Dual-Mode (Sidecar + Full Oasis) & Hot-Upgrade Reliability Regressions
+    const [sidecarUrlMod, petAssetsMod, nativePageStateMod, cssEditorialMod] = await Promise.all([
+      loadWorkspaceModule('studio-ui', 'sidecar-url'),
+      loadWorkspaceModule('daemon', 'pet-assets'),
+      loadWorkspaceModule('stage-ui', 'modules/native-page-state'),
+      loadWorkspaceModule('theme-engine', 'css-editorial'),
+    ]);
+    assert.equal(
+      sidecarUrlMod.resolveSidecarUrl('/api/snapshot', 'http://127.0.0.1:43210/oasis/index.html'),
+      'http://127.0.0.1:43210/oasis/api/snapshot',
+      'resolveSidecarUrl preserves non-root path prefix for proxy-mounted Sidecar panes',
+    );
+    assert.equal(
+      sidecarUrlMod.resolveSidecarUrl('/pet-art/claude/idle.webp?v=1', 'http://127.0.0.1:43210/'),
+      'http://127.0.0.1:43210/pet-art/claude/idle.webp?v=1',
+    );
+    const defaultCfg = protocol.OasisConfigSchema.parse({});
+    const stageSrc = daemon.buildStageInjectionSource('/*stage*/', { config: defaultCfg }, 'tok-v304');
+    assert.ok(stageSrc.includes('delete globalThis.OasisStudio') && stageSrc.includes('delete globalThis.__OasisStudioToken'), 'stage reinjection clears stale OasisStudio bundle cache');
+    assert.ok(stageSrc.includes('globalThis.__OasisStageToken = "tok-v304"'), 'stage reinjection stamps stage token');
+    const sidecarServerSrc = fs.readFileSync(path.join(ROOT, 'packages/daemon/src/sidecar-server.ts'), 'utf8');
+    assert.ok(sidecarServerSrc.includes('process.exit(75)'), 'upgrade restart exits non-zero (75) so sidecar on-failure supervisor respawns');
+    const openStudioSrc = fs.readFileSync(path.join(ROOT, 'packages/daemon/src/open-studio.ts'), 'utf8');
+    assert.ok(openStudioSrc.includes('globalThis.__OasisStudioToken'), 'openNativeOasisPage stamps and verifies stage token against OasisStudio');
+    const tmpPetBase = makeTempDir('oasis-v304-petdir-');
+    try {
+      const distDir = path.join(tmpPetBase, 'dist', 'nested');
+      fs.mkdirSync(distDir, { recursive: true });
+      petAssetsMod.clearDesktopPetArtCache();
+      assert.deepEqual(petAssetsMod.loadDesktopPetArtUrls(distDir), {}, 'missing assets dir returns empty map without crashing');
+      const png1x1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z2ioAAAAASUVORK5CYII=', 'base64');
+      fs.mkdirSync(path.join(tmpPetBase, 'assets', 'pet', 'pup'), { recursive: true });
+      fs.writeFileSync(path.join(tmpPetBase, 'assets', 'pet', 'pup', 'idle.png'), png1x1);
+      const recovered = petAssetsMod.loadDesktopPetArtUrls(distDir);
+      assert.ok(typeof recovered.pup === 'string' && recovered.pup.includes('/pet-art/pup/idle.png'), 'pet-assets recovers immediately once assets dir reappears after atomic swap');
+    } finally {
+      petAssetsMod.clearDesktopPetArtCache();
+      rmTempDir(tmpPetBase);
+    }
+    const fbSnap = nativePageStateMod.buildFallbackSnapshot({
+      getState: () => ({
+        config: defaultCfg,
+        quota: { accountPlan: 'Pro', fetchedAt: 1000, groups: [], primary5h: { remainingFraction: 0.72 }, primary7d: { remainingFraction: 0.85 } },
+        focus: { activeMinutes: 48, goalMinutes: 120, turnsCompleted: 12, streakDays: 3, terrariumTier: 'sprout' },
+        desktopPetArt: { claude: 'data:image/webp;base64,AA==' },
+        desktopPetPoses: { claude: { idle: 'abc.w' } },
+      }),
+      isDark: () => true,
+      doc: {},
+    });
+    assert.equal(fbSnap.quota?.fiveHourRemaining, 0.72);
+    assert.equal(fbSnap.quota?.sevenDayRemaining, 0.85);
+    assert.equal(fbSnap.chronometer.todayMinutes, 48);
+    assert.equal(fbSnap.desktopPetArt?.claude, 'data:image/webp;base64,AA==');
+    assert.ok(cssEditorialMod.buildUserBubbleCss('html', true, 'editorial').includes('var(--primary) 3.8%,var(--oasis-s2)'), 'editorial user bubble harmonizes tint with theme main palette');
   });
 });

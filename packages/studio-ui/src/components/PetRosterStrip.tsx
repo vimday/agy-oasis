@@ -9,6 +9,7 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { TranslatorFn } from '../App.js';
 import type { StudioCustomPetEntry } from '../types.js';
+import { resolveSidecarUrl } from '../sidecar-url.js';
 import { PET_CHAR_KEYS } from './pet-card-helpers.js';
 import { formatSourceFormatLabel } from './pet-quips-studio.js';
 import { PetSpecimenVisual } from './PetSpecimenVisual.js';
@@ -68,9 +69,10 @@ export function PetRosterStrip({
         const label = (isZh && entry.zhName) ? fmtZh(entry.zhName) : entry.name;
         const resolved = customResolvedArt?.[entry.characterId];
         const hasDedicatedPreview = entry.previewUrl !== entry.atlasUrl && entry.previewUrl.includes('/preview.');
-        const resolvedAtlas = resolved?.atlas ?? entry.atlasUrl;
-        const resolvedPreview = resolved?.preview ?? (hasDedicatedPreview ? entry.previewUrl : resolvedAtlas);
-        const previewSheet = {
+        const directHttp = typeof window === 'undefined' || /^https?:$/i.test(window.location?.protocol || '');
+        const resolvedAtlas = resolved?.atlas ?? (directHttp || entry.atlasUrl.startsWith('data:') ? resolveSidecarUrl(entry.atlasUrl) : '');
+        const resolvedPreview = resolved?.preview ?? (hasDedicatedPreview ? (directHttp || entry.previewUrl.startsWith('data:') ? resolveSidecarUrl(entry.previewUrl) : undefined) : resolvedAtlas || undefined);
+        const previewSheet = resolvedAtlas ? {
           url: resolvedAtlas,
           cols: entry.cols,
           rows: entry.rows,
@@ -83,7 +85,7 @@ export function PetRosterStrip({
           frameHeight: entry.frameHeight,
           loop: 'loop' as const,
           blendMode: entry.blendMode,
-        };
+        } : null;
         return (
           <div key={entry.characterId} class="oasis-pet-custom">
             <button type="button" class="oasis-preset-card oasis-pet-choice"

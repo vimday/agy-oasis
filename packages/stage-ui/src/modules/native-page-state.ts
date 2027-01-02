@@ -91,14 +91,33 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
 
 export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
   const base = createDefaultSnapshot();
-  const { config: cfg, market } = ctx.getState();
+  const { config: cfg, market, quota, focus, overview, desktopPetArt, desktopPetPoses } = ctx.getState();
   const marketEnabled = cfg.telemetry.marketTickerEnabled !== false;
   const keepMarket = (cfg.telemetry.enabled && marketEnabled) || Boolean(cfg.desktopPet.showMarketTicker);
+  const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
+  const tierIdx: Record<string, number> = { seed: 1, sprout: 2, grove: 3, canopy: 4, sanctuary: 5 };
+  const orbRaw = overview?.orbMode;
+  const mappedOrb: StudioSnapshot['activeOrbState'] | undefined = !orbRaw ? undefined
+    : (orbRaw === 'breathing' || orbRaw === 'done' || orbRaw === 'error') ? 'idle' : orbRaw;
+  const mappedQuota: StudioSnapshot['quota'] | undefined = cfg.telemetry.enabled && quota ? {
+    ...base.quota,
+    accountLabel: quota.accountPlan || base.quota.accountLabel,
+    fiveHourRemaining: quota.primary5h?.remainingFraction ?? base.quota.fiveHourRemaining,
+    sevenDayRemaining: quota.primary7d?.remainingFraction ?? base.quota.sevenDayRemaining,
+    buckets: quota.groups?.length ? quota.groups.flatMap((g) => g.buckets.map((b) => ({
+      id: b.id, group: g.label, window: b.window, remainingFraction: b.remainingFraction,
+      ...(b.resetTime ? { resetTime: b.resetTime } : {}),
+      ...(b.burnPctPerHour !== undefined ? { burnPctPerHour: b.burnPctPerHour } : {}),
+      ...(b.etaMinutes !== undefined ? { etaMinutes: b.etaMinutes } : {}),
+      ...(b.willLastUntilReset !== undefined ? { willLastUntilReset: b.willLastUntilReset } : {}),
+    }))) : base.quota.buckets,
+    updatedAt: quota.fetchedAt || Date.now(),
+  } : undefined;
   return {
     ...base,
     ...hostScene(ctx, base.sensory, base.desktopPetAvailable),
     telemetryEnabled: cfg.telemetry.enabled,
-    focusEnabled: cfg.telemetry.enabled && cfg.telemetry.focusChronometer,
+    focusEnabled,
     currency: cfg.telemetry.currency,
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
@@ -109,6 +128,11 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
     hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
     marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
     market: keepMarket ? (market ?? base.market) : { updatedAt: 0, items: [] },
+    ...(mappedQuota ? { quota: mappedQuota } : {}),
+    ...(focusEnabled && focus ? { chronometer: { ...base.chronometer, todayMinutes: Math.round(focus.activeMinutes ?? 0), completedTasks: focus.turnsCompleted ?? 0, streakDays: focus.streakDays ?? 0, dailyGoalMinutes: focus.goalMinutes || base.chronometer.dailyGoalMinutes, terrariumStage: tierIdx[focus.terrariumTier] ?? base.chronometer.terrariumStage, terrariumLabel: focus.terrariumTier } } : {}),
+    ...(mappedOrb ? { activeOrbState: mappedOrb } : {}),
+    ...(desktopPetArt ? { desktopPetArt } : {}),
+    ...(desktopPetPoses ? { desktopPetPoses } : {}),
     theme: hostTheme(ctx, base.theme),
     hostAppearance: { isDark: ctx.isDark(), vars: {}, lang: detectNativeHostLang(ctx.doc) },
   };

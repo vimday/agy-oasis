@@ -7,24 +7,33 @@ import {
   isDesktopPetCharacterId, isDesktopPetPoseName, loadCustomDesktopPetFile, loadDesktopPetArtAsset, type PetArtEntry,
 } from './pet-assets.js';
 
-const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
+const fileMtimeCache = new Map<string, { sig: string; mtimeMs: number; content: string }>();
 const studioHtmlCache = new Map<string, { key: string; html: Buffer; gzip: Buffer }>();
+const lastGoodStudioByBase = new Map<string, string>();
+function cacheLastGoodBundle(baseDir: string, content: string): void {
+  if (lastGoodStudioByBase.size >= 16 && !lastGoodStudioByBase.has(baseDir)) {
+    const oldest = lastGoodStudioByBase.keys().next().value;
+    if (oldest !== undefined) lastGoodStudioByBase.delete(oldest);
+  }
+  lastGoodStudioByBase.set(baseDir, content);
+}
 
 export function readMtimeCachedFile(
   candidates: Array<string | undefined>,
-): { path: string; mtimeMs: number; content: string } {
+): { path: string; mtimeMs: number; sig: string; content: string } {
   for (const p of candidates) {
     if (!p || !existsSync(p)) continue;
     try {
-      const mtimeMs = statSync(p).mtimeMs;
+      const st = statSync(p);
+      const sig = `${st.ino}:${st.size}:${st.mtimeMs}`;
       const prev = fileMtimeCache.get(p);
-      if (prev && prev.mtimeMs === mtimeMs) return { path: p, mtimeMs, content: prev.content };
+      if (prev && prev.sig === sig) return { path: p, mtimeMs: st.mtimeMs, sig, content: prev.content };
       const content = readFileSync(p, 'utf8');
-      fileMtimeCache.set(p, { mtimeMs, content });
-      return { path: p, mtimeMs, content };
+      fileMtimeCache.set(p, { sig, mtimeMs: st.mtimeMs, content });
+      return { path: p, mtimeMs: st.mtimeMs, sig, content };
     } catch {}
   }
-  return { path: '', mtimeMs: 0, content: '' };
+  return { path: '', mtimeMs: 0, sig: '', content: '' };
 }
 
 export function servePublicStudioAsset(
@@ -60,7 +69,7 @@ export function servePublicStudioAsset(
     const headers: Record<string, string> = {
       'Content-Type': asset.mime, ETag: etag,
       'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Referrer-Policy': 'no-referrer',
     };
     const inm = opts.req?.headers['if-none-match'];
     if (typeof inm === 'string' && inm.split(',').some((tag) => tag.trim() === etag)) {
@@ -110,19 +119,26 @@ export function servePublicStudioAsset(
     return true;
   }
   if (pathname === '/studio-ui.js') {
-    const bundle = Buffer.from(
-      readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");',
-      'utf8',
-    );
+    const fresh = readMtimeCachedFile(bundleCandidates).content;
+    if (fresh) cacheLastGoodBundle(opts.baseDir, fresh);
+    const text = fresh || lastGoodStudioByBase.get(opts.baseDir) || '';
+    if (!text) {
+      res.writeHead(503, { ...assetHeaders, 'Retry-After': '1', 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end();
+      return true;
+    }
+    const bundle = Buffer.from(text, 'utf8');
     res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(bundle.length) });
     res.end(isHead ? undefined : bundle);
     return true;
   }
   if (pathname === '/' || pathname === '/index.html') {
     const resolved = readMtimeCachedFile(bundleCandidates);
+    if (resolved.content) cacheLastGoodBundle(opts.baseDir, resolved.content);
+    const scriptContent = resolved.content || lastGoodStudioByBase.get(opts.baseDir) || '';
     const theme = opts.getInitialTheme ? opts.getInitialTheme() : opts.initialTheme;
     const themeKey = `${theme?.scheme ?? ''}|${theme?.bg ?? ''}|${theme?.fg ?? ''}`;
-    const cacheKey = `${resolved.path}:${resolved.mtimeMs}:${opts.language}:${themeKey}`;
+    const cacheKey = `${resolved.path}:${resolved.sig || scriptContent.length}:${opts.language}:${themeKey}`;
     let entry = studioHtmlCache.get(opts.language);
     if (!entry || entry.key !== cacheKey) {
       const rendered = opts.renderShellHtml({
@@ -130,7 +146,7 @@ export function servePublicStudioAsset(
         initialScheme: theme?.scheme,
         initialBg: theme?.bg,
         initialFg: theme?.fg,
-        ...(resolved.content ? { inlineScript: resolved.content } : { scriptSrc: '/studio-ui.js' }),
+        ...(scriptContent ? { inlineScript: scriptContent } : { scriptSrc: '/studio-ui.js' }),
       });
       const html = Buffer.from(rendered, 'utf8');
       entry = { key: cacheKey, html, gzip: gzipSync(html, { level: 6 }) };

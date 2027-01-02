@@ -34,9 +34,15 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
   return text;
 }
 
+async function httpError(res: Response, fallback: string): Promise<Error & { status?: number }> {
+  const err = new Error(await parseErrorMessage(res, fallback)) as Error & { status?: number };
+  err.status = res.status;
+  return err;
+}
+
 export async function fetchStudioSnapshot(): Promise<StudioSnapshot> {
   const res = await studioFetch('/api/snapshot', {}, 8_000);
-  if (!res.ok) throw new Error(await parseErrorMessage(res, `Snapshot fetch failed (${res.status})`));
+  if (!res.ok) throw await httpError(res, `Snapshot fetch failed (${res.status})`);
   return (await res.json()) as StudioSnapshot;
 }
 
@@ -48,7 +54,7 @@ export async function fetchStudioSnapshotConditional(etag?: string, signal?: Abo
   const res = await studioFetch('/api/snapshot', init, 8_000);
   const nextEtag = typeof res.headers?.get === 'function' ? (res.headers.get('etag') ?? etag ?? '') : (etag ?? '');
   if (res.status === 304) return { unchanged: true, etag: nextEtag };
-  if (!res.ok) throw new Error(await parseErrorMessage(res, `Snapshot fetch failed (${res.status})`));
+  if (!res.ok) throw await httpError(res, `Snapshot fetch failed (${res.status})`);
   return { unchanged: false, etag: nextEtag, snapshot: (await res.json()) as StudioSnapshot };
 }
 

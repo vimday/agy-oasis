@@ -110,15 +110,15 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     assert.ok(css.includes("font-family:'OasisHiraginoCJK'"), 'emits calibrated Hiragino Sans GB W3/W6 CJK face');
 
     // Calmer active sidebar tint + thought-cursive gentle recession
-    assert.ok(css.includes('color-mix(in srgb,var(--primary) 6.8%,var(--oasis-s1))'), 'quieter 6.8% flat active sidebar wash');
+    assert.ok(css.includes('color-mix(in srgb,var(--primary) 13%,var(--oasis-s2))'), 'clear 13% primary flat active sidebar pill on s2');
     assert.ok(css.includes('[data-oasis-cursive="1"]'), 'thought-cursive selector present');
     assert.ok(css.includes('color:var(--oasis-thought-ink,var(--muted-foreground))'), 'thought-cursive recedes via calibrated --oasis-thought-ink without double-dimming opacity');
   });
 
   it('elevates active Perimeter Ring luminous cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {
     // Serene clockwise orbital Perimeter Ring cadence (0 fps at rest)
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.08;opacity:.28;'), 'working ring rests at serene 1.08px water-ripple guide');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.20;opacity:.38;'), 'tier 3 working ring swells gently to 1.20px');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.28;opacity:.44;'), 'working ring rests at calibrated 1.28px water-ripple guide');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.48;opacity:.60;'), 'tier 3 working ring swells to balanced 1.48px');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'), 'active ring includes GPU clockwise orbital wave animation');
 
     // Curated complete typography suites (incl. 3 Chinese editorial flagships)

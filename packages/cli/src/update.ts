@@ -11,6 +11,7 @@ import {
   applyPluginUpdate,
   createOfflineProxyUpdateFetch,
   OasisUpdateService,
+  readInstalledPluginVersion,
   readLiveServerInfo,
   rollbackPluginUpdate,
   type ApplyUpdateResult,
@@ -218,9 +219,11 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
 
     let restartRequested = false;
     const sidecarOutcome = remoteCheck ? await trySidecarApply(live, checked.latestVersion) : { kind: 'fallback' as const };
+    const dispatchedConfirmed = sidecarOutcome.kind === 'dispatched'
+      && (!checked.latestVersion || readInstalledPluginVersion(env) === checked.latestVersion);
     const applied: ApplyUpdateResult = sidecarOutcome.kind === 'result'
       ? sidecarOutcome.result
-      : sidecarOutcome.kind === 'dispatched'
+      : dispatchedConfirmed
         ? { ok: true, status: 'restarting', targetVersion: checked.latestVersion ?? checked.currentVersion, message: 'Update dispatched to Sidecar; Sidecar is restarting.' }
         : await (async () => {
             const updateService = await getOfflineService();

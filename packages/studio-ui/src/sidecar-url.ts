@@ -12,11 +12,16 @@ export function extractSidecarToken(): string {
   } catch { return ''; }
 }
 
-export function resolveSidecarUrl(path: string): string {
-  if (/^https?:\/\//i.test(path) || typeof window === 'undefined') return path;
-  const baseUrl = window.__ANTIGRAVITY_SIDECAR_CONFIG__?.baseUrl;
+export function resolveSidecarUrl(path: string, baseUrlOverride?: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const baseUrl = baseUrlOverride ?? (typeof window !== 'undefined' ? window.__ANTIGRAVITY_SIDECAR_CONFIG__?.baseUrl : undefined);
   if (typeof baseUrl === 'string' && /^https?:\/\//i.test(baseUrl.trim())) {
-    try { return new URL(path, baseUrl.trim()).toString(); } catch {}
+    try {
+      const base = new URL(baseUrl.trim());
+      const prefix = base.pathname.replace(/\/[^/]+\.(?:html?|htm)$/i, '').replace(/\/+$/, '');
+      if (prefix && path.startsWith('/')) return `${base.origin}${prefix}${path}`;
+      return new URL(path, base).toString();
+    } catch {}
   }
   return path;
 }

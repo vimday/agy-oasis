@@ -11,6 +11,18 @@ import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './
 
 const SIDECAR_LOOPBACK_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/;
 const SIDECAR_PLUGIN_HOST_RE = /^(?:agy-oasis|agy-oasis_oasis|oasis|oasis\.sidecar|agy-oasis\.antigravity\.local)(?::(\d{1,5}))?$/;
+const ALLOWED_CORS_ORIGIN_RE = /^(?:null|(?:https?|plugin|vscode-webview):\/\/(?:\[::1\]|127\.0\.0\.1|localhost|agy-oasis|agy-oasis_oasis|oasis|oasis\.sidecar|agy-oasis\.antigravity\.local)(?::\d{1,5})?)$/i;
+
+function applyCorsHeaders(req: IncomingMessage, res: ServerResponse, allowNullOrigin: boolean): void {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (!origin || !ALLOWED_CORS_ORIGIN_RE.test(origin)) return;
+  if (origin.toLowerCase() === 'null' && !allowNullOrigin) return;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'X-Sidecar-Token, Content-Type, If-None-Match');
+  res.setHeader('Access-Control-Expose-Headers', 'ETag');
+  res.setHeader('Vary', 'Origin');
+}
 
 function isPublicStudioPath(pathname: string): boolean {
   return pathname === '/' || pathname === '/index.html' || pathname === '/preload.js'
@@ -102,6 +114,10 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
       if (url.pathname.startsWith('/local-html/') && !isAllowedLoopbackHost(hostHeader, port)) {
         return sendJson(res, 403, { ok: false, error: 'forbidden host' });
       }
+      if (!url.pathname.startsWith('/local-html/')) {
+        applyCorsHeaders(req, res, req.method === 'OPTIONS' || hasValidAuth || url.pathname.startsWith('/pet-art/'));
+      }
+      if (req.method === 'OPTIONS') { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); return; }
       if (deps.htmlJail.handleRequest(req, res, () => true)) return;
 
       if (isPublicStudioPath(url.pathname)) {

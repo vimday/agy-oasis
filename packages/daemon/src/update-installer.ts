@@ -22,18 +22,13 @@ const MAX_BUNDLE_UNZIPPED_BYTES = 72 * 1024 * 1024;
 const REQUIRED_RELEASE_FILES = [
   'plugin.json', 'hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json',
   'sidecars/oasis/main.mjs', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
-  'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html', 'hooks/hook-fallback.mjs',
+  'dist/stage-ui.js', 'dist/studio-ui.js', 'dist/studio-visualizers.js',
+  'dist/ui/card.html', 'dist/ui/cockpit.html', 'dist/ui/atelier.html', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs',
 ];
 
-export interface DecodedReleaseFile {
-  path: string; sha256: string; executable?: boolean; bytes: Buffer;
-}
-export interface DecodedReleaseBundle {
-  format: 1; id: 'agy-oasis'; version: string; platform: string; files: DecodedReleaseFile[];
-}
-export interface ApplyUpdateResult {
-  ok: boolean; status: UpdateInstallPhase; targetVersion?: string; message?: string; error?: string;
-}
+export interface DecodedReleaseFile { path: string; sha256: string; executable?: boolean; bytes: Buffer; }
+export interface DecodedReleaseBundle { format: 1; id: 'agy-oasis'; version: string; platform: string; files: DecodedReleaseFile[]; }
+export interface ApplyUpdateResult { ok: boolean; status: UpdateInstallPhase; targetVersion?: string; message?: string; error?: string; }
 
 export function parseSha256Checksum(rawText: string, expectedFileName?: string): string | null {
   const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -100,15 +95,38 @@ export function validateAndDecodeReleaseBundle(
   return { format: 1, id: OASIS_PLUGIN_NAME, version: raw.version!, platform: String(raw.platform || 'universal'), files };
 }
 
+function isNode2214(bin: string): boolean {
+  try {
+    fs.accessSync(bin, fs.constants.X_OK);
+    const [maj = 0, min = 0] = execFileSync(bin, ['-p', 'process.versions.node'], { timeout: 2000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('.').map(Number);
+    return maj > 22 || (maj === 22 && min >= 14);
+  } catch { return false; }
+}
+function resolveStableNodeRuntime(): string {
+  const raw = process.execPath;
+  if (process.platform === 'win32' || !/(?:fnm_multishells|Antigravity Helper)/i.test(raw)) return raw;
+  if (/fnm_multishells/i.test(raw)) { try { const real = fs.realpathSync(raw); if (real && !/fnm_multishells/i.test(real)) return real; } catch {} }
+  for (const c of ['/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node', '/Applications/Antigravity.app/Contents/Resources/bin/agy-node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node']) {
+    if (isNode2214(c)) return c;
+  }
+  return raw;
+}
+
 function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): void {
   const win = process.platform === 'win32';
-  const runtime = path.isAbsolute(process.argv0) ? process.argv0 : process.execPath;
+  const runtime = resolveStableNodeRuntime();
   fs.mkdirSync(stageDir, { recursive: true });
   for (const f of bundle.files) {
     const dest = path.resolve(stageDir, ...f.path.split('/'));
     if (path.relative(stageDir, dest).startsWith('..')) throw new Error(`Path escape blocked: ${f.path}`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, f.bytes, { mode: !win && f.executable ? 0o755 : 0o644 });
+  }
+  if (!win) {
+    for (const rel of ['bin/OasisAudioCompanion', 'dist/agy-oasis.mjs', 'hooks/hook-fallback.mjs']) {
+      const p = path.join(stageDir, rel);
+      if (fs.existsSync(p)) fs.chmodSync(p, 0o755);
+    }
   }
   const hookRel = `./bin/agy-oasis-hook${win ? '.exe' : ''}`;
   let nativeOk = false;

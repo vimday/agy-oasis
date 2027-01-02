@@ -8,8 +8,20 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const win = process.platform === 'win32';
 const env = process.env;
-// Keep stable symlinks such as Homebrew's bin/node across patch upgrades.
-const runtime = isAbsolute(process.argv0) ? process.argv0 : process.execPath;
+function isNode2214(bin) {
+  try {
+    fs.accessSync(bin, fs.constants.X_OK);
+    const [maj = 0, min = 0] = execFileSync(bin, ['-p', 'process.versions.node'], { timeout: 2000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('.').map(Number);
+    return maj > 22 || (maj === 22 && min >= 14);
+  } catch { return false; }
+}
+function resolveRuntime() {
+  const raw = process.execPath;
+  if (win || !/(?:fnm_multishells|Antigravity Helper)/i.test(raw)) return raw;
+  if (/fnm_multishells/i.test(raw)) { try { const real = fs.realpathSync(raw); if (real && !/fnm_multishells/i.test(real)) return real; } catch {} }
+  return ['/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node', '/Applications/Antigravity.app/Contents/Resources/bin/agy-node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node'].find(isNode2214) || raw;
+}
+const runtime = resolveRuntime();
 const home = resolve(env.HOME || env.USERPROFILE || homedir());
 const plugin = resolve(env.AGY_OASIS_PLUGIN_DIR || join(home, '.gemini/config/plugins/agy-oasis'));
 const customHome = env.AGY_OASIS_HOME?.trim() ? env.AGY_OASIS_HOME : undefined;
@@ -85,13 +97,13 @@ async function stopSidecar() {
       const accepted = await new Promise((done) => {
         const req = request({
           hostname: '127.0.0.1', port, method: 'POST', path: '/api/shutdown', agent: false,
-          headers: { 'X-Sidecar-Token': token }, signal: AbortSignal.timeout(1500),
+          headers: { 'X-Sidecar-Token': token }, signal: AbortSignal.timeout(2000),
         }, (response) => { response.resume(); done(response.statusCode === 200); });
         req.on('error', () => done(false));
         req.end();
       });
       if (!accepted) continue;
-      for (let i = 0; i < 12 && fs.existsSync(path) && readJson(path).token === token; i++) await delay(100);
+      for (let i = 0; i < 35 && fs.existsSync(path) && readJson(path).token === token; i++) await delay(100);
     } catch { /* Missing, stale or already closed. */ }
   }
 }

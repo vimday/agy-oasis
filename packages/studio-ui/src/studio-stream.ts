@@ -55,8 +55,25 @@ export function subscribeStudioStream(
           onStatus?.(true);
           if (!res.unchanged) onPatch(res.snapshot);
         })
-        .catch(() => {
-          if (request === pending && active()) { lastEtag = ''; onStatus?.(false); }
+        .catch((err: unknown) => {
+          if (request !== pending || !active()) return;
+          lastEtag = '';
+          const status = typeof err === 'object' && err !== null && 'status' in err ? Number((err as { status?: unknown }).status) : 0;
+          if (status === 401 && typeof window.location?.reload === 'function') {
+            try {
+              const storage = window.sessionStorage;
+              if (storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function') {
+                const key = 'oasis:auth-reload-at';
+                const last = Number(storage.getItem(key) || '0');
+                if (!last || Date.now() - last > 15_000) {
+                  storage.setItem(key, String(Date.now()));
+                  window.location.reload();
+                  return;
+                }
+              }
+            } catch {}
+          }
+          onStatus?.(false);
         })
         .finally(() => { if (request === pending) pending = undefined; });
     };
@@ -98,7 +115,7 @@ export function subscribeStudioStream(
       if (es !== stream) return;
       closeSse();
       if (!active()) return;
-      onStatus?.(false);
+      // Fall back to immediate conditional poll before reporting offline so transient SSE/proxy errors never flash fake zeros.
       startPolling(true);
     };
   };

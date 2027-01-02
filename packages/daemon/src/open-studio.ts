@@ -53,6 +53,7 @@ export async function ensureHubStudioInjected(
   const targets = exactTarget ? [exactTarget] : attachedHubs;
   const resolvedId = targets[0]!;
   const ready = `Boolean(globalThis.__OasisStage)
+    && (!globalThis.__OasisStageToken || globalThis.__OasisStudioToken === globalThis.__OasisStageToken)
     && typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.unmountEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.STUDIO_CSS === 'string'`;
@@ -77,6 +78,7 @@ export async function ensureHubStudioInjected(
         if (${ready}) return true;
         ${code}
         globalThis.OasisStudio = OasisStudio;
+        globalThis.__OasisStudioToken = globalThis.__OasisStageToken || 'local';
         return ${ready};
       })()`,
       { timeoutMs: 8000 },

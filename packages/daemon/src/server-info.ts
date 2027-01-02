@@ -113,7 +113,7 @@ export async function evictPreviousSidecar(paths: OasisPaths, selfPid = process.
     seen.add(info.pid);
     const acknowledged = await new Promise<boolean>((done) => {
       const req = http.request(
-        { hostname: '127.0.0.1', port: info.port, path: '/api/shutdown', method: 'POST', headers: { 'X-Sidecar-Token': info.token }, timeout: 350 },
+        { hostname: '127.0.0.1', port: info.port, path: '/api/shutdown', method: 'POST', headers: { 'X-Sidecar-Token': info.token }, timeout: 1800 },
         (res) => {
           res.once('error', () => done(false));
           res.once('end', () => done(res.statusCode === 200));
@@ -125,7 +125,7 @@ export async function evictPreviousSidecar(paths: OasisPaths, selfPid = process.
       req.end();
     });
     if (!acknowledged) continue;
-    const deadline = Date.now() + 1500;
+    const deadline = Date.now() + 3500;
     while (Date.now() < deadline && readSidecar(path)?.pid === info.pid && isPidAlive(info.pid)) {
       await new Promise((r) => setTimeout(r, 45));
     }

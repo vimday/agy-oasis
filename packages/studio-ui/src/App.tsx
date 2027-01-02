@@ -75,6 +75,7 @@ export function OasisEmbeddedApp({
   const positions = useRef(new Map<StudioPage, number>());
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [online, setOnline] = useState<boolean | null>(externalSnapshot ? true : null);
+  const [hydrated, setHydrated] = useState<boolean>(Boolean(externalSnapshot || hostConnected));
   const [connectStalled, setConnectStalled] = useState(false);
   const [relaunching, setRelaunching] = useState(false);
   const [bannersOpen, setBannersOpen] = useState(false);
@@ -109,17 +110,14 @@ export function OasisEmbeddedApp({
   // the children so a telemetry tick never paints the old list and then the new one.
   if (source !== externalSnapshot) {
     setSource(externalSnapshot);
-    if (externalSnapshot) {
-      setSnapshot(externalSnapshot);
-      setOnline(true);
-    }
+    if (externalSnapshot) { setSnapshot(externalSnapshot); setOnline(true); setHydrated(true); }
   }
 
   useEffect(() => {
     if (!full || externalSnapshot) return;
     let alive = true;
     void studioApi.getSnapshot()
-      .then((fresh) => { if (alive && fresh) { setSnapshot(fresh); setOnline(true); } })
+      .then((fresh) => { if (alive && fresh) { setSnapshot(fresh); setHydrated(true); setOnline(true); } })
       .catch(() => { if (alive) setOnline(false); });
     return () => { alive = false; };
   }, [full, externalSnapshot, studioApi]);
@@ -144,7 +142,7 @@ export function OasisEmbeddedApp({
     }
     return res;
   };
-  const applyLocalPatch = (patch: Partial<StudioSnapshot>) => setSnapshot((prev) => ({ ...prev, ...patch }));
+  const applyLocalPatch = (patch: Partial<StudioSnapshot>) => { setHydrated(true); setSnapshot((prev) => ({ ...prev, ...patch })); };
   const stageWrites = useStageWrites(studioApi, snapshot, applyLocalPatch, t);
   const activeTheme = liveThemeDraft ?? snapshot.theme;
   const sidecarThemeProbeRef = useRef<boolean | null>(null);
@@ -288,7 +286,7 @@ export function OasisEmbeddedApp({
                   if (!connected && connectStalled) {
                     banners.push({
                       title: t('oasis.studio.reconnecting', 'Reconnecting to sidecar…'), desc: t('oasis.studio.unavailable', 'Waiting for Oasis daemon response'), cta: t('oasis.action.refresh', 'Retry'),
-                      onClick: () => { setConnectStalled(false); void studioApi.getSnapshot().then((s) => { if (!mountedRef.current) return; if (s) { setSnapshot(s); setOnline(true); } else { setOnline(false); setConnectStalled(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } }); },
+                      onClick: () => { setConnectStalled(false); void studioApi.getSnapshot().then((s) => { if (!mountedRef.current) return; if (s) { setSnapshot(s); setHydrated(true); setOnline(true); } else { setOnline(false); setConnectStalled(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } }); },
                     });
                   }
                   if (connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false))) {
@@ -319,7 +317,7 @@ export function OasisEmbeddedApp({
                     </div>
                   ));
                 })()}
-                {connected === null && !externalSnapshot && !paused && (page === 'live' || page === 'stats') ? (
+                {!hydrated && !externalSnapshot && !paused && (page === 'live' || page === 'stats') ? (
                   <div class="oasis-boot-skeleton" role="status" aria-label={t('oasis.status.connecting')}>
                     <div class="oasis-skel-card"><span class="oasis-skel-bar sm" /><span class="oasis-skel-bar lg" /><span class="oasis-skel-bar" /></div>
                     <div class="oasis-skel-card"><span class="oasis-skel-bar sm" /><span class="oasis-skel-bar lg" /><span class="oasis-skel-bar" /></div>

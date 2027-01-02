@@ -5,7 +5,7 @@ import {
 } from '@agy-oasis/protocol/browser';
 import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { studioFetch } from '../sidecar-url.js';
+import { resolveSidecarUrl, studioFetch } from '../sidecar-url.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
 import type { StudioCustomPetEntry, StudioPetAtlasInfo } from '../types.js';
@@ -142,11 +142,12 @@ function isDirectSidecarHttp(api: StudioTransport): boolean {
 }
 
 function buildHttpPoseUrl(char: VectorCompanionId, pose: string, token: string): string {
-  if (token.startsWith('data:') || token.startsWith('/pet-art/')) return token;
+  if (token.startsWith('data:')) return token;
+  if (token.startsWith('/pet-art/')) return resolveSidecarUrl(token);
   const dot = token.lastIndexOf('.');
   const hash = dot > 0 ? token.slice(0, dot) : token;
   const ext = dot > 0 && token.slice(dot + 1) === 'p' ? 'png' : 'webp';
-  return `/pet-art/${char}/${pose}.${ext}?v=${hash}`;
+  return resolveSidecarUrl(`/pet-art/${char}/${pose}.${ext}?v=${hash}`);
 }
 
 /**
@@ -162,24 +163,30 @@ export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Reado
     raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/')) && !isDirectSidecarHttp(api),
   );
   const [bridged, setBridged] = useState<Readonly<Record<string, string>> | null>(() => (rawKey && cachedArtKey === rawKey ? cachedArtUris : null));
+  const [retryTick, setRetryTick] = useState(0);
+  useEffect(() => { setRetryTick(0); }, [rawKey]);
   useEffect(() => {
     if (!needsBridgeFetch || !rawKey) return;
     if (cachedArtKey === rawKey && cachedArtUris) { setBridged(cachedArtUris); return; }
-    let cancelled = false;
+    let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRetry = () => { if (!cancelled && retryTick < 3) timer = setTimeout(() => setRetryTick((n) => n + 1), 1500 * (1 << retryTick)); };
     const req = rpcMode
       ? api.callRpc<{ uris?: Record<string, string> }>('studio.getPetArt', {}).then((r) => (r.ok ? r.data ?? null : null))
       : studioFetch('/api/pet-art').then((r) => (r.ok ? r.json() as Promise<{ uris?: Record<string, string> }> : null));
-    void req
-      .then((d) => {
-        if (cancelled || !d?.uris) return;
-        cachedArtKey = rawKey;
-        cachedArtUris = d.uris;
-        setBridged(d.uris);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [api, needsBridgeFetch, rawKey, rpcMode]);
-  return needsBridgeFetch ? (bridged ?? undefined) : raw;
+    void req.then((d) => {
+      if (cancelled) return;
+      if (d?.uris && Object.keys(d.uris).length) { cachedArtKey = rawKey; cachedArtUris = d.uris; setBridged(d.uris); }
+      else scheduleRetry();
+    }).catch(scheduleRetry);
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [api, needsBridgeFetch, rawKey, rpcMode, retryTick]);
+  const directArt = useMemo(() => {
+    if (!raw || needsBridgeFetch) return undefined;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw)) out[k] = typeof v === 'string' && v.startsWith('/pet-art/') ? resolveSidecarUrl(v) : v;
+    return out;
+  }, [raw, needsBridgeFetch]);
+  return needsBridgeFetch ? (bridged ?? undefined) : directArt;
 }
 
 /**
@@ -209,24 +216,25 @@ export function useResolvedPetPoses(
     const hit = cachedPosesByChar.get(character);
     return hit && hit.stamp === stamp ? { char: character, stamp, poses: hit.poses } : null;
   });
+  const [poseRetry, setPoseRetry] = useState(0);
+  useEffect(() => { setPoseRetry(0); }, [character, stamp]);
 
   useEffect(() => {
     if (!needsFetch || !stamp) return;
     const hit = cachedPosesByChar.get(character);
     if (hit && hit.stamp === stamp) { setFetched({ char: character, stamp, poses: hit.poses }); return; }
-    let cancelled = false;
+    let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const retry = () => { if (!cancelled && poseRetry < 3) timer = setTimeout(() => setPoseRetry((n) => n + 1), 1500 * (1 << poseRetry)); };
     const req = rpcMode
       ? api.callRpc<{ poses?: Record<string, string> }>('studio.getPetArt', { char: character }).then((r) => (r.ok ? r.data ?? null : null))
       : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}`).then((r) => (r.ok ? r.json() as Promise<{ poses?: Record<string, string> }> : null));
-    void req
-      .then((d) => {
-        if (cancelled || !d?.poses) return;
-        cachedPosesByChar.set(character, { stamp, poses: d.poses });
-        setFetched({ char: character, stamp, poses: d.poses });
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [api, character, needsFetch, rpcMode, stamp]);
+    void req.then((d) => {
+      if (cancelled) return;
+      if (d?.poses && Object.keys(d.poses).length) { cachedPosesByChar.set(character, { stamp, poses: d.poses }); setFetched({ char: character, stamp, poses: d.poses }); }
+      else retry();
+    }).catch(retry);
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [api, character, needsFetch, rpcMode, stamp, poseRetry]);
 
   if (inlineData) return rawChar;
   if (directHttp) return httpUrls;
@@ -290,7 +298,7 @@ export function useResolvedPetAtlas(
   }, [api, character, meta, needsFetch, rpcMode]);
 
   if (!meta) return null;
-  const url = direct ? meta.rawUrl : (bridged && bridged.key === meta.rawUrl ? bridged.uri : '');
+  const url = direct ? (meta.rawUrl.startsWith('/pet-art/') ? resolveSidecarUrl(meta.rawUrl) : meta.rawUrl) : (bridged && bridged.key === meta.rawUrl ? bridged.uri : '');
   if (!url) return null;
   return { url, facing: meta.facing, previewUri: direct ? undefined : bridged?.preview, cols: meta.cols, rows: meta.rows, frameWidth: meta.frameWidth, frameHeight: meta.frameHeight, blendMode: meta.blendMode, states: meta.states };
 }

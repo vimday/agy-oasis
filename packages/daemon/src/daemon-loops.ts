@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { OASIS_PROTOCOL_VERSION, type TelemetryConfig } from '@agy-oasis/protocol';
 import type { OasisDb, SettingsStore } from '@agy-oasis/store';
@@ -11,6 +12,7 @@ import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisUpdateService } from './update-checker.js';
 import { readInstalledPluginVersion } from './update-installer.js';
+import { readPluginManifestVersion } from './update-rollback.js';
 
 export interface BackgroundLoopDeps {
   settings: SettingsStore;
@@ -258,7 +260,7 @@ export function scheduleInitialTelemetryScan(deps: {
 const ACTIVE_UPDATE_PHASES = new Set(['downloading', 'verifying', 'installing', 'restarting']);
 
 export function startDaemonMaintenanceLoop(deps: {
-  db: OasisDb; env: NodeJS.ProcessEnv; settings: SettingsStore; updateService: OasisUpdateService;
+  db: OasisDb; env: NodeJS.ProcessEnv; baseDir?: string; settings: SettingsStore; updateService: OasisUpdateService;
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onRestartForUpgrade: () => void;
 }): ReturnType<typeof setInterval> {
   const prune = () => {
@@ -271,7 +273,7 @@ export function startDaemonMaintenanceLoop(deps: {
   const timer = setInterval(() => {
     if (deps.isClosing()) return;
     prune();
-    const diskVer = readInstalledPluginVersion(deps.env);
+    const diskVer = (deps.baseDir ? readPluginManifestVersion(resolve(deps.baseDir, '../..')) : null) ?? readInstalledPluginVersion(deps.env);
     const updateStatus = deps.updateService.getState().updateStatus ?? 'idle';
     if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && !ACTIVE_UPDATE_PHASES.has(updateStatus)) {
       deps.diagnostics.record('info', 'daemon', 'VERSION_CHANGED_ON_DISK', `Installed version changed to v${diskVer}; restarting sidecar`);

@@ -129,7 +129,51 @@ export function detectSidebarRowSection(row: Element): SidebarRowVisualState | n
   return null;
 }
 
-export function detectSidebarRowDomState(row: Element, allowPulse = true): SidebarRowVisualState {
+function isOasisOwned(el: Element): boolean {
+  return Boolean(el.closest?.('[data-oasis-root], .oasis-sb-beam-layer'));
+}
+
+function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
+  const candidates = row.querySelectorAll?.('[class*="animate-"], [style*="animation"]');
+  if (candidates) {
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (isOasisOwned(el)) continue;
+      const cls = el.getAttribute?.('class') || '';
+      if (/(?:^|\s)animate-(?!none\b|in\b|out\b|fade|slide|zoom|collapse|expand)\S+/.test(cls)) return true;
+      const st = el.getAttribute?.('style') || '';
+      if (/animation(?:-name)?\s*:\s*(?!none\b)/i.test(st)) return true;
+    }
+  }
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  const nodes = row.querySelectorAll?.('*');
+  if (!nodes) return false;
+  const limit = Math.min(nodes.length, 32);
+  for (let i = 0; i < limit; i++) {
+    const el = nodes[i];
+    if (isOasisOwned(el)) continue;
+    const getAnims = (el as Element & { getAnimations?: () => Array<{ playState?: string; animationName?: string; effect?: { getTiming?: () => { iterations?: number } } }> }).getAnimations;
+    if (typeof getAnims === 'function') {
+      const anims = getAnims.call(el);
+      for (let j = 0; j < anims.length; j++) {
+        const a = anims[j];
+        if (a?.playState === 'running' && (!a.animationName || !a.animationName.startsWith('oasis-')) && a.effect?.getTiming?.()?.iterations === Infinity) {
+          return true;
+        }
+      }
+      continue;
+    }
+    if (getCS) {
+      const cs = getCS(el);
+      if (cs?.animationName && cs.animationName !== 'none' && !cs.animationName.startsWith('oasis-') && cs.animationPlayState !== 'paused' && cs.animationIterationCount === 'infinite') {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function detectSidebarRowDomState(row: Element, allowPulse = true, win?: Window | null): SidebarRowVisualState {
   if (row.matches?.('[data-status="waiting"]') || row.querySelector('[data-testid="waiting-indicator"], [data-testid="needs-input-indicator"], [data-status="waiting"]')) return 'waiting';
   if (
     row.matches?.('[data-running="true"], [data-status="running"], [aria-busy="true"]') ||
@@ -137,7 +181,7 @@ export function detectSidebarRowDomState(row: Element, allowPulse = true): Sideb
   ) {
     return 'running';
   }
-  if (allowPulse && row.querySelector('.animate-pulse, .animate-bounce, [class*="animate-ping"], svg animate, svg animateTransform')) return 'running';
+  if (allowPulse && (row.querySelector('.animate-pulse, .animate-bounce, [class*="animate-ping"], svg animate, svg animateTransform') || hasAnimatedIndicator(row, win))) return 'running';
   return 'idle';
 }
 
@@ -163,9 +207,10 @@ export function resolveSidebarRowState(
   state: StageState,
   tracker: SidebarRowTracker,
   nowMs = Date.now(),
+  win?: Window | null,
 ): SidebarRowVisualState {
   const section = detectSidebarRowSection(row);
-  const domState = detectSidebarRowDomState(row, section !== 'idle' && section !== 'waiting');
+  const domState = detectSidebarRowDomState(row, section !== 'idle' && section !== 'waiting', win);
   if (domState !== 'idle') {
     if (cid) {
       tracker.domActiveCids.add(cid);

@@ -31,10 +31,7 @@ export class TargetManager {
     this.bindingName = opts.bindingName ?? '__agyOasisHost';
   }
 
-  private isStale(gen: number): boolean {
-    return this.stopped || gen !== this.generation;
-  }
-
+  private isStale(gen: number): boolean { return this.stopped || gen !== this.generation; }
   private emitDiag(level: CdpDiagnosticEvent['level'], code: string, message: string, meta?: Record<string, unknown>): void {
     try { this.opts.onDiagnostic?.({ level, code, message, meta }); } catch {}
   }
@@ -67,11 +64,7 @@ export class TargetManager {
   }
 
   getStageToken(): string { return this.stageToken; }
-
-  getAttachedHubIds(): string[] {
-    return [...this.attached.values()].filter((e) => e.kind === 'hub' && e.session.isOpen()).map((e) => e.target.id);
-  }
-
+  getAttachedHubIds(): string[] { return [...this.attached.values()].filter((e) => e.kind === 'hub' && e.session.isOpen()).map((e) => e.target.id); }
   async bringToFront(targetId: string): Promise<boolean> {
     const entry = this.attached.get(targetId);
     if (!entry || !entry.session.isOpen()) return false;
@@ -244,9 +237,8 @@ export class TargetManager {
         onMainFrameId: (id) => { mainFrameId = id; },
         isStale: () => this.isStale(gen),
         isCurrentAttached: () => this.attached.get(target.id)?.session === activeSession,
-        onBindingCall: (contextId, payloadStr) => {
-          void this.handleBindingCall(activeSession, target.id, origin, contextId, payloadStr);
-        },
+        onBindingCall: (contextId, payloadStr) => { void this.handleBindingCall(activeSession, target.id, origin, contextId, payloadStr); },
+        onBindingDropped: (reason) => { this.emitDiag('warn', 'CDP_BINDING_DROPPED', `Dropped hub RPC binding (${reason})`, { targetId: target.id }); },
         onReload: async () => {
           const cur = this.attached.get(target.id);
           if (this.isStale(gen) || !cur || cur.session !== activeSession || !cur.session.isOpen()) return;
@@ -270,13 +262,20 @@ export class TargetManager {
         },
       });
 
-      // Resolve the main frame ID BEFORE Runtime.enable / Runtime.addBinding so initial iframe
-      // executionContextCreated events are immediately classified as non-main (zero startup race).
+      // Resolve main frame ID BEFORE Runtime.enable / Runtime.addBinding so iframe contexts are never misclassified and hub RPCs never black-hole.
       await activeSession.send('Page.enable');
       if (kind === 'hub') {
-        const frameTreeRes = await activeSession.send('Page.getFrameTree', {}, 2500).catch(() => null);
-        const rootFrameId = (frameTreeRes as { frameTree?: { frame?: { id?: string } } } | null)?.frameTree?.frame?.id;
-        if (typeof rootFrameId === 'string' && rootFrameId) mainFrameId = rootFrameId;
+        let frameErr: unknown = null;
+        for (let attempt = 0; attempt < 2 && !mainFrameId; attempt++) {
+          try {
+            const res = await activeSession.send('Page.getFrameTree', {}, 4500);
+            const rootId = (res as { frameTree?: { frame?: { id?: string } } } | null)?.frameTree?.frame?.id;
+            if (typeof rootId === 'string' && rootId) mainFrameId = rootId;
+            frameErr = null;
+            break;
+          } catch (err) { frameErr = err; }
+        }
+        if (frameErr && !mainFrameId) throw frameErr;
       }
       await activeSession.send('Runtime.enable');
       if (kind === 'hub') await activeSession.send('Runtime.addBinding', { name: this.bindingName });
@@ -324,7 +323,9 @@ export class TargetManager {
     try { req = JSON.parse(payloadStr) as { id?: string | number; method?: string; params?: unknown }; } catch { return; }
     if (req.id === undefined || typeof req.method !== 'string') return;
     const reply = await this.opts.rpcRegistry.dispatch(req.method, req.params, { targetId, origin, executionContextId: contextId });
-    await sendHostReply(session, contextId, req.id, reply).catch(() => {});
+    await sendHostReply(session, contextId, req.id, reply).catch((err) => {
+      this.emitDiag('warn', 'CDP_REPLY_ERROR', err instanceof Error ? err.message : String(err), { targetId, method: req.method });
+    });
   }
 
   async teardownAll(options: { purge?: boolean; timeoutMs?: number } = {}): Promise<void> {

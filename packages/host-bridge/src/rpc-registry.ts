@@ -1,6 +1,6 @@
 import type { ZodType, ZodTypeAny, ZodTypeDef } from 'zod';
 
-export const CDP_REPLY_CHUNK_CHARS = 4 * 1024 * 1024;
+export const CDP_REPLY_CHUNK_CHARS = 512 * 1024;
 
 export interface RpcContext {
   targetId: string;
@@ -275,7 +275,7 @@ export async function sendHostReply(
     await client.send('Runtime.evaluate', {
       ...baseParams,
       expression: `globalThis[${JSON.stringify(receiveGlobal)}]?.(${idJson},${serialized})`,
-    });
+    }, 15_000);
     return { chunked: false, chunks: 1, aborted: false };
   }
 
@@ -287,7 +287,7 @@ export async function sendHostReply(
         ...baseParams,
         expression: `globalThis[${JSON.stringify(receiveChunkGlobal)}]?.(${idJson},${i},${chunks.length},${JSON.stringify(chunks[i])})`,
         returnByValue: true,
-      })) as { result?: { value?: unknown } } | undefined;
+      }, 15_000)) as { result?: { value?: unknown } } | undefined;
       sentAny = true;
       if (res?.result?.value === 'abort') {
         return { chunked: true, chunks: i + 1, aborted: true };

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol/browser';
 import { parseColorIsDark } from '@agy-oasis/theme-engine';
 import { subscribeStudioStream } from './api-client.js';
 import type { StudioTransport } from './transport.js';
@@ -160,7 +161,24 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     let alive = true;
     // Both SSE init and the first polling tick supply a complete snapshot.
     const unsubStream = subscribeStudioStream(
-      (patch) => { if (alive) callbacksRef.current.onPatch(patch); },
+      (patch) => {
+        if (!alive) return;
+        const remoteVer = typeof patch.health?.version === 'string' ? patch.health.version.trim() : '';
+        if (remoteVer && remoteVer !== OASIS_PROTOCOL_VERSION && typeof window.location?.reload === 'function') {
+          try {
+            const storage = window.sessionStorage;
+            if (storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function') {
+              const key = 'oasis:ver-reload';
+              if (storage.getItem(key) !== remoteVer) {
+                storage.setItem(key, remoteVer);
+                window.location.reload();
+                return;
+              }
+            }
+          } catch {}
+        }
+        callbacksRef.current.onPatch(patch);
+      },
       (isLive) => { if (alive) callbacksRef.current.onConnected(isLive); },
     );
 

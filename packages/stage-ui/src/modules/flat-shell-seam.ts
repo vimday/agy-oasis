@@ -196,8 +196,9 @@ export function syncStageBottomReserve(
   const signedGap = vpRect && vpRect.height > 0 ? Math.max(-Math.round(vpRect.height * 0.5), rawGap) : Math.max(0, rawGap);
   const cs = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle(vp) : null;
   const singleKid = vp.children?.length === 1 ? vp.firstElementChild : null;
-  const kidPad = rawGap < 0 && singleKid && typeof win?.getComputedStyle === 'function' ? parseFloat(win.getComputedStyle(singleKid)?.paddingBottom || '') || 0 : 0;
-  const existingPad = Math.max(parseFloat(cs?.paddingBottom || '') || 0, kidPad);
+  const grandKid = singleKid && singleKid.children?.length === 1 ? singleKid.firstElementChild : null;
+  const readPad = (el: Element | null) => (el && typeof win?.getComputedStyle === 'function' ? parseFloat(win.getComputedStyle(el)?.paddingBottom || '') || 0 : 0);
+  const existingPad = Math.max(parseFloat(cs?.paddingBottom || '') || 0, readPad(singleKid), readPad(grandKid));
   const scrollPad = Math.max(0, Math.round(rawPx - signedGap)), pad = Math.max(0, Math.round(scrollPad - existingPad));
   const rowOrGrid = Boolean(cs && ((cs.display?.includes('flex') && (!cs.flexDirection || cs.flexDirection === 'row' || cs.flexDirection === 'row-reverse')) || cs.display?.includes('grid')));
   const vpBottom = Math.round(vpRect?.bottom ?? 0), rowBlocked = pad > 0 && rowOrGrid && !singleKid;

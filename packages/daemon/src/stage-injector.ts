@@ -54,6 +54,7 @@ export function buildStageInjectionSource(
     try { globalThis.__OasisStage.teardownAll && globalThis.__OasisStage.teardownAll(); } catch {}
     try { delete globalThis.__OasisStage; } catch {}
   }
+  try { delete globalThis.OasisStudio; delete globalThis.__OasisStudioToken; } catch {}
   ${tokenStmt}
   ${dirStmt}
   const pending = new Map();

@@ -471,9 +471,9 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     assert.equal(vp2.getAttribute('data-oasis-stage-vp'), 'rev');
     assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, false), 60);
     assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'off' } } }, false, true), 0);
-    // Progress Orb / top-stage entity sits at topFootY (-52px in band) + 40/48/64px height; reserve must clear orb + 30px breathing gap
-    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 2 }, false, false), 122);
-    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 4 }, false, false), 146);
+    // Progress Orb / top-stage entity sits at topFootY (-52px in band) + 40/48/64px height; reserve clears orb + 12px crisp breathing gap
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 2 }, false, false), 104);
+    assert.equal(stageStylesMod.resolveStageBottomReservePx({ config: { sensory: { pianoMode: 'band', entityMode: 'instrument' } }, petScale: 4 }, false, false), 128);
     // Embedded MCP App <iframe> AND Oasis turn-ops fork bar inside chat must NOT strip stage bottom reserve
     const { doc: d3, win: w3, vp: vp3, head: h3 } = mkScrollDoc('column', 12);
     const mcpFrame = d3.createElement('iframe');
@@ -507,6 +507,18 @@ describe('v2.40.0–v2.40.1 Deep-Research Engineering Hardening & High-Craft Aes
     assert.equal(flatSeamMod.hasActiveStageBottomReserve(d5), true);
     vp5Bot = 700;
     assert.equal(flatSeamMod.hasActiveStageBottomReserve(d5), false, 'vpRect.bottom growth invalidates zero-reserve cache');
+    // Inner single-child list paddingBottom is deducted even when rawGap >= 0 (prevents oversized empty void above orb)
+    const { doc: d6, vp: vp6, head: h6 } = mkScrollDoc('column', 0);
+    const innerList = d6.createElement('div');
+    const origMsg = vp6.childNodes[0];
+    vp6.childNodes = [];
+    innerList.appendChild(origMsg);
+    vp6.appendChild(innerList);
+    vp6.children = [innerList];
+    vp6.firstElementChild = innerList;
+    const w6 = { getComputedStyle: (el) => ({ overflowY: 'auto', flexDirection: 'column', paddingBottom: el === innerList ? '52px' : '0px' }) };
+    flatSeamMod.syncStageBottomReserve(d6, w6, 104, { top: 704, bottom: 800, left: 0, right: 800, width: 800, height: 96 });
+    assert.ok(h6.textContent.includes('--oasis-stage-pad:48px'), 'deducts inner list paddingBottom when rawGap >= 0 (104 - 4 gap - 52 inner = 48px)');
 
     // 3. Width-capped Vibe Band still reflects true concurrent crew count in captions
     const band = new bandMod.BandPhysics();

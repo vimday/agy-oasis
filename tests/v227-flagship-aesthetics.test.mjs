@@ -143,7 +143,7 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 7%'), 'Dark mode emits zero stray white top hairline on active sidebar row');
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 5%'), 'Dark flat inline code stays zero-border silk capsule');
     assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{border-color:transparent!important;box-shadow:none!important}'), 'Flat mode strips static host border from Running sidebar rows while preserving GPU Oasis beam animations');
-    assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
+    assert.ok(cssVelvetFlat.includes('box-shadow:inset 3px 0 0 var(--primary),inset 0 0 0 1px color-mix(in srgb,var(--primary) 26%,transparent)!important'));
     // Default auto mode enables whisper multicolored bottom bar when outer ring is absent (both flat & layered)
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card:focus-within{border-color:transparent!important;background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),var(--oasis-beam-0) 14%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 86%,transparent calc(100% - var(--oasis-r-xl,16px)))!important'), 'flat auto enables full prismatic bottom bar on focus when outer ring absent');

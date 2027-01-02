@@ -55,5 +55,5 @@ export function resolveStageBottomReservePx(s: StageState, suppressed: boolean, 
   if (!hasEnt) return visPx;
   const footPx = Math.abs(resolveStageTopFootY({ visualizerMode: pm, muted: false } as LivingStageState));
   const actorPx = s.petScale === 4 ? 64 : s.petScale === 3 ? 48 : 40;
-  return Math.max(visPx, footPx + actorPx + 30);
+  return Math.max(visPx, footPx + actorPx + 12);
 }

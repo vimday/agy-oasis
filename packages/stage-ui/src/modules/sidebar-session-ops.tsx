@@ -101,7 +101,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
       const info = cid ? stateMap[cid] : undefined;
 
       if (beamCtrl) {
-        const visual = resolveSidebarRowState(row, cid, s, rowTracker, nowMs);
+        const visual = resolveSidebarRowState(row, cid, s, rowTracker, nowMs, ctx.win);
         if (visual !== 'idle') { activeRows.set(row, visual); rowHold.set(row, { cid, state: visual, until: nowMs + 450 }); }
         else { const held = rowHold.get(row); if (held && held.cid === cid && held.until > nowMs && detectSidebarRowSection(row) !== 'idle') { activeRows.set(row, held.state); if (held.until < minHoldUntil) minHoldUntil = held.until; } else rowHold.delete(row); }
       }

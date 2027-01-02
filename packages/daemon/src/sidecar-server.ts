@@ -137,7 +137,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const updateService = new OasisUpdateService({ db, env, fetchFn: updateFetch, onChange: () => scheduleBroadcastDiff() });
   const applyUpdate = (uOpts: { version?: string } = {}) => applyPluginUpdate({
     paths, env, updateService, fetchFn: updateFetch, expectedVersion: uOpts.version,
-    scheduleRestart: () => { restartTimer = setTimeout(() => { restartTimer = null; void close().finally(() => process.exit(0)); }, 650); restartTimer.unref?.(); },
+    scheduleRestart: () => { restartTimer = setTimeout(() => { restartTimer = null; void close().finally(() => process.exit(75)); }, 650); restartTimer.unref?.(); },
   });
 
   let supersededHandled = false;
@@ -260,15 +260,11 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
     officeHandles.clear(); sseHub.close();
-    const stopped = new Promise<void>((resolve) => {
-      const timeout = setTimeout(() => server.closeAllConnections?.(), 350);
-      timeout.unref(); server.close(() => { clearTimeout(timeout); resolve(); });
-    });
-    await hookReceiver.close();
-    if (targetManager) { await targetManager.teardownAll().catch(() => {}); targetManager = null; }
-    await stopped; desktopPetSync?.close(); audioBridge.close(); await power.dispose().catch(() => {});
-    if (serverInfo) removeServerInfo(paths, process.pid, serverInfo);
-    try { db.checkpoint('TRUNCATE'); } finally { db.close(); }
+    const stopped = new Promise<void>((resolve) => { const t = setTimeout(() => server.closeAllConnections?.(), 350); t.unref(); server.close(() => { clearTimeout(t); resolve(); }); });
+    const tm = targetManager; targetManager = null;
+    await Promise.allSettled([hookReceiver.close(), tm?.teardownAll({ timeoutMs: 900 }), stopped]);
+    desktopPetSync?.close(); audioBridge.close(); await power.dispose().catch(() => {});
+    try { db.checkpoint('TRUNCATE'); } finally { try { db.close(); } finally { if (serverInfo) removeServerInfo(paths, process.pid, serverInfo); } }
   })();
 
   const server = createSidecarHttpServer({
@@ -339,8 +335,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       onMirrorChange: () => { if (checkStillOwner()) desktopPetSync?.sync('mirror'); },
     });
     walTimer = startDaemonMaintenanceLoop({
-      db, env, settings, updateService, diagnostics, isClosing: () => closing,
-      onRestartForUpgrade: () => { void close().finally(() => process.exit(0)); },
+      db, env, baseDir, settings, updateService, diagnostics, isClosing: () => closing,
+      onRestartForUpgrade: () => { void close().finally(() => process.exit(75)); },
     });
   }
   if (settings.getConfig().desktopPet.enabled) desktopPetSync.sync('settings');

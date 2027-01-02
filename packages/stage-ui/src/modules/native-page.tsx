@@ -27,7 +27,9 @@ export interface EmbeddedStudioRuntime {
 }
 
 function getEmbeddedStudio(): EmbeddedStudioRuntime | null {
-  const s = (globalThis as Record<string, unknown>).OasisStudio as Partial<EmbeddedStudioRuntime> | undefined;
+  const g = globalThis as Record<string, unknown>;
+  if (g.__OasisStageToken && g.__OasisStudioToken !== g.__OasisStageToken) return null;
+  const s = g.OasisStudio as Partial<EmbeddedStudioRuntime> | undefined;
   return s && typeof s.STUDIO_CSS === 'string' && typeof s.renderEmbeddedStudio === 'function' && typeof s.unmountEmbeddedStudio === 'function'
     ? (s as EmbeddedStudioRuntime)
     : null;

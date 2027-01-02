@@ -92,6 +92,7 @@ export interface BindTargetSessionOptions {
   isStale: () => boolean;
   isCurrentAttached: () => boolean;
   onBindingCall: (contextId: number | undefined, payload: string) => void;
+  onBindingDropped?: (reason: string) => void;
   onReload: () => Promise<void>;
   onSessionClosed: () => void;
 }
@@ -125,7 +126,10 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
         const mainId = opts.getMainFrameId?.() ?? null;
         const mainCtx = mainId ? defaultCtxByFrame.get(mainId) : undefined;
         // Strictly fail-closed: only accept calls from the verified main-frame default execution context.
-        if (contextId === undefined || mainCtx === undefined || contextId !== mainCtx || nonMainContexts.has(contextId)) return;
+        if (contextId === undefined || mainCtx === undefined || contextId !== mainCtx || nonMainContexts.has(contextId)) {
+          opts.onBindingDropped?.(`ctx=${String(contextId)} mainId=${String(mainId)} mainCtx=${String(mainCtx)}`);
+          return;
+        }
         opts.onBindingCall(contextId, payloadStr);
       }
       return;
@@ -135,7 +139,7 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
       const ctxId = typeof ctx?.id === 'number' ? ctx.id : undefined;
       const mainId = opts.getMainFrameId?.() ?? null;
       const frameId = ctx?.auxData?.frameId;
-      const isDefault = Boolean(ctx?.auxData?.isDefault && ctx.auxData.type === 'default');
+      const isDefault = Boolean(ctx?.auxData?.isDefault && (!ctx.auxData.type || ctx.auxData.type === 'default'));
       if (ctxId !== undefined) {
         if (isDefault && frameId) {
           defaultCtxByFrame.set(frameId, ctxId);
@@ -218,7 +222,7 @@ export async function disposeAttachedTarget(
   }
   const disposeArg = options.purge ? '{ purge: true }' : '';
   const tokGuard = options.stageToken ? `if (globalThis.__OasisStageToken && globalThis.__OasisStageToken !== ${JSON.stringify(options.stageToken)}) return;` : '';
-  const disposeExpr = `(() => { ${tokGuard} try { globalThis.__agyOasisDisposeRpc?.(); } catch {} try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
+  const disposeExpr = `(() => { ${tokGuard} try { globalThis.__agyOasisDisposeRpc?.(); } catch {} try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; delete globalThis.OasisStudio; delete globalThis.__OasisStudioToken; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
   tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
   tasks.push(teardownScopeBridge(entry.session, undefined, options.stageToken));
   try { await Promise.allSettled(tasks); } finally { entry.session.close(); }

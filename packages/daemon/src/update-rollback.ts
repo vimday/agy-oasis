@@ -15,6 +15,7 @@ export interface RollbackUpdateResult {
 }
 
 import { formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir } from './plugin-location.js';
+import { clearDesktopPetArtCache } from './pet-assets.js';
 export { formatMarketplaceManageHint, isMarketplaceManagedInstall, resolvePluginDir };
 export function quoteShellPath(p: string, win: boolean): string { return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`; }
 
@@ -309,6 +310,7 @@ export async function swapStagedPlugin(opts: {
     }
   }
   refreshCliLauncher(pluginDir, env);
+  clearDesktopPetArtCache();
   try {
     fs.writeFileSync(path.join(oasisHome, 'update-state.json'),
       JSON.stringify({ status, fromVersion, version, at: Date.now() }), { mode: 0o600 });

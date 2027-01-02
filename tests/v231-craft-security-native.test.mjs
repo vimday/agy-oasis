@@ -207,7 +207,7 @@ describe('v2.31.0 Security Hardening, Native Antigravity Theme Plugins, Refined 
         assert.ok(compiled.css.includes('--oasis-dur-press:120ms;'), `${preset.id}:${mode} press motion token`);
         assert.ok(compiled.css.includes('--oasis-dur-panel:210ms;'), `${preset.id}:${mode} panel motion token`);
         assert.ok(compiled.css.includes('--oasis-dur-theme:360ms;'), `${preset.id}:${mode} theme motion token`);
-        assert.ok(compiled.css.includes('inset 2px 0 0 var(--primary)!important'), `${preset.id}:${mode} de-carded sidebar active indicator`);
+        assert.ok(compiled.css.includes('inset 3px 0 0 var(--primary),inset 0 0 0 1px color-mix(in srgb,var(--primary) '), `${preset.id}:${mode} crisp 3px sidebar active indicator + rim`);
         assert.ok(compiled.css.includes('pre>div:first-child:not(:only-child)'), `${preset.id}:${mode} recessed code well header hairline`);
         assert.ok(compiled.tokens.contrastReport.foregroundOnS1 >= 7.0, `${preset.id}:${mode} AAA fg/s1`);
         assert.ok(themeEngine.contrastRatio(compiled.tokens.status.success, compiled.tokens.surfaces.s1) >= 4.5, `${preset.id}:${mode} semantic success AA`);

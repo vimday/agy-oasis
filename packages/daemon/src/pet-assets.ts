@@ -49,8 +49,10 @@ export function clearDesktopPetArtCache(): void {
 }
 
 function resolveAssetsDir(baseDir: string): string | null {
-  if (resolvedDirCache.has(baseDir)) return resolvedDirCache.get(baseDir) ?? null;
+  const cached = resolvedDirCache.get(baseDir);
+  if (cached && existsSync(cached)) return cached;
   const found = [join(baseDir, '../../assets/pet'), join(baseDir, '../../../plugin/assets/pet'), join(baseDir, '../assets/pet')].find((p) => existsSync(p)) ?? null;
+  if (!found) { resolvedDirCache.delete(baseDir); return null; }
   if (resolvedDirCache.size >= 32) { const k = resolvedDirCache.keys().next().value; if (k !== undefined) resolvedDirCache.delete(k); }
   resolvedDirCache.set(baseDir, found);
   return found;
@@ -107,17 +109,9 @@ function readFirstImage(dir: string, stem: string, maxBytes = MAX_PET_ART_BYTES)
   return readCachedImage(join(dir, `${stem}.webp`), maxBytes) ?? readCachedImage(join(dir, `${stem}.png`), maxBytes);
 }
 
-export function isDesktopPetCharacterId(id: string): id is BuiltinDesktopPetCharacter {
-  return isBuiltinDesktopPetCharacter(id);
-}
-
-export function isDesktopPetPoseName(pose: string): boolean {
-  return POSE_NAME_RE.test(pose);
-}
-
-function defaultPoseFor(id: BuiltinDesktopPetCharacter): string {
-  return id === 'joi' ? 'coat' : 'idle';
-}
+export function isDesktopPetCharacterId(id: string): id is BuiltinDesktopPetCharacter { return isBuiltinDesktopPetCharacter(id); }
+export function isDesktopPetPoseName(pose: string): boolean { return POSE_NAME_RE.test(pose); }
+function defaultPoseFor(id: BuiltinDesktopPetCharacter): string { return id === 'joi' ? 'coat' : 'idle'; }
 
 export function loadDesktopPetArtAsset(
   id: BuiltinDesktopPetCharacter,
@@ -216,11 +210,10 @@ function getSnapshotAssetBundle(
     if (Object.keys(map).length) manifest[id] = map;
   }
   const entry: SnapshotAssetCacheEntry = { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, urls, manifest };
-  if (snapshotAssetCache.size >= 32) {
-    const oldest = snapshotAssetCache.keys().next().value;
-    if (oldest !== undefined) snapshotAssetCache.delete(oldest);
+  if (Object.keys(urls).length > 0) {
+    if (snapshotAssetCache.size >= 32) { const oldest = snapshotAssetCache.keys().next().value; if (oldest !== undefined) snapshotAssetCache.delete(oldest); }
+    snapshotAssetCache.set(key, entry);
   }
-  snapshotAssetCache.set(key, entry);
   return entry;
 }
 
