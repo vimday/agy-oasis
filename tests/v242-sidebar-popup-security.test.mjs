@@ -131,8 +131,8 @@ describe('v2.42.0 Sidebar Uniformity, Slash-Menu Contrast & Security Hardening',
       themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('prism', 'dark')),
       { themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true },
     );
-    assert.match(flatCss, /\.oasis-sb-sheen/);
-    assert.match(flatCss, /\.oasis-sb-beam-glow/);
+    assert.equal(flatCss.includes('.oasis-sb-sheen'), false, 'flat mode must NOT kill sidebar visor sheen');
+    assert.equal(flatCss.includes('.oasis-sb-beam-glow'), false, 'flat mode must NOT kill sidebar beam glow');
     assert.match(flatCss, /:is\(\[data-selected="true"\],\[aria-selected="true"\],\[aria-current="page"\],\[data-active="true"\]\)/);
 
     const beamCss = sensoryEngine.buildSidebarBeamStylesheet();

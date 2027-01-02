@@ -21,6 +21,12 @@ const BROWSER_BUDGETS = [
   { rel: 'dist/plugin/dist/studio-ui.js', maxKb: 960 },
   { rel: 'dist/plugin/dist/studio-visualizers.js', maxKb: 256 },
 ];
+const MCP_APP_BUDGETS = [
+  { rel: 'dist/plugin/dist/ui/card.html', maxKb: 205 },
+  { rel: 'dist/plugin/dist/ui/cockpit.html', maxKb: 205 },
+  { rel: 'dist/plugin/dist/ui/atelier.html', maxKb: 205 },
+];
+const MAX_STUDIO_PREVIEW_BYTES = 8 * 1024 * 1024;
 
 const violations = [];
 
@@ -128,6 +134,25 @@ if (!fs.existsSync(agentsPath)) {
   agentsBytes = fs.statSync(agentsPath).size;
   if (agentsBytes > MAX_AGENTS_BYTES) {
     violations.push(`plugin/rules/AGENTS.md is ${agentsBytes} bytes (must be <= ${MAX_AGENTS_BYTES})`);
+  }
+}
+
+// 7. MCP App HTML size budgets & optional studio-preview.html <= 8 MiB gate
+for (const { rel, maxKb } of MCP_APP_BUDGETS) {
+  const full = path.join(ROOT, rel);
+  if (!fs.existsSync(full)) {
+    violations.push(`Missing MCP App HTML: ${rel} (run npm run build first)`);
+    continue;
+  }
+  const bytes = fs.statSync(full).size;
+  const kb = Number((bytes / 1024).toFixed(1));
+  if (bytes > maxKb * 1024) violations.push(`MCP App ${rel} is ${kb} KB (budget <= ${maxKb} KB)`);
+}
+const previewPath = path.join(ROOT, 'dist', 'studio-preview.html');
+if (fs.existsSync(previewPath)) {
+  const previewBytes = fs.statSync(previewPath).size;
+  if (previewBytes > MAX_STUDIO_PREVIEW_BYTES) {
+    violations.push(`dist/studio-preview.html is ${(previewBytes / (1024 * 1024)).toFixed(2)} MiB (budget <= 8.00 MiB)`);
   }
 }
 

@@ -26,8 +26,10 @@ export interface OasisHostContext {
 }
 
 export interface OasisAppCallbacks {
+  autoResize?: boolean;
   onToolInput?: (args: Record<string, unknown>) => void;
   onToolResult?: (data: Record<string, unknown>, rawText?: string, isError?: boolean) => void;
+  onToolCancelled?: (reason?: string) => void;
   onHostContext?: (ctx: OasisHostContext) => void;
   onConnected?: (caps: OasisHostCapabilities, ctx: OasisHostContext) => void;
   onStandalone?: () => void;
@@ -81,13 +83,29 @@ function extractToolText(result: { content?: Array<{ type?: string; text?: strin
     .join('\n');
 }
 
+function mergeHostContext(prev: OasisHostContext, delta: OasisHostContext): OasisHostContext {
+  const mergedStyles = prev.styles || delta.styles
+    ? {
+        ...(prev.styles ?? {}),
+        ...(delta.styles ?? {}),
+        ...(prev.styles?.variables || delta.styles?.variables
+          ? { variables: { ...(prev.styles?.variables ?? {}), ...(delta.styles?.variables ?? {}) } }
+          : {}),
+        ...(prev.styles?.css || delta.styles?.css
+          ? { css: { ...(prev.styles?.css ?? {}), ...(delta.styles?.css ?? {}) } }
+          : {}),
+      }
+    : undefined;
+  return { ...prev, ...delta, ...(mergedStyles ? { styles: mergedStyles } : {}) };
+}
+
 /**
  * Connects a Preact view to the Antigravity / SEP-1865 host via the official
  * `@modelcontextprotocol/ext-apps` SDK. Registers all handlers BEFORE `connect()`
  * so no initial tool input/result notification is missed.
  */
 export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks): OasisAppClient {
-  const app = new App({ name: appName, version: OASIS_PROTOCOL_VERSION }, {}, { autoResize: true });
+  const app = new App({ name: appName, version: OASIS_PROTOCOL_VERSION }, {}, { autoResize: callbacks.autoResize !== false });
   let cachedCaps: OasisHostCapabilities = {};
   let cachedCtx: OasisHostContext = {};
 
@@ -106,9 +124,14 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
     callbacks.onToolResult?.(sc, text, Boolean(result?.isError));
   };
 
+  app.ontoolcancelled = (params) => {
+    callbacks.onToolCancelled?.(typeof params?.reason === 'string' ? params.reason : undefined);
+  };
+
   app.onhostcontextchanged = (ctx) => {
-    cachedCtx = { ...cachedCtx, ...(ctx as OasisHostContext) };
-    applyContextStyles(cachedCtx);
+    const delta = (ctx ?? {}) as OasisHostContext;
+    cachedCtx = mergeHostContext(cachedCtx, delta);
+    applyContextStyles(delta);
     callbacks.onHostContext?.(cachedCtx);
   };
 

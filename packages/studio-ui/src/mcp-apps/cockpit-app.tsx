@@ -11,44 +11,7 @@ import {
   dotTone, formatDays, formatMinutes, formatStage, formatStep,
   localizeOwner, localizeSource, localizeStatus, OasisMark, SpeakerIcon,
 } from './mcp-app-ui.js';
-import { barTone, COCKPIT_I18N } from './cockpit-i18n.js';
-
-interface CockpitSession {
-  conversationId: string;
-  source: string;
-  model: string;
-  orbMode: string;
-  lastToolName: string | null;
-  stepCount: number;
-  updatedAt: number;
-}
-
-interface CockpitWorker {
-  workerId: string;
-  backend: string;
-  status: string;
-  model?: string;
-}
-
-interface CockpitData {
-  owner?: string;
-  version?: string;
-  scene?: string;
-  muted?: boolean;
-  locale?: string;
-  activeSessions?: number;
-  sessions?: CockpitSession[];
-  packCount?: number;
-  quota?: { quota5hRemainingPct: number | null; quota7dRemainingPct: number | null; summaryText: string | null };
-  focus?: { enabled: boolean; todayMinutes: number; dailyGoalMinutes: number; streakDays: number; turnsToday: number; terrariumStage: number };
-  usage7d?: {
-    totalRequests: number; unpricedRequests: number; totalTokens: number; cacheHitPct: number;
-    totalCostUsd: number; currency: string;
-    topModels?: Array<{ model: string; requests: number; tokens: number; costUsd: number }>;
-  } | null;
-  externalWorkers?: { enabled: boolean; runningCount: number; items: CockpitWorker[] };
-  summary?: string;
-}
+import { barTone, COCKPIT_I18N, type CockpitData } from './cockpit-i18n.js';
 
 function OasisCockpitApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
@@ -86,26 +49,33 @@ function OasisCockpitApp() {
 
   useEffect(() => {
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let initialSettled = false;
+    const clearFallback = () => {
+      initialSettled = true;
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+    };
     const client = connectOasisMcpApp('Oasis Cockpit', {
+      autoResize: false,
       onToolResult: (sc, text, isError) => {
+        clearFallback();
         if (isError) { setNoteKey(text ? '' : 'loadFailed'); setErrorNote(text || ''); return; }
         if (Object.keys(sc).length > 0) {
           hydratedRef.current = true;
-          if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
           setData(sc as CockpitData);
           setNoteKey('');
           setErrorNote('');
         }
       },
+      onToolCancelled: () => { clearFallback(); },
       onHostContext: (ctx) => { if (ctx.locale) setHostLocale(ctx.locale); },
       onConnected: (hostCaps, ctx) => {
         if (ctx.locale) setHostLocale(ctx.locale);
         const canTools = Boolean(hostCaps.serverTools);
         setCaps({ connected: true, serverTools: canTools, attach: Boolean(hostCaps.updateModelContext) });
-        if (canTools && !hydratedRef.current) {
+        if (canTools && !hydratedRef.current && !initialSettled) {
           // Wait briefly for initial ontoolresult from oasis_open_cockpit to avoid double-fetching SQLite.
           fallbackTimer = setTimeout(() => {
-            if (!hydratedRef.current) void refresh(client);
+            if (!hydratedRef.current && !initialSettled) void refresh(client);
           }, 120);
         }
       },
@@ -155,7 +125,7 @@ function OasisCockpitApp() {
     ].join('\n');
     const ok = await clientRef.current.attachContextPill({
       label: `${t.title} · ${t[data.scene ?? 'studio'] ?? (data.scene ?? 'studio')}`,
-      description: data.summary ?? t.title,
+      description: localizedSummary,
       text,
     });
     if (ok) { setErrorNote(''); setNoteKey('attached'); }
@@ -197,14 +167,14 @@ function OasisCockpitApp() {
           {data.version && <span class="pill mono">v{data.version}</span>}
         </div>
         <div class="actions">
-          {caps.attach && <button type="button" onClick={() => void attachBriefing()}>{t.attach}</button>}
+          {caps.attach && loaded && <button type="button" onClick={() => void attachBriefing()}>{t.attach}</button>}
           <button type="button" disabled={toolsDisabled} onClick={() => void refresh()}>{t.refresh}</button>
         </div>
       </div>
 
       <div class="card">
         <div class="row">
-          <div class="seg" role="group" aria-label={t.title}>
+          <div class="seg" role="group" aria-label={t.sceneGroup}>
             {(['zen', 'studio', 'stage'] as const).map((sc) => (
               <button key={sc} type="button" aria-pressed={scene === sc} class={scene === sc ? 'active' : ''} disabled={toolsDisabled} onClick={() => void switchScene(sc)}>
                 {t[sc]}
@@ -242,7 +212,7 @@ function OasisCockpitApp() {
             </div>
             <div class="metric">
               <div class="metric-label">{t.focus}</div>
-              <div class="metric-val">{focus?.enabled === false ? t.off : `${focus?.todayMinutes ?? 0}/${focus?.dailyGoalMinutes ?? 60}${lang === 'en' ? 'm' : ' 分'}`}</div>
+              <div class="metric-val">{focus?.enabled === false ? t.off : `${focus?.todayMinutes ?? 0}/${formatMinutes(focus?.dailyGoalMinutes ?? 60, lang)}`}</div>
               {focus?.enabled !== false && <div class="bar-track"><div class="bar-fill" style={{ width: `${focusPct}%` }} /></div>}
             </div>
             <div class="metric">
@@ -334,7 +304,13 @@ function OasisCockpitApp() {
         )}
       </div>
 
-      <div class={errorNote || noteKey === 'loadFailed' ? 'note error' : 'note'} role={errorNote || noteKey === 'loadFailed' ? 'alert' : undefined}>{footerText}</div>
+      <div
+        class={errorNote || noteKey === 'loadFailed' ? 'note error' : 'note'}
+        role={errorNote || noteKey === 'loadFailed' ? 'alert' : 'status'}
+        aria-live={errorNote || noteKey === 'loadFailed' ? 'assertive' : 'polite'}
+      >
+        {footerText}
+      </div>
     </div>
   );
 }

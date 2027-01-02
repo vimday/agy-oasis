@@ -9,11 +9,12 @@ export const MCP_APP_BASE_CSS = `
   --oa-fg3: light-dark(#768091, #6b7688);
   --oa-border: light-dark(rgba(21,24,30,0.14), rgba(226,234,248,0.14));
   --oa-border2: light-dark(rgba(21,24,30,0.08), rgba(226,234,248,0.08));
+  --oa-border-input: light-dark(rgba(21,24,30,0.24), rgba(226,234,248,0.22));
   --oa-accent: light-dark(#0f766e, #48bfb4);
   --oa-accent-soft: light-dark(rgba(15,118,110,0.10), rgba(72,191,180,0.14));
   --oa-warn: light-dark(#b4690e, #e3a74f);
-  --oa-danger: light-dark(#c62f45, #ea6a7c);
-  --oa-danger-soft: light-dark(rgba(198,47,69,0.08), rgba(234,106,124,0.12));
+  --oa-danger: light-dark(#be253c, #ea6a7c);
+  --oa-danger-soft: light-dark(rgba(190,37,60,0.08), rgba(234,106,124,0.12));
   --oa-inv-bg: light-dark(#181c24, #edf1f7);
   --oa-inv-fg: light-dark(#ffffff, #111318);
 }
@@ -132,7 +133,7 @@ button.ghost { border-color: transparent; background: transparent; color: var(--
 button.ghost:hover:not(:disabled) { color: var(--color-text-primary, var(--oa-fg)); background: var(--color-background-tertiary, var(--oa-bg3)); }
 input[type="search"] {
   width: 100%; padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 12.5px;
-  border: 1px solid var(--color-border-primary, var(--oa-border));
+  border: 1px solid var(--color-border-primary, var(--oa-border-input));
   background: var(--color-background-primary, var(--oa-bg));
   color: var(--color-text-primary, var(--oa-fg));
   outline: none;
@@ -162,7 +163,7 @@ input[type="search"]:focus { border-color: var(--color-ring-primary, var(--oa-ac
 .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 7px; }
 .swatch-card {
   text-align: left; padding: 8px 9px; border-radius: 9.5px;
-  display: flex; flex-direction: column; gap: 5px; width: 100%;
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%;
   border: 1px solid var(--color-border-secondary, var(--oa-border));
   background: var(--color-background-primary, var(--oa-bg));
 }
@@ -209,9 +210,13 @@ input[type="search"]:focus { border-color: var(--color-ring-primary, var(--oa-ac
 }
 @keyframes oa-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
 @container (max-width: 420px) {
+  .specimen { position: static; }
   .craft-row { flex-direction: column; align-items: stretch; gap: 5px; }
   .craft-row .seg { width: 100%; }
   .craft-row .seg button { flex: 1; justify-content: center; padding: 4px 6px; }
+}
+@media (max-height: 580px) {
+  .specimen { position: static; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

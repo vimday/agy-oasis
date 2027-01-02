@@ -74,7 +74,8 @@ jobs:
           if (-not $cc) { throw 'No clang/gcc available on Windows runner for release build' }
           New-Item -ItemType Directory -Force -Path native\hook-probe\dist | Out-Null
           $exe = Join-Path (Get-Location) 'native\hook-probe\dist\agy-oasis-hook.exe'
-          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c native/hook-probe/hook-json.c native/hook-probe/hook-transport.c -o $exe -ladvapi32
+          $extraFlags = if ($cc -match '(^|[\\/])gcc(\.exe)?$') { @('-static') } else { @() }
+          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @extraFlags native/hook-probe/agy-oasis-hook.c native/hook-probe/hook-json.c native/hook-probe/hook-transport.c -o $exe -ladvapi32
           if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
           $probe = & $exe --probe
           $pkgVer = node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version"
@@ -122,6 +123,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
 
       - name: Download built release artifacts
         uses: actions/download-artifact@v8

@@ -11,7 +11,7 @@ import { request as httpRequest } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const HOOK_VERSION = '3.0.1';
+const HOOK_VERSION = '3.0.2';
 const MAX_STDIN_BYTES = 512 * 1024;
 const VALID_EVENTS = new Set(['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'PostInvocation', 'Stop']);
 

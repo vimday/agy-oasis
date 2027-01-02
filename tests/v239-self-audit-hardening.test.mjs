@@ -21,7 +21,7 @@ const [
 ]);
 
 describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
-  it('anchors Perimeter Ring to real composer card (never queued-messages-card), lifts top deck, fixes 0px radius & hides floating orb over band', () => {
+  it('anchors Perimeter Ring to real composer card (never queued-messages-card), lifts top deck, fixes 0px radius & preserves instrument orb over band', () => {
     const stylesSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage-styles.ts'), 'utf8');
     assert.match(stylesSrc, /\.oasis-shadow-root\{width:100%;height:100%\}/);
     assert.match(stylesSrc, /--oasis-deck-lift/);
@@ -30,7 +30,7 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
     assert.match(stageSrc, /borderTopRightRadius/);
     assert.match(stageSrc, /findComposerTopStackCard/);
-    assert.match(stageSrc, /entityMode === 'instrument' && tallStage/);
+    assert.equal(stageSrc.includes("entityMode === 'instrument' && tallStage"), false, 'instrument orb/dot-matrix must never be suppressed on tall stages');
 
     const anchorSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/anchor-registry.ts'), 'utf8');
     assert.equal(anchorSrc.includes("view.querySelectorAll('[data-cascade-id]')"), false, 'must never blindly grab subagent [data-cascade-id]');
@@ -174,15 +174,15 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
       loadWorkspaceModule('sensory-engine', 'band-renderer'),
     ]);
 
-    // 1. Perimeter Ring: flat hides idle+waiting regardless of speed-tier, hides comet when stage occupies top edge
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="waiting"]:not([data-focused="1"]):not([data-spotlight="1"])'));
+    // 1. Perimeter Ring: flat hides unfocused idle only (keeping working/waiting/typing alive), and moves comet to bottom edge when stage occupies top edge
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"])'));
     assert.equal(sensory.PERIMETER_RING_CSS.includes(':not([data-speed-tier="2"]):not([data-speed-tier="3"])'), false);
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-hide-comet="1"]:not([data-spotlight="1"])'));
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'));
 
-    // 2. Composer stage: soft >=8px / 14px radius from .surface-composer-card, topStack yield check, hideComet + ringActive
+    // 2. Composer stage: soft >=8px / 14px radius from .surface-composer-card, topStack yield check, bottom cometEdge + ringActive
     const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
     assert.match(stageSrc, /rawR >= 1 \? Math\.max\(8, rawR\) : 14/);
-    assert.match(stageSrc, /hideComet: !visSuppressed && s\.config\.sensory\.pianoMode !== 'off'/);
+    assert.match(stageSrc, /cometEdge: !visSuppressed && s\.config\.sensory\.pianoMode !== 'off' \? 'bottom' : 'top'/);
     assert.match(stageSrc, /ringActive: showRing && lastLiftPx === 0/);
 
     // 3. AnchorRegistry: findComposerOuterShell refuses to climb into a shared parent containing queued-messages-card even when topExtra <= 68px
@@ -229,8 +229,8 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
       else globalThis.HTMLElement = prevHTMLElement;
     }
 
-    // 4. Vibe Band calm tempo, clean quips, wide spacing, cooldown-respecting hooks, and no duplicate floor line when ringActive=true
-    assert.ok(bandQuips.bandTempoMul(288) <= 1.58, `288 t/s tempo mul should be <= 1.58, got ${bandQuips.bandTempoMul(288)}`);
+    // 4. Vibe Band lively-yet-musical high-TPS tempo, clean quips, wide spacing, cooldown-respecting hooks, and no duplicate floor line when ringActive=true
+    assert.ok(bandQuips.bandTempoMul(288) >= 1.85 && bandQuips.bandTempoMul(288) <= 1.96, `288 t/s tempo mul should be lively in 1.85..1.96, got ${bandQuips.bandTempoMul(288)}`);
     for (const [zh, zhTw] of [[false, false], [true, false], [true, true]]) {
       for (let i = 0; i < 12; i++) {
         const q = bandQuips.pickBandQuip(i, zh, zhTw);
@@ -240,7 +240,7 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     }
     const band = new bandPhys.BandPhysics();
     const duet = bandQuips.applyBandChoreo('duet', band.members, 4, 1, 2, 1, [], () => {});
-    assert.ok(duet.cooldownMs >= 3800, `duet cooldown should be calm (>=3800ms), got ${duet.cooldownMs}`);
+    assert.ok(duet.cooldownMs >= 2800, `duet cooldown should stay smooth (>=2800ms), got ${duet.cooldownMs}`);
     const sep = Math.abs((band.members[1].x + band.members[1].targetDx) - (band.members[2].x + band.members[2].targetDx));
     assert.ok(sep >= 0.1, `duet members must keep wide non-overlapping separation (>=0.10), got ${sep.toFixed(3)}`);
 

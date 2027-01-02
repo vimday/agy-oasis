@@ -54,7 +54,7 @@ describe('v2.29.0 Wave 1: Light visualizers, flat focus/perf, i18n, OS notify, W
     assert.ok(ratioOnPaper >= 7.0, `Expected light specular contrast >= 7.0 on #F8F8FA, got ${ratioOnPaper.toFixed(2)}`);
   });
 
-  it('adds flat+ring keyboard focus fallback and pauses hidden flat sidebar animations', () => {
+  it('adds flat+ring keyboard focus fallback and preserves GPU sidebar beams in flat mode', () => {
     const tokens = themeEngine.generateThemeTokens(themeEngine.getThemePreset('prism').seeds.dark);
     const css = themeEngine.compileThemeCss(tokens, {
       surfaceStyle: 'flat',
@@ -63,7 +63,7 @@ describe('v2.29.0 Wave 1: Light visualizers, flat focus/perf, i18n, OS notify, W
       themeId: 'prism',
     });
     assert.match(css, /\[data-oasis-theme\]:not\(\[data-oasis-ring\]\) \.surface-composer-card:focus-within\{box-shadow:0 0 0 1\.5px/);
-    assert.match(css, /\.oasis-sb-orbit-ring[^}]*animation:none!important/);
+    assert.equal(/\.oasis-sb-orbit-ring[^}]*animation:none!important/.test(css), false, 'flat mode must preserve GPU sidebar orbital beam animations');
   });
 
   it('localizes all 21 typography keys across all 13 locales and all 42 theme descriptions in zh-CN & zh-TW', () => {

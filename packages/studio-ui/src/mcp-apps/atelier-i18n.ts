@@ -13,6 +13,7 @@ export interface CatalogPreset {
   id: string;
   name: string;
   zhName: string;
+  zhTwName?: string;
   description: string;
   school: string;
   mode: 'light' | 'dark';
@@ -42,7 +43,7 @@ export const ATELIER_I18N: Record<McpAppLang, Record<string, string>> = {
     attached: 'Attached Oasis Atelier theme config.', attachFailed: 'Unable to attach theme spec.',
     saved: 'Saved to Oasis immediately.', saving: 'Saving…', readOnly: 'Read-only preview (host server tools unavailable).',
     loadFailed: 'Failed to load Atelier.', saveFailed: 'Failed to save theme settings.', dualTip: 'Light + Dark',
-    all: 'All', flagship: 'Flagship', light: 'Light', flatDark: 'Flat Dark', classicDark: 'Classic Dark',
+    all: 'All', flagship: 'Flagship', light: 'Light', flatDark: 'Flat Dark', classicDark: 'Classic Dark', schoolGroup: 'Theme school',
     craft: 'Craft & Optics', polarity: 'Polarity', surface: 'Surface', bubble: 'Chat Bubble', prose: 'Prose Optics',
     mode_auto: 'Auto', mode_dark: 'Dark', mode_light: 'Light',
     surf_flat: 'Flat', surf_layered: 'Layered', surf_hairline: 'Hairline', surf_framed: 'Framed',
@@ -60,7 +61,7 @@ export const ATELIER_I18N: Record<McpAppLang, Record<string, string>> = {
     attached: '已将当前主题配置附加到下一条消息。', attachFailed: '当前视图无法附加主题配置。',
     saved: '已即时保存并同步。', saving: '保存中…', readOnly: '只读预览模式（当前宿主未开启工具调用）。',
     loadFailed: '加载视觉工坊失败。', saveFailed: '保存主题设置失败。', dualTip: '浅色 + 暗色双极',
-    all: '全部', flagship: '双极旗舰', light: '浅色人文', flatDark: '扁平暗色', classicDark: '经典暗色',
+    all: '全部', flagship: '双极旗舰', light: '浅色人文', flatDark: '扁平暗色', classicDark: '经典暗色', schoolGroup: '主题流派',
     craft: '材质与排版精调', polarity: '明暗极性', surface: '界面材质', bubble: '聊天气泡', prose: '正文微彩',
     mode_auto: '自动', mode_dark: '暗色', mode_light: '浅色',
     surf_flat: '无界扁平', surf_layered: '层次卡片', surf_hairline: '极细发丝', surf_framed: '经典描边',
@@ -78,7 +79,7 @@ export const ATELIER_I18N: Record<McpAppLang, Record<string, string>> = {
     attached: '已將目前主題設定附加至下一則訊息。', attachFailed: '目前檢視無法附加主題設定。',
     saved: '已即時儲存並同步。', saving: '儲存中…', readOnly: '唯讀預覽模式（目前宿主未開啟工具呼叫）。',
     loadFailed: '載入視覺工坊失敗。', saveFailed: '儲存主題設定失敗。', dualTip: '淺色 + 暗色雙極',
-    all: '全部', flagship: '雙極旗艦', light: '淺色人文', flatDark: '扁平暗色', classicDark: '經典暗色',
+    all: '全部', flagship: '雙極旗艦', light: '淺色人文', flatDark: '扁平暗色', classicDark: '經典暗色', schoolGroup: '主題流派',
     craft: '材質與排版精調', polarity: '明暗極性', surface: '介面材質', bubble: '聊天氣泡', prose: '正文微彩',
     mode_auto: '自動', mode_dark: '暗色', mode_light: '淺色',
     surf_flat: '無界扁平', surf_layered: '層次卡片', surf_hairline: '極細髮絲', surf_framed: '經典描邊',
@@ -93,31 +94,51 @@ export const ATELIER_I18N: Record<McpAppLang, Record<string, string>> = {
   },
 };
 
-export function bubbleStyleFor(style: AtelierThemeState['userBubbleStyle'], sw: SwatchSet): Record<string, string | undefined> {
+export function bubbleStyleFor(
+  style: AtelierThemeState['userBubbleStyle'],
+  sw: SwatchSet,
+  isDark = true,
+): Record<string, string | undefined> {
+  const s1 = sw.s1 ?? sw.s0;
   if (style === 'rail') {
     return {
-      background: `color-mix(in srgb, ${sw.accent} 10%, ${sw.s2})`,
-      borderLeft: `2.5px solid ${sw.accent}`,
-      borderRadius: '2px 10px 10px 2px',
+      backgroundColor: `color-mix(in srgb, ${sw.accent} 7%, ${sw.s2})`,
+      backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${sw.accent} 88%, transparent) 0%, color-mix(in srgb, ${sw.accent} 42%, transparent) 100%)`,
+      backgroundSize: '2px 100%',
+      backgroundPosition: 'left top',
+      backgroundRepeat: 'no-repeat',
+      borderRadius: '0 8px 8px 0',
     };
   }
   if (style === 'plinth') {
     return {
-      background: sw.s2,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.06)',
+      backgroundColor: isDark ? `color-mix(in srgb, ${sw.accent} 4.2%, ${sw.s2})` : `color-mix(in srgb, ${sw.accent} 2.5%, #fff)`,
+      border: `1px solid color-mix(in srgb, ${sw.accent} 16%, color-mix(in srgb, ${sw.fg} 9%, transparent))`,
+      boxShadow: isDark
+        ? 'inset 0 1px 0 rgba(255,255,255,0.07)'
+        : 'inset 0 1px 0 rgba(255,255,255,0.92), 0 1px 2px rgba(15,23,42,0.05)',
     };
   }
   if (style === 'etched') {
     return {
-      background: `color-mix(in srgb, ${sw.s2} 55%, transparent)`,
-      border: `1px solid ${sw.border}`,
+      backgroundColor: isDark ? `color-mix(in srgb, ${sw.fg} 4.2%, ${s1})` : `color-mix(in srgb, #fff 88%, ${s1})`,
+      backgroundImage: `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${sw.accent} 74%, transparent) 55%, color-mix(in srgb, ${sw.accent} 22%, transparent) 100%)`,
+      backgroundSize: '28% 1px',
+      backgroundPosition: 'right 14px top 0',
+      backgroundRepeat: 'no-repeat',
+      boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${sw.fg} 8%, transparent)`,
     };
   }
-  if (style === 'plain') return { background: sw.s2 };
+  if (style === 'plain') {
+    return { backgroundColor: sw.s2 };
+  }
+  // editorial (default — Zed × Ghostty): borderless quiet wash + fading 1px top drafting rule
   return {
-    background: `linear-gradient(135deg, color-mix(in srgb, ${sw.accent} 9%, ${sw.s2}), ${sw.s2})`,
-    border: `1px solid color-mix(in srgb, ${sw.border} 72%, transparent)`,
-    borderRight: `2px solid color-mix(in srgb, ${sw.accent} 78%, transparent)`,
-    borderRadius: '10px 4px 4px 10px',
+    backgroundColor: `color-mix(in srgb, ${sw.accent} 2.8%, color-mix(in srgb, ${sw.fg} 2.8%, ${s1}))`,
+    backgroundImage: `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${sw.accent} 46%, transparent) 20%, color-mix(in srgb, ${sw.fg} 12%, transparent) 62%, transparent 100%)`,
+    backgroundSize: '100% 1px',
+    backgroundPosition: 'top center',
+    backgroundRepeat: 'no-repeat',
+    borderRadius: '6px',
   };
 }

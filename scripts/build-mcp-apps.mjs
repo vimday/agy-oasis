@@ -107,7 +107,15 @@ export function stageMarketplaceCore({ root, pluginSrcDir, distPluginDir, outDir
   ensureDir(outDir);
 
   const srcManifest = JSON.parse(fs.readFileSync(path.join(pluginSrcDir, 'plugin.json'), 'utf8'));
-  fs.writeFileSync(path.join(outDir, 'plugin.json'), JSON.stringify(srcManifest, null, 2) + '\n', 'utf8');
+  const coreManifest = {
+    ...srcManifest,
+    suggestedPrompts: [
+      'Open Oasis Cockpit to inspect live sessions, 5h/7d quota headroom, and today focus progress.',
+      'Open Oasis Atelier to browse all 42 OKLCH theme families and configure chat bubbles and prose optics.',
+      'Give me a 7-day Oasis focus recap and switch to Zen mode.',
+    ],
+  };
+  fs.writeFileSync(path.join(outDir, 'plugin.json'), JSON.stringify(coreManifest, null, 2) + '\n', 'utf8');
 
   // MCP config using official ${PLUGIN_ROOT} expansion
   fs.copyFileSync(path.join(pluginSrcDir, 'mcp_config.json'), path.join(outDir, 'mcp_config.json'));

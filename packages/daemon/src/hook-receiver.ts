@@ -265,14 +265,6 @@ export class HookReceiver {
 
     const cfg = options.telemetry ?? this.opts.settings.getConfig().telemetry;
     const track = cfg.enabled && sessionVisible(source, cfg);
-    if (track) this.opts.db.insertHookEvent({
-      eventName: env.hookEventName, conversationId: convId, transcriptPath: env.transcriptPath ?? '',
-      modelName: env.modelName ?? '', cwd: env.cwd ?? '', toolName: toolName ?? '', toolCallId,
-      stepIdx: env.stepIdx ?? null, invocationNum: env.invocationNum ?? null, errorText: errText,
-      terminationReason: env.terminationReason ?? '', fullyIdle: env.fullyIdle ?? null,
-      continuationActive: env.continuationActive ?? null, tsMs: env.tsMs, raw: env as unknown as Record<string, unknown>,
-    });
-
     const prev = this.sessions.get(convId);
     const prevInactive = Boolean(prev && !isSessionActive(prev.orbMode));
     const sameTurnPostInv = Boolean(
@@ -283,10 +275,18 @@ export class HookReceiver {
       Boolean(prev && (prevInactive || prev.orbMode === 'breathing')) && !sameTurnPostInv;
     // Guard delayed spool, cold-start/breathing same-turn PostInvocation races (Antigravity resets invocationNum to 0 each turn).
     if (prev && (env.tsMs < prev.updatedAt || sameTurnPostInv ||
-      (prevInactive && env.hookEventName === 'PostInvocation' && !postInvReactivates) ||
       (env.tsMs === prev.updatedAt && prevInactive && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart')
     )) return { envelope: env, session: prev, actions: [] };
-    if (track) this.ingestedCount++;
+    if (track) {
+      this.opts.db.insertHookEvent({
+        eventName: env.hookEventName, conversationId: convId, transcriptPath: env.transcriptPath ?? '',
+        modelName: env.modelName ?? '', cwd: env.cwd ?? '', toolName: toolName ?? '', toolCallId,
+        stepIdx: env.stepIdx ?? null, invocationNum: env.invocationNum ?? null, errorText: errText,
+        terminationReason: env.terminationReason ?? '', fullyIdle: env.fullyIdle ?? null,
+        continuationActive: env.continuationActive ?? null, tsMs: env.tsMs, raw: env as unknown as Record<string, unknown>,
+      });
+      this.ingestedCount++;
+    }
     const nextOrb = orbModeForHook(env);
     const isTurnStart = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart' || postInvReactivates;
     const clearErr = isTurnStart || (env.hookEventName === 'Stop' && nextOrb !== 'error');

@@ -13,7 +13,7 @@ import {
 } from '@agy-oasis/protocol';
 import { z } from 'zod';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
-import { FocusChronometer, OfficialQuotaService, summarizeUsageGroups, type ExchangeRateCache } from '@agy-oasis/telemetry';
+import { FocusChronometer, OfficialQuotaService, summarizeUsageGroups } from '@agy-oasis/telemetry';
 import { buildThemeConfigPatch, getPresetMeta } from '@agy-oasis/theme-engine';
 import { refreshExportedTheme } from './cli-theme.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
@@ -25,7 +25,6 @@ export interface McpAppHandlerDeps {
   settings: SettingsStore;
   packs: PackManager;
   paths?: OasisPaths;
-  fxCache?: ExchangeRateCache;
   getLiveSessionCount?: () => number;
   getLiveSessions?: () => LiveSessionTrack[];
   getOwnerMode?: () => 'sidecar' | 'cli';
@@ -210,12 +209,26 @@ export function handleOpenAtelier(deps: McpAppHandlerDeps): McpToolCallResult {
   });
 }
 
+const PRESET_ZH_TW_MAP: Readonly<Record<string, string>> = (() => {
+  const pairs = '静靜笺箋书書蓝藍极極简簡纸紙丝絲绒絨绿綠棱稜镜鏡窑窯徕徠雾霧铁鐵樱櫻岚嵐沧滄澜瀾哑啞针針赛賽东東欧歐猫貓诺諾复復铜銅钛鈦银銀';
+  const m: Record<string, string> = {};
+  for (let i = 0; i < pairs.length; i += 2) m[pairs[i]!] = pairs[i + 1]!;
+  return Object.freeze(m);
+})();
+
+function toPresetZhTw(name: string): string {
+  let out = '';
+  for (let i = 0; i < name.length; i++) out += PRESET_ZH_TW_MAP[name[i]!] ?? name[i]!;
+  return out;
+}
+
 export function handleAppThemeCatalog(deps: McpAppHandlerDeps): McpToolCallResult {
   const cfg = deps.settings.getConfig();
   const presets = getPresetMeta().map((meta) => ({
     id: meta.id,
     name: meta.name,
     zhName: meta.zhName,
+    zhTwName: toPresetZhTw(meta.zhName),
     description: meta.description,
     school: meta.school ?? 'classicDark',
     mode: meta.mode,

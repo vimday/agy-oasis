@@ -23,6 +23,7 @@ export {
   PERIMETER_RING_CSS,
   PERIMETER_TYPING_IDLE_MS,
   PerimeterRingController,
+  computeBottomEdgeGlintPct,
   computePerimeterSpeedTier,
   computeTopEdgeGlintPct,
   pointOnRoundedRect,

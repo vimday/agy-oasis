@@ -18,7 +18,8 @@ The opening piece is Debussy’s *Clair de Lune*. Press `Alt+Shift+M` to toggle 
 
 - **Overview** groups active and waiting sessions across Desktop, CLI, Subagents, and External Workers into Mission Lanes, tracks 5h/7d quota burn-rate ETA, and pins optional live market tickers.
 - **Usage** summarizes recent requests, model totals, cache/context advisories, and exports 100% local `1600×840` **Focus Cards** (date, focus time, and turn count only).
-- **Appearance** compares **42 OKLCH palettes** (plus 28 built-in native Antigravity themes under **Settings → Appearance → Preset**) alongside Editorial Dual-Tone Prose Optics, optional 0-FPS matte grain, display headings, and 12 local font suites. Host theming and UI translation stay off by default.
+- **Appearance** compares **42 OKLCH palettes** (28 flagship zero-CDP native themes built in + 56 total across `agy-oasis-themes` & Editions under **Settings → Appearance → Preset**) alongside Editorial Dual-Tone Prose Optics, optional 0-FPS matte grain, display headings, and 12 local font suites. Host theming and UI translation stay off by default.
+- **Native MCP Apps** provide inline **Oasis Atelier Card** (`oasis_status`), side-pane **Oasis Cockpit** (`oasis_open_cockpit`), and side-pane **Oasis Atelier** (`oasis_open_atelier`) directly inside Antigravity.
 - **Modes** configures sound, 20 borderless composer stages, and **10 built-in desktop companions** (6 Classics + 4 AI Personas: `Claude`, `Gemini`, `ChatGPT`, `Grok`) plus drag-and-drop Confirmo / Codex pack import.
 
 ## Use the terminal
@@ -29,6 +30,6 @@ Export terminal palettes anytime with `agy-oasis theme cli-sync`, then run `/the
 
 ## Install, update & privacy
 
-Follow the [installation guide](https://github.com/vimday/agy-oasis#quick-install) or [中文说明](https://github.com/vimday/agy-oasis/blob/main/README.zh-CN.md). Check for SHA-256 verified updates inside **System Health → Version & Updates** or via `agy-oasis update`. Run `agy-oasis doctor` to verify installation health.
+Follow the [installation guide](https://github.com/vimday/agy-oasis#quick-install) or [中文说明](https://github.com/vimday/agy-oasis/blob/main/README.zh-CN.md). Check for SHA-256 + Ed25519 verified updates inside **System Health → Version & Updates** or via `agy-oasis update`. Run `agy-oasis doctor` to verify installation health.
 
 All telemetry stays local in `~/.gemini/oasis/` (`AGY_OASIS_HOME` overrides). WebDAV sync, AI Assist, remote workers, host theming, and automatic relaunch start disabled by default. Use `/oasis-atelier` for packs, rules, and focus recaps, and `/branch-session` to branch from an earlier turn.

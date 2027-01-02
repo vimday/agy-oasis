@@ -14,7 +14,7 @@ import {
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
-import { hasExpiredResetWindow, OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
+import { OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
 import { hostAutoRelaunchEnabled, OasisUpdateService, readLiveServerInfo, resolvePluginDir } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
@@ -123,8 +123,8 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     );
     const cachedQuota = rawQuota && hasLiveBucket ? rawQuota : null;
     const hooksSockReady = process.platform === 'win32'
-      ? Boolean(live)
-      : (Boolean(live?.udsPath) || existsSync(paths.hooksSockPath));
+      ? Boolean(live && existsSync(paths.pipeEndpointPath))
+      : existsSync(live?.udsPath || paths.hooksSockPath);
     const updateState = db
       ? new OasisUpdateService({ db, env }).getState()
       : { channel: 'stable' as const, latestVersion: null, updateAvailable: false };
@@ -252,7 +252,12 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
       agyOut = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-File', agyBin, ...cmdArgs], execOpts);
     } else if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
       if ([agyBin, ...cmdArgs].some((a) => /[&|<>^%!\r\n"]/.test(a))) throw new Error('Unsafe cmd.exe metacharacter in validate path');
-      agyOut = execFileSync(cmdEnv.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...cmdArgs], execOpts);
+      const q = (s: string) => (/[\s,;=()]/.test(s) ? `"${s}"` : s);
+      const cmdLine = `"${q(agyBin)} ${cmdArgs.map(q).join(' ')}"`;
+      const res = spawnSync(cmdEnv.ComSpec || 'cmd.exe', ['/d', '/s', '/c', cmdLine], { ...execOpts, windowsVerbatimArguments: true });
+      if (res.error) throw res.error;
+      if (res.status !== 0) throw new Error((res.stderr || res.stdout || `cmd.exe exited with code ${res.status}`).trim());
+      agyOut = res.stdout ?? '';
     } else {
       agyOut = execFileSync(agyBin, cmdArgs, execOpts);
     }

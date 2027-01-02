@@ -142,7 +142,7 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 12%'), 'Dark mode emits zero colliding white top hairline on composer');
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 7%'), 'Dark mode emits zero stray white top hairline on active sidebar row');
     assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 5%'), 'Dark flat inline code stays zero-border silk capsule');
-    assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{animation:none!important;box-shadow:none!important;border-color:transparent!important}'), 'Flat mode strips boxy 4-sided frame from Running sidebar rows while keeping left pulse rail');
+    assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{border-color:transparent!important;box-shadow:none!important}'), 'Flat mode strips static host border from Running sidebar rows while preserving GPU Oasis beam animations');
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
     // Default auto mode enables whisper multicolored bottom bar when outer ring is absent (both flat & layered)
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent var(--oasis-r-xl,16px),color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');

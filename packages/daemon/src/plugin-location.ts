@@ -102,11 +102,15 @@ export function isMarketplaceManagedInstall(pluginDir: string): boolean {
 
 /** Verifies whether an existing CLI symlink target belongs to an `agy-oasis` installation (including numeric catalog dirs). */
 export function isOasisCliLauncherTarget(targetPath: string, pluginDir: string): boolean {
-  const normTarget = path.resolve(targetPath).replaceAll('\\', '/');
-  const normPlugin = path.resolve(pluginDir).replaceAll('\\', '/');
-  const cliPath = path.join(pluginDir, 'dist', 'agy-oasis.mjs').replaceAll('\\', '/');
+  const norm = (p: string) => {
+    const s = path.resolve(p).replaceAll('\\', '/');
+    return process.platform === 'win32' ? s.toLowerCase() : s;
+  };
+  const normTarget = norm(targetPath);
+  const normPlugin = norm(pluginDir);
+  const cliPath = norm(path.resolve(pluginDir, 'dist', 'agy-oasis.mjs'));
   if (normTarget === cliPath || normTarget.startsWith(`${normPlugin}/`)) return true;
-  if (new RegExp(`/${OASIS_PLUGIN_NAME}/dist/agy-oasis\\.mjs$`).test(normTarget)) return true;
+  if (new RegExp(`/${OASIS_PLUGIN_NAME}/dist/agy-oasis\\.mjs$`, process.platform === 'win32' ? 'i' : '').test(normTarget)) return true;
   if (normTarget.endsWith('/dist/agy-oasis.mjs')) {
     const candidatePlugin = path.dirname(path.dirname(path.resolve(targetPath)));
     if (isOasisManifestDir(candidatePlugin)) return true;

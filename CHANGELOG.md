@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.0.2 (2027-01-02)
+
+## English
+
+### Deep-Research Hardening & Craft Alignment: Fail-Closed Stage 2 Signing, Single-Flight Atelier Queue, 1:1 Specimen Parity & Sub-200 KiB MCP Apps
+- **Stage Craft, Sidebar Beams, Composer Orbit, Progress Orb & Vibe Band Liveliness:**
+  - Restored full GPU-composited Oasis Sidebar Beam animations (`orbit`, `sheen`, `sweep`, `plume`, `pulse`) in Flat mode (stripping only static host card borders), removed `Pinned` from the forced-idle section list so running/waiting pinned conversations glow uniformly, and added `Needs Input` (`需要输入`/`待输入`) section recognition for amber waiting beams.
+  - Restored the top-right composer Instrument (`Progress Orb`, `Dot Matrix`, `Orbital Glass`, `Kanso Origami`) over Vibe Band & tall stages (`composer-stage.tsx`) so all Studio instrument controls respond immediately.
+  - Upgraded the Perimeter Ring with twin GPU-composited orbiting prismatic light arcs (`@keyframes oasis-pr-orbit`, 0 fps at rest), speed-tier luminosity up to `300+ t/s`, bottom-edge comet gliding synchronized with Vibe Band beats (even when muted), and active `waiting` glow in Flat mode.
+  - Unified `Waiting for subagent(s)` / `Waiting for background task(s)` / `Waiting for input/response` into cursive status styling in `thought-cursive.ts` while keeping prose sentences upright, and tuned Vibe Band high-TPS energy (`bandTempoMul` up to `1.95x`, `185ms` beats, per-beat glyph emission + syncopated companion hops at `150–300+ t/s`).
+- **Supply Chain, Hooks & Cross-Platform Hardening:**
+  - Added `hasConfiguredPinnedSigningKeys()` in `packages/protocol/src/release-keys.ts` and wired it into `update-installer.ts` and `update-checker.ts` so Stage 2 Ed25519 enforcement always fails closed (never silently downgrading to unsigned installs on key expiry, revocation, clock skew, or `verify-only` rotation).
+  - Hardened `scripts/sign-release.mjs` with balanced-brace source parsing (safe with `}` in comments), `validFrom`/`validUntil` enforcement, per-artifact scope authorization, and pinned Node 22 (`actions/setup-node@v7`) in `publish-release`.
+  - Fixed Windows `cmdValidate` `cmd.exe /d /s /c` space quoting (`windowsVerbatimArguments: true`), preserved `SystemRoot` during `prepareStagedPlugin` native `--probe`, added `-static` for MinGW `gcc` fallback in CI/Release, aligned `isOasisCliLauncherTarget` case-insensitive comparison on Windows, and checked actual socket/pipe file existence in `doctor.ts`.
+  - Moved `HookReceiver` `db.insertHookEvent()` behind the staleness/out-of-order guard to prevent duplicate DB rows on overlapping UDS/UDP/spool deliveries and removed a dead condition.
+- **Native `ui://` MCP Apps Protocol, Queue Safety & Sub-200 KiB Trim:**
+  - Replaced `Atelier`'s unbounded concurrent `callServerTool` bursts with a single-flight coalescing patch queue backed by last server-confirmed rollback (`confirmedThemeRef`), preventing >24 in-flight bursts and out-of-order server clobbers.
+  - Fixed `onhostcontextchanged` in `sdk-bridge.ts` to deep-merge `styles` and apply only incoming deltas (preventing stale dark CSS variables from overwriting light theme switches), wired `app.ontoolcancelled` across all 3 apps + `mcp-app-card.ts`, cleared Cockpit's 120ms `fallbackTimer` on `isError: true`, gated `Attach Briefing` on loaded data, fixed `mcp-app-card.ts` omitted `serverTools` & `isError` handling, and disabled redundant `autoResize` in side-pane apps (`cockpit`/`atelier`).
+  - Emitted precomputed `zhTwName` from `oasis_app_theme_catalog`, removing the `10.3 KiB` `@agy-oasis/i18n` table from `atelier.html` so all 3 native MCP Apps build strictly **< 200 KiB**; added MCP App + `studio-preview.html <= 8 MiB` budgets to `scripts/check-hygiene.mjs` and 4-plugin validation to `npm run validate:dist`.
+- **Visual Craft, WCAG AA, i18n & Documentation Parity:**
+  - Aligned all 5 `Atelier` Live Specimen `userBubbleStyle` geometries (`editorial` top fading rule, `etched` micro-groove + top-right filament, `plinth` 1px anodized border, `rail` 2px gradient rail, `plain`) 1:1 with `packages/theme-engine/src/css-editorial.ts`, and un-stuck `.specimen` in narrow/short side panes (`<= 420px` / `<= 580px`).
+  - Raised Light-mode `.note.error` contrast from `4.47:1` to **`4.92:1`** (`#be253c`, WCAG AA pass), added `aria-live="polite"` + specific group `aria-label`s, aligned standalone `matchMedia` polarity, added `岚→嵐`, `沧→滄`, `澜→瀾` to `packages/i18n/src/zh-tw.ts` (42/42 presets 100% clean), removed English leaks in zh-CN/zh-TW views, tailored `dist/marketplace-core/plugin.json` prompts, and refreshed `SECURITY.md`, `README.md`, `README.zh-CN.md`, `plugin/README.md`, and `plugin/skills/oasis-atelier/SKILL.md`.
+
+## 简体中文
+
+### 深度复核全栈加固与审美对齐：Stage 2 签名强闭环、Atelier 单飞队列、1:1 样本对齐与全三视图 < 200 KiB
+- **舞台趣味动效、侧栏流光、进度光球与乐队活力回归：**
+  - 恢复扁平模式（Flat）下左侧运行中/待输入会话的完整 GPU 侧栏流光动效（行星轨道边、全息扫光与底边彩带，仅剔除原生静态灰框）；将 `Pinned` 移出强制空闲分组（使置顶中的运行/等待会话统一亮起），并补齐 `Needs Input`（需要输入/待输入）分组识别触发琥珀色等待流光。
+  - 修复输入框右上角进度光球 / 点阵屏 / 轨道玻璃 / 折纸在 Vibe Band 等高舞台下被误隐藏的 Bug，Studio 全部仪表面板设置即时生效。
+  - 升级输入框炫彩外环：活跃态启用双弧 GPU 绕框流光（静息仍保持 0 fps）、随 token 速率（最高 `300+ t/s`）自适应提亮加速、高舞台模式下光点优雅移至底边并与乐队节拍联动（静音下同样生效），并恢复扁平模式下的等待态微光。
+  - 统一将 `Waiting for subagent(s)` / `Waiting for background task(s)` / `Waiting for input/response` 纳入连体艺术字状态样式（保持正文长句端正不误伤），并提升 Vibe Band 在 `150–300+ t/s` 高速率下的跳动活力、伴奏和声弹跳与每拍符号吐出密度（节奏倍率上限升至 `1.95x`）。
+- **供应链、钩子与跨平台工程加固：**
+  - 新增 `hasConfiguredPinnedSigningKeys()` 并接入 `update-installer.ts` 与 `update-checker.ts`，确保 Stage 2 配置公钥后在密钥过期、吊销、时钟偏移或 `verify-only` 轮换时严格 fail-closed，彻底杜绝静默回退无签名安装。
+  - 加固 `scripts/sign-release.mjs` 平衡花括号源码解析、强制校验每份资产的 `scopes` 与 `validFrom`/`validUntil` 有效期，并在 `release.yml` 的 `publish-release` 固定 Node 22。
+  - 修复 Windows `cmdValidate` 双路径含空格时 `cmd.exe /d /s /c` 引号截断、保留 Windows 探针 `SystemRoot` 并为 MinGW `gcc` 兜底补齐 `-static`、对齐 Windows CLI 路径大小写不敏感匹配与 `doctor.ts` 真实 Socket/Pipe 探测；`HookReceiver` 将写库后置到防重/乱序守卫之后，杜绝多通道重叠写入重复行。
+- **原生 `ui://` MCP Apps 协议修复、队列安全与全三视图 `< 200 KiB`：**
+  - 将 `Atelier` 连续点击升级为**单飞合并补丁队列**（并发恒为 `<= 1`，彻底避免触及 24 并发上限与竞态覆写，失败严格回滚至服务端最新确认态）。
+  - 修复 `sdk-bridge.ts` `onhostcontextchanged` 浅合并导致旧暗色变量覆盖浅色切换，全量补齐 `ontoolcancelled` 处理，修复 `Cockpit` 报错后 `120ms` 兜底定时器误触发与未加载态附加空简报，修复回退内嵌卡的 `serverTools`/`isError` 处理，并关闭侧栏视图冗余 `autoResize`。
+  - 由 `oasis_app_theme_catalog` 直接输出 `zhTwName`，从 `atelier.html` 移除 `10.3 KiB` 整表导入，使全部三视图严格 **`< 200 KiB`**；在 `check-hygiene.mjs` 加入 MCP App 与 `studio-preview.html <= 8 MiB` 硬门禁，并将 `npm run validate:dist` 扩展至全部 4 套插件。
+- **审美、WCAG AA、三语与文档一致性对齐：**
+  - 将 `Atelier` 实时样本 5 种聊天气泡几何与 `css-editorial.ts` 1:1 对齐（`editorial` 顶部渐隐标尺线、`etched` 微蚀刻内槽 + 右上光学细丝、`plinth` 1px 阳极细框），并在窄/矮侧栏取消吸顶以释放色卡空间。
+  - 浅色 `.note.error` 对比度由 `4.47:1` 提升至 **`4.92:1`**（通过 WCAG AA），补齐 `aria-live="polite"` 与精确分组 `aria-label`；在 `zh-tw.ts` 补全 `岚→嵐`、`沧→滄`、`澜→瀾`（42/42 主题名 100% 精准繁化），清除中文视图英文串漏，并同步更新 `SECURITY.md`、`README` 与插件文档。
+
 ## 3.0.1 (2027-01-02)
 
 ## English

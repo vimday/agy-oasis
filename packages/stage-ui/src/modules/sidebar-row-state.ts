@@ -56,21 +56,24 @@ export function extractSidebarConversationId(row: Element): string {
   return parseConversationHref(row.closest('a[href^="/c/"]')?.getAttribute('href'));
 }
 
-const RUNNING_SECTION_RE = /^(?:(?:running|active|in progress)\b|运行中|进行中)/i;
-const WAITING_SECTION_RE = /^(?:(?:waiting|needs attention|pending)\b|等待|待处理)/i;
-const IDLE_SECTION_RE = /^(?:(?:idle|unread|recent|history|completed|archived|pinned)\b|空闲|未读|最近|历史|已完成|已归档)/i;
-const ATTR_RUNNING_RE = /(?:^|[\s_-])(?:running|active|in[\s_-]?progress)(?:$|[\s_-])|运行中|进行中/i;
-const ATTR_WAITING_RE = /(?:^|[\s_-])(?:waiting|needs[\s_-]?attention|pending)(?:$|[\s_-])|等待|待处理/i;
-const ATTR_IDLE_RE = /(?:^|[\s_-])(?:idle|unread|recent|history|completed|archived|pinned)(?:$|[\s_-])|空闲|未读|最近|历史|已完成|已归档/i;
+const RUNNING_SECTION_RE = /^(?:(?:running|active|in progress)\b|运行中|進行中|进行中)/i;
+const WAITING_SECTION_RE = /^(?:(?:waiting|needs input|input needed|awaiting input|needs attention|pending)\b|等待|待处理|待處理|需要输入|需要輸入|待输入|待輸入)/i;
+const IDLE_SECTION_RE = /^(?:(?:idle|unread|recent|history|completed|archived)\b|空闲|空閒|未读|未讀|最近|历史|歷史|已完成|已归档|已歸檔)/i;
+const NEUTRAL_SECTION_RE = /^(?:(?:pinned|starred|favorites?|workspaces?)\b|置顶|置頂|已置顶|已置頂|星标|星標|收藏)/i;
+const ATTR_RUNNING_RE = /(?:^|[\s_-])(?:running|active|in[\s_-]?progress)(?:$|[\s_-])|运行中|進行中|进行中/i;
+const ATTR_WAITING_RE = /(?:^|[\s_-])(?:waiting|needs[\s_-]?input|input[\s_-]?needed|needs[\s_-]?attention|pending)(?:$|[\s_-])|等待|待处理|待處理|需要输入|需要輸入|待输入|待輸入/i;
+const ATTR_IDLE_RE = /(?:^|[\s_-])(?:idle|unread|recent|history|completed|archived)(?:$|[\s_-])|空闲|空閒|未读|未讀|最近|历史|歷史|已完成|已归档|已歸檔/i;
+const ATTR_NEUTRAL_RE = /(?:^|[\s_-])(?:pinned|starred|favorites?|workspaces?)(?:$|[\s_-])|置顶|置頂|已置顶|已置頂|星标|星標|收藏/i;
 const SIDEBAR_ROW_SEL = '[data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]';
 const HEADING_SEL = 'h1,h2,h3,h4,[role="heading"],[data-testid*="header"],[data-testid*="section-title"]';
 
-function classifySectionText(raw: string | null | undefined, fromAttr = false): SidebarRowVisualState | null {
+function classifySectionText(raw: string | null | undefined, fromAttr = false): SidebarRowVisualState | 'neutral' | null {
   const txt = (raw ?? '').replace(/\s+/g, ' ').trim();
   if (!txt || txt.length > (fromAttr ? 64 : 32)) return null;
   if ((fromAttr ? ATTR_RUNNING_RE : RUNNING_SECTION_RE).test(txt)) return 'running';
   if ((fromAttr ? ATTR_WAITING_RE : WAITING_SECTION_RE).test(txt)) return 'waiting';
   if ((fromAttr ? ATTR_IDLE_RE : IDLE_SECTION_RE).test(txt)) return 'idle';
+  if ((fromAttr ? ATTR_NEUTRAL_RE : NEUTRAL_SECTION_RE).test(txt)) return 'neutral';
   return null;
 }
 
@@ -84,7 +87,7 @@ function isSingleRowWrapper(el: Element): boolean {
   return (el.children?.length ?? 0) === 1;
 }
 
-function readOwnSectionLabel(el: Element, allowPlainLabel: boolean): SidebarRowVisualState | null {
+function readOwnSectionLabel(el: Element, allowPlainLabel: boolean): SidebarRowVisualState | 'neutral' | null {
   if (isRowWrapper(el)) return null;
   if (el.matches?.(HEADING_SEL)) return classifySectionText(el.textContent);
   if (!allowPlainLabel) return null;
@@ -100,6 +103,7 @@ export function detectSidebarRowSection(row: Element): SidebarRowVisualState | n
     const attrVal = attrHost.getAttribute('data-section') || attrHost.getAttribute('data-sidebar-section')
       || attrHost.getAttribute('data-group') || attrHost.getAttribute('data-testid');
     const byAttr = classifySectionText(attrVal, true);
+    if (byAttr === 'neutral') return null;
     if (byAttr) return byAttr;
   }
   let cur: Element | null = row;
@@ -113,7 +117,9 @@ export function detectSidebarRowSection(row: Element): SidebarRowVisualState | n
       }
       // At container level above rows, only an explicit heading element (never another `<div>` section container) owns `cur`.
       const byHead = readOwnSectionLabel(sib, listLevel);
+      if (byHead === 'neutral') return null;
       if (byHead) return byHead;
+      if (sib.matches?.(HEADING_SEL)) return null;
       if (!listLevel && sib.querySelector?.(HEADING_SEL)) break;
     }
     const parent: Element | null = cur.parentElement;
@@ -124,14 +130,14 @@ export function detectSidebarRowSection(row: Element): SidebarRowVisualState | n
 }
 
 export function detectSidebarRowDomState(row: Element, allowPulse = true): SidebarRowVisualState {
-  if (row.matches?.('[data-status="waiting"]') || row.querySelector('[data-testid="waiting-indicator"], [data-status="waiting"]')) return 'waiting';
+  if (row.matches?.('[data-status="waiting"]') || row.querySelector('[data-testid="waiting-indicator"], [data-testid="needs-input-indicator"], [data-status="waiting"]')) return 'waiting';
   if (
     row.matches?.('[data-running="true"], [data-status="running"], [aria-busy="true"]') ||
     row.querySelector('.animate-spin, [data-running="true"], [data-status="running"], [data-testid="running-indicator"], [aria-busy="true"]')
   ) {
     return 'running';
   }
-  if (allowPulse && row.querySelector('.animate-pulse')) return 'running';
+  if (allowPulse && row.querySelector('.animate-pulse, .animate-bounce, [class*="animate-ping"], svg animate, svg animateTransform')) return 'running';
   return 'idle';
 }
 

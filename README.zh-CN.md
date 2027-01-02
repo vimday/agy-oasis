@@ -5,7 +5,7 @@
 **专为 Antigravity 桌面端与 `agy` CLI 打造的静谧高定感官工作区、遥测驾驶舱与效率套件。**
 
 <p>
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v3.0.1-1B5DAF?style=flat-square" alt="版本 v3.0.1" /></a>
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><img src="https://img.shields.io/badge/版本-v3.0.2-1B5DAF?style=flat-square" alt="版本 v3.0.2" /></a>
   <img src="https://img.shields.io/badge/平台-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1E2533?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/主题-42%20OKLCH%20%2B%2056%20原生-2B3648?style=flat-square" alt="42 套 OKLCH + 56 套原生主题" />
   <img src="https://img.shields.io/badge/桌面伴侣-10%20位内置%20%2B%20导入-10A37F?style=flat-square" alt="10 位桌面伴侣" />
@@ -127,10 +127,10 @@
 | **多账号、代理与 Worker** | 系统钥匙串多账号与配额自动切号、非 TUN 代理智能探针（`CONNECT` / `socks5` / `socks5h` + HTTP/2 修复）、免费/LLM 思考翻译、Codex / Claude Code / 自定义 API 编排、零 CDP `ConversationService`、**15 大 MCP 工具**（含 **3 视图原生 `ui://` MCP Apps**：内嵌卡片、驾驶舱、视觉工坊）与 **97 个 RPC**。 |
 | **预览、同步与热更新** | 工作区沙箱直览 `.xlsx`/`.csv`/`.docx`/HTML、WebDAV 原子同步、SemVer 2.0 SHA-256 + Ed25519 一键热更新（`Stable`/`Beta` + 回滚）、纯净跨平台市场包（`dist/marketplace-core/`）、宿主升级自动恢复、开放扩展包与 **13 国语言**。 |
 
-| 工程红线 | 实测基线（`v3.0.1`） |
+| 工程红线 | 实测基线（`v3.0.2`） |
 | :--- | :--- |
-| **TypeScript 与原生探针** | **569** 个 TS/TSX 模块（`0 any`、**≤ 350 LOC**）· **36** 个 Swift 模块（`≤ 1,200 LOC`）· C11 Hook（`0` 堆分配、Windows 管道三层 SID 隔离、`1.2 ms` 启动） |
-| **产物纯净度与全平台验收** | 零 `eval` / `innerHTML` · `stage-ui.js 965 / 1280 KB` · `studio-ui.js 827 / 960 KB` · **3 视图原生 MCP Apps**（单文件 `< 200 KB`）· **847+ 项测试全绿**（4 组 CI 矩阵 + 4 插件严格零告警校验） |
+| **TypeScript 与原生探针** | **569** 个源码模块（`0 any`、**≤ 350 LOC**）· **36** 个 Swift 模块（`≤ 1,200 LOC`）· C11 Hook（`0` 堆分配、Windows 管道三层 SID 隔离、`1.2 ms` 启动） |
+| **产物纯净度与全平台验收** | 零 `eval` / `innerHTML` · `stage-ui.js 969 / 1280 KB` · `studio-ui.js 827 / 960 KB` · **3 视图原生 MCP Apps**（单文件 `< 200 KiB`）· **847+ 项测试全绿**（4 组 CI 矩阵 + 4 插件严格零告警校验） |
 | **隐私与零侵入安全** | 永不修补 `app.asar` 或 `~/.gemini/config/config.json` · 数据隔离于 `~/.gemini/oasis/`（`0o600`/`0o700`）· 远程同步/AI 默认关闭 · [SECURITY.md](./SECURITY.md) |
 
 ---
@@ -150,7 +150,7 @@
 | `agy-oasis pet [on [char]\|off\|import <路径>\|say\|stroll\|trick\|...]` | 召唤并互动全部 10 位伴侣或 `custom:<slug>` 社区包 |
 | `agy-oasis theme [list\|<preset>\|host-on\|font\|prose\|grain\|headings\|native-export\|cli-sync]` | 切换主题、出版级光学、字体套件或导出原生 / CLI 主题 |
 | `agy-oasis usage [--days N] [--compare] \| journal \| recap \| search <词>` | 30 天用量分析、双周期对比、专注复盘与对话检索 |
-| `agy-oasis doctor \| validate \| update \| relaunch \| packs \| locale \| completion` | 健康诊断、严格校验、SHA-256 热更新、自动恢复与补全脚本 |
+| `agy-oasis doctor \| validate \| update \| relaunch \| packs \| locale \| completion` | 健康诊断、严格校验、SHA-256 + Ed25519 热更新、自动恢复与补全脚本 |
 
 ```bash
 npm run build:native && npm run build && npm run typecheck && npm run check:hygiene && npm test && npm run validate:dist

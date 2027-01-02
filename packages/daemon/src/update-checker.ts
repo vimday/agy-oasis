@@ -1,5 +1,5 @@
 import {
-  compareSemver, hasActivePinnedSigningKeys, isNewerVersion, normalizeVersionTag,
+  compareSemver, hasConfiguredPinnedSigningKeys, isNewerVersion, normalizeVersionTag,
   OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, OASIS_REPO_NAME, OASIS_REPO_OWNER,
   type UpdateChannel,
 } from '@agy-oasis/protocol';
@@ -177,7 +177,7 @@ export class OasisUpdateService {
         latestVersion: latest || null,
         updateAvailable: avail,
         ...(latest ? { upToDate: !avail } : {}),
-        canAutoUpdate: avail && Boolean(parsed.bundleUrl && parsed.sha256Url) && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(parsed.sigUrl)),
+        canAutoUpdate: avail && Boolean(parsed.bundleUrl && parsed.sha256Url) && (!hasConfiguredPinnedSigningKeys('release-bundle') || Boolean(parsed.sigUrl)),
         bundleUrl: avail ? parsed.bundleUrl : undefined,
         sha256Url: avail ? parsed.sha256Url : undefined,
         sigUrl: avail ? parsed.sigUrl : undefined,
@@ -300,7 +300,7 @@ export class OasisUpdateService {
     return {
       currentVersion: this.currentVersion, channel, latestVersion: best.ver,
       updateAvailable, upToDate: !updateAvailable,
-      canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url) && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
+      canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url) && (!hasConfiguredPinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
       bundleUrl, sha256Url, ...(sigUrl ? { sigUrl } : {}),
       releaseUrl: best.rel.html_url || `${this.defaultReleaseUrl()}/tag/v${best.ver}`,
       releaseNotes: formatReleaseNotesForLocale(best.rel.body, language),
@@ -337,7 +337,7 @@ export class OasisUpdateService {
       return {
         currentVersion: this.currentVersion, channel, latestVersion: ver,
         updateAvailable, upToDate: !updateAvailable,
-        canAutoUpdate: updateAvailable && (!hasActivePinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
+        canAutoUpdate: updateAvailable && (!hasConfiguredPinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
         bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`, ...(sigUrl ? { sigUrl } : {}),
         releaseUrl: `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/tag/v${ver}`,
         checkedAt: this.now(),

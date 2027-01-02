@@ -1,18 +1,28 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { toZhTw } from '@agy-oasis/i18n';
 import { connectOasisMcpApp, detectAppLang, type OasisAppClient } from './sdk-bridge.js';
 import { OasisMark, SURFACE_GRAIN_URI } from './mcp-app-ui.js';
 import { ATELIER_I18N, bubbleStyleFor, type AtelierThemeState as ThemeState, type CatalogPreset } from './atelier-i18n.js';
 
+function detectStandalonePolarity(): 'dark' | 'light' {
+  try {
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 function OasisAtelierApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
   const editSeqRef = useRef(0);
+  const confirmedThemeRef = useRef<ThemeState | null>(null);
+  const pendingPatchRef = useRef<Record<string, unknown> | null>(null);
+  const inflightRef = useRef(false);
   const [presets, setPresets] = useState<CatalogPreset[]>([]);
   const [theme, setTheme] = useState<ThemeState | null>(null);
   const [locale, setLocale] = useState('');
   const [hostLocale, setHostLocale] = useState('');
-  const [hostTheme, setHostTheme] = useState<'dark' | 'light'>('dark');
+  const [hostTheme, setHostTheme] = useState<'dark' | 'light'>(detectStandalonePolarity);
   const [school, setSchool] = useState('all');
   const [query, setQuery] = useState('');
   const [noteKey, setNoteKey] = useState('');
@@ -31,11 +41,13 @@ function OasisAtelierApp() {
     const res = await c.callTool<{ locale?: string; theme?: ThemeState; presets?: CatalogPreset[] }>('oasis_app_theme_catalog');
     if (res.ok && res.data) {
       if (Array.isArray(res.data.presets)) setPresets(res.data.presets);
-      if (res.data.theme && editSeqRef.current === seqBefore) setTheme(res.data.theme);
-      if (res.data.locale) setLocale(res.data.locale);
-      setNoteKey('');
-      setErrorNote('');
-    } else if (res.error) {
+      if (editSeqRef.current === seqBefore) {
+        if (res.data.theme) { confirmedThemeRef.current = res.data.theme; setTheme(res.data.theme); }
+        if (res.data.locale) setLocale(res.data.locale);
+        setNoteKey('');
+        setErrorNote('');
+      }
+    } else if (res.error && editSeqRef.current === seqBefore) {
       setNoteKey('');
       setErrorNote(res.error);
     }
@@ -43,11 +55,16 @@ function OasisAtelierApp() {
 
   useEffect(() => {
     const client = connectOasisMcpApp('Oasis Atelier', {
+      autoResize: false,
       onToolResult: (sc, text, isError) => {
         if (isError) { setNoteKey(text ? '' : 'loadFailed'); setErrorNote(text || ''); return; }
-        if (sc.theme && typeof sc.theme === 'object' && editSeqRef.current === 0) setTheme(sc.theme as ThemeState);
+        if (sc.theme && typeof sc.theme === 'object' && editSeqRef.current === 0) {
+          confirmedThemeRef.current = sc.theme as ThemeState;
+          setTheme(sc.theme as ThemeState);
+        }
         if (typeof sc.locale === 'string') setLocale(sc.locale);
       },
+      onToolCancelled: () => { if (!inflightRef.current) setNoteKey(''); },
       onHostContext: (ctx) => {
         if (ctx.locale) setHostLocale(ctx.locale);
         if (ctx.theme === 'dark' || ctx.theme === 'light') setHostTheme(ctx.theme);
@@ -65,39 +82,55 @@ function OasisAtelierApp() {
     clientRef.current = client;
   }, []);
 
-  const applyPatch = async (patch: Record<string, unknown>) => {
-    if (!clientRef.current || !caps.connected || !caps.serverTools) return;
-    const seq = ++editSeqRef.current;
-    const prevSnapshot = theme;
-    if (theme) {
-      setTheme({
-        ...theme,
-        ...(patch as Partial<ThemeState>),
-        ...(patch.surfaceStyle ? { flatBorderless: patch.surfaceStyle === 'flat' } : {}),
-      });
-    }
+  // Single-flight coalescing patch queue: keeps at most 1 RPC in flight (immune to 24-cap bursts & out-of-order writes)
+  // and always rolls back to the last server-confirmed snapshot on error.
+  const drainPatchQueue = async () => {
+    if (inflightRef.current || !clientRef.current) return;
+    inflightRef.current = true;
     setSaving(true);
-    setErrorNote('');
     try {
-      const res = await clientRef.current.callTool<{ theme?: ThemeState }>('oasis_app_apply_atelier', patch);
-      if (editSeqRef.current !== seq) return;
-      if (res.ok && res.data?.theme) {
-        setTheme(res.data.theme);
-        setNoteKey('saved');
-      } else {
-        if (prevSnapshot) setTheme(prevSnapshot);
-        setNoteKey(res.error ? '' : 'saveFailed');
-        setErrorNote(res.error || '');
+      while (pendingPatchRef.current) {
+        const batch = pendingPatchRef.current;
+        pendingPatchRef.current = null;
+        const res = await clientRef.current.callTool<{ theme?: ThemeState }>('oasis_app_apply_atelier', batch);
+        if (res.ok && res.data?.theme) {
+          confirmedThemeRef.current = res.data.theme;
+          if (!pendingPatchRef.current) {
+            setTheme(res.data.theme);
+            setErrorNote('');
+            setNoteKey('saved');
+          }
+        } else {
+          pendingPatchRef.current = null;
+          if (confirmedThemeRef.current) setTheme(confirmedThemeRef.current);
+          setNoteKey(res.error ? '' : 'saveFailed');
+          setErrorNote(res.error || '');
+          break;
+        }
       }
     } finally {
-      if (editSeqRef.current === seq) setSaving(false);
+      inflightRef.current = false;
+      setSaving(false);
     }
+  };
+
+  const applyPatch = (patch: Record<string, unknown>) => {
+    if (!clientRef.current || !caps.connected || !caps.serverTools) return;
+    editSeqRef.current += 1;
+    setTheme((prev) => (prev ? {
+      ...prev,
+      ...(patch as Partial<ThemeState>),
+      ...(patch.surfaceStyle ? { flatBorderless: patch.surfaceStyle === 'flat' } : {}),
+    } : prev));
+    pendingPatchRef.current = { ...(pendingPatchRef.current ?? {}), ...patch };
+    setErrorNote('');
+    void drainPatchQueue();
   };
 
   const canEdit = caps.connected && caps.serverTools;
   const preferDark = theme ? (theme.mode === 'dark' || (theme.mode === 'auto' && hostTheme === 'dark')) : hostTheme === 'dark';
 
-  const presetZhLabel = (p: CatalogPreset) => (lang === 'zh-TW' ? toZhTw(p.zhName) : p.zhName);
+  const presetZhLabel = (p: CatalogPreset) => (lang === 'zh-TW' ? (p.zhTwName ?? p.zhName) : p.zhName);
 
   const schoolCounts = useMemo(() => {
     const counts: Record<string, number> = { all: presets.length, flagship: 0, light: 0, flatDark: 0, classicDark: 0 };
@@ -171,7 +204,7 @@ function OasisAtelierApp() {
                 {`${t[`mode_${theme.mode}`]} · ${t[`surf_${theme.surfaceStyle}`]} · ${t[`bub_${theme.userBubbleStyle}`]}`}
               </span>
             </div>
-            <div class="specimen-bubble" style={{ color: activeSwatch.fg, ...bubbleStyleFor(theme.userBubbleStyle, activeSwatch) }}>
+            <div class="specimen-bubble" style={{ color: activeSwatch.fg, ...bubbleStyleFor(theme.userBubbleStyle, activeSwatch, preferDark) }}>
               {t.sampleUser}
             </div>
             <div style={{ fontSize: '11.5px', opacity: 0.72, fontStyle: theme.italicComments ? 'italic' : 'normal', color: theme.proseAccent === 'minimal' ? activeSwatch.fg : `color-mix(in srgb, ${activeSwatch.fg} 68%, ${activeSwatch.accent})` }}>
@@ -186,7 +219,7 @@ function OasisAtelierApp() {
               }}>tokens.css</code>
               {t.sampleAiPost}
             </div>
-            {activePreset.description && (
+            {lang === 'en' && activePreset.description && (
               <div class="trunc" style={{ fontSize: '10.5px', opacity: 0.65 }}>{activePreset.description}</div>
             )}
           </div>
@@ -200,7 +233,7 @@ function OasisAtelierApp() {
             <span class="craft-label">{t.polarity}</span>
             <div class="seg" role="group" aria-label={t.polarity}>
               {(['auto', 'dark', 'light'] as const).map((m) => (
-                <button key={m} type="button" aria-pressed={theme.mode === m} class={theme.mode === m ? 'active' : ''} disabled={!canEdit} onClick={() => void applyPatch({ mode: m })}>{t[`mode_${m}`]}</button>
+                <button key={m} type="button" aria-pressed={theme.mode === m} class={theme.mode === m ? 'active' : ''} disabled={!canEdit} onClick={() => applyPatch({ mode: m })}>{t[`mode_${m}`]}</button>
               ))}
             </div>
           </div>
@@ -208,7 +241,7 @@ function OasisAtelierApp() {
             <span class="craft-label">{t.surface}</span>
             <div class="seg" role="group" aria-label={t.surface}>
               {(['flat', 'layered', 'hairline', 'framed'] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={theme.surfaceStyle === s} class={theme.surfaceStyle === s ? 'active' : ''} disabled={!canEdit} onClick={() => void applyPatch({ surfaceStyle: s })}>{t[`surf_${s}`]}</button>
+                <button key={s} type="button" aria-pressed={theme.surfaceStyle === s} class={theme.surfaceStyle === s ? 'active' : ''} disabled={!canEdit} onClick={() => applyPatch({ surfaceStyle: s })}>{t[`surf_${s}`]}</button>
               ))}
             </div>
           </div>
@@ -216,7 +249,7 @@ function OasisAtelierApp() {
             <span class="craft-label">{t.bubble}</span>
             <div class="seg" role="group" aria-label={t.bubble}>
               {(['editorial', 'rail', 'plinth', 'etched', 'plain'] as const).map((b) => (
-                <button key={b} type="button" aria-pressed={theme.userBubbleStyle === b} class={theme.userBubbleStyle === b ? 'active' : ''} disabled={!canEdit} onClick={() => void applyPatch({ userBubbleStyle: b })}>{t[`bub_${b}`]}</button>
+                <button key={b} type="button" aria-pressed={theme.userBubbleStyle === b} class={theme.userBubbleStyle === b ? 'active' : ''} disabled={!canEdit} onClick={() => applyPatch({ userBubbleStyle: b })}>{t[`bub_${b}`]}</button>
               ))}
             </div>
           </div>
@@ -224,7 +257,7 @@ function OasisAtelierApp() {
             <span class="craft-label">{t.prose}</span>
             <div class="seg" role="group" aria-label={t.prose}>
               {(['minimal', 'balanced', 'editorial'] as const).map((p) => (
-                <button key={p} type="button" aria-pressed={theme.proseAccent === p} class={theme.proseAccent === p ? 'active' : ''} disabled={!canEdit} onClick={() => void applyPatch({ proseAccent: p })}>{t[`prose_${p}`]}</button>
+                <button key={p} type="button" aria-pressed={theme.proseAccent === p} class={theme.proseAccent === p ? 'active' : ''} disabled={!canEdit} onClick={() => applyPatch({ proseAccent: p })}>{t[`prose_${p}`]}</button>
               ))}
             </div>
           </div>
@@ -233,7 +266,7 @@ function OasisAtelierApp() {
               ['applyToHost', t.applyToHost], ['surfaceGrain', t.grain], ['editorialHeadings', t.headings],
               ['italicComments', t.cursive], ['fontThicken', t.thicken],
             ] as const).map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={theme[key]} class={theme[key] ? 'chip active' : 'chip'} disabled={!canEdit} onClick={() => void applyPatch({ [key]: !theme[key] })}>
+              <button key={key} type="button" aria-pressed={theme[key]} class={theme[key] ? 'chip active' : 'chip'} disabled={!canEdit} onClick={() => applyPatch({ [key]: !theme[key] })}>
                 {label}
               </button>
             ))}
@@ -242,7 +275,7 @@ function OasisAtelierApp() {
       )}
 
       <div class="card">
-        <div class="seg" role="group" aria-label={t.title}>
+        <div class="seg" role="group" aria-label={t.schoolGroup}>
           {(['all', 'flagship', 'light', 'flatDark', 'classicDark'] as const).map((sc) => (
             <button key={sc} type="button" aria-pressed={school === sc} class={school === sc ? 'active' : ''} onClick={() => setSchool(sc)}>
               {`${t[sc]}${presets.length > 0 ? ` ${schoolCounts[sc] ?? 0}` : ''}`}
@@ -263,7 +296,7 @@ function OasisAtelierApp() {
               const primaryLabel = lang === 'en' ? p.name : presetZhLabel(p);
               const secondaryLabel = lang === 'en' ? p.zhName : p.name;
               return (
-                <button key={p.id} type="button" aria-pressed={selected} class={`swatch-card${selected ? ' selected' : ''}`} disabled={!canEdit} onClick={() => void applyPatch({ preset: p.id })}>
+                <button key={p.id} type="button" aria-pressed={selected} class={`swatch-card${selected ? ' selected' : ''}`} disabled={!canEdit} onClick={() => applyPatch({ preset: p.id })}>
                   <div class="swatch-bar">
                     <span style={{ flex: 2.3, background: sw.s0 }} />
                     <span style={{ flex: 1.5, background: sw.s1 ?? sw.s2 }} />
@@ -285,7 +318,11 @@ function OasisAtelierApp() {
         )}
       </div>
 
-      {showFooterNote && displayNote && <div class={hasError ? 'note error' : 'note'} role={hasError ? 'alert' : undefined}>{displayNote}</div>}
+      {showFooterNote && displayNote && (
+        <div class={hasError ? 'note error' : 'note'} role={hasError ? 'alert' : 'status'} aria-live={hasError ? 'assertive' : 'polite'}>
+          {displayNote}
+        </div>
+      )}
     </div>
   );
 }

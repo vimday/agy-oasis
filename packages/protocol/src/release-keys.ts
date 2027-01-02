@@ -56,6 +56,15 @@ export function getPinnedSigningKeys(
   );
 }
 
+export function hasConfiguredPinnedSigningKeys(
+  scope: SigningArtifactScope,
+  keys: Readonly<Record<string, ReleaseSigningKeyRecord>> = OASIS_RELEASE_SIGNING_KEYS,
+): boolean {
+  return Object.values(keys).some(
+    (k) => k.algorithm === 'ed25519' && k.scopes.includes(scope),
+  );
+}
+
 export function hasActivePinnedSigningKeys(
   scope: SigningArtifactScope,
   keys: Readonly<Record<string, ReleaseSigningKeyRecord>> = OASIS_RELEASE_SIGNING_KEYS,

@@ -115,10 +115,11 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     assert.ok(css.includes('color:var(--oasis-thought-ink,var(--muted-foreground))'), 'thought-cursive recedes via calibrated --oasis-thought-ink without double-dimming opacity');
   });
 
-  it('refines Perimeter Ring to fiber-optic cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {
-    // Fiber-optic Perimeter Ring caps (<= 1.45px even at tier 3)
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.30;opacity:.62;'), 'working ring refined to 1.30px fiber-optic');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.42;opacity:.72;'), 'tier 3 ring capped at 1.42px');
+  it('elevates active Perimeter Ring luminous cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {
+    // Active Perimeter Ring luminous cadence with GPU orbital light sheen (0 fps at rest)
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.58;opacity:.88;'), 'working ring shines with luminous 1.58px aura');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.80;opacity:.96;'), 'tier 3 ring shines at 1.80px');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'), 'active ring includes GPU orbital sheen animation');
 
     // Curated complete typography suites (incl. 3 Chinese editorial flagships)
     const ids = themeEngine.TYPOGRAPHY_PRESETS.map((p) => p.id);

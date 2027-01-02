@@ -1,9 +1,4 @@
-/**
- * Vibe Coding Band (`band`) Physics — Interactive OASIS Live-Coding Crew.
- * Starts as a 4-piece quartet (KEYS, GUITAR, BASS, DRUMS) and dynamically expands up to 10
- * musicians as concurrent Antigravity windows/sessions/subagents work in parallel, with
- * rhythm tempo scaling smoothly with live token speed (`tps`).
- */
+/** Vibe Coding Band (`band`) Physics — 4-to-10-piece live-coding crew synced to token speed (`tps`). */
 import type { VisualizerPulseEvent } from './types.js';
 import { formatMidiNoteLabel, inferLanternTag, pushCap } from './melodyhop-palette.js';
 import {
@@ -190,17 +185,17 @@ export class BandPhysics implements BandState {
     this.tempoTier = bandTempoTier(this.smoothTps || (this.aiWorking ? 18 : 0), this.aiWorking);
 
     if (this.aiWorking) {
-      this.energy = Math.max(this.energy * Math.pow(0.93, ds), this.tempoTier >= 3 ? 0.82 : this.tempoTier === 2 ? 0.68 : 0.54);
-      const jamPeriodMs = Math.max(225, Math.min(430, 380 / this.tempoMul));
+      this.energy = Math.max(this.energy * Math.pow(0.93, ds), this.tempoTier >= 3 ? 0.86 : this.tempoTier === 2 ? 0.72 : 0.56);
+      const jamPeriodMs = Math.max(180, Math.min(430, 360 / this.tempoMul));
       if ((this.aiJamMs += dt) >= jamPeriodMs) {
         this.aiJamMs = 0;
         const q = (this.seq = (this.seq + 1) & 0x7fff), step = (this.grooveStep = (this.grooveStep + 1) & 0x7fff);
         const idx = step % 4 === 0 ? 3 : step % 4 === 2 ? 2 : q % n;
         const m = this.members[idx]!, groove = bandGrooveNote(step, m.role, this.tempoTier);
-        this.hit(idx, groove.midi, 0.68 + this.tempoTier * 0.08, bandRoleGlyph(m.role, q, Boolean(groove.bonusMidi)), Boolean(groove.bonusMidi));
+        this.hit(idx, groove.midi, 0.70 + this.tempoTier * 0.08, bandRoleGlyph(m.role, q, Boolean(groove.bonusMidi)), Boolean(groove.bonusMidi));
         this.pendingBeat = { role: m.role, midi: groove.midi, bonusMidi: groove.bonusMidi, xRatio: m.x + m.dx, intensity: groove.intensity, durationMs: groove.durationMs, tier: this.tempoTier };
-        if (this.tempoTier >= 3 && step % 12 === 0) pushCap(this.waves, 3, { x: m.x + m.dx, y: 18, maxR: 12, gold: true, age: 0, maxMs: 280 });
-        if (step % 20 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, this.swapCooldownMs <= 0);
+        if (this.tempoTier >= 3 && step % 8 === 0) pushCap(this.waves, 4, { x: m.x + m.dx, y: 18, maxR: 13, gold: true, age: 0, maxMs: 280 });
+        if (step % 14 === 0 && this.interactCooldownMs <= 0) this.triggerPlayfulInteraction(idx, q, this.swapCooldownMs <= 0);
       }
     } else if ((this.energy *= Math.pow(0.71, ds)) < 0.012) this.energy = 0;
     if ((this.encoreFlash *= Math.pow(0.68, ds)) < 0.014) this.encoreFlash = 0;
@@ -326,17 +321,21 @@ export class BandPhysics implements BandState {
     idx = ((idx % n) + n) % n;
     const m = this.members[idx]!;
     this.soloIdx = idx; this.energy = Math.min(1, Math.max(this.energy, 0.62 + amp * 0.28));
-    this.lastNoteLabel = formatMidiNoteLabel(midi); m.bob = 0.95; m.play = 1; m.spot = 0.78;
-    if (!m.jump && amp > 0.72) m.vy = 1.65 + amp * 0.55;
+    this.lastNoteLabel = formatMidiNoteLabel(midi); m.bob = 0.98; m.play = 1; m.spot = 0.82;
+    if (!m.jump && amp > 0.68) m.vy = (this.tempoTier >= 3 ? 2.05 : 1.75) + amp * 0.58;
+    const allyIdx = (idx + 2) % n;
     for (let i = 0; i < n; i++) {
       if (i === idx) continue;
       const o = this.members[i]!;
       if (this.interaction.kind === 'none') o.facing = m.x >= o.x ? 1 : -1;
-      o.bob = Math.max(o.bob, 0.55); o.play = Math.max(o.play, i === 0 || i === 3 ? 0.62 : 0.45);
+      const grooving = this.tempoTier >= 2 && (i === allyIdx || (this.tempoTier >= 3 && i === (idx + 1) % n && this.seq % 2 === 0));
+      o.bob = Math.max(o.bob, grooving ? 0.86 : 0.62); o.play = Math.max(o.play, grooving ? 0.88 : i === 0 || i === 3 ? 0.68 : 0.50);
+      if (grooving && !o.jump) o.vy = this.tempoTier >= 3 ? 1.55 : 1.28;
     }
     const c = m.x * (this.eq.length - 1);
-    for (let i = 0; i < this.eq.length; i++) { const e = Math.exp(-((i - c) * (i - c)) / 3.6); if (e > 0.08) this.eq[i] = Math.min(1, Math.max(this.eq[i]!, amp * 0.85 * e)); }
-    if (this.seq % 2 === 0) pushCap(this.notes, 6, { x: m.x + m.dx, y: 29, vx: ((this.seq % 3) - 1) * 0.0032, vy: 0.68, glyph, gold, age: 0, maxMs: 380 });
+    for (let i = 0; i < this.eq.length; i++) { const e = Math.exp(-((i - c) * (i - c)) / 3.6); if (e > 0.08) this.eq[i] = Math.min(1, Math.max(this.eq[i]!, amp * 0.88 * e)); }
+    if (this.tempoTier >= 2 || this.seq % 2 === 0) pushCap(this.notes, 11, { x: m.x + m.dx, y: 29, vx: ((this.seq % 3) - 1) * 0.0038, vy: 0.78, glyph, gold, age: 0, maxMs: 420 });
+    if (this.tempoTier >= 3 && this.seq % 3 === 0) { const a = this.members[allyIdx]!; pushCap(this.notes, 11, { x: a.x + a.dx, y: 27, vx: ((this.seq % 5) - 2) * 0.0024, vy: 0.72, glyph: bandRoleGlyph(a.role, this.seq + 1, false), gold: false, age: 0, maxMs: 380 }); }
   }
 
   private encore(amp: number, midi = 76): void {

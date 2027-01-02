@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
-  getPinnedSigningKeys, hasActivePinnedSigningKeys, isValidPluginVersion, normalizeVersionTag,
+  getPinnedSigningKeys, hasConfiguredPinnedSigningKeys, isValidPluginVersion, normalizeVersionTag,
   OASIS_PLUGIN_NAME, type OasisPaths, type ReleaseSigningKeyRecord, type UpdateChannel,
 } from '@agy-oasis/protocol';
 import {
@@ -116,7 +116,8 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   if (fs.existsSync(hookAbs) && fs.lstatSync(hookAbs).isFile()) {
     try {
       if (!win) fs.chmodSync(hookAbs, 0o755);
-      nativeOk = (JSON.parse(execFileSync(hookAbs, ['--probe'], { timeout: 3000, encoding: 'utf8', env: {}, stdio: ['ignore', 'pipe', 'ignore'] })) as { ok?: boolean }).ok === true;
+      const probeEnv: NodeJS.ProcessEnv = win && process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {};
+      nativeOk = (JSON.parse(execFileSync(hookAbs, ['--probe'], { timeout: 3000, encoding: 'utf8', env: probeEnv, stdio: ['ignore', 'pipe', 'ignore'] })) as { ok?: boolean }).ok === true;
     } catch {}
   }
   for (const rel of ['hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json']) {
@@ -262,7 +263,7 @@ export async function applyPluginUpdate(opts: {
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
     let sigRaw = opts.signatureBase64?.trim();
-    const requireSig = Boolean(opts.publicKeyPem) || hasActivePinnedSigningKeys('release-bundle', opts.pinnedKeys);
+    const requireSig = Boolean(opts.publicKeyPem) || hasConfiguredPinnedSigningKeys('release-bundle', opts.pinnedKeys);
     const hasVerifyKeys = requireSig || getPinnedSigningKeys('release-bundle', opts.pinnedKeys, true).length > 0;
     if (requireSig || (hasVerifyKeys && (sigRaw || sigUrl))) {
       let sigMissingOptional = false;

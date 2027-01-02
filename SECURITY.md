@@ -11,12 +11,12 @@
   - Reactive Rule webhooks require `https://`, pin the validated resolved IP on the TLS socket (`rejectUnauthorized: true`, SNI `servername` for hostnames), block redirects, and enforce total request timeouts.
   - WebDAV sync requires `https://` for all non-loopback endpoints and scans snapshots to refuse accidental secret leakage.
 - **OS Credential Vault**: Secrets and multi-account credentials are stored exclusively in the native OS vault (macOS Keychain, Windows/WSL DPAPI via static `-EncodedCommand` + stdin pipe with zero process-environment exposure and atomic file swap, or Linux Secret Service).
-- **Verified Self-Updates**: Release bundles are validated via manual GitHub redirect host allowlists, streaming byte caps, archive + per-file SHA-256 verification, path-escape/collision checks, Marketplace-managed install detection, and optional detached Ed25519 signature verification.
-- **Sandboxed Local Previews & Native Probes**: Local office/HTML previews are workspace-jailed with capability tokens and `Content-Security-Policy: sandbox`. The native C11 hook probe runs with zero heap allocations (`0` heap symbols verified in CI), fail-open `{}` output, and `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION` on Windows named pipes.
+- **Verified Self-Updates**: Release bundles are validated via manual GitHub redirect host allowlists, streaming byte caps, archive + per-file SHA-256 verification, path-escape/collision checks, Marketplace-managed install detection, and detached Ed25519 signature verification (fail-closed whenever pinned keys are configured for the artifact scope).
+- **Sandboxed Local Previews & Native Probes**: Local office/HTML previews are workspace-jailed with capability tokens and `Content-Security-Policy: sandbox`. The native C11 hook probe runs with zero heap allocations (`0` heap symbols verified in CI), fail-open `{}` output, and 3-layer Windows named pipe isolation (per-home SHA-256 prefix, 128-bit session nonce, reparse-point blocking, stack-only `TokenUser`/`TokenOwner` SID verification, and `SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS`).
 
 ## Supported Versions
 
-Security fixes are released promptly on the latest minor version of `agy-oasis` (`2.x`).
+Security fixes are released promptly on the latest minor version of `agy-oasis` (`3.x`).
 
 ## Reporting a Vulnerability
 

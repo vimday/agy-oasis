@@ -5,7 +5,7 @@ description: Customize Oasis for Antigravity and agy. Use for Zen, Studio and St
 
 # Oasis Atelier
 
-Use the `oasis` MCP server. Before changing a setting, call `oasis_status` to check the active scene, mute state, theme, visualizer and track. Preserve existing preferences outside the requested change. After a write, check the result and report what changed and how to revert it. When opening the full Oasis side panel helps the user, surface the one-click pill `[Oasis](sidecar://agy-oasis/oasis/)`.
+Use the `oasis` MCP server (`oasis_status`, `oasis_open_cockpit`, `oasis_open_atelier`, `oasis_set_scene`, `oasis_focus_recap`, `oasis_create_pack`, `oasis_update_rules`, `oasis_search_history`). Before changing a setting, call `oasis_status` to check the active scene, mute state, theme, visualizer and track. Preserve existing preferences outside the requested change. After a write, check the result and report what changed and how to revert it. When opening the full Oasis side panel helps the user, surface the one-click pill `[Oasis](sidecar://agy-oasis/oasis/)`.
 
 ## Modes and sound
 
@@ -79,7 +79,7 @@ Use `oasis_focus_recap` with an optional `days` value from 1 to 90 for focus, tu
 
 ## Updates and recovery
 
-- Run `agy-oasis update --check` to inspect GitHub Releases (`--channel stable|beta`), `agy-oasis update` for SHA-256 verified atomic installation, or `agy-oasis update --rollback` to restore the prior installed version.
+- Run `agy-oasis update --check` to inspect GitHub Releases (`--channel stable|beta`), `agy-oasis update` for SHA-256 + Ed25519 verified atomic installation, or `agy-oasis update --rollback` to restore the prior installed version.
 - Run `agy-oasis relaunch` to restart Antigravity with CDP and saved proxy settings, or `agy-oasis relaunch auto-on` / `auto-off` to toggle opt-in recovery after Antigravity App upgrades.
 - Run `agy-oasis doctor --json` to inspect runtime, hooks, sidecar, native binaries, CDP hub health, and update status.
 

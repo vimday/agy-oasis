@@ -16,7 +16,8 @@ const I18N: Record<McpAppLang, Record<string, string>> = {
     zen: 'Zen', studio: 'Studio', stage: 'Stage', refresh: 'Refresh', recap: '7d Recap',
     compact: 'Send /compact', attach: 'Attach Context', attached: 'Attached Oasis status to next message.',
     attachFailed: 'Unable to attach context in this view.', compactFailed: 'Unable to send /compact in this view.', toolFailed: 'Tool execution failed.',
-    sessions: 'Sessions', focus: 'Focus Today', packs: 'Packs', quota: 'Quota',
+    sessions: 'Sessions', focus: 'Focus Today', packs: 'Packs', quota: 'Quota', sceneGroup: 'Workspace scene',
+    w5h: '5h', w7d: '7d',
     cache: 'Cache Hit', cost: 'Est. Cost', tokens: 'Tokens', terrarium: 'Terrarium', off: 'Off',
     connecting: 'Connecting to Oasis host…', synced: 'Oasis state synchronized.', updating: 'Updating Oasis view…',
     sentCompact: 'Sent /compact to conversation.', standalone: 'Standalone preview mode.',
@@ -26,7 +27,8 @@ const I18N: Record<McpAppLang, Record<string, string>> = {
     zen: '禅静', studio: '工作室', stage: '舞台', refresh: '刷新', recap: '7 日复盘',
     compact: '发送 /compact', attach: '附加到上下文', attached: '已将 Oasis 状态附加到下一条消息。',
     attachFailed: '当前视图无法附加到上下文。', compactFailed: '当前视图无法发送 /compact。', toolFailed: '工具调用失败。',
-    sessions: '活跃会话', focus: '今日专注', packs: '扩展包', quota: '配额余量',
+    sessions: '活跃会话', focus: '今日专注', packs: '扩展包', quota: '配额余量', sceneGroup: '工作区场景',
+    w5h: '5 时', w7d: '7 日',
     cache: '缓存命中', cost: '预估费用', tokens: 'Token 用量', terrarium: '微景缸', off: '关闭',
     connecting: '正在连接 Oasis 服务…', synced: 'Oasis 状态已同步。', updating: '正在刷新 Oasis 视图…',
     sentCompact: '已向当前会话发送 /compact。', standalone: '独立预览模式。',
@@ -36,7 +38,8 @@ const I18N: Record<McpAppLang, Record<string, string>> = {
     zen: '禪靜', studio: '工作室', stage: '舞台', refresh: '重新整理', recap: '7 日回顧',
     compact: '傳送 /compact', attach: '附加至上下文', attached: '已將 Oasis 狀態附加至下一則訊息。',
     attachFailed: '目前檢視無法附加至上下文。', compactFailed: '目前檢視無法傳送 /compact。', toolFailed: '工具呼叫失敗。',
-    sessions: '活躍工作階段', focus: '今日專注', packs: '擴充包', quota: '配額餘量',
+    sessions: '活躍工作階段', focus: '今日專注', packs: '擴充包', quota: '配額餘量', sceneGroup: '工作區場景',
+    w5h: '5 時', w7d: '7 日',
     cache: '快取命中', cost: '預估費用', tokens: 'Token 用量', terrarium: '微景缸', off: '關閉',
     connecting: '正在連線至 Oasis 服務…', synced: 'Oasis 狀態已同步。', updating: '正在重新整理 Oasis 檢視…',
     sentCompact: '已向目前對話傳送 /compact。', standalone: '獨立預覽模式。',
@@ -75,6 +78,9 @@ function OasisCardApp() {
         setData(sc);
         setNoteKey('');
         setErrorNote('');
+      },
+      onToolCancelled: () => {
+        setNoteKey((prev) => (prev === 'updating' ? '' : prev));
       },
       onHostContext: (ctx) => { if (ctx.locale) setHostLocale(ctx.locale); },
       onConnected: (hostCaps, ctx) => {
@@ -134,8 +140,8 @@ function OasisCardApp() {
   ];
   if (isFiniteNum(data.quota5hRemainingPct) || isFiniteNum(data.quota7dRemainingPct)) {
     const parts: string[] = [];
-    if (isFiniteNum(data.quota5hRemainingPct)) parts.push(`5h ${data.quota5hRemainingPct}%`);
-    if (isFiniteNum(data.quota7dRemainingPct)) parts.push(`7d ${data.quota7dRemainingPct}%`);
+    if (isFiniteNum(data.quota5hRemainingPct)) parts.push(`${t.w5h} ${data.quota5hRemainingPct}%`);
+    if (isFiniteNum(data.quota7dRemainingPct)) parts.push(`${t.w7d} ${data.quota7dRemainingPct}%`);
     metrics.push({ label: t.quota, val: parts.join(' · ') });
   }
   if (isFiniteNum(data.cacheHitPct)) metrics.push({ label: t.cache, val: `${data.cacheHitPct}%` });
@@ -191,7 +197,7 @@ function OasisCardApp() {
           ))}
         </div>
         <div class="row">
-          <div class="seg" role="group" aria-label={heading}>
+          <div class="seg" role="group" aria-label={t.sceneGroup}>
             {(['zen', 'studio', 'stage'] as const).map((sc) => (
               <button
                 key={sc}
@@ -220,7 +226,13 @@ function OasisCardApp() {
             )}
           </div>
         </div>
-        <div class={errorNote || noteKey === 'toolFailed' ? 'note error' : 'note'} role={errorNote || noteKey === 'toolFailed' ? 'alert' : undefined}>{statusLine}</div>
+        <div
+          class={errorNote || noteKey === 'toolFailed' ? 'note error' : 'note'}
+          role={errorNote || noteKey === 'toolFailed' ? 'alert' : 'status'}
+          aria-live={errorNote || noteKey === 'toolFailed' ? 'assertive' : 'polite'}
+        >
+          {statusLine}
+        </div>
       </div>
     </div>
   );

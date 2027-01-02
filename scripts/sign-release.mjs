@@ -91,15 +91,10 @@ function stripJsComments(input) {
   return out;
 }
 
-export function parsePinnedSigningKeysFromSource(src) {
-  const clean = stripJsComments(src);
-  const start = clean.indexOf('OASIS_RELEASE_SIGNING_KEYS');
-  const freezeIdx = start >= 0 ? clean.indexOf('Object.freeze({', start) : -1;
-  if (freezeIdx < 0) return {};
-  const openBrace = clean.indexOf('{', freezeIdx);
-  let depth = 0, endBrace = -1, inStr = null, escaped = false;
-  for (let i = openBrace; i < clean.length; i++) {
-    const ch = clean[i];
+function findMatchingBrace(str, openIdx) {
+  let depth = 0, inStr = null, escaped = false;
+  for (let i = openIdx; i < str.length; i++) {
+    const ch = str[i];
     if (inStr) {
       if (escaped) { escaped = false; continue; }
       if (ch === '\\') { escaped = true; continue; }
@@ -108,17 +103,34 @@ export function parsePinnedSigningKeysFromSource(src) {
     }
     if (ch === '\'' || ch === '"' || ch === '`') { inStr = ch; continue; }
     if (ch === '{') depth += 1;
-    else if (ch === '}') { depth -= 1; if (depth === 0) { endBrace = i; break; } }
+    else if (ch === '}') { depth -= 1; if (depth === 0) return i; }
   }
+  return -1;
+}
+
+export function parsePinnedSigningKeysFromSource(src) {
+  const clean = stripJsComments(src);
+  const start = clean.indexOf('OASIS_RELEASE_SIGNING_KEYS');
+  const freezeIdx = start >= 0 ? clean.indexOf('Object.freeze({', start) : -1;
+  if (freezeIdx < 0) return {};
+  const openBrace = clean.indexOf('{', freezeIdx);
+  const endBrace = findMatchingBrace(clean, openBrace);
   if (endBrace <= openBrace) return {};
   const body = clean.slice(openBrace + 1, endBrace);
   const out = {};
-  const entryRe = /(?:['"]([^'"]+)['"]|([A-Za-z0-9_-]+))\s*:\s*\{([\s\S]*?)\}/g;
-  let m;
+  const keyHeadRe = /(?:['"]([^'"]+)['"]|([A-Za-z0-9_-]+))\s*:\s*\{/g;
   const decodeStr = (s) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\'/g, '\'').replace(/\\"/g, '"');
-  while ((m = entryRe.exec(body)) !== null) {
+  let pos = 0;
+  while (pos < body.length) {
+    keyHeadRe.lastIndex = pos;
+    const m = keyHeadRe.exec(body);
+    if (!m) break;
     const key = m[1] || m[2];
-    const block = m[3];
+    const blockStart = keyHeadRe.lastIndex - 1;
+    const blockEnd = findMatchingBrace(body, blockStart);
+    if (blockEnd <= blockStart) break;
+    const block = body.slice(blockStart + 1, blockEnd);
+    pos = blockEnd + 1;
     const strField = (name) => {
       const fm = new RegExp(`\\b${name}\\s*:\\s*(?:'((?:[^'\\\\]|\\\\.)*)'|"((?:[^"\\\\]|\\\\.)*)"|\`([\\s\\S]*?)\`)`).exec(block);
       if (fm) return decodeStr(fm[1] ?? fm[2] ?? fm[3] ?? '');
@@ -134,12 +146,14 @@ export function parsePinnedSigningKeysFromSource(src) {
     const status = strField('status');
     const algorithm = strField('algorithm') || 'ed25519';
     const publicKeyPem = strField('publicKeyPem');
+    const validFrom = strField('validFrom');
+    const validUntil = strField('validUntil') || undefined;
     const scopesMatch = /\bscopes\s*:\s*\[([^\]]*)\]/.exec(block);
     const scopes = scopesMatch
       ? [...scopesMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map((s) => s[1])
       : [];
     if (key && status && key === keyId) {
-      out[key] = { keyId, algorithm, status, publicKeyPem, scopes };
+      out[key] = { keyId, algorithm, status, publicKeyPem, scopes, ...(validFrom ? { validFrom } : {}), ...(validUntil ? { validUntil } : {}) };
     }
   }
   return out;
@@ -162,6 +176,16 @@ async function loadPinnedSigningKeys() {
 
 const normalizePem = (pem) => String(pem || '').replace(/\r\n?/g, '\n').trim();
 
+function isPinnedKeyValidAt(rec, nowMs = Date.now()) {
+  const fromMs = Date.parse(rec.validFrom);
+  if (!Number.isFinite(fromMs) || nowMs < fromMs) return false;
+  if (rec.validUntil !== undefined) {
+    const untilMs = Date.parse(rec.validUntil);
+    if (!Number.isFinite(untilMs) || nowMs > untilMs) return false;
+  }
+  return true;
+}
+
 export async function signReleaseArtifacts({
   dir,
   version,
@@ -169,16 +193,17 @@ export async function signReleaseArtifacts({
   keyId = (process.env.OASIS_RELEASE_SIGNING_KEY_ID || 'oasis-release-2026').trim(),
   requireKey = false,
   pinnedKeys,
+  nowMs = Date.now(),
 } = {}) {
   const targetDir = path.resolve(dir);
   const pkgVersion = version || JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   const trimmedPem = String(privateKeyPem || '').trim();
   const keys = pinnedKeys ?? await loadPinnedSigningKeys();
-  const activePinned = Object.values(keys).filter((k) => k?.status === 'active');
+  const configuredPinned = Object.values(keys).filter((k) => k?.algorithm === 'ed25519');
 
   if (!trimmedPem) {
-    if (requireKey || activePinned.length > 0) {
-      throw new Error('OASIS_RELEASE_SIGNING_KEY_PEM is required because pinned release signing keys are active.');
+    if (requireKey || configuredPinned.length > 0) {
+      throw new Error('OASIS_RELEASE_SIGNING_KEY_PEM is required because pinned release signing keys are configured.');
     }
     return { ok: true, signed: 0, skipped: true, reason: 'Stage 1: no pinned signing key configured; skipping .sig generation.' };
   }
@@ -186,11 +211,15 @@ export async function signReleaseArtifacts({
   const privKey = createPrivateKey(trimmedPem);
   const pubKey = createPublicKey(privKey);
   const pubPem = normalizePem(pubKey.export({ type: 'spki', format: 'pem' }).toString());
+  let pinnedRec = null;
 
-  if (activePinned.length > 0) {
-    const pinnedRec = Object.hasOwn(keys, keyId) ? keys[keyId] : undefined;
+  if (configuredPinned.length > 0) {
+    pinnedRec = Object.hasOwn(keys, keyId) ? keys[keyId] : null;
     if (!pinnedRec || pinnedRec.status !== 'active') {
       throw new Error(`Signing keyId "${keyId}" is not an active pinned key in OASIS_RELEASE_SIGNING_KEYS.`);
+    }
+    if (!isPinnedKeyValidAt(pinnedRec, nowMs)) {
+      throw new Error(`Signing keyId "${keyId}" is outside its validFrom/validUntil window.`);
     }
     if (!pinnedRec.publicKeyPem || normalizePem(pinnedRec.publicKeyPem) !== pubPem) {
       throw new Error(`Signing private key does not match pinned public key for keyId "${keyId}".`);
@@ -206,6 +235,9 @@ export async function signReleaseArtifacts({
     if (!meta) continue;
     if (version && meta.version !== version) {
       throw new Error(`Artifact "${name}" version (${meta.version}) does not match expected --version (${version}).`);
+    }
+    if (pinnedRec && (!Array.isArray(pinnedRec.scopes) || !pinnedRec.scopes.includes(meta.scope))) {
+      throw new Error(`Signing keyId "${keyId}" is not authorized for scope "${meta.scope}" (${name}).`);
     }
     const full = path.join(targetDir, name);
     if (!fs.statSync(full).isFile()) continue;

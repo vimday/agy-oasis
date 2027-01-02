@@ -196,7 +196,6 @@ export function createComposerStageModule(
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
     if (s.config.theme.applyToHost && ((showRing && observedCard === focusCard) || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
-    const tallStage = s.config.sensory.pianoMode === 'band' || isExtraStageMode(s.config.sensory.pianoMode);
     if (ringCtrl) {
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
@@ -204,12 +203,12 @@ export function createComposerStageModule(
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle', contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
         composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, hideComet: !visSuppressed && s.config.sensory.pianoMode !== 'off', flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, cometEdge: !visSuppressed && s.config.sensory.pianoMode !== 'off' ? 'bottom' : 'top', flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
       }
     }
 
     livingStage?.update({
-      entityMode: visSuppressed || (s.config.sensory.entityMode === 'instrument' && tallStage) ? 'off' : s.config.sensory.entityMode, instrumentArchetype: s.config.sensory.instrumentArchetype,
+      entityMode: visSuppressed ? 'off' : s.config.sensory.entityMode, instrumentArchetype: s.config.sensory.instrumentArchetype,
       origamiForm: s.config.sensory.origamiForm, species: resolveCompanionSpeciesId(s.config.sensory.activeEntityPackId, s.species ?? 'nyx'),
       companions: s.companions ?? [], spriteTier: s.config.sensory.spriteTier, petScale: s.petScale ?? 2,
       formation: s.formation ?? 'topPlayground', visualizerMode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
@@ -274,7 +273,9 @@ export function createComposerStageModule(
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (now - lastUserKeyAt < 560) return;
         const st = lastCtx.getState();
-        if (st.config.sensory.pianoMode !== 'band' || isStageVisualSuppressed(st) || isAudioSuppressed(st.config.sensory, st.isScreenMirrored) || awaitingSound(lastCtx)) return;
+        if (st.config.sensory.pianoMode !== 'band' || isStageVisualSuppressed(st)) return;
+        ringCtrl?.pulseBeat(beat.xRatio);
+        if (isAudioSuppressed(st.config.sensory, st.isScreenMirrored) || awaitingSound(lastCtx)) return;
         if (typeof lastCtx.doc.hasFocus === 'function' && lastCtx.doc.hasFocus() === false) return;
         const notes = beat.bonusMidi !== undefined
           ? [{ midi: beat.midi, durationMs: beat.durationMs, vel: beat.intensity }, { midi: beat.bonusMidi, durationMs: beat.durationMs + 60, vel: beat.intensity * 0.78 }]

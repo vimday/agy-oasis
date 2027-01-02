@@ -265,7 +265,7 @@ export function renderOasisMcpAppHtml(): string {
     }
 
     function applyCapabilities() {
-      const noServerTools = hostCapabilities.serverTools === false;
+      const noServerTools = !hostCapabilities.serverTools;
       for (const el of document.querySelectorAll('button[data-scene], #btn-refresh, #btn-recap')) el.disabled = noServerTools;
       document.getElementById('btn-compact').hidden = !hostCapabilities.message;
     }
@@ -290,40 +290,31 @@ export function renderOasisMcpAppHtml(): string {
         syncHostMaxHeight(ctx);
         app.notifySize();
       } else if (msg.method === 'ui/notifications/tool-result') {
-        const sc = msg.params && msg.params.structuredContent ? msg.params.structuredContent : msg.params;
-        renderData(sc);
+        if (msg.params && msg.params.isError) {
+          const errText = Array.isArray(msg.params.content) ? msg.params.content.filter((c) => c && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\\n') : '';
+          document.getElementById('summary').textContent = errText || 'Tool execution failed.';
+        } else renderData(msg.params && msg.params.structuredContent ? msg.params.structuredContent : msg.params);
       } else if (msg.method === 'ui/notifications/tool-input') {
         document.getElementById('summary').textContent = L().updating;
+      } else if (msg.method === 'ui/notifications/tool-cancelled') {
+        document.getElementById('summary').textContent = lastData && lastData.summary ? String(lastData.summary) : L().synced;
       }
     });
 
     for (const btn of document.querySelectorAll('button[data-scene]')) {
       btn.addEventListener('click', async () => {
-        const scene = btn.getAttribute('data-scene');
         try {
-          const res = await app.callServerTool('oasis_set_scene', { scene });
+          const res = await app.callServerTool('oasis_set_scene', { scene: btn.getAttribute('data-scene') });
           if (res && res.structuredContent) renderData(res.structuredContent);
         } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
       });
     }
-    document.getElementById('btn-refresh').addEventListener('click', async () => {
-      try {
-        const res = await app.callServerTool('oasis_status', {});
-        if (res && res.structuredContent) renderData(res.structuredContent);
-      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
+    const wireBtn = (id, fn) => document.getElementById(id).addEventListener('click', async () => {
+      try { await fn(); } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
     });
-    document.getElementById('btn-recap').addEventListener('click', async () => {
-      try {
-        const res = await app.callServerTool('oasis_focus_recap', { days: 7 });
-        if (res && res.structuredContent) renderData(res.structuredContent);
-      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
-    });
-    document.getElementById('btn-compact').addEventListener('click', async () => {
-      try {
-        await app.sendMessage('/compact');
-        document.getElementById('summary').textContent = L().sentCompact;
-      } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
-    });
+    wireBtn('btn-refresh', async () => { const r = await app.callServerTool('oasis_status', {}); if (r && r.structuredContent) renderData(r.structuredContent); });
+    wireBtn('btn-recap', async () => { const r = await app.callServerTool('oasis_focus_recap', { days: 7 }); if (r && r.structuredContent) renderData(r.structuredContent); });
+    wireBtn('btn-compact', async () => { await app.sendMessage('/compact'); document.getElementById('summary').textContent = L().sentCompact; });
 
     applyChromeLocale();
     request('ui/initialize', {
