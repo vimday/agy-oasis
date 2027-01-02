@@ -314,9 +314,38 @@ describe('v2.4.0 P2: Studio Sidebar IA Convergence & Quick Controls Enrichment',
     assert.ok(html.includes('-18.5%/h'), 'QuotaCard should display 5h burn rate');
     const lanes = root.all((el) => el.attributes.get('class') === 'oasis-lane-col');
     assert.deepEqual(lanes.map((el) => el.attributes.get('data-tone')), ['warn', 'accent', 'ok']);
-    assert.ok(html.includes('/compact'), 'CompanionTab should display CacheAdvisorBanner for high ctx');
-    assert.ok(root.by('data-action', '/compact'));
-    assert.ok(root.by('class', 'oasis-advisor-target oasis-truncate').textContent.includes(snap.sessions[0].title));
+    assert.equal(root.all((el) => el.attributes.get('class') === 'oasis-advisor-banner').length, 0, 'CompanionTab Overview must not render .oasis-advisor-banner');
+    assert.equal(Boolean(root.by('data-action', '/compact')), false, 'CompanionTab Overview must not render banner /compact action');
+    assert.equal(Boolean(root.by('class', 'oasis-advisor-target oasis-truncate')), false, 'CompanionTab Overview must not render banner target');
+
+    const usageRoot = new TestElement('div');
+    try {
+      studio.render(
+        studio.h(studio.OasisApp, { layoutMode: 'full', initialSection: 'stats', transport: noopTransport, externalSnapshot: snap }),
+        usageRoot,
+      );
+      const advisorCards = usageRoot.all((el) => el.attributes.get('class') === 'oasis-card oasis-advisor-card');
+      assert.equal(advisorCards.length, 1, 'Usage tab still renders CacheAdvisorCard');
+      assert.ok(advisorCards[0].textContent.includes('High ctx') && advisorCards[0].textContent.includes('/compact'), 'Usage CacheAdvisorCard renders advisory row and /compact button');
+      assert.equal(usageRoot.all((el) => el.attributes.get('class') === 'oasis-card oasis-top-sessions').length, 1, 'Usage tab still renders Top sessions');
+    } finally {
+      studio.render(null, usageRoot);
+    }
+
+    // Source-level hygiene: no leftover CacheAdvisorBanner symbols, dead styles, or orphan inspectSession copy
+    const companionSrc = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/components/CompanionTab.tsx'), 'utf8');
+    const cardSrc = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/components/CacheAdvisorCard.tsx'), 'utf8');
+    const labelsSrc = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/components/v24-labels.ts'), 'utf8');
+    const stylesV24 = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/styles-v24.ts'), 'utf8');
+    const styles = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/styles.ts'), 'utf8');
+    assert.equal(companionSrc.includes('CacheAdvisorBanner'), false);
+    assert.equal(cardSrc.includes('CacheAdvisorBanner'), false);
+    assert.equal(labelsSrc.includes('inspectSession'), false);
+    for (const deadSel of ['.oasis-advisor-banner', '.oasis-advisor-dot', '.oasis-advisor-message', '.oasis-advisor-target', '.oasis-advisor-cmd']) {
+      assert.equal(stylesV24.includes(deadSel), false, `removed dead banner CSS ${deadSel}`);
+    }
+    assert.equal(styles.includes('.oasis-advisor-banner'), false);
+    assert.ok(stylesV24.includes('.oasis-advisor-card') && stylesV24.includes('.oasis-top-row'));
 
     const navGroups = root.all((el) => el.attributes.get('class') === 'oasis-nav-group');
     assert.equal(navGroups.length, 2, 'Tools and Connections should render as collapsible groups');

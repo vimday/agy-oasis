@@ -9,7 +9,6 @@ export interface SqliteStatement {
   all(...params: unknown[]): Record<string, unknown>[];
   get(...params: unknown[]): Record<string, unknown> | undefined;
   run(...params: unknown[]): SqliteRunResult;
-  iterate?(...params: unknown[]): IterableIterator<Record<string, unknown>>;
 }
 
 export interface SqliteDatabase {

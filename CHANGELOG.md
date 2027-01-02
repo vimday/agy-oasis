@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.7 (2027-01-02)
+
+## English
+
+### SQLite Native SIGSEGV Elimination & Cleaner Studio Overview
+- **Eliminated `node:sqlite` `.iterate()` Native `SIGSEGV` / UAF (`ro-sqlite-open.ts` / `ro-sqlite.ts` / `sqlite-loader.ts`):**
+  - Replaced all `stmt.iterate()` calls in `ro-sqlite.ts` with strongly held, keyset-paginated `paginateByIdx()` queries over `idx` using synchronous `stmt.all()` (`LIMIT 256` for `steps`, `LIMIT 64` for larger `gen_metadata` BLOBs), completely bypassing Node 22/23 `StatementSync::IterateNextCallback` GC UAF crashes (`SIGSEGV` / `ERR_INVALID_STATE`) while releasing yielded row slots mid-page for prompt BLOB GC.
+  - Hardened `paginateByIdx()` with parenthesized `extraWhere`, separate first-page lower-bound handling (preserving `MIN_SAFE_INTEGER`, fractional bounds, and raw SQLite storage-class cursors), non-finite parameter guards, and compile-time removal of `SqliteStatement.iterate?`.
+  - Added `tests/ro-sqlite-gc-safety.test.mjs` covering compile-time/static `.iterate()` bans, pagination boundaries, and an isolated `--expose-gc` large-BLOB stress test (`400 × 3 × 128 KiB` + multi-page delta-scan).
+- **Removed Redundant Overview Context Compact Banner (`CompanionTab.tsx` / `CacheAdvisorCard.tsx` / `styles-v24.ts` / `styles.ts` / `v24-labels.ts`):**
+  - Removed the redundant red context-compact alert banner (`CacheAdvisorBanner`) and its orphaned CSS/copy from Studio `Overview` while preserving `CacheAdvisorCard`, `Top sessions`, and `analyzeWorkspaceEfficiency` on the `Usage` page.
+
+## 简体中文
+
+### 根治 `node:sqlite` 原生 `SIGSEGV` 崩溃与精简 Overview 界面
+- **彻底消除 `node:sqlite` `.iterate()` 在 V8 GC 下的原生 `SIGSEGV` / UAF（`ro-sqlite-open.ts` / `ro-sqlite.ts` / `sqlite-loader.ts`）：**
+  - 将 `ro-sqlite.ts` 中全部 `stmt.iterate()` 替换为基于主键 `idx` 的键集分页 `paginateByIdx()`（`steps` 按 `LIMIT 256`、大 BLOB 的 `gen_metadata` 按 `LIMIT 64` 压低 4× 峰值内存），全程强持有预编译语句并仅调用同步 `stmt.all()`，彻底避开 Node 22/23 `StatementSync::IterateNextCallback` 在 GC 时触发的空指针段错误（`SIGSEGV` / `ERR_INVALID_STATE`），同时在每行产出后即时清槽释放大 BLOB。
+  - 为 `paginateByIdx()` 补齐条件括号包裹、首页下界分离（兼容 `MIN_SAFE_INTEGER` / 小数边界 / SQLite 原始存储类游标）与非有限参数防呆，并在 `SqliteStatement` 接口移除 `iterate?` 实现编译期封口。
+  - 新增 `tests/ro-sqlite-gc-safety.test.mjs`（全仓静态禁用 `.iterate()` 守卫、分页边界单测，以及独立 `--expose-gc` 大 BLOB 跨页全量与增量扫描压测）。
+- **移除 Overview 顶部红色 Context Compact 提醒横幅（`CompanionTab.tsx` / `CacheAdvisorCard.tsx` / `styles-v24.ts` / `styles.ts` / `v24-labels.ts`）：**
+  - 干净移除 `Overview` 页的 `CacheAdvisorBanner` 红色提示条及其孤立样式与文案，完整保留 `Usage` 页的 `Cache & Context Advisor`、`Top sessions` 与 `analyzeWorkspaceEfficiency` 导出。
+
 ## 3.0.6 (2027-01-02)
 
 ## English

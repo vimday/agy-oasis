@@ -151,7 +151,6 @@ export function analyzeWorkspaceEfficiency(snapshot: StudioSnapshot): WorkspaceE
 }
 
 function useAdvisorActions(
-  isZh: boolean,
   tx: (zh: string, en: string) => string,
   onStatus?: (msg: string) => void,
 ) {
@@ -198,42 +197,6 @@ function useAdvisorActions(
   return { busyKey, runCompact, runFork };
 }
 
-export function CacheAdvisorBanner({ snapshot, onInspect, onStatus }: {
-  snapshot: StudioSnapshot;
-  onInspect: (conversationId: string) => void;
-  onStatus?: (msg: string) => void;
-}) {
-  const { advisories } = analyzeWorkspaceEfficiency(snapshot);
-  const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
-  const { busyKey, runCompact, runFork } = useAdvisorActions(v24.isZh, v24.tx, onStatus);
-  if (!advisories.length) return null;
-  const lead = advisories[0]!;
-  const isFork = lead.actionHint === 'branch-session';
-  const leadIsApp = lead.source === 'app';
-  return (
-    <div class="oasis-advisor-banner" data-severity={lead.severity} role="status">
-      <span class="oasis-advisor-dot" aria-hidden="true" />
-      <span class="oasis-advisor-message">
-        <strong class="oasis-advisor-target oasis-truncate" title={lead.title}>{lead.title}</strong>
-        {lead.ctxPercent !== null && lead.ctxPercent >= 78
-          ? v24.tx(`上下文已用 ${lead.ctxPercent}%，建议整理`, `${lead.ctxPercent}% of context used. Consider shortening it.`)
-          : v24.tx('建议检查缓存命中率和模型切换记录', 'Review cache hits and model changes.')}
-      </span>
-      <div class="oasis-advisor-actions">
-        {leadIsApp && (
-          <button type="button" class="oasis-btn sm" data-action={lead.actionHint} disabled={Boolean(busyKey)}
-            onClick={() => void (isFork ? runFork(lead.conversationId) : runCompact(lead.conversationId))}>
-            {isFork ? v24.tx('分支会话', 'Fork') : '/compact'}
-          </button>
-        )}
-        <button type="button" class="oasis-btn sm primary" onClick={() => onInspect(lead.conversationId)}>
-          {v24.inspectSession}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostActions }: {
   snapshot: StudioSnapshot;
   onInspectSession: (conversationId: string) => void;
@@ -242,7 +205,7 @@ export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostAct
 }) {
   const { advisories, topSessions } = analyzeWorkspaceEfficiency(snapshot);
   const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
-  const { busyKey, runCompact, runFork } = useAdvisorActions(v24.isZh, v24.tx, onStatus);
+  const { busyKey, runCompact, runFork } = useAdvisorActions(v24.tx, onStatus);
   if (!advisories.length && !topSessions.length) return null;
   const maxTokens = Math.max(1, ...topSessions.map((s) => s.tokens));
 

@@ -6,34 +6,6 @@ export const V24_STYLES = `
 }
 .oasis-burn-eta[data-warn="true"] { color: var(--oasis-warn); font-weight: 500; }
 
-.oasis-advisor-banner {
-  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
-  padding: 9px 13px; border-radius: var(--oasis-r-lg);
-  background: color-mix(in srgb, var(--oasis-warn) 7%, var(--oasis-s1));
-  border: 1px solid color-mix(in srgb, var(--oasis-warn) 26%, var(--oasis-b1));
-  box-shadow: var(--oasis-hi-edge);
-  font-size: 12px; color: var(--oasis-fg);
-}
-.oasis-advisor-banner[data-severity="critical"] {
-  background: color-mix(in srgb, var(--oasis-err) 8%, var(--oasis-s1));
-  border-color: color-mix(in srgb, var(--oasis-err) 28%, var(--oasis-b1));
-}
-.oasis-advisor-dot {
-  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-  background: var(--oasis-warn);
-}
-.oasis-advisor-banner[data-severity="critical"] .oasis-advisor-dot { background: var(--oasis-err); }
-.oasis-advisor-message { flex: 1 1 min(220px, 85%); text-wrap: pretty; color: var(--oasis-fg2); }
-.oasis-advisor-banner .oasis-advisor-actions { margin-inline-start: auto; gap: 8px; }
-.oasis-advisor-target { display: block; font-weight: 600; font-size: 12.5px; color: var(--oasis-fg); }
-.oasis-advisor-banner .oasis-btn[data-action="/compact"] { font-family: var(--oasis-mono); }
-.oasis-advisor-cmd {
-  flex-shrink: 0; padding: 1.5px 6px; border-radius: 5px;
-  background: color-mix(in srgb, var(--oasis-fg) 6%, transparent);
-  border: 1px solid var(--oasis-b1);
-  font: 500 11px/1.3 var(--oasis-mono); color: var(--oasis-fg2);
-}
-
 .oasis-efficiency-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 14px; align-items: stretch;

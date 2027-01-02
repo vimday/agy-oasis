@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { hasNodeSqlite, type SqliteDatabase, type SqliteStatement } from '@agy-oasis/store';
+import { hasNodeSqlite, type SqliteDatabase } from '@agy-oasis/store';
 import {
   classifyCheckpoint,
   decodeFields,
@@ -23,6 +23,8 @@ import {
   fileStamp,
   MAX_STAGE_ATTEMPTS,
   openStrictZeroWriteDb,
+  paginateByIdx,
+  SQLITE_GEN_BLOB_PAGE_SIZE,
   walFileStamp,
   type OpenedRoHandle,
   type StageBudget,
@@ -110,10 +112,6 @@ interface ParseResult {
   maxStepIdx: number;
 }
 
-function iterStmt(stmt: SqliteStatement, ...params: unknown[]): Iterable<Record<string, unknown>> {
-  return typeof stmt.iterate === 'function' ? stmt.iterate(...params) : stmt.all(...params);
-}
-
 function queryTableBounds(db: SqliteDatabase, table: 'gen_metadata' | 'steps'): { count: number; maxIdx: number } {
   try {
     const r = db.prepare(`SELECT COUNT(*) AS cnt, MAX(idx) AS maxIdx FROM ${table}`).get();
@@ -147,9 +145,7 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
   }
 
   try {
-    const genRows = canDelta
-      ? iterStmt(db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx'), genFloor)
-      : iterStmt(db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx'));
+    const genRows = paginateByIdx(db, 'SELECT idx, data FROM gen_metadata', '', canDelta ? genFloor : null, null, SQLITE_GEN_BLOB_PAGE_SIZE);
     for (const row of genRows) {
       try {
         const g: DecodedGeneration = { index: Number(row.idx), ...decodeGeneration(row.data as Uint8Array | Buffer) };
@@ -213,15 +209,13 @@ function parseOpenDatabase(db: SqliteDatabase, toolCallOwnerStepIndices: readonl
 
   if (cols.length > 0) {
     if (canDelta && hasStepType) {
-      const cpQuery = `SELECT idx${hasStatus ? ', status' : ''}, metadata FROM steps WHERE step_type = 23 AND idx < ? ORDER BY idx`;
-      for (const row of iterStmt(db.prepare(cpQuery), stepFloor)) ingestStepRow(row, true);
+      const cpSelect = `SELECT idx${hasStatus ? ', status' : ''}, metadata FROM steps`;
+      for (const row of paginateByIdx(db, cpSelect, 'step_type = 23', null, stepFloor)) ingestStepRow(row, true);
     }
-    const where = canDelta ? ' WHERE idx >= ?' : '';
-    const query = hasStepType
-      ? `SELECT idx, step_type${hasStatus ? ', status' : ''}, metadata FROM steps${where} ORDER BY idx`
-      : `SELECT idx, metadata FROM steps${where} ORDER BY idx`;
-    const stepRows = canDelta ? iterStmt(db.prepare(query), stepFloor) : iterStmt(db.prepare(query));
-    for (const row of stepRows) ingestStepRow(row);
+    const stepSelect = hasStepType
+      ? `SELECT idx, step_type${hasStatus ? ', status' : ''}, metadata FROM steps`
+      : 'SELECT idx, metadata FROM steps';
+    for (const row of paginateByIdx(db, stepSelect, '', canDelta ? stepFloor : null, null)) ingestStepRow(row);
   }
 
   let latestCheckpoint: CheckpointSummary | null = null;

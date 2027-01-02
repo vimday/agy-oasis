@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openSqliteDatabase, type SqliteDatabase } from '@agy-oasis/store';
+import { openSqliteDatabase, type SqliteDatabase, type SqliteStatement } from '@agy-oasis/store';
 
 export const MAX_STAGE_ATTEMPTS = 3;
 export const DEFAULT_MAX_STAGE_SNAPSHOT_BYTES = 128 * 1024 * 1024;
@@ -293,5 +293,47 @@ export function openStrictZeroWriteDb(
   } catch (err) {
     try { rmSync(stageDir, { recursive: true, force: true }); } catch { /* ignore */ }
     throw err;
+  }
+}
+
+export const SQLITE_KEYSET_PAGE_SIZE = 256;
+export const SQLITE_GEN_BLOB_PAGE_SIZE = 64;
+
+/**
+ * Keyset-paginated reader over `idx`-keyed SQLite tables using `stmt.all()` instead of native
+ * streaming iterators, eliminating Node 22/23 StatementSync UAF/SIGSEGV while bounding peak BLOB
+ * memory and releasing yielded row slots mid-page for GC.
+ */
+export function* paginateByIdx(
+  db: SqliteDatabase, selectSql: string, extraWhere: string,
+  startInclusive: number | null, endExclusive: number | null, pageSize = SQLITE_KEYSET_PAGE_SIZE,
+): IterableIterator<Record<string, unknown>> {
+  if ((startInclusive !== null && !Number.isFinite(startInclusive)) || (endExclusive !== null && !Number.isFinite(endExclusive))) return;
+  const limit = Number.isFinite(pageSize) ? Math.min(4096, Math.max(1, Math.floor(pageSize))) : SQLITE_KEYSET_PAGE_SIZE;
+  const buildSql = (lowerOp: '>=' | '>' | null): string => {
+    const conds: string[] = [];
+    if (extraWhere) conds.push(`(${extraWhere})`);
+    if (lowerOp) conds.push(`idx ${lowerOp} ?`);
+    if (endExclusive !== null) conds.push('idx < ?');
+    return `${selectSql}${conds.length ? ` WHERE ${conds.join(' AND ')}` : ''} ORDER BY idx LIMIT ${limit}`;
+  };
+  const firstStmt = db.prepare(buildSql(startInclusive !== null ? '>=' : null));
+  const firstParams: unknown[] = [];
+  if (startInclusive !== null) firstParams.push(startInclusive);
+  if (endExclusive !== null) firstParams.push(endExclusive);
+  let nextStmt: SqliteStatement | null = null;
+  let prevCursor: unknown;
+  let hasPrev = false;
+  for (let first = true; ; first = false) {
+    const rows = first
+      ? firstStmt.all(...firstParams)
+      : (nextStmt ??= db.prepare(buildSql('>'))).all(...(endExclusive !== null ? [prevCursor, endExclusive] : [prevCursor]));
+    const count = rows.length;
+    if (count === 0) break;
+    const lastIdx = rows[count - 1]!.idx;
+    for (let i = 0; i < count; i++) { const row = rows[i]!; rows[i] = null as unknown as Record<string, unknown>; yield row; }
+    if (count < limit || lastIdx == null || (hasPrev && (lastIdx === prevCursor || (typeof lastIdx === 'number' && typeof prevCursor === 'number' && lastIdx <= prevCursor)))) break;
+    prevCursor = lastIdx;
+    hasPrev = true;
   }
 }

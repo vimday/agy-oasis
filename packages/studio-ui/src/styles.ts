@@ -237,7 +237,7 @@ html, body {
 `;
 
 const STUDIO_FLAT_STYLES = `
-.oasis-shell[data-flat="1"] :where(.oasis-rail, .oasis-header, .oasis-tuning, .oasis-settings-picker-bar, .oasis-craft-drawer, .oasis-item, .oasis-subpanel, .oasis-preview-diff, .oasis-preview-glass, .oasis-elevations, .oasis-typo-specimen, .oasis-typo-prose-specimen, .oasis-skel-card, .oasis-topbar-search kbd, .oasis-kpi-grid, .oasis-market-tile:not([data-pin="1"]), .oasis-pet-stage, .oasis-advisor-banner, .oasis-empty-box, .oasis-piano-stage, .oasis-pet-sync, .oasis-quick-combo-chip:not([aria-pressed="true"]), .oasis-scene-picker button[data-scene]:not([aria-pressed="true"])),
+.oasis-shell[data-flat="1"] :where(.oasis-rail, .oasis-header, .oasis-tuning, .oasis-settings-picker-bar, .oasis-craft-drawer, .oasis-item, .oasis-subpanel, .oasis-preview-diff, .oasis-preview-glass, .oasis-elevations, .oasis-typo-specimen, .oasis-typo-prose-specimen, .oasis-skel-card, .oasis-topbar-search kbd, .oasis-kpi-grid, .oasis-market-tile:not([data-pin="1"]), .oasis-pet-stage, .oasis-empty-box, .oasis-piano-stage, .oasis-pet-sync, .oasis-quick-combo-chip:not([aria-pressed="true"]), .oasis-scene-picker button[data-scene]:not([aria-pressed="true"])),
 .oasis-shell[data-flat="1"][data-layout="sidecar"] :where(.oasis-rail, .oasis-header, .oasis-settings-picker-bar),
 .oasis-shell[data-flat="1"] .oasis-card:hover { border-color: transparent; }
 .oasis-shell[data-flat="1"] :is(.oasis-input, .oasis-select, .oasis-textarea):not(:focus) { border-color: transparent; }

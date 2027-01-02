@@ -16,7 +16,6 @@ export interface V24LocaleCopy {
   readonly laneRunning: string;
   readonly laneRecent: string;
   readonly laneEmpty: string;
-  readonly inspectSession: string;
 }
 
 export function formatBurnEtaMinutes(minutes: number | null | undefined, isZh: boolean, isZhTw: boolean): string {
@@ -65,6 +64,5 @@ export function getV24Copy(language?: string, hostLang?: string): V24LocaleCopy 
     laneRunning: tx('执行中', 'Running'),
     laneRecent: tx('近期完成', 'Recently completed'),
     laneEmpty: tx('当前空闲', 'Clear'),
-    inspectSession: tx('查看会话', 'Inspect'),
   };
 }
