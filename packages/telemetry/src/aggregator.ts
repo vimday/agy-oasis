@@ -1,19 +1,16 @@
-import { readdirSync, realpathSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
 import { telemetryCutoffMs, type OasisDb, type StoredRequestEvent, type StoredScanWatermark } from '@agy-oasis/store';
-import { discoverAllUsageSources, extractRequestEvents, type DiscoveredUsageSource, type DiscoverSourcesOptions, type InferredDates } from './acp-sources.js';
+import { canonicalPathIdentity, discoverAllUsageSources, extractRequestEvents, type DiscoveredUsageSource, type DiscoverSourcesOptions, type InferredDates } from './acp-sources.js';
 import { applyConversationSummaryOverlay, buildConversationSummary, isEmptyPhantomSummary, probeTranscriptMeta, summaryToConversationMetrics, type AggregatedConversationSummary } from './aggregator-helpers.js';
 import { isSummarySubagent, readConversationSummaries, type ConversationSummaryRow } from './conversation-summaries.js';
 import { readConversationDatabaseFile, type StageBudget } from './ro-sqlite.js';
 import { isValidConversationId } from './transcript.js';
 
 function canonicalDirKey(dir: string | null | undefined): string {
-  if (!dir) return '';
-  let out: string;
-  try { out = realpathSync(dir); } catch { out = resolve(dir); }
-  return process.platform === 'win32' ? out.toLowerCase() : out;
+  return dir ? canonicalPathIdentity(dir).canonPath : '';
 }
 
 export type { AggregatedConversationSummary };

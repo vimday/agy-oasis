@@ -105,7 +105,7 @@ describe('v3.0.6 full-codebase 4-track audit closure (21 P1 + 14 P2)', () => {
     const sshRemSrc = fs.readFileSync(path.join(REPO, 'packages/power-services/src/remote-sync/ssh-remote.ts'), 'utf8');
     assert.ok(sshRemSrc.includes('if (cached && cached.rev === resObj.rev)'), 'SSH revCache checks matching rev');
     const aggSrc = fs.readFileSync(path.join(REPO, 'packages/telemetry/src/aggregator.ts'), 'utf8');
-    assert.ok(aggSrc.includes('canonicalDirKey(src.canonPath || src.dataDir)'), 'aggregator conversationIndex keys by canonical dataDir');
+    assert.ok(aggSrc.includes('canonicalPathIdentity(dir).canonPath') && aggSrc.includes('canonicalDirKey(src.canonPath || src.dataDir)'), 'aggregator conversationIndex keys by canonicalPathIdentity dataDir (Windows 8.3 safe)');
   });
 
   it('Group C: macOS lock/FUS separation, Joi hologram sleep/reveal, C stepIndex/initialNumSteps & plugin-transaction uninstall', () => {
