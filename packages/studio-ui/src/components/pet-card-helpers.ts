@@ -135,7 +135,7 @@ function isRpcMode(api: StudioTransport): boolean {
   return api.isRpcTransport === true || api.hostManagedStageWrites === true;
 }
 
-function isDirectSidecarHttp(api: StudioTransport): boolean {
+export function isDirectSidecarHttp(api: StudioTransport): boolean {
   if (isRpcMode(api)) return false;
   if (typeof window === 'undefined' || typeof window.location?.protocol !== 'string') return true;
   return /^https?:$/i.test(window.location.protocol);

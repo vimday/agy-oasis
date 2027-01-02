@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -116,4 +117,22 @@ export function isOasisCliLauncherTarget(targetPath: string, pluginDir: string):
     if (isOasisManifestDir(candidatePlugin)) return true;
   }
   return false;
+}
+
+function isNode2214(bin: string): boolean {
+  try {
+    fs.accessSync(bin, fs.constants.X_OK);
+    const [maj = 0, min = 0] = execFileSync(bin, ['-p', 'process.versions.node'], { timeout: 2000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('.').map(Number);
+    return maj > 22 || (maj === 22 && min >= 14);
+  } catch { return false; }
+}
+
+/** Resolves a stable Node >= 22.14 binary, avoiding ephemeral `fnm_multishells` and Electron `Antigravity Helper` paths. */
+export function resolveStableNodeRuntime(raw = process.execPath): string {
+  if (process.platform === 'win32' || !/(?:fnm_multishells|Antigravity Helper)/i.test(raw)) return raw;
+  if (/fnm_multishells/i.test(raw)) { try { const real = fs.realpathSync(raw); if (real && !/fnm_multishells/i.test(real)) return real; } catch {} }
+  for (const c of ['/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node', '/Applications/Antigravity.app/Contents/Resources/bin/agy-node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node']) {
+    if (isNode2214(c)) return c;
+  }
+  return raw;
 }

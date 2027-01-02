@@ -10,7 +10,8 @@ import {
 import type { TranslatorFn } from '../App.js';
 import type { StudioCustomPetEntry } from '../types.js';
 import { resolveSidecarUrl } from '../sidecar-url.js';
-import { PET_CHAR_KEYS } from './pet-card-helpers.js';
+import { useStudioApi } from '../studio-context.js';
+import { isDirectSidecarHttp, PET_CHAR_KEYS } from './pet-card-helpers.js';
 import { formatSourceFormatLabel } from './pet-quips-studio.js';
 import { PetSpecimenVisual } from './PetSpecimenVisual.js';
 
@@ -34,6 +35,7 @@ export function PetRosterStrip({
   petArt, customPets, customResolvedArt, subFor, onSelect, onDeleteCustom, t,
 }: PetRosterStripProps) {
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
+  const directHttp = isDirectSidecarHttp(useStudioApi());
   useEffect(() => { setConfirmDelId(null); }, [selectedCharacter]);
   const fmtZh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
   const renderCard = (id: VectorCompanionId) => {
@@ -69,7 +71,6 @@ export function PetRosterStrip({
         const label = (isZh && entry.zhName) ? fmtZh(entry.zhName) : entry.name;
         const resolved = customResolvedArt?.[entry.characterId];
         const hasDedicatedPreview = entry.previewUrl !== entry.atlasUrl && entry.previewUrl.includes('/preview.');
-        const directHttp = typeof window === 'undefined' || /^https?:$/i.test(window.location?.protocol || '');
         const resolvedAtlas = resolved?.atlas ?? (directHttp || entry.atlasUrl.startsWith('data:') ? resolveSidecarUrl(entry.atlasUrl) : '');
         const resolvedPreview = resolved?.preview ?? (hasDedicatedPreview ? (directHttp || entry.previewUrl.startsWith('data:') ? resolveSidecarUrl(entry.previewUrl) : undefined) : resolvedAtlas || undefined);
         const previewSheet = resolvedAtlas ? {

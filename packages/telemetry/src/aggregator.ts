@@ -90,7 +90,7 @@ export class TelemetryAggregator {
     if (inf && typeof inf === 'object' && !Array.isArray(inf)) this.inferred.set(wm.sourceKey, inf as InferredDates);
     const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
     if (summary && typeof summary.conversationId === 'string' && summary.context) {
-      this.conversationIndex.set(`${summary.source}:${summary.conversationId}`, summary);
+      this.conversationIndex.set(`${canonicalDirKey(summary.dataDir)}::${summary.conversationId}`, summary);
     }
   }
 
@@ -180,7 +180,7 @@ export class TelemetryAggregator {
             : this.getWatermark(wmKey));
         if (prevStamp !== null && prevStamp !== localStamp) summariesChanged = true;
 
-        const idxKey = `${src.source}:${item.cid}`;
+        const idxKey = `${canonicalDirKey(src.canonPath || src.dataDir)}::${item.cid}`;
         if (!options.force && currentStamp !== null && prevStamp === currentStamp && this.conversationIndex.has(idxKey)) {
           const existing = this.conversationIndex.get(idxKey);
           const sumRow = this.summaryRows.get(item.cid);
@@ -237,7 +237,7 @@ export class TelemetryAggregator {
           events: cutoffMs > 0 ? persisted : events,
           summaryRow: this.summaryRows.get(item.cid) ?? null,
         });
-        this.conversationIndex.set(`${src.source}:${item.cid}`, summary);
+        this.conversationIndex.set(idxKey, summary);
 
         const effectiveStamp = decoded.snapshotStamp ?? currentStamp;
         if (effectiveStamp) {

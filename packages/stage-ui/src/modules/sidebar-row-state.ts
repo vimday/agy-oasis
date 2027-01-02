@@ -133,6 +133,35 @@ function isOasisOwned(el: Element): boolean {
   return Boolean(el.closest?.('[data-oasis-root], .oasis-sb-beam-layer'));
 }
 
+function isElementHidden(el: Element, win?: Window | null, stopAt?: Element | null): boolean {
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  let cur: Element | null = /^animate/i.test(el.tagName || '') ? (el.closest?.('svg') ?? el) : el;
+  for (let depth = 0; cur && cur !== stopAt && depth < 10; depth++) {
+    if ((cur as HTMLElement).hidden === true) return true;
+    const cls = cur.getAttribute?.('class') || '';
+    if (/(?:^|\s)(?:hidden|invisible|opacity-0)(?:\s|$)/.test(cls)) return true;
+    if (getCS) {
+      const cs = getCS(cur);
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return true;
+    }
+    cur = cur.parentElement ?? null;
+  }
+  return false;
+}
+
+function hasVisibleHostMatch(row: Element, selector: string, win?: Window | null): boolean {
+  const first = row.querySelector?.(selector);
+  if (!first) return false;
+  if (!isOasisOwned(first) && !isElementHidden(first, win, row)) return true;
+  const list = row.querySelectorAll?.(selector);
+  if (!list) return false;
+  for (let i = 0; i < list.length; i++) {
+    const el = list[i]!;
+    if (!isOasisOwned(el) && !isElementHidden(el, win, row)) return true;
+  }
+  return false;
+}
+
 function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
   const rowGetAnims = (row as Element & {
     getAnimations?: (opts?: { subtree?: boolean }) => Array<{
@@ -144,13 +173,13 @@ function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
     const anims = rowGetAnims.call(row, { subtree: true });
     for (let i = 0; i < anims.length; i++) {
       const a = anims[i];
-      const tgt = a?.effect?.target;
-      if (tgt && isOasisOwned(tgt)) continue;
-      if (tgt === row && a?.effect?.pseudoElement === '::before' && row.getAttribute?.('data-oasis-sb-running') === 'true') continue;
-      const iters = a?.effect?.getTiming?.()?.iterations ?? a?.effect?.getComputedTiming?.()?.iterations;
-      if (a && a.playState === 'running' && (!a.animationName || !a.animationName.startsWith('oasis-')) && iters === Infinity) {
-        return true;
-      }
+      if (!a || a.playState !== 'running' || (a.animationName && a.animationName.startsWith('oasis-'))) continue;
+      const iters = a.effect?.getTiming?.()?.iterations ?? a.effect?.getComputedTiming?.()?.iterations;
+      if (iters !== Infinity) continue;
+      const tgt = a.effect?.target;
+      if (tgt === row && a.effect?.pseudoElement === '::before' && row.getAttribute?.('data-oasis-sb-running') === 'true') continue;
+      if (tgt && (isOasisOwned(tgt) || isElementHidden(tgt, win, row))) continue;
+      return true;
     }
     return false;
   }
@@ -158,7 +187,7 @@ function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
   if (candidates) {
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
-      if (isOasisOwned(el)) continue;
+      if (isOasisOwned(el) || isElementHidden(el, win, row)) continue;
       const cls = el.getAttribute?.('class') || '';
       if (/(?:^|\s)animate-(?!none\b|in\b|out\b|fade|slide|zoom|collapse|expand)\S+/.test(cls)) return true;
       const st = el.getAttribute?.('style') || '';
@@ -183,14 +212,14 @@ function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
 }
 
 export function detectSidebarRowDomState(row: Element, allowPulse = true, win?: Window | null): SidebarRowVisualState {
-  if (row.matches?.('[data-status="waiting"]') || row.querySelector('[data-testid="waiting-indicator"], [data-testid="needs-input-indicator"], [data-status="waiting"]')) return 'waiting';
+  if (row.matches?.('[data-status="waiting"]') || hasVisibleHostMatch(row, '[data-testid="waiting-indicator"], [data-testid="needs-input-indicator"], [data-status="waiting"]', win)) return 'waiting';
   if (
     row.matches?.('[data-running="true"], [data-status="running"], [aria-busy="true"]') ||
-    row.querySelector('.animate-spin, [data-running="true"], [data-status="running"], [data-testid="running-indicator"], [aria-busy="true"]')
+    hasVisibleHostMatch(row, '.animate-spin, [data-running="true"], [data-status="running"], [data-testid="running-indicator"], [aria-busy="true"]', win)
   ) {
     return 'running';
   }
-  if (allowPulse && (row.querySelector('.animate-pulse, .animate-bounce, [class*="animate-ping"], svg animate, svg animateTransform') || hasAnimatedIndicator(row, win))) return 'running';
+  if (allowPulse && (hasVisibleHostMatch(row, '.animate-pulse, .animate-bounce, [class*="animate-ping"], svg animate, svg animateTransform', win) || hasAnimatedIndicator(row, win))) return 'running';
   return 'idle';
 }
 

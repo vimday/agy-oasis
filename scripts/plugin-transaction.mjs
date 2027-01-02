@@ -42,19 +42,25 @@ function contains(root, path) {
   return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
 }
 
-function checkDestinations() {
+function checkDestinations(command) {
   if (contains(plugin, state) || contains(plugin, bin) || contains(plugin, home) ||
       contains(state, home) || contains(state, bin) || contains(state, plugin) ||
-      contains(state, source) || contains(state, join(home, '.gemini/config'))) {
+      (command === 'install' && contains(state, source)) || contains(state, join(home, '.gemini/config'))) {
     throw new Error('Plugin, CLI and data locations must be separate from one another and the user home.');
   }
   const existing = fs.lstatSync(plugin, { throwIfNoEntry: false });
-  if (existing && (!existing.isDirectory() || (fs.readdirSync(plugin).length &&
-      readJson(join(plugin, 'plugin.json')).name !== 'agy-oasis'))) {
-    throw new Error('Refusing to replace a different plugin at ' + plugin);
+  if (existing) {
+    if (!existing.isDirectory()) throw new Error('Refusing to replace a different plugin at ' + plugin);
+    if (fs.readdirSync(plugin).length) {
+      let existingName = null;
+      try { existingName = readJson(join(plugin, 'plugin.json')).name; } catch { existingName = null; }
+      if (existingName !== 'agy-oasis' && !(command === 'uninstall' && existingName === null && basename(plugin) === 'agy-oasis')) {
+        throw new Error('Refusing to replace a different plugin at ' + plugin);
+      }
+    }
   }
   const parent = dirname(plugin);
-  if (basename(plugin) === 'agy-oasis' && fs.existsSync(parent)) {
+  if (command === 'install' && basename(plugin) === 'agy-oasis' && fs.existsSync(parent)) {
     for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
       if (!/^-?\d{6,}$/.test(entry.name)) continue;
       const sibling = join(parent, entry.name);
@@ -88,7 +94,10 @@ async function stopSidecar() {
   // Match readLiveServerInfo: an isolated Oasis home must not stop the default app.
   const dirs = new Set([state]);
   if (env.PLUGIN_DATA?.trim()) dirs.add(resolve(env.PLUGIN_DATA));
-  else if (!customHome) dirs.add(resolve(env.AGY_APP_HOME || join(home, '.gemini/antigravity'), 'plugin_data/agy-oasis'));
+  else if (!customHome) {
+    dirs.add(resolve(env.AGY_APP_HOME || join(home, '.gemini/antigravity'), 'plugin_data/agy-oasis'));
+    dirs.add(resolve(env.AGY_CLI_HOME || join(home, '.gemini/antigravity-cli'), 'plugin_data/agy-oasis'));
+  }
   for (const dir of dirs) {
     const path = join(dir, 'server_info.json');
     try {
@@ -145,6 +154,7 @@ function prepare(stage) {
       if (!win) fs.chmodSync(join(stage, hook), 0o755);
       native = JSON.parse(execFileSync(join(stage, hook), ['--probe'], {
         timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        env: win && env.SystemRoot ? { SystemRoot: env.SystemRoot } : {},
       })).ok === true;
     } catch { /* Use the bundled fallback on incompatible systems. */ }
   }
@@ -277,11 +287,11 @@ async function uninstall(purge) {
 }
 
 try {
-  checkDestinations();
   const [command, arg] = process.argv.slice(2);
+  if (command !== 'install' && command !== 'uninstall') throw new Error('Expected install or uninstall.');
+  checkDestinations(command);
   if (command === 'install') await install(arg);
-  else if (command === 'uninstall') await uninstall(arg === '--purge');
-  else throw new Error('Expected install or uninstall.');
+  else await uninstall(arg === '--purge');
 } catch (error) {
   console.error('[agy-oasis] ' + error.message);
   process.exitCode = 1;

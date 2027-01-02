@@ -6,6 +6,7 @@ const daemon = await startSidecarDaemon({
   enableBackgroundTimers: process.env.AGY_OASIS_DISABLE_TIMERS !== '1',
   enforceSingleton: true,
   onSuperseded: () => process.exit(0),
+  onRestartRequested: () => process.exit(75),
 });
 
 let shuttingDown = false;

@@ -204,9 +204,9 @@ export function applyThemeToDocument(
     else delAttr('data-oasis-compact');
   };
 
-  let mountedThemeId = opts.themeId ?? 'oasis';
+  let mountedThemeId = opts.themeId || 'active';
   const applySplit = (nextCss: string, nextOpts: ThemeMountOptions): void => {
-    mountedThemeId = nextOpts.themeId ?? 'oasis';
+    mountedThemeId = nextOpts.themeId || 'active';
     const { fontCss, bodyCss } = splitFontFaceCss(nextCss);
     const hoisted = fontCss ? syncFontFaceStyle(doc, fontCss, styleEl) : false;
     if (!fontCss && typeof doc.querySelector === 'function' && !doc.querySelector(OASIS_TYPO_STYLE_SELECTOR)) {

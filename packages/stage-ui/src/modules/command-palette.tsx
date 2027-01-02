@@ -48,6 +48,7 @@ export function createCommandPaletteModule(
   let previewStyleEl: HTMLStyleElement | null = null;
   let previewPrevThemeAttr: string | null = null;
   let previewPrevSchemeAttr: string | null = null;
+  let previewPrevCardsAttr: string | null = null;
   let previewAppliedTheme: string | null = null;
   let previewAppliedScheme: string | null = null;
   let previewBaseDark = false;
@@ -63,7 +64,8 @@ export function createCommandPaletteModule(
     if (html) {
       html.removeAttribute('data-oasis-preview');
       if (!clearedExternally) {
-        if (html.getAttribute('data-oasis-theme') === previewAppliedTheme) {
+        const themeOwned = html.getAttribute('data-oasis-theme') === previewAppliedTheme;
+        if (themeOwned) {
           if (previewPrevThemeAttr !== null) html.setAttribute('data-oasis-theme', previewPrevThemeAttr);
           else html.removeAttribute('data-oasis-theme');
         }
@@ -71,11 +73,16 @@ export function createCommandPaletteModule(
           if (previewPrevSchemeAttr !== null) html.setAttribute('data-oasis-scheme', previewPrevSchemeAttr);
           else html.removeAttribute('data-oasis-scheme');
         }
+        if (themeOwned) {
+          if (previewPrevCardsAttr !== null) html.setAttribute('data-oasis-cards', previewPrevCardsAttr);
+          else html.removeAttribute('data-oasis-cards');
+        }
       }
     }
     if (mountHandle && lastCtx) applyShadowScheme(mountHandle.host, lastCtx.isDark());
     previewPrevThemeAttr = null;
     previewPrevSchemeAttr = null;
+    previewPrevCardsAttr = null;
     previewAppliedTheme = null;
     previewAppliedScheme = null;
     if (resync && lastCtx) lastCtx.syncPartial({});
@@ -91,6 +98,7 @@ export function createCommandPaletteModule(
       previewBaseDark = ctx.isDark();
       previewPrevThemeAttr = html.getAttribute('data-oasis-theme');
       previewPrevSchemeAttr = html.getAttribute('data-oasis-scheme');
+      previewPrevCardsAttr = html.getAttribute('data-oasis-cards');
       previewActive = true;
     }
     const preset = getThemePreset(presetId);
@@ -109,12 +117,14 @@ export function createCommandPaletteModule(
       previewStyleEl.id = 'oasis-cp-live-preview';
       ctx.doc.head.appendChild(previewStyleEl);
     }
-    previewStyleEl.textContent = compiled.css;
+    const hasHoistedFonts = Boolean(ctx.doc.querySelector?.('style[data-oasis-fonts="1"]'));
+    previewStyleEl.textContent = hasHoistedFonts ? compiled.css.replace(/@font-face\s*\{[^}]*\}\s*/g, '') : compiled.css;
     previewAppliedTheme = presetId;
     previewAppliedScheme = compiled.tokens.mode;
     html.setAttribute('data-oasis-preview', '1');
     html.setAttribute('data-oasis-theme', presetId);
     html.setAttribute('data-oasis-scheme', compiled.tokens.mode);
+    html.setAttribute('data-oasis-cards', '1');
     if (mountHandle) applyShadowScheme(mountHandle.host, compiled.tokens.mode === 'dark');
   };
 
@@ -177,7 +187,10 @@ export function createCommandPaletteModule(
     const previous = selected;
     const selectedIdx = previous === undefined ? 0 : items.findIndex((item) => previous && sameAction(item, previous));
     selected = items[selectedIdx] ?? null;
-    if (previewActive && (!selected || !selected.id.startsWith('theme:') || selected.id === 'theme:native')) clearThemePreview(true);
+    if (previewActive && (!selected || !selected.id.startsWith('theme:') || selected.id === 'theme:native')) {
+      clearThemePreview(false);
+      queueMicrotask(() => { if (!previewActive) lastCtx?.syncPartial({}); });
+    }
 
     render(
       <CommandPaletteView

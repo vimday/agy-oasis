@@ -333,6 +333,7 @@ void hook_parse_payload(const char *input, HookEvent *ev) {
     if (*p != '{') return;
     p++;
 
+    int step_prio = 0;
     while (*p) {
         p = skip_ws(p);
         if (*p == '}' || *p == '\0') break;
@@ -370,7 +371,14 @@ void hook_parse_payload(const char *input, HookEvent *ev) {
                    && ev->tool_id[0] == '\0') {
             (void)decode_json_string(p, ev->tool_id, sizeof(ev->tool_id));
         } else if (key_equals(k_start, k_len, "stepIdx") || key_equals(k_start, k_len, "step_idx")) {
-            ev->has_step_idx = parse_json_int64(p, &ev->step_idx) && ev->step_idx >= 0;
+            int64_t tmp = 0;
+            if (parse_json_int64(p, &tmp) && tmp >= 0) { ev->step_idx = tmp; ev->has_step_idx = true; step_prio = 3; }
+        } else if (key_equals(k_start, k_len, "stepIndex") && step_prio < 2) {
+            int64_t tmp = 0;
+            if (parse_json_int64(p, &tmp) && tmp >= 0) { ev->step_idx = tmp; ev->has_step_idx = true; step_prio = 2; }
+        } else if (key_equals(k_start, k_len, "initialNumSteps") && step_prio < 1) {
+            int64_t tmp = 0;
+            if (parse_json_int64(p, &tmp) && tmp >= 0) { ev->step_idx = tmp; ev->has_step_idx = true; step_prio = 1; }
         } else if (key_equals(k_start, k_len, "invocationNum") || key_equals(k_start, k_len, "invocation_num")) {
             ev->has_invocation_num = parse_json_int64(p, &ev->invocation_num) && ev->invocation_num >= 0;
         } else if (key_equals(k_start, k_len, "executionNum") || key_equals(k_start, k_len, "execution_num")) {

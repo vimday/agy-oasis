@@ -188,7 +188,7 @@ export class SshRemoteManager {
                 const resObj = msg.result as Record<string, unknown>;
                 if (resObj.unchanged === true && entry.cacheKey) {
                   const cached = revCache.get(entry.cacheKey);
-                  if (cached) {
+                  if (cached && cached.rev === resObj.rev) {
                     entry.resolve(cached.payload);
                     nl = stdoutBuf.indexOf('\n');
                     continue;

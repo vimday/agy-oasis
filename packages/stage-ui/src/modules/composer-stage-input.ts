@@ -73,6 +73,7 @@ export function createComposerStageInputController(opts: {
   let boundWin: Window | null = null;
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
   let unlockOnly = false;
+  let yieldOnly = false;
   let compStartListener: ((e: CompositionEvent) => void) | null = null;
   let compEndListener: ((e: CompositionEvent) => void) | null = null;
   let pointerListener: ((e: PointerEvent) => void) | null = null;
@@ -154,8 +155,8 @@ export function createComposerStageInputController(opts: {
       const ctx = lastCtx;
       if (!ctx) return;
       const composer = findComposerTarget(e.target);
-      if (unlockOnly) {
-        opts.onUnlockAudio();
+      if (unlockOnly || yieldOnly) {
+        if (unlockOnly) opts.onUnlockAudio();
         if (composer) {
           const k = e.key;
           if (k === '/' || k === '@' || k === 'Escape' || k === 'Enter' || k === 'Tab' || k === 'Backspace' || k === ' ' || k === 'Delete' || k === 'ArrowLeft' || k === 'ArrowRight') {
@@ -224,7 +225,7 @@ export function createComposerStageInputController(opts: {
 
     compEndListener = (e: CompositionEvent) => {
       const ctx = lastCtx;
-      if (!ctx || unlockOnly) return;
+      if (!ctx || unlockOnly || yieldOnly) return;
       const composer = findComposerTarget(e.target);
       if (!composer) return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -246,7 +247,7 @@ export function createComposerStageInputController(opts: {
     };
 
     pointerListener = (e: PointerEvent) => {
-      if (unlockOnly || findComposerTarget(e.target)) opts.onUnlockAudio();
+      if (!yieldOnly && (unlockOnly || findComposerTarget(e.target))) opts.onUnlockAudio();
     };
 
     focusListener = (e: FocusEvent) => {
@@ -303,7 +304,8 @@ export function createComposerStageInputController(opts: {
         (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringOn)) ||
         (!audioMuted && s.config.sensory.acousticEngine !== 'off');
       unlockOnly = !wantKeys && !visSuppressed && wantsAmbient(s.config.sensory);
-      if (wantKeys || unlockOnly) bindInputListeners(ctx.doc, ctx.win);
+      yieldOnly = !wantKeys && !unlockOnly && !visSuppressed && s.config.sensory.entityMode !== 'off';
+      if (wantKeys || unlockOnly || yieldOnly) bindInputListeners(ctx.doc, ctx.win);
       else unbindInputListeners();
 
       const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(activeOverride ?? s.activeConversation?.isActive);

@@ -1,4 +1,4 @@
-export const OASIS_PROTOCOL_VERSION = '3.0.5' as const;
+export const OASIS_PROTOCOL_VERSION = '3.0.6' as const;
 export const OASIS_HOOK_SCHEMA_VERSION = 2 as const;
 export const OASIS_PLUGIN_NAME = 'agy-oasis' as const;
 export const OASIS_NAMED_PIPE_PREFIX = '\\\\.\\pipe\\agy-oasis-hooks-' as const;

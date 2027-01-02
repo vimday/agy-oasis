@@ -106,7 +106,7 @@ export function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
 // (and Sidecar is a grandchild of Antigravity), so use `ps` + `kill -TERM` + `kill -0`.
 const MACOS_RESTART_SH = [
   'sleep 0.25',
-  'PIDS=$(/bin/ps -U "$(id -u)" -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
+  'PIDS=$(/bin/ps -ww -U "$(id -u)" -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
   '  g=0; while [ "$g" -lt 12 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; g=$((g+1)); done;',
@@ -121,7 +121,7 @@ const MACOS_RESTART_SH = [
 const LINUX_RESTART_SH = [
   'sleep 0.25',
   'BIN="$1"; shift',
-  'PIDS=$(ps -u "$(id -u)" -o pid=,args= 2>/dev/null | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
+  'PIDS=$(ps -ww -u "$(id -u)" -o pid=,args= 2>/dev/null | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
   'if [ -n "$PIDS" ]; then kill -TERM $PIDS >/dev/null 2>&1 || true; i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done; for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done; sleep 0.4; fi',
   'exec "$BIN" "$@"',
 ].join('\n');

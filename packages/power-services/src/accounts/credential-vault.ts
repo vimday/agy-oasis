@@ -5,6 +5,7 @@ import { createCodedError, resolveEffectiveOasisHome, zeroBuffer } from '../shar
 import { MemoryCredentialVault, SshRemoteEnvelopeVault } from './ssh-envelope-vault.js';
 import type { CredentialMeta, CredentialVault, VaultAdapterKind, VaultCapability, VaultWriteResult } from './types.js';
 import {
+  buildMacKeychainReadScript,
   buildMacKeychainWriteScript,
   buildWindowsCredmanScript,
   extractCredentialMeta,
@@ -56,14 +57,22 @@ export class DarwinKeychainVault implements CredentialVault {
   async read(target: string): Promise<Buffer | null> {
     const { service, account } = splitPosixTarget(target);
     const res = await this.run('/usr/bin/security', ['find-generic-password', '-s', service, '-a', account, '-w']);
-    if (res.status !== 0) return null;
+    if (res.status === 44 && !res.error) return null;
+    if (res.status !== 0 || res.error) {
+      throw createCodedError((res.error as { code?: string } | undefined)?.code || 'VAULT_READ_ERROR', res.error?.message || res.stderr.trim() || 'Failed to read macOS Keychain item');
+    }
     const raw = res.stdout.toString('utf8').replace(/\r?\n$/, '');
     if (/^[0-9a-fA-F]+$/.test(raw) && raw.length % 2 === 0 && raw.length >= 2) {
       const maybe = Buffer.from(raw, 'hex');
       const decoded = maybe.toString('utf8');
       const hasRawControl = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(decoded);
-      if (!hasRawControl && Buffer.from(decoded, 'utf8').equals(maybe) && (decoded.trimStart().startsWith('{') || /[^\x00-\x7f]|[\r\n\t]/.test(decoded))) {
+      const isJsonObj = decoded.trimStart().startsWith('{') && decoded.trimEnd().endsWith('}');
+      if (!hasRawControl && Buffer.from(decoded, 'utf8').equals(maybe) && (isJsonObj || /[^\x00-\x7f]|[\r\n\t]/.test(decoded))) {
         return maybe;
+      }
+      if (hasRawControl && this.run === runVaultCommand && process.platform === 'darwin') {
+        const jxa = await this.run('/usr/bin/osascript', ['-l', 'JavaScript'], { input: buildMacKeychainReadScript(service, account), timeout: 4000 });
+        if (jxa.status === 0 && !jxa.error) return Buffer.from(jxa.stdout.toString('utf8').trim(), 'base64');
       }
     }
     return Buffer.from(raw, 'utf8');
@@ -157,7 +166,10 @@ export class Win32CredmanVault implements CredentialVault {
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', this.encodePs('read')],
       { input: `${safeTarget}\n`, timeout: 8000 },
     );
-    if (res.status !== 0) return null;
+    if (res.status === 3 && !res.error) return null;
+    if (res.status !== 0 || res.error) {
+      throw createCodedError((res.error as { code?: string } | undefined)?.code || 'VAULT_READ_ERROR', res.error?.message || res.stderr.trim() || 'Failed to read DPAPI credential');
+    }
     const b64 = res.stdout.toString('utf8').trim();
     return b64 ? Buffer.from(b64, 'base64') : null;
   }
@@ -221,7 +233,10 @@ export class LinuxSecretServiceVault implements CredentialVault {
   async read(target: string): Promise<Buffer | null> {
     const { service, account } = splitPosixTarget(target);
     const res = await this.run('secret-tool', ['lookup', 'service', service, 'username', account]);
-    if (res.status !== 0 || res.stdout.length === 0) return null;
+    if (res.error || (res.status !== 0 && !(res.status === 1 && !res.stderr.trim()))) {
+      throw createCodedError((res.error as { code?: string } | undefined)?.code || 'VAULT_READ_ERROR', res.error?.message || res.stderr.trim() || 'Failed to read secret via secret-tool');
+    }
+    if (res.stdout.length === 0) return null;
     return Buffer.from(res.stdout);
   }
 

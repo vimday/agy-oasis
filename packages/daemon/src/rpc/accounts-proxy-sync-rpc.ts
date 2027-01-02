@@ -301,7 +301,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     const trimmed = password.trim();
     if (trimmed) await deps.power.remoteSync.webdav.setPassword(trimmed);
     else await deps.power.remoteSync.webdav.clearPassword();
-    const hasPassword = await deps.power.remoteSync.webdav.hasPassword();
+    const hasPassword = await deps.power.remoteSync.webdav.hasPassword().catch(() => Boolean(trimmed));
     deps.setHasWebdavPassword?.(hasPassword);
     deps.onStateChanged();
     return { ok: true, hasPassword };

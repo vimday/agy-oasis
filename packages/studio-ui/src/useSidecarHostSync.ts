@@ -74,7 +74,9 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
         appliedThemeVarsRef.current = syncStudioThemeVars(html.style, appliedThemeVarsRef.current, {});
         html.removeAttribute('data-oasis-theme');
         appliedHostVarsRef.current = syncHostVariables(html.style, appliedHostVarsRef.current, cachedNativeVarsRef.current);
-        syncDocumentScheme(hostDark);
+        const restoredDark = reportedDarkRef.current ?? hostDark;
+        syncDocumentScheme(restoredDark);
+        if (restoredDark !== hostDark) setHostDark(restoredDark);
       }
     });
   }, [enabled, hostDark, studioTheme]);
@@ -110,7 +112,10 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
       if (!activeOasisThemeRef.current) withSelfMutation(() => syncDocumentScheme(nextDark));
       setHostDark(nextDark);
     };
-    applyDark(detectHostDarkMode(reportedDarkRef.current));
+    const probeHostDark = () => (activeOasisThemeRef.current
+      ? (reportedDarkRef.current ?? Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches))
+      : detectHostDarkMode(reportedDarkRef.current));
+    applyDark(probeHostDark());
 
     const onMessage = (evt: MessageEvent) => {
       const data = evt.data as {
@@ -134,7 +139,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
       if (typeof data.payload?.isDark === 'boolean') { applyDark(data.payload.isDark, true); return; }
       const tHint = data.theme ?? data.payload?.theme;
       if (tHint === 'dark' || tHint === 'light') { applyDark(tHint === 'dark', true); return; }
-      applyDark(detectHostDarkMode(reportedDarkRef.current));
+      applyDark(probeHostDark());
     };
 
     const onCustomTheme = (evt: Event) => {
@@ -147,13 +152,13 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     window.addEventListener('theme-change', onCustomTheme);
 
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const onMqChange = () => applyDark(detectHostDarkMode(reportedDarkRef.current));
+    const onMqChange = () => applyDark(probeHostDark());
     mq?.addEventListener?.('change', onMqChange);
 
     const htmlMo = typeof MutationObserver !== 'undefined'
       ? new MutationObserver(() => {
-          if (selfMutatingRef.current > 0) return;
-          applyDark(detectHostDarkMode(reportedDarkRef.current));
+          if (selfMutatingRef.current > 0 || activeOasisThemeRef.current) return;
+          applyDark(probeHostDark());
         })
       : null;
     htmlMo?.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme'] });

@@ -14,7 +14,7 @@ export interface RollbackUpdateResult {
   fromVersion?: string | null; restoredVersion?: string; message?: string; error?: string;
 }
 
-import { formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir } from './plugin-location.js';
+import { formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir, resolveStableNodeRuntime } from './plugin-location.js';
 import { clearDesktopPetArtCache } from './pet-assets.js';
 export { formatMarketplaceManageHint, isMarketplaceManagedInstall, resolvePluginDir };
 export function quoteShellPath(p: string, win: boolean): string { return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`; }
@@ -160,7 +160,7 @@ export function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): v
   const binDir = path.resolve(env.AGY_OASIS_BIN_DIR || path.join(userHome, '.local', 'bin'));
   const wrapper = path.join(binDir, win ? 'agy-oasis.cmd' : 'agy-oasis');
   const cliPath = path.join(pluginDir, 'dist', 'agy-oasis.mjs');
-  const runtime = path.isAbsolute(process.argv0) ? process.argv0 : process.execPath;
+  const runtime = resolveStableNodeRuntime(path.isAbsolute(process.argv0) ? process.argv0 : process.execPath);
   try {
     const existing = fs.lstatSync(wrapper, { throwIfNoEntry: false });
     if (existing) {

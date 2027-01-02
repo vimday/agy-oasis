@@ -95,22 +95,7 @@ export function validateAndDecodeReleaseBundle(
   return { format: 1, id: OASIS_PLUGIN_NAME, version: raw.version!, platform: String(raw.platform || 'universal'), files };
 }
 
-function isNode2214(bin: string): boolean {
-  try {
-    fs.accessSync(bin, fs.constants.X_OK);
-    const [maj = 0, min = 0] = execFileSync(bin, ['-p', 'process.versions.node'], { timeout: 2000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('.').map(Number);
-    return maj > 22 || (maj === 22 && min >= 14);
-  } catch { return false; }
-}
-function resolveStableNodeRuntime(): string {
-  const raw = process.execPath;
-  if (process.platform === 'win32' || !/(?:fnm_multishells|Antigravity Helper)/i.test(raw)) return raw;
-  if (/fnm_multishells/i.test(raw)) { try { const real = fs.realpathSync(raw); if (real && !/fnm_multishells/i.test(real)) return real; } catch {} }
-  for (const c of ['/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node', '/Applications/Antigravity.app/Contents/Resources/bin/agy-node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node']) {
-    if (isNode2214(c)) return c;
-  }
-  return raw;
-}
+import { resolveStableNodeRuntime } from './plugin-location.js';
 
 function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): void {
   const win = process.platform === 'win32';

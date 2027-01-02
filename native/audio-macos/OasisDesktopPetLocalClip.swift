@@ -171,6 +171,8 @@ final class PetLocalClip {
         }
     }
 
+    var isPortraitSleepFading: Bool { portrait?.isSleepFading == true && portrait?.isSleepFadeDone == false }
+
     func sampleHologramFrame(at now: CFAbsoluteTime, isDark: Bool, mood: String, speechAmp: Float) -> PetHologramFrame? {
         guard let portrait, portrait.available, !occluded else { return nil }
         let frame = portrait.sampleFrame(at: now, isDark: isDark, mood: mood, speechAmp: speechAmp)
@@ -510,7 +512,7 @@ final class PetLocalClip {
             pendingPortraitSig = nil
             pendingPortraitSince = 0
             if let files = choice.portrait {
-                let p = PetPortraitPlayback(files, on: canvas)
+                let p = PetPortraitPlayback(files, on: canvas, initialReveal: snap.state.style == "hologram" ? 1.0 : 0.0)
                 p.setPlaybackSuspended(portraitPlaybackSuspended)
                 portrait = p
             }

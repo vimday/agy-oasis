@@ -90,9 +90,10 @@ final class PetPortraitPlayback {
             || !scaleSpring.isSettled || !cuddleSpring.isSettled || !pressSpring.isSettled
     }
 
-    init(_ files: (idle: URL, talk: URL), on canvas: PetCanvasView) {
+    init(_ files: (idle: URL, talk: URL), on canvas: PetCanvasView, initialReveal: Float = 0) {
         self.files = files
         self.canvas = canvas
+        self.revealAlpha = max(0, min(1, initialReveal))
     }
 
     deinit { close() }

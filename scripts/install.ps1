@@ -63,10 +63,11 @@ function Build-NativeHookIfAvailable {
       if ($LASTEXITCODE -ne 0) { throw "cl exited with code $LASTEXITCODE" }
       Get-ChildItem -Path $hookDist -Filter '*.obj' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     } elseif ($clangCmd) {
-      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
+      $clangStatic = if ((& $clangCmd.Source -dumpmachine 2>$null) -match 'mingw') { @('-static') } else { @() }
+      & $clangCmd.Source -std=c11 -O2 @clangStatic -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "clang exited with code $LASTEXITCODE" }
     } elseif ($gccCmd) {
-      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
+      & $gccCmd.Source -std=c11 -O2 -static -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut -ladvapi32 | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "gcc exited with code $LASTEXITCODE" }
     }
   } catch {

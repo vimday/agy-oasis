@@ -206,26 +206,26 @@ export function doesEnvMatchProxySpec(
   }
   const targetHost = proxy.host.replace(/^\[|\]$/g, '').toLowerCase();
   const wantUser = proxy.username?.trim() ?? '';
-  const candidates = [env.AGY_OASIS_PROXY_SPEC?.split('|')[0], env.HTTPS_PROXY, env.https_proxy, env.HTTP_PROXY, env.http_proxy, env.ALL_PROXY, env.all_proxy];
-  for (const raw of candidates) {
-    if (!raw) continue;
+  const wantProto = `${proxy.mode.toLowerCase()}:`;
+  const unmasked = [env.HTTPS_PROXY, env.https_proxy, env.HTTP_PROXY, env.http_proxy, env.ALL_PROXY, env.all_proxy].filter((v): v is string => Boolean(v));
+  const check = (raw: string, masked: boolean): boolean => {
     const norm = normalizeProxyUrl(raw);
-    if (!norm) continue;
+    if (!norm) return false;
     try {
       const u = new URL(norm);
-      const wantProto = `${proxy.mode.toLowerCase()}:`;
-      if (u.protocol.toLowerCase() !== wantProto) continue;
+      if (u.protocol.toLowerCase() !== wantProto) return false;
       const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
       const defPort = u.protocol === 'https:' ? 443 : u.protocol.startsWith('socks5') ? 1080 : 80;
       const p = u.port ? Number(u.port) : defPort;
-      if ((h === targetHost || (h === 'localhost' && targetHost === '127.0.0.1') || (h === '127.0.0.1' && targetHost === 'localhost')) && p === proxy.port) {
-        if (wantUser && raw !== env.AGY_OASIS_PROXY_SPEC?.split('|')[0]) {
-          const envUser = u.username ? decodeURIComponent(u.username) : '';
-          if (envUser !== wantUser) continue;
-        }
-        return true;
-      }
-    } catch {}
+      if (!((h === targetHost || (h === 'localhost' && targetHost === '127.0.0.1') || (h === '127.0.0.1' && targetHost === 'localhost')) && p === proxy.port)) return false;
+      const envUser = u.username ? decodeURIComponent(u.username) : '';
+      return masked ? Boolean(envUser) === Boolean(wantUser) : envUser === wantUser;
+    } catch { return false; }
+  };
+  for (const raw of unmasked) if (check(raw, false)) return true;
+  if (unmasked.length === 0) {
+    const specUrl = env.AGY_OASIS_PROXY_SPEC?.split('|')[0];
+    if (specUrl && check(specUrl, true)) return true;
   }
   return false;
 }

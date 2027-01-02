@@ -90,7 +90,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hos
     const q = model.trim().toLowerCase();
     return snapshot.requests.filter((r) => {
       if (session && r.conversationId !== session) return false;
-      if (source !== 'all' && r.source !== source) return false;
+      if (source !== 'all' && (source === 'acp' ? (r.source === 'app' || r.source === 'cli') : r.source !== source)) return false;
       if (anomalies && !r.anomalies.length) return false;
       if (backendKey && backendKeyOf(r) !== backendKey) return false;
       if (exact) return (r.modelId ?? r.model) === model;

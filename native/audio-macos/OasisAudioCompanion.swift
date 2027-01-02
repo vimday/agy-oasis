@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "3.0.5"
+private let companionVersion = "3.0.6"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -474,16 +474,31 @@ final class OasisRelayPanel {
     private var panel: NSPanel?
     private var canvas: RelayPillCanvas?
     private var currentState = RelayState()
-    private var screenAsleep = false
+    private var displayAsleep = false
+    private var screenLocked = false
+    private var sessionResigned = false
+    private var screenAsleep: Bool { displayAsleep || screenLocked || sessionResigned }
     private var screenObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
     private var sysWakeObserver: NSObjectProtocol?
+    private var resignObserver: NSObjectProtocol?
+    private var activeObserver: NSObjectProtocol?
+    private var lockObserver: NSObjectProtocol?
+    private var unlockObserver: NSObjectProtocol?
     private init() {}
+
+    private func reconcileSessionAvailability() {
+        if displayAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { displayAsleep = false }
+        if (screenLocked || sessionResigned), let sess = CGSessionCopyCurrentDictionary() as? [String: Any] {
+            if screenLocked && (sess["CGSSessionScreenIsLocked"] as? Bool) != true { screenLocked = false }
+            if sessionResigned && (sess[kCGSessionOnConsoleKey as String] as? Bool) == true { sessionResigned = false }
+        }
+    }
 
     fileprivate func apply(_ next: RelayState) {
         if next.visible { ensureObservers() }
-        if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
+        reconcileSessionAvailability()
         if !next.visible || screenAsleep || isAnyDisplayMirrored() { currentState = next; hideAndRelease(); return }
         let needsLayout = panel == nil || panel?.isVisible != true
             || currentState.anchor != next.anchor || currentState.label != next.label || currentState.ctxPct != next.ctxPct
@@ -513,7 +528,7 @@ final class OasisRelayPanel {
     }
 
     private func restoreVisibleIfNeeded() {
-        if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
+        reconcileSessionAvailability()
         guard currentState.visible, !screenAsleep else { return }
         if isAnyDisplayMirrored() { hideAndRelease(); return }
         ensurePanelCreated()
@@ -526,18 +541,32 @@ final class OasisRelayPanel {
 
     private func ensureObservers() {
         guard screenObserver == nil else { return }
+        let ws = NSWorkspace.shared.notificationCenter
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.restoreVisibleIfNeeded() }
-        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        sleepObserver = ws.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.screenAsleep = true; self?.hideAndRelease() }
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        ) { [weak self] _ in self?.displayAsleep = true; self?.hideAndRelease() }
+        wakeObserver = ws.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.screenAsleep = false; self?.restoreVisibleIfNeeded() }
-        sysWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        ) { [weak self] _ in self?.displayAsleep = false; self?.restoreVisibleIfNeeded() }
+        sysWakeObserver = ws.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.screenAsleep = false; self?.restoreVisibleIfNeeded() }
+        ) { [weak self] _ in self?.displayAsleep = false; self?.restoreVisibleIfNeeded() }
+        resignObserver = ws.addObserver(
+            forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.sessionResigned = true; self?.hideAndRelease() }
+        activeObserver = ws.addObserver(
+            forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.sessionResigned = false; self?.restoreVisibleIfNeeded() }
+        let dnc = DistributedNotificationCenter.default()
+        lockObserver = dnc.addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { [weak self] _ in self?.screenLocked = true; self?.hideAndRelease() }
+        unlockObserver = dnc.addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in self?.screenLocked = false; self?.restoreVisibleIfNeeded() }
     }
 
     private func ensurePanelCreated() {

@@ -4,12 +4,18 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 find_node() {
   local candidates=()
+  local path_node=""
   if command -v node >/dev/null 2>&1; then
-    candidates+=("$(command -v node)")
+    path_node="$(command -v node)"
+    if [[ "${path_node}" != *"fnm_multishells"* ]]; then
+      candidates+=("${path_node}")
+    fi
   fi
   candidates+=(
     "/Applications/Antigravity.app/Contents/Resources/bin/agy-node"
     "/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node"
+    "/opt/homebrew/bin/node"
+    "/usr/local/bin/node"
     "/usr/share/antigravity/resources/bin/agy-node"
     "/usr/share/antigravity/resources/app/bin/agy-node"
     "/opt/Antigravity/resources/bin/agy-node"
@@ -17,6 +23,9 @@ find_node() {
     "${HOME}/.gemini/antigravity/bin/agy-node"
     "/usr/local/bin/agy-node"
   )
+  if [[ -n "${path_node}" && "${path_node}" == *"fnm_multishells"* ]]; then
+    candidates+=("${path_node}")
+  fi
   for bin in "${candidates[@]}"; do
     if [[ -x "${bin}" ]]; then
       local ver

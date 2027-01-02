@@ -121,7 +121,10 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     private var lastWorkEndedAt: CFAbsoluteTime = 0
     private var hasAppliedInitialState = false
 
-    var screenAsleep = false
+    var displayAsleep = false
+    var screenLocked = false
+    var sessionResigned = false
+    var screenAsleep: Bool { displayAsleep || screenLocked || sessionResigned }
     var isAutoSleeping = false
     var occludedSince: CFAbsoluteTime = 0
     var spaceRecheckWorkItem: DispatchWorkItem?
@@ -232,7 +235,11 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         stateLock.unlock()
         if next.visible {
             installDisplaySleepObserversIfNeeded()
-            if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
+            if displayAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { displayAsleep = false }
+            if (screenLocked || sessionResigned), let sess = CGSessionCopyCurrentDictionary() as? [String: Any] {
+                if screenLocked && (sess["CGSSessionScreenIsLocked"] as? Bool) != true { screenLocked = false }
+                if sessionResigned && (sess[kCGSessionOnConsoleKey as String] as? Bool) == true { sessionResigned = false }
+            }
         }
         if !next.effectiveVisible {
             state = next

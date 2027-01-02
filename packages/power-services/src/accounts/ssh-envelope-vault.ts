@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { zeroBuffer } from '../shared/security.js';
+import { readdirSync } from 'node:fs';
+import { createCodedError, zeroBuffer } from '../shared/security.js';
 import type { CredentialMeta, CredentialVault, VaultAdapterKind, VaultCapability, VaultWriteResult } from './types.js';
 import { extractCredentialMeta, readSshEnvelopeFile, removeSshEnvelopeFile, writeSshEnvelopeFile } from './vault-platform.js';
 
@@ -85,6 +86,13 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     try {
       const existing = await this.readKey();
       if (existing) return existing;
+      try {
+        if (readdirSync(this.envelopeDir).some((name) => name.endsWith('.env'))) {
+          throw createCodedError('VAULT_MASTER_KEY_MISSING', 'Refusing to overwrite SSH envelope master key while encrypted envelopes exist');
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
+      }
       const key = randomBytes(32);
       const writeRes = await this.backing.write(this.keyTarget, key.toString('hex'));
       if (!writeRes.ok) {

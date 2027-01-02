@@ -76,11 +76,11 @@ export function detectHostProcessInfo(
 ): HostProcessInfo {
   try {
     if (platform === 'darwin') {
-      const out = execFn('/bin/ps', ['-ax', '-o', 'pid=,etime=,comm='], { encoding: 'utf8', timeout: 1500 });
+      const out = execFn('/bin/ps', ['-axww', '-o', 'pid=,etime=,comm='], { encoding: 'utf8', timeout: 1500 });
       for (const cand of selectMacosHostCandidates(out)) {
         let args = '';
         try {
-          args = execFn('/bin/ps', ['-p', cand.pid, '-o', 'args='], { encoding: 'utf8', timeout: 1500 });
+          args = execFn('/bin/ps', ['-ww', '-p', cand.pid, '-o', 'args='], { encoding: 'utf8', timeout: 1500 });
         } catch {
           continue;
         }
@@ -94,7 +94,7 @@ export function detectHostProcessInfo(
       return { ageSec: null };
     }
     if (platform === 'linux') {
-      const out = execFn('ps', ['-eo', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
+      const out = execFn('ps', ['-eww', '-o', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
       let best: HostProcessInfo | null = null;
       for (const line of out.split(/\r?\n/)) {
         const m = line.trim().match(/^(\S+)\s+(\S+)(?:\s+(.*))?$/);
@@ -137,17 +137,17 @@ export async function detectHostProcessInfoAsync(
   };
   try {
     if (platform === 'darwin') {
-      const out = await run('/bin/ps', ['-ax', '-o', 'pid=,etime=,comm='], 1500);
+      const out = await run('/bin/ps', ['-axww', '-o', 'pid=,etime=,comm='], 1500);
       for (const cand of selectMacosHostCandidates(out)) {
         let args = '';
-        try { args = await run('/bin/ps', ['-p', cand.pid, '-o', 'args='], 1500); } catch { continue; }
+        try { args = await run('/bin/ps', ['-ww', '-p', cand.pid, '-o', 'args='], 1500); } catch { continue; }
         if (args.includes('--type=')) continue;
         return { appPath: cand.appPath, ageSec: cand.ageSec, hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(args) };
       }
       return { ageSec: null };
     }
     if (platform === 'linux') {
-      const out = await run('ps', ['-eo', 'etime=,args='], 1500);
+      const out = await run('ps', ['-eww', '-o', 'etime=,args='], 1500);
       let best: HostProcessInfo | null = null;
       for (const line of out.split(/\r?\n/)) {
         const m = line.trim().match(/^(\S+)\s+(\S+)(?:\s+(.*))?$/);

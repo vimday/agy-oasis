@@ -155,10 +155,11 @@ export class PianoVisualizerEngine {
       const wasWorking = game.aiWorking;
       if (forceSync || wasWorking !== active || prevOrbMode !== orbMode) game.setAiWorking(active, orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (active && (!this.animating || !this.clock.isSubscriberActive(this.subId))) {
+      const reduced = this.isReducedMotion();
+      if (!reduced && active && (!this.animating || !this.clock.isSubscriberActive(this.subId))) {
         this.animating = false; this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return;
       }
-      if (active && !this.clock.isRunning()) this.clock.wake(this.subId);
+      if (!reduced && active && !this.clock.isRunning()) this.clock.wake(this.subId);
       if (!active && wasWorking) this.physics.lastPulseAt = nowMs;
     }
     if (!this.animating) this.drawIfDirty(forceSync);
@@ -204,8 +205,14 @@ export class PianoVisualizerEngine {
     this.wakeAndDraw(nowMs);
   }
 
+  private isReducedMotion(): boolean {
+    const win = this.canvas?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : undefined);
+    return Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  }
+
   private wakeAndDraw(nowMs: number): void {
     if (!this.ctx) return;
+    if (this.isReducedMotion()) { this.physics.reset(); this.animating = false; this.lastPhysicsAt = 0; if (!this.clock.hidden) this.drawIfDirty(); return; }
     if (!this.animating) { this.animating = true; this.lastPhysicsAt = nowMs; if (!this.clock.hidden) this.drawFrame(); }
     this.clock.wake(this.subId);
   }
@@ -236,8 +243,7 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted || !this.ctx) {
       this.animating = false; this.lastPhysicsAt = 0; this.physics.reset(); this.clearCanvas(); return false;
     }
-    const win = this.canvas?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : undefined);
-    if (win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    if (this.isReducedMotion()) {
       this.physics.reset(); this.drawFrame(); this.animating = false; this.lastPhysicsAt = 0; return false;
     }
     let elapsed = this.lastPhysicsAt > 0 ? nowMs - this.lastPhysicsAt : 28;

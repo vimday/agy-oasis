@@ -211,19 +211,20 @@ export async function injectTargetSource(
 
 export async function disposeAttachedTarget(
   entry: AttachedTarget,
-  options: { purge?: boolean; stageToken?: string } = {},
+  options: { purge?: boolean; stageToken?: string; timeoutMs?: number } = {},
   onDetached?: (targetId: string) => void,
 ): Promise<void> {
   entry.unsubscribe();
   onDetached?.(entry.target.id);
+  const tMs = Math.min(1200, Math.max(100, options.timeoutMs ?? 1200));
   const tasks: Promise<unknown>[] = [];
   if (entry.scriptId) {
-    tasks.push(entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 1200).catch(() => {}));
+    tasks.push(entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, tMs).catch(() => {}));
   }
   const disposeArg = options.purge ? '{ purge: true }' : '';
   const tokGuard = options.stageToken ? `if (globalThis.__OasisStageToken && globalThis.__OasisStageToken !== ${JSON.stringify(options.stageToken)}) return;` : '';
   const disposeExpr = `(() => { ${tokGuard} try { globalThis.__agyOasisDisposeRpc?.(); } catch {} try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; delete globalThis.OasisStudio; delete globalThis.__OasisStudioToken; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
-  tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
-  tasks.push(teardownScopeBridge(entry.session, undefined, options.stageToken));
+  tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, tMs).catch(() => {}));
+  tasks.push(teardownScopeBridge(entry.session, undefined, options.stageToken, tMs));
   try { await Promise.allSettled(tasks); } finally { entry.session.close(); }
 }

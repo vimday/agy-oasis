@@ -122,31 +122,30 @@ export function loadDesktopPetArtAsset(
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
   if (isBundledPetMotion(safePose)) return loadBundledPetMotion(id, safePose!, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
   if (isPetWalkPose(safePose)) return loadPetWalkSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage, safePose);
-  const cap = safePose === 'atlas' ? CUSTOM_PET_MAX_ATLAS_BYTES : MAX_PET_ART_BYTES;
+  const bundledDir = resolveAssetsDir(baseDir);
+  if (safePose === 'atlas') {
+    for (const dir of [paths?.oasisHome ? join(paths.oasisHome, 'pet-art', id) : '', bundledDir ? join(bundledDir, id) : ''].filter(Boolean)) {
+      const m = readCustomManifest(dir);
+      if (m) { try { const a = readCachedImage(resolveConfinedPath(dir, m.atlas, { mustExist: true, allowSymlink: false }), CUSTOM_PET_MAX_ATLAS_BYTES); if (a) return a; } catch {} }
+      const direct = readFirstImage(dir, 'atlas', CUSTOM_PET_MAX_ATLAS_BYTES);
+      if (direct) return direct;
+    }
+    return null;
+  }
+  const cap = MAX_PET_ART_BYTES;
   const defPose = defaultPoseFor(id);
   const rawUserDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
   const userDir = rawUserDir && existsSync(rawUserDir) ? rawUserDir : '';
   if (userDir) {
-    if (safePose) {
-      const customPose = readFirstImage(join(userDir, id), safePose, cap);
-      if (customPose) return customPose;
-    }
-    if (!safePose) {
-      const customFlat = readFirstImage(userDir, id);
-      if (customFlat) return customFlat;
-    }
+    const custom = safePose ? readFirstImage(join(userDir, id), safePose, cap) : readFirstImage(userDir, id);
+    if (custom) return custom;
   }
-  const bundledDir = resolveAssetsDir(baseDir);
   if (bundledDir && safePose) {
     const poseAsset = readFirstImage(join(bundledDir, id), safePose, cap);
     if (poseAsset) return poseAsset;
   }
-  if (userDir) {
-    const customDef = readFirstImage(join(userDir, id), defPose);
-    if (customDef) return customDef;
-  }
-  if (!bundledDir) return null;
-  return readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id);
+  if (userDir) { const customDef = readFirstImage(join(userDir, id), defPose); if (customDef) return customDef; }
+  return bundledDir ? (readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id)) : null;
 }
 
 const NON_POSE_STEMS = new Set(['atlas', 'rig', 'body_main', 'tail_back']);

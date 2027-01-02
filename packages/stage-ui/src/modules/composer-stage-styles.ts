@@ -16,6 +16,8 @@ ${SHADOW_POLARITY_CSS}
 .oasis-ring-wrap{position:absolute;inset:-2px;z-index:1;pointer-events:none;overflow:visible;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-ring-wrap:has([data-spotlight="1"]){z-index:6}
 .oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap{opacity:0}
+.oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap:not(:has([data-spotlight="1"])) :is(.oasis-pr-wave-a,.oasis-pr-wave-b){animation:none}
+.oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap:not(:has([data-spotlight="1"])) .oasis-pr-veil-wrap{filter:none}
 .oasis-stage-shell[data-beam-active="1"] .oasis-ring-wrap:has([data-spotlight="1"]){opacity:1}
 .oasis-piano-wrap{position:absolute;left:0;top:calc(var(--oasis-deck-lift,0px) * -1);width:100%;height:0;overflow:visible;z-index:2;pointer-events:none;transition:opacity var(--oasis-motion-press) var(--oasis-motion-ease),transform var(--oasis-motion-press) var(--oasis-motion-ease),top var(--oasis-motion-press) var(--oasis-motion-ease)}
 .oasis-piano-canvas{position:absolute;left:0;bottom:0;display:block;pointer-events:none}

@@ -143,8 +143,8 @@ export function resolveNativeSnapshot(
   ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
 ): StudioSnapshot {
   const { config: { telemetry, locale }, market: liveMarket } = ctx.getState();
-  const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
-  const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
+  const telemetryEnabled = telemetry.enabled;
+  const focusEnabled = telemetryEnabled && telemetry.focusChronometer;
   const currency = telemetry.currency;
   const language = locale.locale;
   const translateHostUi = locale.translateHostUi;

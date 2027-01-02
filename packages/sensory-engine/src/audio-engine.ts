@@ -184,9 +184,7 @@ export class OasisAudioEngine {
     } else if (ac.state === 'running') {
       this.pendingSuspendTimer = setTimeout(() => {
         this.pendingSuspendTimer = null;
-        if (this.audioCtx === ac && ac.state === 'running') {
-          try { void ac.suspend?.().catch(() => {}); } catch {}
-        }
+        if (this.audioCtx === ac && ac.state === 'running') { try { void ac.suspend?.().catch(() => {}); } catch {} }
       }, AUDIO_SLEEP_SUSPEND_DELAY_MS);
     }
   }
@@ -273,25 +271,28 @@ export class OasisAudioEngine {
         return null;
       }
     }
+    const ac = this.audioCtx;
     let resuming: Promise<void> | null = null;
-    if (this.audioCtx.state === 'suspended') {
+    if (ac.state === 'suspended') {
       try {
-        const res = this.audioCtx.resume?.();
-        resuming = res && typeof res.then === 'function' ? res.catch(() => {}) : null;
+        const res = ac.resume?.();
+        if (res && typeof res.then === 'function') {
+          resuming = res.catch(() => {});
+          void res.then(() => {
+            if (this.audioCtx !== ac || ac.state !== 'running') return;
+            const off = this.config.muted || this.config.timbre === 'off' || Boolean(this.config.nativeRelay && (this.config.timbre === 'native-grand' || this.config.timbre === 'grand'));
+            if (off) { try { void ac.suspend?.().catch(() => {}); } catch {} } else if (this.idleSuspendTimer === null) this.scheduleIdleSuspend();
+          }).catch(() => {});
+        }
       } catch {}
     }
     this.scheduleIdleSuspend();
-    return { ac: this.audioCtx, resuming };
+    return { ac, resuming };
   }
 
   private scheduleIdleSuspend(): void {
     if (this.idleSuspendTimer !== null) clearTimeout(this.idleSuspendTimer);
-    this.idleSuspendTimer = setTimeout(() => {
-      this.idleSuspendTimer = null;
-      if (this.audioCtx && this.audioCtx.state === 'running') {
-        try { void this.audioCtx.suspend?.().catch(() => {}); } catch {}
-      }
-    }, AUDIO_IDLE_SLEEP_MS);
+    this.idleSuspendTimer = setTimeout(() => { this.idleSuspendTimer = null; if (this.audioCtx?.state === 'running') { try { void this.audioCtx.suspend?.().catch(() => {}); } catch {} } }, AUDIO_IDLE_SLEEP_MS);
   }
 
   private readonly registerVoice = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...nodes: AudioNode[]): void => {
@@ -319,13 +320,10 @@ export class OasisAudioEngine {
     }
   }
 
-  private playWebAudioNote(
-    timbre: WebAudioTimbre, midi: number, velocity: number, delaySec: number, durationSec: number, isDirectKey: boolean, nowMs: number,
-  ): void {
+  private playWebAudioNote(timbre: WebAudioTimbre, midi: number, velocity: number, delaySec: number, durationSec: number, isDirectKey: boolean, nowMs: number): void {
     const ctxState = this.ensureContext();
     if (!ctxState || !this.masterGain) return;
     const { ac, resuming } = ctxState;
-
     let vel = Math.max(0.12, Math.min(1.0, velocity));
     let dur = Math.max(0.16, Math.min(1.45, durationSec));
     if (isDirectKey) {
@@ -333,7 +331,6 @@ export class OasisAudioEngine {
       this.lastKeyAt = nowMs;
       if (dt > 0 && dt < 75) { vel *= computeRapidVelScale(dt, 0.58); dur *= 0.74; }
     }
-
     const safeDelay = Math.max(0, delaySec);
     if (resuming) {
       const gen = this.playGen;

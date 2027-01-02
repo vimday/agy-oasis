@@ -268,8 +268,10 @@ extension OasisDesktopPetPanel {
 
     func bodyPose(mood: String, now: CFAbsoluteTime) -> String {
         let activeStyle = presentationStyle
-        if activeStyle == "auto", presentation.autoPortrait.showing { return "hologram" }
+        if activeStyle == "auto", presentation.autoPortrait.showing,
+           (mood != "sleep" || localClip.isPortraitSleepFading) { return "hologram" }
         if state.character == "joi", activeStyle == "hologram",
+           (mood != "sleep" || localClip.isPortraitSleepFading),
            PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil { return "hologram" }
         if presentation.waking(now) {
             return presentation.wake != nil ? DesktopPetState.defaultPose(for: state.character)
@@ -280,7 +282,8 @@ extension OasisDesktopPetPanel {
             if base != "coat", PetArtCache.isBundled("joi", pose: base), PetArtCache.isBundled("joi", pose: "blink_\(base)") {
                 return "blink_\(base)"
             }
-            if base == "coat", PetArtCache.isBundled("joi", pose: "coat"), PetArtCache.isBundled("joi", pose: "blink") {
+            if (base == "coat" || base == "hologram"), PetArtCache.isBundled("joi", pose: "blink"),
+               (base == "hologram" || PetArtCache.isBundled("joi", pose: "coat")) {
                 return "blink"
             }
             return base

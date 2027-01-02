@@ -47,7 +47,7 @@ export function createCodedError(
 }
 
 export function createAbortError(reason?: unknown): CodedError {
-  if (reason instanceof Error && (reason as CodedError).code === 'ABORT_ERR') {
+  if (reason instanceof Error && ((reason as CodedError).code === 'ABORT_ERR' || (reason as CodedError).code === 'TIMEOUT')) {
     return reason as CodedError;
   }
   const msg = reason instanceof Error ? reason.message : typeof reason === 'string' && reason ? reason : 'Operation aborted';

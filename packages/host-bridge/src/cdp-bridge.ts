@@ -195,11 +195,11 @@ export class TargetManager {
         if (!activeIds.has(id) || !entry.session.isOpen()) this.detachEntry(id, entry);
       }
     } catch (err) {
-      for (const [id, entry] of [...this.attached]) {
-        if (!entry.session.isOpen()) this.detachEntry(id, entry);
-      }
+      for (const [id, entry] of [...this.attached]) { if (!entry.session.isOpen()) this.detachEntry(id, entry); }
+      if (this.attached.size === 0) this.debugPortReached = false;
+      const prevErr = this.lastError;
       this.lastError = err instanceof Error ? err.message : String(err);
-      this.emitDiag('warn', 'CDP_POLL_ERROR', this.lastError);
+      if (this.lastError !== prevErr) this.emitDiag('warn', 'CDP_POLL_ERROR', this.lastError);
     } finally {
       this.polling = false;
     }
@@ -332,10 +332,7 @@ export class TargetManager {
     this.generation += 1;
     this.stopped = true;
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
-    for (const s of [...this.inflightSessions]) {
-      this.inflightSessions.delete(s);
-      s.close();
-    }
+    for (const s of [...this.inflightSessions]) { this.inflightSessions.delete(s); s.close(); }
     const entries = [...this.attached.values()];
     this.attached.clear(); this.targetBackoff.clear();
 
@@ -345,6 +342,7 @@ export class TargetManager {
       Promise.allSettled([...cleanupTasks, ...this.inflightAttaches]),
       new Promise<void>((resolve) => { setTimeout(resolve, options.timeoutMs ?? 2000).unref?.(); }),
     ]);
+    for (const entry of entries) entry.session.close();
     if (this.opts.wslRelay) { try { await this.opts.wslRelay.close(); } catch {} }
   }
 }

@@ -48,7 +48,7 @@ export { verifySidecarToken };
 export interface SidecarServerOptions {
   port?: number; token?: string; env?: OasisPathEnv & NodeJS.ProcessEnv;
   enableCdp?: boolean; enableUdp?: boolean; enableTelemetryScan?: boolean; enableBackgroundTimers?: boolean;
-  enableAutoBootstrap?: boolean; enforceSingleton?: boolean; onSuperseded?: () => void;
+  enableAutoBootstrap?: boolean; enforceSingleton?: boolean; onSuperseded?: () => void; onRestartRequested?: () => void;
   studioBundlePath?: string; workspaceRoots?: string[];
   officeRequestHandler?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> | boolean;
   externalAdapter?: ExternalAgentAdapter; vault?: CredentialVault;
@@ -277,7 +277,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       attachSseClient: (r, w) => sseHub.attach(r, w),
       buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '', getHostLang: () => hostAppearance?.lang ?? null,
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
-      close, proxyProbe,
+      close, requestRestart: () => { void close().finally(() => opts.onRestartRequested?.()); }, proxyProbe,
     },
   });
 

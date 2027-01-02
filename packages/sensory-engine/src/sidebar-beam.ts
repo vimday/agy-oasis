@@ -118,7 +118,7 @@ html[data-oasis-cards="1"] [data-oasis-sb-running="true"]:is([data-selected="tru
 .oasis-sb-edge{bottom:0;width:60%;min-width:104px;max-width:176px;height:1.4px;filter:blur(.2px);opacity:0}
 .oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{display:none}
 html:is([data-oasis-sb-style="pulse-inner"],[data-oasis-sb-style="pulse-outside"]) [data-oasis-sb-running="true"] .oasis-sb-slide{transform:none;opacity:1;animation:oasis-sb-hue calc(10s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:filter}
-html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
+html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="monochrome"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="monochrome"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
 html:is([data-oasis-sb-style="pulse-inner"],[data-oasis-sb-style="pulse-outside"]) [data-oasis-sb-running="true"] .oasis-sb-beam-border .oasis-sb-fade{-webkit-mask-image:none;mask-image:none}
 html:is([data-oasis-sb-style="pulse-inner"],[data-oasis-sb-style="pulse-outside"]) [data-oasis-sb-running="true"] .oasis-sb-edge{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:saturate(1.1) brightness(.92);opacity:.56}
 html:is([data-oasis-sb-style="pulse-inner"],[data-oasis-sb-style="pulse-outside"]) [data-oasis-sb-running="true"] :is(.oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3){display:block;position:absolute;inset:0;pointer-events:none;background:var(--oasis-spot-bg);will-change:transform,opacity}
@@ -193,7 +193,7 @@ export class SidebarBeamController {
       const ch = row.children[i];
       if (ch.classList?.contains('oasis-sb-beam-layer') || ch.getAttribute?.('class') === 'oasis-sb-beam-layer') return ch;
     }
-    return row.querySelector('.oasis-sb-beam-layer');
+    return null;
   }
 
   pruneDisconnected(): void {

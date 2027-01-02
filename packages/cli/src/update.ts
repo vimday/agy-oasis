@@ -110,7 +110,8 @@ async function shutdownSidecar(live: ServerInfo): Promise<void> {
   try {
     await fetch(`http://${live.host}:${live.port}/api/shutdown`, {
       method: 'POST',
-      headers: { 'X-Sidecar-Token': live.token },
+      headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
+      body: JSON.stringify({ restart: true }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {

@@ -101,7 +101,7 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     const writeRes = await this.vault.write(target, credentialPayload);
     if (!writeRes.ok) return { ok: false, error: writeRes.error || 'Vault write failed' };
 
-    const inspected = await this.vault.inspect(target);
+    const inspected = await this.vault.inspect(target).catch(() => ({ exists: false, hash: '', email: '', refreshHash: '', emailConflict: false }));
     const meta = inspected.exists ? inspected : preMeta;
     if (meta.emailConflict || (meta.email && account.email && meta.email !== account.email)) {
       await this.vault.remove(target).catch(() => {});
@@ -130,7 +130,12 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
       ? { label: labelOrOptions }
       : (labelOrOptions ?? {});
     const activeTarget = activeTargetForScope(this.scope);
-    const activeSecret = await this.vault.read(activeTarget);
+    let activeSecret: Buffer | null;
+    try {
+      activeSecret = await this.vault.read(activeTarget);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to read active OS credential' };
+    }
     if (!activeSecret || activeSecret.byteLength === 0) {
       return { ok: false, error: 'No active credential found in OS vault for this scope' };
     }

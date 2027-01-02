@@ -170,7 +170,9 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     for (let i = 0; i < targets.length; i++) {
       const { stepEl, bubbleEl, actionsHost, outsideFallback } = targets[i];
       const turnNumber = i + 1;
-      const existingBar = actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`) as HTMLElement | null;
+      const existingBar = (outsideFallback && bubbleEl && typeof bubbleEl.after === 'function'
+        ? (bubbleEl.nextElementSibling?.matches?.(`[${TURN_BAR_ATTR}="1"]`) ? bubbleEl.nextElementSibling : null)
+        : actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`)) as HTMLElement | null;
       if (existingBar) {
         existingBar.dataset.oasisTurn = String(turnNumber);
         const editBtn = existingBar.querySelector('button[data-oasis-op="edit"]') as HTMLButtonElement | null;
@@ -269,7 +271,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         }),
       );
 
-      actionsHost.appendChild(bar);
+      if (outsideFallback && bubbleEl && typeof bubbleEl.after === 'function') bubbleEl.after(bar); else actionsHost.appendChild(bar);
       turnActionBars.add(bar);
     }
   };

@@ -222,7 +222,7 @@ export function detectComposerDomRunning(
         : row.getAttribute('aria-current') === 'page' || row.getAttribute('aria-selected') === 'true' || row.getAttribute('data-selected') === 'true' || row.getAttribute('data-active') === 'true';
       const scopeRow = row.closest?.('[data-testid="conversation-row-sidebar"], .agy-sidebar-row') ?? row;
       const sec = isMatch ? detectSidebarRowSection(scopeRow) : null;
-      if (isMatch && sec !== 'waiting' && detectSidebarRowDomState(scopeRow, sec !== 'idle') === 'running') return true;
+      if (isMatch && sec !== 'waiting' && (sec === 'running' || detectSidebarRowDomState(scopeRow, sec !== 'idle', win) === 'running')) return true;
     }
   }
   if (!skipTaskStrip && detectComposerRunningTaskCount(doc, card, win) > 0) return true;

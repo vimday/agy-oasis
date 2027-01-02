@@ -124,6 +124,26 @@ export function splitPosixTarget(target: string): { service: string; account: st
   return { service, account };
 }
 
+export function buildMacKeychainReadScript(service: string, account: string): string {
+  return [
+    "ObjC.import('Foundation'); ObjC.import('Security'); ObjC.import('stdlib');",
+    'try {',
+    "  if (typeof ObjC.bindFunction === 'function') { ObjC.bindFunction('SecItemCopyMatching', ['int', ['id', 'void**']]); }",
+    "  const toObj = v => (Boolean(v) && String(v) === '[object Ref]' && typeof ObjC.castRefToObject === 'function' ? ObjC.castRefToObject(v) : v);",
+    `  const q = $.NSMutableDictionary.alloc.init;`,
+    "  q.setObjectForKey(toObj($.kSecClassGenericPassword) || $('genp'), toObj($.kSecClass) || $('class'));",
+    `  q.setObjectForKey($(${JSON.stringify(service)}), toObj($.kSecAttrService) || $('svce'));`,
+    `  q.setObjectForKey($(${JSON.stringify(account)}), toObj($.kSecAttrAccount) || $('acct'));`,
+    "  q.setObjectForKey(toObj($.kSecMatchLimitOne) || $('m_LimitOne'), toObj($.kSecMatchLimit) || $('m_Limit'));",
+    "  q.setObjectForKey(toObj($.kCFBooleanTrue) || $(true), toObj($.kSecReturnData) || $('r_Data'));",
+    '  const out = Ref(); const st = $.SecItemCopyMatching(q, out);',
+    '  if (st === -25300) { $.exit(44); } if (st !== 0) { $.exit(1); }',
+    '  const data = ObjC.castRefToObject(out[0]); if (!data || data.isNil()) { $.exit(44); }',
+    '  $.NSFileHandle.fileHandleWithStandardOutput.writeData(data.base64EncodedDataWithOptions(0));',
+    '} catch { $.exit(1); }',
+  ].join('\n') + '\n';
+}
+
 export function buildMacKeychainWriteScript(service: string, account: string, dataBase64: string): string {
   return [
     "ObjC.import('Foundation');",
@@ -206,7 +226,7 @@ export function runVaultCommand(
       stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
     const outChunks: Buffer[] = [];
-    let outLen = 0, overflowed = false, stderr = '';
+    let outLen = 0, overflowed = false, timedOut = false, stderr = '';
     const maxBytes = 1024 * 1024;
     let hardTimer: ReturnType<typeof setTimeout> | null = null;
     const killHard = () => {
@@ -218,7 +238,7 @@ export function runVaultCommand(
         hardTimer.unref?.();
       }
     };
-    const timer = setTimeout(killHard, options.timeout ?? 8000);
+    const timer = setTimeout(() => { timedOut = true; killHard(); }, options.timeout ?? 8000);
     timer.unref?.();
 
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -245,6 +265,10 @@ export function runVaultCommand(
       if (hardTimer) clearTimeout(hardTimer);
       if (overflowed) {
         resolvePromise({ status: null, stdout: Buffer.alloc(0), stderr, error: createCodedError('VAULT_OUTPUT_TOO_LARGE', 'Vault command stdout exceeded 1 MiB cap') });
+        return;
+      }
+      if (timedOut) {
+        resolvePromise({ status: null, stdout: Buffer.alloc(0), stderr, error: createCodedError('VAULT_TIMEOUT', 'Vault command timed out') });
         return;
       }
       resolvePromise({ status, stdout: Buffer.concat(outChunks), stderr });

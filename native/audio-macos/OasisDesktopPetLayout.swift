@@ -34,31 +34,36 @@ extension OasisDesktopPetPanel {
             self.renderCurrentFrame()
             self.reconcileTimers()
         }
-        let sleepOrLock: (Notification) -> Void = { [weak self] _ in
-            guard let self else { return }
-            self.screenAsleep = true
-            self.hideAndRelease()
-        }
-        screenSleepObserver = nc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: sleepOrLock)
-        sessionResignObserver = nc.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main, using: sleepOrLock)
-        let wakeRestore: (Notification) -> Void = { [weak self] _ in
-            guard let self else { return }
-            self.screenAsleep = false
-            if !self.drainLatestStateOnMainIfNeeded() && self.state.visible {
-                self.applyOnMain(self.state)
-            }
-            if self.state.visible {
-                self.scheduleSpaceOcclusionRecheck()
-            } else {
-                self.removeDisplaySleepObservers()
+        func markUnavailable(_ mutate: @escaping (OasisDesktopPetPanel) -> Void) -> (Notification) -> Void {
+            return { [weak self] _ in
+                guard let self else { return }
+                mutate(self)
+                self.hideAndRelease()
             }
         }
-        screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
-        systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)
-        sessionActiveObserver = nc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main, using: wakeRestore)
+        screenSleepObserver = nc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: markUnavailable { $0.displayAsleep = true })
+        sessionResignObserver = nc.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main, using: markUnavailable { $0.sessionResigned = true })
+        func restoreAvailable(_ mutate: @escaping (OasisDesktopPetPanel) -> Void) -> (Notification) -> Void {
+            return { [weak self] _ in
+                guard let self else { return }
+                mutate(self)
+                guard !self.screenAsleep else { return }
+                if !self.drainLatestStateOnMainIfNeeded() && self.state.visible {
+                    self.applyOnMain(self.state)
+                }
+                if self.state.visible {
+                    self.scheduleSpaceOcclusionRecheck()
+                } else {
+                    self.removeDisplaySleepObservers()
+                }
+            }
+        }
+        screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: restoreAvailable { $0.displayAsleep = false })
+        systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: restoreAvailable { $0.displayAsleep = false })
+        sessionActiveObserver = nc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main, using: restoreAvailable { $0.sessionResigned = false })
         let dnc = DistributedNotificationCenter.default()
-        screenLockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: sleepOrLock)
-        screenUnlockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: wakeRestore)
+        screenLockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: markUnavailable { $0.screenLocked = true })
+        screenUnlockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: restoreAvailable { $0.screenLocked = false })
         spaceChangeObserver = nc.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in

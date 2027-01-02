@@ -242,6 +242,7 @@ export function createLocalHtmlPreviewStore(options: {
       const isActiveDoc = file.contentType.startsWith('text/html') || file.contentType.startsWith('image/svg') || file.contentType.includes('xml');
       res.writeHead(200, {
         ...secHeaders,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
         ...(isActiveDoc ? { 'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups' } : {}),
         'Content-Type': file.contentType,
         'Content-Length': String(size),

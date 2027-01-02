@@ -210,7 +210,7 @@ export async function probeClosureScope(
 /**
  * Removes all Oasis scope bridge globals from a renderer context cleanly.
  */
-export async function teardownScopeBridge(client: CdpEvalSender, contextId?: number, stageToken?: string): Promise<void> {
+export async function teardownScopeBridge(client: CdpEvalSender, contextId?: number, stageToken?: string, timeoutMs = 1200): Promise<void> {
   const guard = stageToken ? `if (globalThis.__OasisStageToken && globalThis.__OasisStageToken !== ${JSON.stringify(stageToken)}) return;\n    ` : '';
   const expr = `(() => {
     ${guard}try { delete globalThis.__oasisScopeExports; } catch {}
@@ -219,6 +219,6 @@ export async function teardownScopeBridge(client: CdpEvalSender, contextId?: num
     try { delete globalThis.__oasisScopeTrampolines; } catch {}
   })()`;
   await client
-    .send('Runtime.evaluate', buildEvalParams(expr, contextId, { returnByValue: true, silent: true }))
+    .send('Runtime.evaluate', buildEvalParams(expr, contextId, { returnByValue: true, silent: true }), timeoutMs)
     .catch(() => {});
 }

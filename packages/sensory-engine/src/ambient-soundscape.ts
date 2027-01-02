@@ -173,10 +173,17 @@ export class OasisAmbientSoundscape {
         return null;
       }
     }
-    if (this.audioCtx.state === 'suspended') {
-      try { void this.audioCtx.resume?.()?.catch?.(() => {}); } catch {}
+    const ac = this.audioCtx;
+    if (ac.state === 'suspended') {
+      try {
+        void ac.resume?.()?.then?.(() => {
+          if (this.audioCtx === ac && ac.state === 'running' && (this.activeMode === 'off' || this.config.muted || this.config.mode === 'off')) {
+            try { void ac.suspend?.()?.catch?.(() => {}); } catch {}
+          }
+        })?.catch?.(() => {});
+      } catch {}
     }
-    return this.audioCtx;
+    return ac;
   }
 
   private teardownGraph(): void {

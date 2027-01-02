@@ -64,6 +64,7 @@ export interface SidecarRouteContext {
   getHostLang?: () => string | null;
   setClientWorkspaces: (uris: string[]) => void;
   close: () => Promise<void>;
+  requestRestart?: () => void;
   proxyProbe?: (url: string) => Promise<{ ok: boolean; latencyMs?: number; error?: string }>;
 }
 
@@ -319,8 +320,9 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'POST' && url.pathname === '/api/shutdown') {
+    const body: Record<string, unknown> = await readJsonBody(req).catch(() => ({}));
     sendJson(res, 200, { ok: true });
-    setTimeout(() => void ctx.close(), 30).unref?.();
+    setTimeout(() => { if (body.restart === true && ctx.requestRestart) ctx.requestRestart(); else void ctx.close(); }, 30).unref?.();
     return;
   }
 

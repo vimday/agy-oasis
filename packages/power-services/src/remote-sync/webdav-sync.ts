@@ -54,7 +54,8 @@ export function scanWebdavText(text: string): string {
 
 function sanitizeSnapshotContent(raw: WebdavSnapshotContent): WebdavSnapshotContent {
   const out: WebdavSnapshotContent = {};
-  if (raw.settings) {
+  if (raw.settings !== undefined) {
+    if (!raw.settings || typeof raw.settings !== 'object' || Array.isArray(raw.settings)) throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid settings section');
     const cleanSettings: Record<string, string | number | boolean> = {};
     for (const [k, v] of Object.entries(raw.settings)) {
       if (UNSAFE_KEYS.has(k) || SENSITIVE_KEY_RE.test(k)) continue;
@@ -64,30 +65,37 @@ function sanitizeSnapshotContent(raw: WebdavSnapshotContent): WebdavSnapshotCont
     }
     out.settings = cleanSettings;
   }
-  if (raw.themes) {
+  if (raw.themes !== undefined) {
+    if (!Array.isArray(raw.themes)) throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid themes section');
     if (raw.themes.length > 50) throw createCodedError('WEBDAV_LIMIT', 'Too many themes in WebDAV snapshot');
-    out.themes = raw.themes
-      .map((t) => ({ id: scanWebdavText(t.id), name: scanWebdavText(t.name), css: scanWebdavText(t.css) }))
-      .sort((a, b) => a.id.localeCompare(b.id));
+    out.themes = raw.themes.map((t) => {
+      if (!t || typeof t !== 'object' || typeof t.id !== 'string' || typeof t.name !== 'string' || typeof t.css !== 'string') throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid theme entry');
+      return { id: scanWebdavText(t.id), name: scanWebdavText(t.name), css: scanWebdavText(t.css) };
+    }).sort((a, b) => a.id.localeCompare(b.id));
   }
-  if (raw.i18n) {
+  if (raw.i18n !== undefined) {
+    if (!raw.i18n || typeof raw.i18n !== 'object' || Array.isArray(raw.i18n)) throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid i18n section');
     const cleanI18n: Record<string, Record<string, string>> = {};
     for (const [locale, dict] of Object.entries(raw.i18n)) {
       if (UNSAFE_KEYS.has(locale)) continue;
+      if (!dict || typeof dict !== 'object' || Array.isArray(dict)) throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid i18n locale table');
       const entries: Record<string, string> = {};
       for (const [k, v] of Object.entries(dict)) {
         if (UNSAFE_KEYS.has(k)) continue;
+        if (typeof v !== 'string') throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid i18n entry');
         entries[scanWebdavText(k)] = scanWebdavText(v);
       }
       cleanI18n[locale] = entries;
     }
     out.i18n = cleanI18n;
   }
-  if (raw.packs) {
+  if (raw.packs !== undefined) {
+    if (!Array.isArray(raw.packs)) throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid packs section');
     if (raw.packs.length > 64) throw createCodedError('WEBDAV_LIMIT', 'Too many packs in WebDAV snapshot');
-    out.packs = raw.packs
-      .map((p) => ({ kind: scanWebdavText(p.kind), id: scanWebdavText(p.id), json: scanWebdavText(p.json) }))
-      .sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`));
+    out.packs = raw.packs.map((p) => {
+      if (!p || typeof p !== 'object' || typeof p.kind !== 'string' || typeof p.id !== 'string' || typeof p.json !== 'string') throw createCodedError('WEBDAV_INVALID_SNAPSHOT', 'Invalid pack entry');
+      return { kind: scanWebdavText(p.kind), id: scanWebdavText(p.id), json: scanWebdavText(p.json) };
+    }).sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`));
   }
   if (Object.keys(out).length === 0) {
     throw createCodedError('WEBDAV_EMPTY_SNAPSHOT', 'WebDAV snapshot must include at least one non-secret section');
@@ -183,7 +191,10 @@ export class WebdavSyncService {
     if (parsed.protocol === 'http:' && !isLoopback) {
       throw createCodedError('WEBDAV_INSECURE_URL', 'WebDAV base URL must use https:// for non-loopback hosts');
     }
-    const base = cfg.baseUrl.replace(/\/+$/, '');
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+      throw createCodedError('WEBDAV_INVALID_URL', 'WebDAV base URL must not contain credentials, query strings, or fragments');
+    }
+    const base = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
     const rawDir = (cfg.remoteDir ?? 'agy-oasis').replace(/^\/+|\/+$/g, '');
     const segments = rawDir ? rawDir.split('/').filter(Boolean) : [];
     if (segments.some((s) => s === '.' || s === '..' || /[\x00-\x1f\x7f\\]/.test(s))) {
@@ -205,19 +216,34 @@ export class WebdavSyncService {
     };
   }
 
+  private async readBoundedBody(res: Awaited<ReturnType<FetchLike>>, maxBytes: number): Promise<Buffer> {
+    const reader = (res as { body?: { getReader?: () => ReadableStreamDefaultReader<Uint8Array> } }).body?.getReader?.();
+    if (!reader) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.byteLength > maxBytes) throw createCodedError('WEBDAV_LIMIT', 'WebDAV response exceeds limit');
+      return buf;
+    }
+    const chunks: Buffer[] = []; let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) { await reader.cancel().catch(() => {}); throw createCodedError('WEBDAV_LIMIT', 'WebDAV response exceeds limit'); }
+        chunks.push(Buffer.from(value));
+      }
+    } finally { reader.releaseLock(); }
+    return Buffer.concat(chunks, total);
+  }
+  private timedFetch(url: string, init: NonNullable<Parameters<FetchLike>[1]>): ReturnType<FetchLike> { return this.fetchFn(url, { ...init, signal: init.signal ?? AbortSignal.timeout(30_000) }); }
   async discoverLatestFingerprint(cfg: WebdavRemoteConfig): Promise<string | null> {
-    const latestUrl = `${this.resolveDirUrl(cfg)}/latest.json`;
-    const auth = await this.authHeader(cfg.username);
-    const res = await this.fetchFn(latestUrl, { method: 'GET', headers: { Authorization: auth } }).catch(() => null);
+    const res = await this.timedFetch(`${this.resolveDirUrl(cfg)}/latest.json`, { method: 'GET', headers: { Authorization: await this.authHeader(cfg.username) } }).catch(() => null);
     if (!res || !res.ok) return null;
     try {
-      const data = JSON.parse(Buffer.from(await res.arrayBuffer()).toString('utf8')) as { fingerprint?: unknown };
-      if (typeof data?.fingerprint === 'string' && /^[0-9a-f]{16,64}$/i.test(data.fingerprint)) {
-        return data.fingerprint.toLowerCase();
-      }
-    } catch {
-      // ignore malformed remote latest.json
-    }
+      const data = JSON.parse((await this.readBoundedBody(res, 64 * 1024)).toString('utf8')) as { fingerprint?: unknown };
+      if (typeof data?.fingerprint === 'string' && /^[0-9a-f]{16,64}$/i.test(data.fingerprint)) return data.fingerprint.toLowerCase();
+    } catch {}
     return null;
   }
 
@@ -228,7 +254,7 @@ export class WebdavSyncService {
     const { bytes, fingerprint } = encodeWebdavSnapshot(content);
     const { dirUrl, snapshotUrl: url, latestUrl } = this.resolveRemoteUrls(cfg, fingerprint);
     const auth = await this.authHeader(cfg.username);
-    const doPut = () => this.fetchFn(url, {
+    const doPut = () => this.timedFetch(url, {
       method: 'PUT',
       headers: { Authorization: auth, 'Content-Type': 'application/gzip', 'If-None-Match': '*' },
       body: bytes,
@@ -240,7 +266,7 @@ export class WebdavSyncService {
     let res = await doPut();
     if (res.status === 404 || res.status === 409) {
       drain(res);
-      drain(await this.fetchFn(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {}));
+      drain(await this.timedFetch(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {}));
       res = await doPut();
     }
     const deduplicated = res.status === 412;
@@ -248,9 +274,8 @@ export class WebdavSyncService {
     if (!deduplicated && !res.ok) {
       throw createCodedError('WEBDAV_UPLOAD_FAILED', `WebDAV PUT failed with HTTP ${res.status}`, { status: res.status });
     }
-    // Publish cross-machine latest pointer so other devices can discover & preview restore automatically.
     const latestPayload = Buffer.from(JSON.stringify({ version: 1, fingerprint, updatedAtMs: Date.now() }), 'utf8');
-    drain(await this.fetchFn(latestUrl, {
+    drain(await this.timedFetch(latestUrl, {
       method: 'PUT',
       headers: { Authorization: auth, 'Content-Type': 'application/json' },
       body: latestPayload,
@@ -265,11 +290,11 @@ export class WebdavSyncService {
   ): Promise<{ previewToken: string; preview: WebdavRestorePreview }> {
     const { snapshotUrl: url } = this.resolveRemoteUrls(cfg, fingerprint);
     const auth = await this.authHeader(cfg.username);
-    const res = await this.fetchFn(url, { method: 'GET', headers: { Authorization: auth } });
+    const res = await this.timedFetch(url, { method: 'GET', headers: { Authorization: auth } });
     if (!res.ok) {
       throw createCodedError('WEBDAV_DOWNLOAD_FAILED', `WebDAV GET failed with HTTP ${res.status}`, { status: res.status });
     }
-    const decoded = decodeWebdavSnapshot(Buffer.from(await res.arrayBuffer()), fingerprint);
+    const decoded = decodeWebdavSnapshot(await this.readBoundedBody(res, WEBDAV_SNAPSHOT_MAX_BYTES), fingerprint);
     const current = await local.readCurrent();
     const curSettings = current.settings ?? {};
     const nextSettings = decoded.content.settings ?? {};
