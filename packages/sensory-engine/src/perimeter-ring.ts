@@ -158,30 +158,30 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible;user-select:none}
 .oasis-pr-svg{display:block;width:100%;height:100%;overflow:visible}
 .oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.07));stroke-width:.95;transition:stroke .28s ease}
-.oasis-pr-prog{fill:none;stroke-width:1.1;opacity:.46;stroke-linecap:round;filter:none;transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
-.oasis-pr-sheen{fill:none;stroke-width:1.25;opacity:.34;stroke-linecap:round;transition:opacity .26s ease,stroke-width .26s ease}
-.oasis-pr-spark{fill:none;stroke-width:1.5;opacity:0;stroke-linecap:round;transition:opacity .26s ease}
-.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.44}
-.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog{stroke-width:1.38;opacity:.76;filter:drop-shadow(0 0 3.6px var(--oasis-ring-glow,rgba(120,152,240,.28)))}
-.oasis-pr-wrap[data-focused="1"] .oasis-pr-sheen{opacity:.52}.oasis-pr-wrap[data-focused="1"] .oasis-pr-comet{opacity:.68}
-.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.48;opacity:.84;filter:drop-shadow(0 0 4.4px var(--oasis-ring-glow,rgba(120,152,240,.32)))}
-.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.58;opacity:.88;filter:drop-shadow(0 0 5.4px var(--oasis-ring-glow,rgba(120,152,240,.38)))}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.46;opacity:.80;filter:drop-shadow(0 0 4.2px var(--oasis-ring-glow,rgba(120,152,240,.30)))}
-.oasis-pr-wrap:is([data-mood="working"],[data-mood="typing"],[data-spotlight="1"]) .oasis-pr-sheen{stroke-width:1.85;opacity:.76;animation:oasis-pr-orbit 3.6s linear infinite}
-.oasis-pr-wrap:is([data-mood="working"],[data-spotlight="1"]) .oasis-pr-spark{stroke-width:2.0;opacity:.78;filter:drop-shadow(0 0 5px var(--oasis-ring-glow,rgba(120,152,240,.42)));animation:oasis-pr-orbit-rev 3.6s linear infinite}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-sheen{stroke-width:1.55;opacity:.58;animation:oasis-pr-orbit 5.4s linear infinite}
-.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.66;opacity:.92;filter:drop-shadow(0 0 6.4px var(--oasis-ring-glow,rgba(120,152,240,.42)))}
-.oasis-pr-wrap[data-speed-tier="2"] :is(.oasis-pr-sheen,.oasis-pr-spark){opacity:.88;animation-duration:2.6s}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.80;opacity:.96;filter:drop-shadow(0 0 8px var(--oasis-ring-glow,rgba(120,152,240,.48)))}
-.oasis-pr-wrap[data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark){stroke-width:2.15;opacity:.95;animation-duration:1.85s}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.44}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:1.95;opacity:.98;filter:drop-shadow(0 0 6px var(--oasis-ring-glow,rgba(120,152,240,.48)))}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.92}
-.oasis-pr-comet-halo{fill:var(--oasis-comet,#8AB4F8);opacity:0;transition:cx .56s cubic-bezier(.22,1,.36,1),cy .56s cubic-bezier(.22,1,.36,1),opacity .26s ease}
-.oasis-pr-comet{fill:var(--oasis-comet,#8AB4F8);opacity:.44;transition:cx .56s cubic-bezier(.22,1,.36,1),cy .56s cubic-bezier(.22,1,.36,1),opacity .26s ease}
-.oasis-pr-comet-core{fill:var(--oasis-comet-core,#fff);opacity:.88;transition:cx .56s cubic-bezier(.22,1,.36,1),cy .56s cubic-bezier(.22,1,.36,1),opacity .26s ease}
-.oasis-pr-wrap:is([data-mood="typing"],[data-mood="working"],[data-mood="waiting"],[data-spotlight="1"]) .oasis-pr-comet-halo{opacity:.36}
-.oasis-pr-wrap:is([data-mood="typing"],[data-mood="working"],[data-mood="waiting"],[data-spotlight="1"]) .oasis-pr-comet{opacity:.94}
+.oasis-pr-prog{fill:none;stroke-width:1.05;opacity:.42;stroke-linecap:round;filter:none;transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
+.oasis-pr-sheen{fill:none;stroke-width:1.2;opacity:.28;stroke-linecap:round;transition:opacity .26s ease,stroke-width .26s ease}
+.oasis-pr-spark{fill:none;stroke-width:1.4;opacity:0;stroke-linecap:round;transition:opacity .26s ease}
+.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.40}
+.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog{stroke-width:1.30;opacity:.68;filter:drop-shadow(0 0 3.2px var(--oasis-ring-glow,rgba(120,152,240,.24)))}
+.oasis-pr-wrap[data-focused="1"] .oasis-pr-sheen{opacity:.46}.oasis-pr-wrap[data-focused="1"] .oasis-pr-comet{opacity:.60}
+.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.38;opacity:.76;filter:drop-shadow(0 0 3.8px var(--oasis-ring-glow,rgba(120,152,240,.28)))}
+.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.48;opacity:.82;filter:drop-shadow(0 0 4.6px var(--oasis-ring-glow,rgba(120,152,240,.34)))}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.38;opacity:.72;filter:drop-shadow(0 0 3.6px var(--oasis-ring-glow,rgba(120,152,240,.26)))}
+.oasis-pr-wrap:is([data-mood="working"],[data-mood="typing"],[data-spotlight="1"]) .oasis-pr-sheen{stroke-width:1.75;opacity:.70;animation:oasis-pr-orbit 5.6s linear infinite}
+.oasis-pr-wrap:is([data-mood="working"],[data-spotlight="1"]) .oasis-pr-spark{stroke-width:1.85;opacity:.68;filter:drop-shadow(0 0 4.2px var(--oasis-ring-glow,rgba(120,152,240,.36)));animation:oasis-pr-orbit-rev 5.6s linear infinite}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-sheen{stroke-width:1.45;opacity:.50;animation:oasis-pr-orbit 7.2s linear infinite}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.58;opacity:.88;filter:drop-shadow(0 0 5.4px var(--oasis-ring-glow,rgba(120,152,240,.38)))}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="2"] :is(.oasis-pr-sheen,.oasis-pr-spark){opacity:.80;animation-duration:4.4s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.68;opacity:.92;filter:drop-shadow(0 0 6.4px var(--oasis-ring-glow,rgba(120,152,240,.42)))}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark){stroke-width:1.95;opacity:.88;animation-duration:3.4s}
+.oasis-pr-wrap[data-mood="working"][data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.38}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:1.88;opacity:.96;filter:drop-shadow(0 0 5.6px var(--oasis-ring-glow,rgba(120,152,240,.44)))}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.88}
+.oasis-pr-comet-halo{fill:var(--oasis-comet,#8AB4F8);opacity:0;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.oasis-pr-comet{fill:var(--oasis-comet,#8AB4F8);opacity:.40;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.oasis-pr-comet-core{fill:var(--oasis-comet-core,#fff);opacity:.84;transition:cx .85s cubic-bezier(.22,1,.36,1),cy .85s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.oasis-pr-wrap:is([data-mood="typing"],[data-mood="working"],[data-mood="waiting"],[data-spotlight="1"]) .oasis-pr-comet-halo{opacity:.30}
+.oasis-pr-wrap:is([data-mood="typing"],[data-mood="working"],[data-mood="waiting"],[data-spotlight="1"]) .oasis-pr-comet{opacity:.88}
 .oasis-pr-spotbadge{position:absolute;right:14px;top:calc(-8px - var(--oasis-deck-lift,0px));bottom:auto;padding:3px 9.5px;border-radius:999px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--oasis-glass-surface,var(--oasis-glass-bg,var(--popover,#222)));backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);color:var(--oasis-fg,var(--foreground,#fff));border:1px solid var(--oasis-border,rgba(128,128,128,.24));box-shadow:var(--oasis-hi-edge,none),var(--oasis-shadow,0 4px 14px -3px rgba(0,0,0,.24));opacity:0;transform:translateY(calc(-100% + 3px));transition:opacity .18s ease,transform .18s ease}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-spotbadge{opacity:1;transform:translateY(-100%)}
 .oasis-pr-wrap[data-flat="1"] .oasis-pr-track{stroke:transparent}
@@ -205,7 +205,7 @@ export class PerimeterRingController {
   private readonly rects: SVGRectElement[];
   private readonly progRect: SVGRectElement;
   private readonly halo: SVGCircleElement; private readonly dot: SVGCircleElement; private readonly core: SVGCircleElement;
-  private readonly badge: HTMLDivElement; private geom: RoundedRectGeom = { x: 1, y: 1, w: 598, h: 94, r: 16 };
+  private readonly badge: HTMLDivElement; private geom: RoundedRectGeom = { x: 1, y: 1, w: 598, h: 94, r: 16 }; private sized = false;
   private glintPos = 18; private lastXRatio = 0.5; private phaseIdx = 0; private baseMood: PerimeterRingMood = 'idle'; private cometEdge: 'top' | 'bottom' = 'top';
   private resizeClearTimer: ReturnType<typeof setTimeout> | null = null;
   private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -246,13 +246,14 @@ export class PerimeterRingController {
   resize(width: number, height: number, borderRadius: number, suppressTransition = true): void {
     const inset = 1.0, rw = Math.max(10, width - inset * 2), rh = Math.max(10, height - inset * 2);
     const rr = Math.min(Math.max(4, borderRadius), rh / 2);
-    const changed = Math.abs(rw - this.geom.w) > 0.5 || Math.abs(rh - this.geom.h) > 0.5 || Math.abs(rr - this.geom.r) > 0.5;
-    if (!changed && this.geom.w > 0) return;
-    if (changed && suppressTransition) {
+    const changed = !this.sized || Math.abs(rw - this.geom.w) > 0.5 || Math.abs(rh - this.geom.h) > 0.5 || Math.abs(rr - this.geom.r) > 0.5;
+    if (!changed) return;
+    if (this.sized && suppressTransition) {
       this.element.setAttribute('data-resizing', '1');
       if (this.resizeClearTimer !== null) clearTimeout(this.resizeClearTimer);
       this.resizeClearTimer = setTimeout(() => { this.resizeClearTimer = null; this.element.removeAttribute('data-resizing'); }, 64);
     }
+    this.sized = true;
     this.geom = { x: inset, y: inset, w: rw, h: rh, r: rr };
     for (const rect of this.rects) {
       rect.setAttribute('x', String(inset)); rect.setAttribute('y', String(inset));
@@ -281,9 +282,10 @@ export class PerimeterRingController {
     this.syncComet(this.glintPos);
   }
 
-  /** Shifts prismatic gradient & comet on typing/keystrokes (`0 fps` at rest). */
+  /** Shifts prismatic gradient & comet on typing/keystrokes (`0 fps` at rest; preserves active working/waiting orbital flow). */
   pulse(xRatio = 0.5): void {
     this.pulseBeat(xRatio);
+    if (this.baseMood !== 'idle') return;
     this.element.setAttribute('data-mood', 'typing');
     if (this.typingResetTimer !== null) clearTimeout(this.typingResetTimer);
     this.typingResetTimer = setTimeout(() => {

@@ -3,6 +3,7 @@ import {
   inferHookSourceProduct,
   OASIS_PROTOCOL_VERSION,
   RulesPackSchema,
+  SCENE_PRESET_PATCHES,
   ScenePresetSchema,
   type AnyPack,
   type FocusJournalStats,
@@ -165,12 +166,18 @@ export class OasisToolExecutor {
     if (!parsedScene.success) {
       return errResult('Invalid scene preset; expected zen, studio, or stage.');
     }
-    let cfg = this.deps.settings.applyScenePreset(parsedScene.data);
+    const current = this.deps.settings.getConfig();
+    const muteOnly = typeof args.muted === 'boolean' && current.scene === parsedScene.data;
+    const basePatch = muteOnly ? {} : SCENE_PRESET_PATCHES[parsedScene.data];
+    const sensory = { ...(basePatch.sensory ?? {}) };
     if (typeof args.muted === 'boolean') {
-      const patch: { muted: boolean; acousticEngine?: 'felt' } = { muted: args.muted };
-      if (!args.muted && cfg.sensory.acousticEngine === 'off') patch.acousticEngine = 'felt';
-      cfg = this.deps.settings.updateConfig({ sensory: patch });
+      sensory.muted = args.muted;
+      if (!args.muted && (sensory.acousticEngine ?? current.sensory.acousticEngine) === 'off') sensory.acousticEngine = 'felt';
     }
+    const cfg = this.deps.settings.updateConfig({
+      ...basePatch,
+      ...(Object.keys(sensory).length ? { sensory } : {}),
+    });
     this.deps.onConfigChanged?.();
     const packs = this.deps.packs.listSummaries();
     const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;

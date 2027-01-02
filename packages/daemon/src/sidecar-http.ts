@@ -99,6 +99,9 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
           return sendJson(res, 403, { ok: false, error: 'forbidden host' });
         }
       }
+      if (url.pathname.startsWith('/local-html/') && !isAllowedLoopbackHost(hostHeader, port)) {
+        return sendJson(res, 403, { ok: false, error: 'forbidden host' });
+      }
       if (deps.htmlJail.handleRequest(req, res, () => true)) return;
 
       if (isPublicStudioPath(url.pathname)) {

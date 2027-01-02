@@ -27,6 +27,11 @@ const stripZodLocalesPlugin = {
       contents: 'export { default as en } from "./en.js";\n',
       loader: 'js',
     }));
+    // `toJSONSchema` (~11.5 KiB) is server-only and never called by `@modelcontextprotocol/ext-apps` in MCP App views.
+    build.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]core[\\/]to-json-schema\.js$/ }, () => ({
+      contents: 'export class JSONSchemaGenerator {}\nexport function toJSONSchema() { throw new Error("toJSONSchema unavailable in MCP App view"); }\n',
+      loader: 'js',
+    }));
   },
 };
 
@@ -73,6 +78,7 @@ export async function buildMcpAppViews({ root, distPluginDir, browserAlias }) {
       jsx: 'automatic',
       jsxImportSource: 'preact',
       minify: true,
+      legalComments: 'none',
       sourcemap: false,
       write: false,
       entryPoints: [entryAbs],

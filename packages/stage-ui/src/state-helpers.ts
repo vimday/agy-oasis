@@ -279,25 +279,29 @@ export function syncHostThemeAndLocale(
 ): void {
   const { theme } = s.config;
   if (theme.applyToHost) {
-    const systemMode = theme.params.mode === 'auto' ? (detectNativeHostIsDark(doc, win) ? 'dark' : 'light') : theme.params.mode;
-    // Only the preset, color parameters, host polarity and optional minute-based
-    // warmth enter compilation. Beam, ring and telemetry changes share the result.
-    const minute = theme.params.circadianWarmth ? Math.floor(Date.now() / 60_000) : 0;
-    const key = JSON.stringify([theme.preset, theme.params, systemMode, minute]);
-    const alive = !handles.themeHandle?.isAlive || handles.themeHandle.isAlive();
-    if (alive && handles.themeHandle && handles.compiled && handles.themeKey === key && handles.customCss === s.customCss) {
-      s.compiledTheme = handles.compiled;
+    if (doc.documentElement?.getAttribute?.('data-oasis-preview') === '1') {
+      if (handles.compiled) s.compiledTheme = handles.compiled;
     } else {
-      const compiled = compileFromThemeConfig(theme, { systemMode, customCss: s.customCss ?? undefined });
-      if (!alive || compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
-        const opts = { themeId: theme.preset, scheme: compiled.tokens.mode, compactLayout: theme.params.compactLayout };
-        if (handles.themeHandle) handles.themeHandle.update(compiled.css, opts);
-        else handles.themeHandle = applyThemeToDocument(doc, compiled.css, opts);
-        handles.lastThemeHash = compiled.hash;
+      const systemMode = theme.params.mode === 'auto' ? (detectNativeHostIsDark(doc, win) ? 'dark' : 'light') : theme.params.mode;
+      // Only the preset, color parameters, host polarity and optional minute-based
+      // warmth enter compilation. Beam, ring and telemetry changes share the result.
+      const minute = theme.params.circadianWarmth ? Math.floor(Date.now() / 60_000) : 0;
+      const key = JSON.stringify([theme.preset, theme.params, systemMode, minute]);
+      const alive = !handles.themeHandle?.isAlive || handles.themeHandle.isAlive();
+      if (alive && handles.themeHandle && handles.compiled && handles.themeKey === key && handles.customCss === s.customCss) {
+        s.compiledTheme = handles.compiled;
+      } else {
+        const compiled = compileFromThemeConfig(theme, { systemMode, customCss: s.customCss ?? undefined });
+        if (!alive || compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
+          const opts = { themeId: theme.preset, scheme: compiled.tokens.mode, compactLayout: theme.params.compactLayout };
+          if (handles.themeHandle) handles.themeHandle.update(compiled.css, opts);
+          else handles.themeHandle = applyThemeToDocument(doc, compiled.css, opts);
+          handles.lastThemeHash = compiled.hash;
+        }
+        handles.themeKey = key;
+        handles.customCss = s.customCss;
+        s.compiledTheme = handles.compiled = { tokens: compiled.tokens, hash: compiled.hash };
       }
-      handles.themeKey = key;
-      handles.customCss = s.customCss;
-      s.compiledTheme = handles.compiled = { tokens: compiled.tokens, hash: compiled.hash };
     }
   } else {
     s.compiledTheme = null;

@@ -523,4 +523,296 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
       rmTempDir(tmpMissingFrom);
     }
   });
+
+  it('7. v3.0.3 serene bi-chromatic motion & 21-point robustness regressions', async () => {
+    const [flatSeam, sidebarRowState, sensory, stateHelpers, livingDom] = await Promise.all([
+      loadWorkspaceModule('stage-ui', 'modules/flat-shell-seam'),
+      loadWorkspaceModule('stage-ui', 'modules/sidebar-row-state'),
+      loadWorkspaceModule('sensory-engine'),
+      loadWorkspaceModule('stage-ui', 'state-helpers'),
+      loadWorkspaceModule('sensory-engine', 'living-stage-dom'),
+    ]);
+
+    // P0-1: non-flat syncFlatShellSeamMarkers(..., false) preserves scroll-feather attribute
+    const mkAttrEl = (init = {}) => {
+      const m = new Map(Object.entries(init));
+      return {
+        getAttribute: (k) => m.get(k) ?? null,
+        setAttribute: (k, v) => { m.set(k, String(v)); },
+        removeAttribute: (k) => { m.delete(k); },
+        hasAttribute: (k) => m.has(k),
+      };
+    };
+    const paneEl = mkAttrEl({ 'data-oasis-flat-shell': '1' });
+    const featherEl = mkAttrEl({ 'data-oasis-scroll-feather': '1', 'data-oasis-feather-top': '1' });
+    const fakeDoc = {
+      body: {},
+      querySelector: (sel) => (sel.includes('data-oasis-flat-shell') ? paneEl : null),
+      querySelectorAll: (sel) => {
+        const res = [];
+        if (sel.includes('data-oasis-flat-shell') && paneEl.hasAttribute('data-oasis-flat-shell')) res.push(paneEl);
+        if (sel.includes('data-oasis-scroll-feather') && featherEl.hasAttribute('data-oasis-scroll-feather')) res.push(featherEl);
+        return res;
+      },
+    };
+    flatSeam.syncFlatShellSeamMarkers(fakeDoc, {}, false);
+    assert.equal(paneEl.getAttribute('data-oasis-flat-shell'), null, 'flat seam marker must clear');
+    assert.equal(featherEl.getAttribute('data-oasis-scroll-feather'), '1', 'scroll-feather must survive non-flat sync');
+
+    // P0-2: oasis_set_scene mute-only keeps custom pianoMode/acousticEngine & stage+muted:true writes atomically
+    const tmpScene = makeTempDir('oasis-v303-scene-');
+    const envScene = { ...process.env, AGY_OASIS_HOME: path.join(tmpScene, 'oasis'), PLUGIN_DATA: path.join(tmpScene, 'pdata'), AGY_OASIS_VAULT: 'memory' };
+    fs.mkdirSync(envScene.AGY_OASIS_HOME, { recursive: true });
+    fs.writeFileSync(path.join(envScene.AGY_OASIS_HOME, 'config.json'), JSON.stringify({
+      version: 2, scene: 'studio',
+      sensory: { muted: true, pianoMode: 'koi', acousticEngine: 'kalimba', entityMode: 'companion' },
+    }));
+    const sceneBridge = new daemon.ThinMcpBridge({ env: envScene });
+    try {
+      const unmute = await sceneBridge.callTool('oasis_set_scene', { scene: 'studio', muted: false });
+      assert.equal(unmute.result.isError, undefined);
+      const afterUnmute = JSON.parse(fs.readFileSync(path.join(envScene.AGY_OASIS_HOME, 'config.json'), 'utf8'));
+      assert.equal(afterUnmute.sensory.muted, false);
+      assert.equal(afterUnmute.sensory.pianoMode, 'koi', 'same-scene mute toggle must preserve custom visualizer');
+      assert.equal(afterUnmute.sensory.acousticEngine, 'kalimba', 'same-scene mute toggle must preserve custom timbre');
+
+      const mutedStage = await sceneBridge.callTool('oasis_set_scene', { scene: 'stage', muted: true });
+      assert.equal(mutedStage.result.isError, undefined);
+      const afterStage = JSON.parse(fs.readFileSync(path.join(envScene.AGY_OASIS_HOME, 'config.json'), 'utf8'));
+      assert.equal(afterStage.scene, 'stage');
+      assert.equal(afterStage.sensory.muted, true, 'stage + muted:true must persist muted:true atomically');
+    } finally {
+      await sceneBridge.close();
+      rmTempDir(tmpScene);
+    }
+
+    // P0-3 + T4-P0-1: OasisDesktopPetPortrait.swift & LocalClip guard all AVPlayer resume paths when playbackSuspended is true
+    const portraitSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetPortrait.swift'), 'utf8');
+    const localClipSwift = fs.readFileSync(path.join(ROOT, 'native/audio-macos/OasisDesktopPetLocalClip.swift'), 'utf8');
+    assert.match(portraitSwift, /private var playbackSuspended = false/);
+    assert.match(portraitSwift, /if !speaking && !sleepFading && !playbackSuspended \{ idlePlayer\.play\(\) \}/);
+    assert.match(portraitSwift, /if visible && !sleepFading && !playbackSuspended \{ loop\.play\(\) \}/);
+    assert.match(portraitSwift, /available, visible, !sleepFading, !playbackSuspended, let talkPlayer/);
+    assert.match(portraitSwift, /crossfadeT < 0\.995 && idleParked && visible && !sleepFading && !playbackSuspended/);
+    assert.match(localClipSwift, /private var portraitPlaybackSuspended = false/);
+
+    // P0-5: Needs Input row with pulsing dot stays waiting (not forced running)
+    const pulseDot = { tagName: 'SPAN', textContent: '', parentElement: null, previousElementSibling: null, children: [], getAttribute: (k) => (k === 'class' ? 'animate-pulse' : null), matches: (s) => s.split(',').some((p) => p.trim() === '.animate-pulse'), closest: () => null, querySelector: () => null };
+    const waitRow = { tagName: 'DIV', textContent: '', parentElement: null, previousElementSibling: null, children: [pulseDot], getAttribute: (k) => (k === 'data-testid' ? 'conversation-row-sidebar' : null), matches: (s) => s.includes('conversation-row-sidebar'), closest: () => null, querySelector: (s) => (pulseDot.matches(s) ? pulseDot : null) };
+    const waitHeading = { tagName: 'H3', textContent: 'Needs Input', parentElement: null, previousElementSibling: null, children: [], getAttribute: () => null, matches: (s) => s.includes('h3'), closest: () => null, querySelector: () => null };
+    const waitGroup = { tagName: 'DIV', textContent: '', parentElement: null, previousElementSibling: null, children: [waitHeading, waitRow], getAttribute: () => null, matches: () => false, closest: () => null, querySelector: () => null };
+    pulseDot.parentElement = waitRow; waitRow.parentElement = waitGroup; waitHeading.parentElement = waitGroup; waitRow.previousElementSibling = waitHeading;
+    assert.equal(sidebarRowState.resolveSidebarRowState(waitRow, 'wait-pulse', { sidebarStates: {} }, sidebarRowState.createSidebarRowTracker(), 1000), 'waiting');
+
+    // P0-7 + P1-6 + Low-5: same-ms PostToolUse after Stop(breathing), SpoolTailer .retry priority, and limit=0
+    const tmpHook = makeTempDir('oasis-v303-hook-');
+    try {
+      const hookPaths = protocol.getOasisPaths({ AGY_OASIS_HOME: path.join(tmpHook, 'oasis') }, 'cli');
+      const db = new store.OasisDb({ dbPath: hookPaths.dbPath });
+      try {
+        const settings = new store.SettingsStore({ db, configPath: hookPaths.configPath });
+        const receiver = new daemon.HookReceiver({ paths: hookPaths, db, settings, rulesEngine: new store.RulesEngine(), enableSocket: false });
+        receiver.ingestObject({ v: 2, tsMs: 20_000, hookEventName: 'Stop', conversationId: 'conv-same-ms', fullyIdle: false }, { silent: true });
+        const rowsBefore = db.listHookEvents(50, 'conv-same-ms').length;
+        const sameMsPost = receiver.ingestObject({ v: 2, tsMs: 20_000, hookEventName: 'PostToolUse', conversationId: 'conv-same-ms', toolName: 'run_command' }, { silent: true });
+        assert.equal(sameMsPost?.session.orbMode, 'breathing', 'same-ms PostToolUse after Stop(breathing) must preserve breathing');
+        assert.equal(db.listHookEvents(50, 'conv-same-ms').length, rowsBefore, 'rejected same-ms PostToolUse must not insert duplicate hook row');
+        db.upsertExternalWorker({ workerId: 'w0', backend: 'codex', status: 'running', createdAtMs: 1, updatedAtMs: 1 });
+        assert.deepEqual(db.listExternalWorkers(undefined, undefined, 0), [], 'limit=0 must return empty array');
+      } finally {
+        db.close();
+      }
+
+      const spoolPath = path.join(tmpHook, 'spool.jsonl');
+      let nowMs = 1000;
+      let failFirst = true;
+      const seen = [];
+      const tailer = new daemon.SpoolTailer(spoolPath, (lines) => {
+        if (failFirst) { failFirst = false; throw new Error('sqlite busy'); }
+        seen.push(...lines);
+        return lines.length;
+      }, { baseBackoffMs: 100, now: () => nowMs });
+      fs.writeFileSync(spoolPath, '{"seq":1}\n');
+      assert.equal(tailer.drain(), 0);
+      assert.equal(fs.existsSync(`${spoolPath}.retry`), true, 'failed batch must re-queue to .retry');
+      fs.writeFileSync(spoolPath, '{"seq":2}\n');
+      nowMs += 200;
+      assert.equal(tailer.drain(), 1);
+      assert.equal(tailer.drain(), 1);
+      assert.deepEqual(seen, ['{"seq":1}', '{"seq":2}'], '.retry must replay strictly before newer spool.jsonl');
+    } finally {
+      rmTempDir(tmpHook);
+    }
+
+    // Aesthetic #1 + #2 + P1-1 + Low-1: bi-chromatic sidebar palette, waiting light exclusion, clockwise ring & non-regressing pulse
+    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-syn-keyword')), 'oasis sidebar palette must include secondary keyword accent');
+    assert.ok(sensory.SIDEBAR_BEAM_PALETTES.oasis.some((c) => c.includes('--oasis-syn-number')), 'oasis sidebar palette must include warm number accent');
+    let sbCss = '';
+    const sbDoc = {
+      documentElement: { style: { setProperty: () => {}, removeProperty: () => {} }, setAttribute: () => {}, removeAttribute: () => {} },
+      head: { appendChild: (el) => { sbCss = el.textContent; } },
+      getElementById: () => null,
+      createElement: () => ({ id: '', textContent: '', remove: () => {} }),
+    };
+    const sbCtrl = new sensory.SidebarBeamController(sbDoc);
+    sbCtrl.mount({ style: 'orbit', palette: 'monochrome', speedPct: 100, isDark: false });
+    sbCtrl.dispose();
+    assert.ok(sbCss.includes(':not([data-oasis-sb-state="waiting"])'), 'light monochrome override must preserve waiting amber cue');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark)'), 'speed-tier spark must scope to working mood');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit-rev{0%{stroke-dashoffset:-50}100%{stroke-dashoffset:-150}}'), 'secondary perimeter wave must also travel clockwise');
+
+    const attrs = new Map();
+    const mkSvgNode = () => {
+      const m = new Map();
+      return {
+        style: {}, setAttribute: (k, v) => { m.set(k, String(v)); }, getAttribute: (k) => m.get(k) ?? null,
+        setAttributeNS: (_ns, k, v) => { m.set(k, String(v)); }, append: () => {}, appendChild: () => {},
+      };
+    };
+    const svgNodes = [];
+    const fakeSvgDoc = {
+      createElement: () => ({ className: '', style: { setProperty: () => {} }, setAttribute: (k, v) => { attrs.set(k, String(v)); }, getAttribute: (k) => attrs.get(k) ?? null, removeAttribute: (k) => { attrs.delete(k); }, append: () => {}, appendChild: () => {}, remove: () => {} }),
+      createElementNS: () => { const n = mkSvgNode(); svgNodes.push(n); return n; },
+    };
+    const ring = new sensory.PerimeterRingController(fakeSvgDoc);
+    ring.resize(600, 96, 16);
+    assert.ok(svgNodes.some((n) => n.getAttribute('width') === '598' && n.getAttribute('height') === '94'), 'initial 600x96 resize must populate SVG rect geometry');
+    ring.update({ pct: 40, themeSlug: 'prism', isDark: true, mood: 'working', tokensPerSec: 120 });
+    ring.pulse(0.4);
+    assert.equal(attrs.get('data-mood'), 'working', 'typing pulse while working must not reset mood to typing');
+    ring.dispose();
+
+    // P1-2: attachActorDragSession calls onCancel on click without drag and strips data-dragging
+    const docListeners = new Map();
+    const actorAttrs = new Map();
+    const stageEl = {
+      ownerDocument: {
+        addEventListener: (t, fn) => { docListeners.set(t, fn); },
+        removeEventListener: (t) => { docListeners.delete(t); },
+      },
+      getBoundingClientRect: () => ({ left: 0, width: 400 }),
+    };
+    const actorEl = {
+      style: {},
+      setAttribute: (k, v) => { actorAttrs.set(k, String(v)); },
+      removeAttribute: (k) => { actorAttrs.delete(k); },
+      getAttribute: (k) => actorAttrs.get(k) ?? null,
+    };
+    let cancelled = false;
+    livingDom.attachActorDragSession(stageEl, actorEl, { button: 0, clientX: 100, preventDefault: () => {} }, {
+      onStart: () => {}, onMoveXPct: () => {}, onDrop: () => {}, onCancel: () => { cancelled = true; },
+    });
+    docListeners.get('pointerup')?.({ clientX: 101 });
+    assert.equal(cancelled, true, 'sub-threshold click must invoke onCancel');
+    assert.equal(actorAttrs.get('data-dragging'), undefined, 'data-dragging must be cleared on cancel');
+
+    // P1-3: data-oasis-preview="1" prevents daemon sync from clobbering live Command Palette preview
+    const previewDoc = {
+      documentElement: { getAttribute: (k) => (k === 'data-oasis-preview' ? '1' : null) },
+      body: null,
+    };
+    const handles = { themeHandle: null, lastThemeHash: '', themeKey: '', customCss: null, compiled: { tokens: { mode: 'dark' }, hash: 'preview-hash' } };
+    const stageState = { config: { theme: { applyToHost: true, preset: 'prism', params: { mode: 'dark' } }, locale: { locale: 'en', translateHostUi: false } }, customCss: null, compiledTheme: null };
+    stateHelpers.syncHostThemeAndLocale(previewDoc, stageState, null, handles);
+    assert.equal(handles.themeHandle, null, 'active preview must skip host theme overwrite');
+    assert.equal(stageState.compiledTheme?.hash, 'preview-hash');
+
+    // P1-7: applyPluginUpdate reports status='failed' with check error instead of 'Already up to date.'
+    const tmpUpd = makeTempDir('oasis-v303-upd-');
+    try {
+      const fakePluginDir = path.join(tmpUpd, 'plugins', 'agy-oasis');
+      fs.mkdirSync(fakePluginDir, { recursive: true });
+      fs.writeFileSync(path.join(fakePluginDir, 'plugin.json'), JSON.stringify({ name: 'agy-oasis', version: '3.0.2' }));
+      const updRes = await daemon.applyPluginUpdate({
+        paths: { oasisHome: path.join(tmpUpd, 'oasis') },
+        env: { ...process.env, AGY_OASIS_PLUGIN_DIR: fakePluginDir },
+        updateService: {
+          repo: { owner: 'vimday', repo: 'agy-oasis' },
+          getState: () => ({ channel: 'stable' }),
+          setInstallPhase: () => {},
+          check: async () => ({ updateAvailable: false, error: 'GitHub API 503 unavailable' }),
+        },
+      });
+      assert.equal(updRes.ok, false);
+      assert.equal(updRes.status, 'failed');
+      assert.match(updRes.error ?? '', /GitHub API 503 unavailable/);
+    } finally {
+      rmTempDir(tmpUpd);
+    }
+
+    // 4-Track Self-Audit P0 Regressions (T1-P0-1, T2-P0-1, T2-P0-2, T3-P0-1, T3-P0-2)
+    const [composerDom, studioTransport] = await Promise.all([
+      loadWorkspaceModule('stage-ui', 'modules/composer-dom-running'),
+      loadWorkspaceModule('studio-ui', 'transport'),
+    ]);
+
+    // T1-P0-1: Red-primary Send button (#E04F44) must NOT trigger idle working lockout
+    class FakeEl {}
+    const prevHtmlEl = globalThis.HTMLElement;
+    globalThis.HTMLElement = FakeEl;
+    try {
+      const mkBtn = (attrs, bg) => Object.assign(new FakeEl(), {
+        tagName: 'BUTTON', isConnected: true, ownerDocument: { documentElement: { _root: true } },
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        getBoundingClientRect: () => ({ left: 500, top: 10, width: 32, height: 32 }),
+        querySelectorAll: () => [], closest: () => null, _bg: bg,
+      });
+      const fakeWin = {
+        getComputedStyle: (el) => (el?._root
+          ? { getPropertyValue: (k) => (k === '--primary' ? '#E04F44' : '') }
+          : { display: 'flex', visibility: 'visible', opacity: '1', backgroundColor: el._bg, color: '' }),
+      };
+      const sendPrimaryBtn = mkBtn({ 'aria-label': 'Send' }, 'rgb(224, 79, 68)');
+      const unnamedPrimaryBtn = mkBtn({ class: 'rounded-full' }, 'rgb(224, 79, 68)');
+      const realStopBtn = mkBtn({ class: 'rounded-full' }, 'rgb(239, 68, 68)');
+      const mkToolbar = (btn) => ({ getBoundingClientRect: () => ({ left: 0, width: 600 }), querySelectorAll: () => [btn] });
+      assert.equal(composerDom.detectComposerDomRunning({}, null, mkToolbar(sendPrimaryBtn), null, '', fakeWin, true), false, 'Send button must not trigger working');
+      assert.equal(composerDom.detectComposerDomRunning({}, null, mkToolbar(unnamedPrimaryBtn), null, '', fakeWin, true), false, 'Unnamed --primary button matching Aperture red must not trigger working');
+      assert.equal(composerDom.detectComposerDomRunning({}, null, mkToolbar(realStopBtn), null, '', fakeWin, true), true, 'Distinct red Stop button must still detect running');
+    } finally {
+      globalThis.HTMLElement = prevHtmlEl;
+    }
+
+    // T2-P0-1: sign-release.mjs handles Stage 1 release-keys.ts without matching TS interface algorithm field
+    const { signReleaseArtifacts } = await import('../scripts/sign-release.mjs');
+    const tmpStage1 = makeTempDir('oasis-v303-stage1-');
+    try {
+      const { generateKeyPairSync } = await import('node:crypto');
+      const { privateKey } = generateKeyPairSync('ed25519');
+      const privPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+      fs.writeFileSync(path.join(tmpStage1, 'agy-oasis-3.0.3.bundle.gz'), Buffer.from('gz'));
+      const stage1Res = await signReleaseArtifacts({ dir: tmpStage1, version: '3.0.3', privateKeyPem: privPem, keyId: 'k-stage1' });
+      assert.equal(stage1Res.ok, true);
+      assert.equal(stage1Res.signed, 1);
+    } finally {
+      rmTempDir(tmpStage1);
+    }
+
+    // T2-P0-2: HookReceiver.ingestBatchLines propagates SQLite write errors (no silent swallow)
+    const failingDb = {
+      transaction: (fn) => fn(),
+      insertHookEvent: () => { throw new Error('SQLITE_BUSY: database is locked'); },
+      upsertActiveSession: () => {},
+    };
+    const errRecv = new daemon.HookReceiver({
+      db: failingDb,
+      paths: protocol.getOasisPaths({ AGY_OASIS_HOME: tmpUpd }, 'cli'),
+      settings: { getConfig: () => ({ telemetry: { enabled: true } }) },
+      rulesEngine: new store.RulesEngine(),
+      enableSocket: false,
+    });
+    assert.throws(() => errRecv.ingestBatchLines([JSON.stringify({ v: 2, tsMs: 50_000, hookEventName: 'PreToolUse', conversationId: 'c1' })]), /SQLITE_BUSY/);
+
+    // T3-P0-1: createStudioApiProxy preserves undefined for omitted optional methods
+    const proxied = studioTransport.createStudioApiProxy(() => ({ isRpcTransport: true, getSnapshot: async () => ({}) }));
+    assert.equal(typeof proxied.getSnapshot, 'function');
+    assert.equal(proxied.discoverFonts, undefined, 'omitted optional transport method must stay undefined');
+    assert.equal(proxied.importCustomPet, undefined, 'omitted optional transport method must stay undefined');
+
+    // T3-P0-2: pet.importCustom accepts full 16 MiB base64 payload (22,369,624 chars)
+    const importSchema = protocol.RpcSchemaMap['pet.importCustom'].params;
+    assert.equal(importSchema.safeParse({ fileName: 'pack.zip', dataBase64: 'A'.repeat(22_369_624) }).success, true);
+    assert.equal(importSchema.safeParse({ fileName: 'pack.zip', dataBase64: 'A'.repeat(22_369_625) }).success, false);
+  });
 });

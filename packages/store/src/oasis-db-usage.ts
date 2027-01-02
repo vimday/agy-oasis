@@ -168,6 +168,7 @@ export function upsertRequestEvents(
   `);
   let count = 0;
   transaction(() => {
+    count = 0;
     // A long scan may have started before another process pruned this database.
     const cutoff = retentionDays ? telemetryCutoffMs(Date.now(), retentionDays) : -Infinity;
     for (const e of events) {

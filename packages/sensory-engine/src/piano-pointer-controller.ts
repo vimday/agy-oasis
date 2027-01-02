@@ -131,7 +131,11 @@ export function bindPianoCanvasPointer(
     }
     if (m === 'band' && !cfg.muted && activeGlidePointerId === null) {
       const xr = toXRatio(e);
-      if (xr !== null && host.physics.band.setHover(xr)) host.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (xr !== null && host.physics.band.setHover(xr)) {
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        host.physics.markUserPulse(nowMs);
+        host.wakeAndDraw(nowMs);
+      }
       return;
     }
     if (activePointerId !== null && e.pointerId === activePointerId) strikeFromEvent(e, 0.84);
@@ -139,7 +143,9 @@ export function bindPianoCanvasPointer(
 
   const onLeave = () => {
     if (host.getConfig().mode === 'band' && host.physics.band.setHover(null)) {
-      host.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      host.physics.markUserPulse(nowMs);
+      host.wakeAndDraw(nowMs);
     }
   };
 

@@ -165,7 +165,7 @@ export function resolveSidebarRowState(
   nowMs = Date.now(),
 ): SidebarRowVisualState {
   const section = detectSidebarRowSection(row);
-  const domState = detectSidebarRowDomState(row, section !== 'idle');
+  const domState = detectSidebarRowDomState(row, section !== 'idle' && section !== 'waiting');
   if (domState !== 'idle') {
     if (cid) {
       tracker.domActiveCids.add(cid);

@@ -116,10 +116,10 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
   });
 
   it('elevates active Perimeter Ring luminous cadence, softens Vibe Band rain near composer edge, and wires 3 curated local-first typography suites', async (t) => {
-    // Active Perimeter Ring luminous cadence with GPU orbital light sheen (0 fps at rest)
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.58;opacity:.88;'), 'working ring shines with luminous 1.58px aura');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.80;opacity:.96;'), 'tier 3 ring shines at 1.80px');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'), 'active ring includes GPU orbital sheen animation');
+    // Serene clockwise orbital Perimeter Ring cadence (0 fps at rest)
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"] .oasis-pr-prog{stroke-width:1.48;opacity:.82;'), 'working ring shines with serene 1.48px aura');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.68;opacity:.92;'), 'tier 3 working ring shines at 1.68px');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'), 'active ring includes GPU clockwise orbital wave animation');
 
     // Curated complete typography suites (incl. 3 Chinese editorial flagships)
     const ids = themeEngine.TYPOGRAPHY_PRESETS.map((p) => p.id);

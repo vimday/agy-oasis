@@ -159,7 +159,8 @@ final class PetSatelliteLayer: CALayer {
         hoveredId: String?,
         allowPulse: Bool = true,
         mirrorLeft: Bool = false,
-        accentHex: String? = nil
+        accentHex: String? = nil,
+        scale: CGFloat = 2.0
     ) {
         let clamped = Array(satellites.prefix(4))
         if clamped.isEmpty {
@@ -167,11 +168,13 @@ final class PetSatelliteLayer: CALayer {
             return
         }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let effScale = max(1.0, scale)
         let r = metrics.characterRect
         let sig = clamped.map { "\($0.id)|\($0.status)|\($0.label)|\($0.conversationId ?? "")" }.joined(separator: ";")
-            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(Int(r.origin.x)),\(Int(r.origin.y)),\(Int(r.width))x\(Int(r.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(reduceMotion ? 1 : 0)|\(mirrorLeft ? 1 : 0)|\(accentHex ?? "")|\(hoveredId ?? "")"
+            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(Int(r.origin.x)),\(Int(r.origin.y)),\(Int(r.width))x\(Int(r.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(reduceMotion ? 1 : 0)|\(mirrorLeft ? 1 : 0)|\(accentHex ?? "")|\(hoveredId ?? "")|\(Int((effScale * 10).rounded()))"
         if sig == lastSignature && frame == viewBounds { return }
         lastSignature = sig
+        contentsScale = effScale
 
         let orbitR = min(r.width * 0.56 + 6.0, (viewBounds.width * 0.5) - 12.0)
         let centerX = r.midX
@@ -232,12 +235,14 @@ final class PetSatelliteLayer: CALayer {
             }
 
             let haloR = radius + 3.2
+            halo.contentsScale = effScale
             halo.bounds = CGRect(x: -haloR, y: -haloR, width: haloR * 2, height: haloR * 2)
             halo.position = pt
             halo.path = CGPath(ellipseIn: halo.bounds, transform: nil)
             halo.fillColor = fillCol.copy(alpha: sat.status == "running" ? 0.24 : 0.34)
             halo.opacity = isHov ? 1.0 : 0.78
 
+            dot.contentsScale = effScale
             dot.bounds = CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)
             dot.position = pt
             dot.path = CGPath(ellipseIn: dot.bounds, transform: nil)

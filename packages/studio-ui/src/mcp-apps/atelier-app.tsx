@@ -14,20 +14,15 @@ function detectStandalonePolarity(): 'dark' | 'light' {
 
 function OasisAtelierApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
-  const editSeqRef = useRef(0);
-  const confirmedThemeRef = useRef<ThemeState | null>(null);
-  const pendingPatchRef = useRef<Record<string, unknown> | null>(null);
-  const inflightRef = useRef(false);
-  const [presets, setPresets] = useState<CatalogPreset[]>([]);
-  const [theme, setTheme] = useState<ThemeState | null>(null);
-  const [locale, setLocale] = useState('');
-  const [hostLocale, setHostLocale] = useState('');
+  const editSeqRef = useRef(0), confirmedThemeRef = useRef<ThemeState | null>(null);
+  const pendingPatchRef = useRef<Record<string, unknown> | null>(null), inflightRef = useRef(false);
+  const presetsCountRef = useRef(0), attachingRef = useRef(false);
+  const [presets, setPresets] = useState<CatalogPreset[]>([]), [theme, setTheme] = useState<ThemeState | null>(null);
+  const [locale, setLocale] = useState(''), [hostLocale, setHostLocale] = useState('');
   const [hostTheme, setHostTheme] = useState<'dark' | 'light'>(detectStandalonePolarity);
-  const [school, setSchool] = useState('all');
-  const [query, setQuery] = useState('');
-  const [noteKey, setNoteKey] = useState('');
-  const [errorNote, setErrorNote] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [school, setSchool] = useState('all'), [query, setQuery] = useState('');
+  const [noteKey, setNoteKey] = useState(''), [errorNote, setErrorNote] = useState('');
+  const [saving, setSaving] = useState(false), [attaching, setAttaching] = useState(false);
   const [caps, setCaps] = useState({ connected: false, serverTools: false, attach: false });
 
   const lang = detectAppLang(locale, hostLocale);
@@ -39,17 +34,18 @@ function OasisAtelierApp() {
     if (!c) return;
     const seqBefore = editSeqRef.current;
     const res = await c.callTool<{ locale?: string; theme?: ThemeState; presets?: CatalogPreset[] }>('oasis_app_theme_catalog');
-    if (res.ok && res.data) {
-      if (Array.isArray(res.data.presets)) setPresets(res.data.presets);
+    if (res.ok && Array.isArray(res.data?.presets) && res.data.presets.length > 0) {
+      presetsCountRef.current = res.data.presets.length;
+      setPresets(res.data.presets);
       if (editSeqRef.current === seqBefore) {
         if (res.data.theme) { confirmedThemeRef.current = res.data.theme; setTheme(res.data.theme); }
         if (res.data.locale) setLocale(res.data.locale);
         setNoteKey('');
         setErrorNote('');
       }
-    } else if (res.error && editSeqRef.current === seqBefore) {
-      setNoteKey('');
-      setErrorNote(res.error);
+    } else if (editSeqRef.current === seqBefore || presetsCountRef.current === 0) {
+      setNoteKey(res.error ? '' : 'loadFailed');
+      setErrorNote(res.error || '');
     }
   };
 
@@ -64,7 +60,9 @@ function OasisAtelierApp() {
         }
         if (typeof sc.locale === 'string') setLocale(sc.locale);
       },
-      onToolCancelled: () => { if (!inflightRef.current) setNoteKey(''); },
+      onToolCancelled: () => {
+        if (!inflightRef.current) setNoteKey((prev) => (prev === 'standalone' || prev === 'readOnly' ? prev : confirmedThemeRef.current ? '' : 'loadFailed'));
+      },
       onHostContext: (ctx) => {
         if (ctx.locale) setHostLocale(ctx.locale);
         if (ctx.theme === 'dark' || ctx.theme === 'light') setHostTheme(ctx.theme);
@@ -117,12 +115,23 @@ function OasisAtelierApp() {
   const applyPatch = (patch: Record<string, unknown>) => {
     if (!clientRef.current || !caps.connected || !caps.serverTools) return;
     editSeqRef.current += 1;
+    const picked = typeof patch.preset === 'string' ? presets.find((p) => p.id === patch.preset) : undefined;
+    const presetDefaults: Partial<ThemeState> = picked
+      ? { mode: picked.adaptive ? 'auto' : picked.mode, surfaceStyle: picked.flat ? 'flat' : 'layered', flatBorderless: picked.flat }
+      : {};
     setTheme((prev) => (prev ? {
       ...prev,
+      ...presetDefaults,
       ...(patch as Partial<ThemeState>),
       ...(patch.surfaceStyle ? { flatBorderless: patch.surfaceStyle === 'flat' } : {}),
     } : prev));
-    pendingPatchRef.current = { ...(pendingPatchRef.current ?? {}), ...patch };
+    const basePending = { ...(pendingPatchRef.current ?? {}) };
+    if (typeof patch.preset === 'string') {
+      delete basePending.mode;
+      delete basePending.surfaceStyle;
+      delete basePending.flatBorderless;
+    }
+    pendingPatchRef.current = { ...basePending, ...patch };
     setErrorNote('');
     void drainPatchQueue();
   };
@@ -149,17 +158,23 @@ function OasisAtelierApp() {
   }, [presets, school, query, lang]);
 
   const activePreset = useMemo(() => presets.find((p) => p.id === theme?.preset) ?? presets[0], [presets, theme?.preset]);
+  const swatchIsDark = activePreset ? (activePreset.previewDark ? preferDark : activePreset.mode === 'dark') : preferDark;
   const activeSwatch = activePreset ? (preferDark && activePreset.previewDark ? activePreset.previewDark : activePreset.preview) : null;
 
   const attachThemeSpec = async () => {
-    if (!clientRef.current || !theme) return;
-    const ok = await clientRef.current.attachContextPill({
-      label: `${t.title} · ${activePreset ? (lang === 'en' ? activePreset.name : presetZhLabel(activePreset)) : theme.preset}`,
-      description: `${t[`mode_${theme.mode}`]} · ${t[`surf_${theme.surfaceStyle}`]} · ${t[`bub_${theme.userBubbleStyle}`]}`,
-      text: `Oasis Atelier Config:\n${JSON.stringify(theme, null, 2)}`,
-    });
-    if (ok) { setErrorNote(''); setNoteKey('attached'); }
-    else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    if (!clientRef.current || !theme || attachingRef.current) return;
+    attachingRef.current = true; setAttaching(true);
+    try {
+      const ok = await clientRef.current.attachContextPill({
+        label: `${t.title} · ${activePreset ? (lang === 'en' ? activePreset.name : presetZhLabel(activePreset)) : theme.preset}`,
+        description: `${t[`mode_${theme.mode}`]} · ${t[`surf_${theme.surfaceStyle}`]} · ${t[`bub_${theme.userBubbleStyle}`]}`,
+        text: `Oasis Atelier Config:\n${JSON.stringify(theme, null, 2)}`,
+      });
+      if (ok) { setErrorNote(''); setNoteKey('attached'); }
+      else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    } finally {
+      attachingRef.current = false; setAttaching(false);
+    }
   };
 
   const hasError = Boolean(errorNote) || noteKey === 'loadFailed' || noteKey === 'saveFailed';
@@ -181,14 +196,14 @@ function OasisAtelierApp() {
           <span class="pill">{presets.length || 42}</span>
         </div>
         <div class="actions">
-          {caps.attach && theme && <button type="button" onClick={() => void attachThemeSpec()}>{t.attach}</button>}
+          {caps.attach && theme && <button type="button" disabled={attaching} onClick={() => void attachThemeSpec()}>{t.attach}</button>}
         </div>
       </div>
 
       {activeSwatch && theme && activePreset && (
         <div class="specimen" style={{ background: canvasBg, color: activeSwatch.fg, border: specimenBorder }}>
           {theme.surfaceGrain && (
-            <div class="specimen-grain" style={{ backgroundImage: SURFACE_GRAIN_URI, opacity: preferDark ? 0.032 : 0.024 }} />
+            <div class="specimen-grain" style={{ backgroundImage: SURFACE_GRAIN_URI, opacity: swatchIsDark ? 0.032 : 0.024 }} />
           )}
           <div class="specimen-content" style={{ fontWeight: theme.fontThicken ? 460 : 400 }}>
             <div class="row">
@@ -204,7 +219,7 @@ function OasisAtelierApp() {
                 {`${t[`mode_${theme.mode}`]} · ${t[`surf_${theme.surfaceStyle}`]} · ${t[`bub_${theme.userBubbleStyle}`]}`}
               </span>
             </div>
-            <div class="specimen-bubble" style={{ color: activeSwatch.fg, ...bubbleStyleFor(theme.userBubbleStyle, activeSwatch, preferDark) }}>
+            <div class="specimen-bubble" style={{ color: activeSwatch.fg, ...bubbleStyleFor(theme.userBubbleStyle, activeSwatch, swatchIsDark) }}>
               {t.sampleUser}
             </div>
             <div style={{ fontSize: '11.5px', opacity: 0.72, fontStyle: theme.italicComments ? 'italic' : 'normal', color: theme.proseAccent === 'minimal' ? activeSwatch.fg : `color-mix(in srgb, ${activeSwatch.fg} 68%, ${activeSwatch.accent})` }}>
@@ -285,7 +300,7 @@ function OasisAtelierApp() {
         <input type="search" value={query} placeholder={t.search} aria-label={t.search} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
         {filtered.length === 0 ? (
           <div class="row">
-            <div class="note">{presets.length === 0 ? (hasError ? t.loadFailed : (noteKey ? t[noteKey] : t.loading)) : t.noMatch}</div>
+            <div class="note">{presets.length === 0 ? (hasError ? t.loadFailed : (noteKey && noteKey !== 'saved' ? t[noteKey] : t.loading)) : t.noMatch}</div>
             {presets.length > 0 && <button type="button" class="ghost" onClick={() => { setSchool('all'); setQuery(''); }}>{t.clearFilters}</button>}
           </div>
         ) : (

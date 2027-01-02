@@ -26,7 +26,7 @@ export class LivingStageEngine {
   private readonly matrix = new DotMatrixController();
   private readonly play = new StagePlayTracker();
   private readonly portraits = new StagePortraits(i => {
-    if (this.state && !this.disposed && !this.doc.hidden) this.renderActorAt(i, this.state, this.poses[i] ?? 'idle');
+    if (this.state && !this.disposed && !this.doc.hidden) { this.renderActorAt(i, this.state, this.poses[i] ?? 'idle'); this.syncBackgroundTimers(this.state); }
   });
   private state: LivingStageState | null = null;
   private stageWidth = 600; private stageHeight = 96; private gazeX = 0; private blinking = false;
@@ -62,16 +62,13 @@ export class LivingStageEngine {
     this.syncActors(next); this.layoutActors(next); this.syncBackgroundTimers(next);
   }
   setTypingGaze(xRatio: number): void {
-    if (!this.state || this.fsm.priority > 0) return;
+    if (!this.state || this.disposed || this.fsm.priority > 0) return;
     this.lastActiveMs = Date.now(); this.syncBackgroundTimers(this.state); this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
     this.vectorPhase = (this.vectorPhase + 1) % 24;
-    this.matrix.onType();
-    this.poses[0] = 'working';
-    this.renderActorAt(0, this.state, 'working');
+    this.matrix.onType(); this.poses[0] = 'working'; this.renderActorAt(0, this.state, 'working');
     if (this.typingResetTimer !== null) clearTimeout(this.typingResetTimer);
     this.typingResetTimer = setTimeout(() => {
-      this.typingResetTimer = null;
-      this.matrix.onTypeEnd();
+      this.typingResetTimer = null; this.matrix.onTypeEnd();
       if (!this.state || this.disposed || this.fsm.priority > 0) return;
       this.poses[0] = this.state.status === 'working' ? 'working' : this.state.status === 'reading' ? 'reading' : 'idle';
       this.renderActorAt(0, this.state, this.poses[0]);
@@ -103,7 +100,7 @@ export class LivingStageEngine {
 
   runSquadHuddle(leaderIdx = 0): void {
     const s = this.state;
-    if (!s) return;
+    if (!s || this.disposed) return;
     this.lastActiveMs = Date.now(); this.syncBackgroundTimers(s); const squad = resolveStageSquad(s);
     if (squad.length < 2) {
       const soloId = squad[0] ?? '';
@@ -152,6 +149,7 @@ export class LivingStageEngine {
     if (squad.length === 0 || sig !== this.lastSquadSig) {
       if (this.miniOrb?.attached && squad[0] !== 'progress-orb') { this.miniOrb.engine.detach(); this.miniOrb.attached = false; }
       this.dragCleanup?.(); this.dragCleanup = null;
+      for (let i = 0; i < this.poses.length; i++) if (this.poses[i] === 'dragged') this.poses[i] = 'idle';
       this.fsm.reset(); this.tempOverrides = {}; this.hookMood = null; this.play.stopSpeech();
       if (this.bubbleTimer !== null) { clearTimeout(this.bubbleTimer); this.bubbleTimer = null; }
       this.bubbleEl.setAttribute('data-open', '0');
@@ -250,6 +248,7 @@ export class LivingStageEngine {
     this.dragCleanup = attachActorDragSession(this.element, actor, downEvent, {
       onStart: () => { if (!this.state) return; this.poses[idx] = 'dragged'; this.renderActorAt(idx, this.state, 'dragged'); },
       onMoveXPct: (xPct, emitPaw) => { if (emitPaw) this.callbacks.onPulse?.({ kind: 'petPaw', xRatio: xPct / 100, intensity: 0.56 }); },
+      onCancel: () => { this.dragCleanup = null; if (this.poses[idx] === 'dragged') { this.poses[idx] = 'idle'; if (this.state) this.renderActorAt(idx, this.state, 'idle'); } },
       onDrop: (finalX) => {
         this.dragCleanup = null; this.suppressNextClick = true;
         if (this.suppressClickTimer !== null) clearTimeout(this.suppressClickTimer);
@@ -291,7 +290,7 @@ export class LivingStageEngine {
     if (visible && !reduce && s.socialTheater && !s.muted && squad.length >= 2 && activeWindow) this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
     else if (this.socialTimer !== null) { clearTimeout(this.socialTimer); this.socialTimer = null; }
     const hasVector = squad.some((id) => isVectorCompanionId(id)), isBusy = s.entityMode !== 'off' && (s.status === 'working' || s.status === 'reading');
-    const wantPawSync = visible && !reduce && !s.muted && s.visualizerMode === 'piano' && isBusy, wantVecWork = visible && !reduce && hasVector && isBusy && !this.actorEls[0]?.getAttribute('data-portrait');
+    const wantPawSync = visible && !reduce && !s.muted && s.visualizerMode === 'piano' && isBusy, wantVecWork = visible && !reduce && isVectorCompanionId(squad[0] ?? '') && isBusy && !this.actorEls[0]?.getAttribute('data-portrait');
     if ((wantPawSync || wantVecWork) && this.pawTimer === null) {
       this.pawTimer = setInterval(() => {
         const cur = this.state; if (!cur || this.doc.hidden) return;
@@ -344,7 +343,7 @@ export class LivingStageEngine {
     for (const id of [this.socialTimer, this.blinkTimer, this.blinkRestoreTimer, this.bubbleTimer, this.typingResetTimer, this.suppressClickTimer]) if (id !== null) clearTimeout(id);
     if (this.pawTimer !== null) clearInterval(this.pawTimer);
     this.matrix.stop(); this.play.stopSpeech(); this.portraits.clearFrom();
-    this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = null;
-    this.pawTimer = null; this.blinking = false; this.bubbleEl.setAttribute('data-open', '0');
+    this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = this.pawTimer = null;
+    this.blinking = false; this.bubbleEl.setAttribute('data-open', '0');
   }
 }

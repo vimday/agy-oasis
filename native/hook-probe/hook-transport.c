@@ -122,7 +122,7 @@ static bool resolve_oasis_home_win(wchar_t *out, size_t out_cnt) {
     wchar_t raw[1024];
     wchar_t base[1024];
     if (!get_trimmed_env_win(L"AGY_OASIS_HOME", raw, 1024)) {
-        if (!get_trimmed_env_win(L"HOME", base, 1024) && !get_trimmed_env_win(L"USERPROFILE", base, 1024)) {
+        if (!get_trimmed_env_win(L"USERPROFILE", base, 1024) && !get_trimmed_env_win(L"HOME", base, 1024)) {
             return false;
         }
         size_t blen = wcslen(base);
@@ -242,7 +242,7 @@ static bool verify_pipe_owner_win(HANDLE pipe_handle) {
 }
 
 static bool write_verified_pipe_win(const wchar_t *pipe_name, const char *line, size_t line_len) {
-    DWORD flags = SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS;
+    DWORD flags = SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS | FILE_FLAG_OVERLAPPED;
     HANDLE h = CreateFileW(pipe_name, GENERIC_WRITE | READ_CONTROL, 0, NULL, OPEN_EXISTING, flags, NULL);
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY && WaitNamedPipeW(pipe_name, 15)) {
         h = CreateFileW(pipe_name, GENERIC_WRITE | READ_CONTROL, 0, NULL, OPEN_EXISTING, flags, NULL);
@@ -254,11 +254,28 @@ static bool write_verified_pipe_win(const wchar_t *pipe_name, const char *line, 
         return false;
     }
 
-    DWORD mode = PIPE_NOWAIT;
-    (void)SetNamedPipeHandleState(h, &mode, NULL, NULL);
-
+    HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (ev == NULL) {
+        CloseHandle(h);
+        return false;
+    }
+    OVERLAPPED ov;
+    memset(&ov, 0, sizeof(ov));
+    ov.hEvent = ev;
     DWORD written = 0;
-    BOOL ok = WriteFile(h, line, (DWORD)line_len, &written, NULL);
+    BOOL ok = WriteFile(h, line, (DWORD)line_len, &written, &ov);
+    if (!ok) {
+        if (GetLastError() == ERROR_IO_PENDING) {
+            if (WaitForSingleObject(ev, 25) == WAIT_OBJECT_0) {
+                ok = GetOverlappedResult(h, &ov, &written, FALSE);
+            } else {
+                (void)CancelIoEx(h, &ov);
+                (void)GetOverlappedResult(h, &ov, &written, TRUE);
+                ok = FALSE;
+            }
+        }
+    }
+    CloseHandle(ev);
     CloseHandle(h);
     return ok && written == (DWORD)line_len;
 }

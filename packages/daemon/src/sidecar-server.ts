@@ -191,15 +191,14 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     onEvent: (rec) => {
       if (settings.getConfig().telemetry.focusChronometer) focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });
       dispatchMood(moodForOrbMode(rec.session.orbMode), rec.session.lastToolName ?? undefined);
-      desktopPetSync?.onHookEvent(rec);
-      scheduleBroadcastDiff();
-      scheduleBroadcastStage();
+      desktopPetSync?.onHookEvent(rec); scheduleBroadcastDiff(); scheduleBroadcastStage();
     },
-    onBatchDrained: (_count, last) => {
-      if (last && settings.getConfig().telemetry.enabled) dispatchMood(moodForOrbMode(last.session.orbMode), last.session.lastToolName ?? undefined);
+    onBatchDrained: (_count, last, accepted) => {
+      const tel = settings.getConfig().telemetry;
+      if (tel.focusChronometer && accepted?.length) for (const rec of accepted) focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });
+      if (last && tel.enabled) dispatchMood(moodForOrbMode(last.session.orbMode), last.session.lastToolName ?? undefined);
       if (last) desktopPetSync?.onHookEvent(last);
-      scheduleBroadcastDiff();
-      scheduleBroadcastStage();
+      scheduleBroadcastDiff(); scheduleBroadcastStage();
     },
   });
   desktopPetSync = createDesktopPetSync({

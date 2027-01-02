@@ -239,12 +239,13 @@ export function createStudioApiProxy(getTransport: () => StudioTransport): Studi
   return new Proxy({} as StudioTransport, {
     get(_target, prop) {
       if (prop === 'then' || typeof prop === 'symbol') return undefined;
-      if (prop === 'isRpcTransport') return getTransport().isRpcTransport;
-      if (prop === 'hostManagedStageWrites') return getTransport().hostManagedStageWrites;
+      const transport = getTransport();
+      const value = transport[prop as keyof StudioTransport];
+      if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
-        const transport = getTransport();
-        const fn = transport[prop as keyof StudioTransport] as (...a: unknown[]) => unknown;
-        return fn.apply(transport, args);
+        const current = getTransport();
+        const fn = current[prop as keyof StudioTransport] as ((...a: unknown[]) => unknown) | undefined;
+        return fn?.apply(current, args);
       };
     },
   });

@@ -1,4 +1,5 @@
 import {
+  CURRENCY_META,
   formatCompactTokens,
   formatCurrency,
   formatUsageCost,
@@ -54,7 +55,8 @@ function formatSceneLabel(scene?: string): string {
 function formatCostRef(input: DailyFocusRecapInput): string {
   const currency = (input.currency ?? 'USD').toUpperCase();
   if (currency !== 'USD' && typeof input.costLocal === 'number' && Number.isFinite(input.costLocal)) {
-    return `${currency} ${input.costLocal.toFixed(2)}`;
+    const decimals = CURRENCY_META[currency]?.decimals ?? 2;
+    return `${currency} ${input.costLocal.toFixed(decimals)}`;
   }
   const usd = input.costUsd;
   if (typeof usd !== 'number' || !Number.isFinite(usd)) return '—';

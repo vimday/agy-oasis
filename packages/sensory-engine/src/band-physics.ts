@@ -253,7 +253,7 @@ export class BandPhysics implements BandState {
       }
       const tgtSpot = this.encoreFlash > 0.2 ? 0.56 : i === this.hoverIdx ? 0.68 : i === this.soloIdx ? 0.22 + this.energy * 0.44 : 0.08 + this.energy * 0.08;
       m.spot += (tgtSpot - m.spot) * Math.min(1, 0.26 * ds);
-      maxA = Math.max(maxA, m.bob * 0.48, m.play * 0.5, m.jump > 0 ? 0.45 : 0, Math.abs(m.dx) > 0.002 ? Math.min(0.4, Math.abs(m.dx) * 8) : 0, i === this.hoverIdx ? 0.14 : 0);
+      maxA = Math.max(maxA, m.bob * 0.48, m.play * 0.5, m.jump > 0 ? 0.45 : 0, Math.abs(m.dx) > 0.002 ? Math.min(0.4, Math.abs(m.dx) * 8) : 0, Math.abs(tgtSpot - m.spot) > 0.01 ? 0.14 : 0);
     }
     for (let i = 0; i < this.eq.length; i++) if ((this.eq[i]! *= Math.pow(0.72, ds)) < 0.014) this.eq[i] = 0; else maxA = Math.max(maxA, this.eq[i]! * 0.4);
     for (let i = this.notes.length - 1; i >= 0; i--) { const nt = this.notes[i]!; if ((nt.age += dt / nt.maxMs) >= 1) this.notes.splice(i, 1); else { nt.x += nt.vx * ds; nt.y += nt.vy * ds; maxA = Math.max(maxA, (1 - nt.age) * 0.4); } }

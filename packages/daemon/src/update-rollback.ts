@@ -14,15 +14,9 @@ export interface RollbackUpdateResult {
   fromVersion?: string | null; restoredVersion?: string; message?: string; error?: string;
 }
 
-import {
-  formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir,
-} from './plugin-location.js';
-
+import { formatMarketplaceManageHint, isMarketplaceManagedInstall, isOasisCliLauncherTarget, resolvePluginDir } from './plugin-location.js';
 export { formatMarketplaceManageHint, isMarketplaceManagedInstall, resolvePluginDir };
-
-export function quoteShellPath(p: string, win: boolean): string {
-  return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`;
-}
+export function quoteShellPath(p: string, win: boolean): string { return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`; }
 
 function isStaleLockContent(lockPath: string): 'stale' | 'live' | 'missing' {
   try {
@@ -180,8 +174,18 @@ export function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): v
     const cmd = `${quoteShellPath(runtime, win)} ${quoteShellPath(cliPath, win)}`;
     const body = win ? `@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul 2>&1\r\n${cmd.replaceAll('%', '%%')} %*\r\n` : `#!/usr/bin/env sh\nexec ${cmd} "$@"\n`;
     const tmp = `${wrapper}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, body, { mode: 0o755 });
-    fs.renameSync(tmp, wrapper);
+    let renamed = false;
+    try {
+      fs.writeFileSync(tmp, body, { mode: 0o755 });
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(tmp, wrapper); renamed = true; break; }
+        catch (e) {
+          const code = (e as NodeJS.ErrnoException | null)?.code ?? '';
+          if (!win || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i >= 4) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
+        }
+      }
+    } finally { if (!renamed) try { fs.unlinkSync(tmp); } catch {} }
   } catch {}
 }
 

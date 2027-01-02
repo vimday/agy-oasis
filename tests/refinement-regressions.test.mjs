@@ -96,11 +96,12 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
         { now: () => nowMs },
       );
       try {
-        // First failure schedules 1s backoff and restores spool.jsonl
+        // First failure schedules 1s backoff and re-queues lines into priority spool.jsonl.retry
+        const retryPath = `${spoolPath}.retry`;
         assert.equal(tailer.drain(), 0);
         assert.equal(calls, 1);
-        assert.equal(fs.existsSync(spoolPath), true, 'spool file must be restored after failed batch');
-        assert.equal(fs.readFileSync(spoolPath, 'utf8').trim().split('\n').length, 2);
+        assert.equal(fs.existsSync(retryPath), true, 'priority retry file must be populated after failed batch');
+        assert.equal(fs.readFileSync(retryPath, 'utf8').trim().split('\n').length, 2);
         assert.equal(tailer.getBackoffState().consecutiveFailures, 1);
         assert.equal(tailer.getBackoffState().nextAllowedDrainAtMs, 11_000);
 
@@ -115,6 +116,7 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
         assert.equal(tailer.drain(), 2);
         assert.equal(calls, 2);
         assert.equal(fs.existsSync(spoolPath), false);
+        assert.equal(fs.existsSync(retryPath), false);
         assert.equal(tailer.getBackoffState().consecutiveFailures, 0);
 
         // 5 consecutive poison failures escalate backoff (1s,2s,4s,8s) then quarantine to spool.dead.jsonl

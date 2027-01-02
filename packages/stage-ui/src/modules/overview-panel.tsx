@@ -80,7 +80,7 @@ export function createOverviewPanelModule(): StageHostModule {
     if (needTicker && quotaTicker === null) {
       quotaTicker = setInterval(() => {
         if (!mountedPanel?.isConnected) { if (quotaTicker !== null) { clearInterval(quotaTicker); quotaTicker = null; } return; }
-        if (lastCtx) paint(lastCtx);
+        if (lastCtx && !lastCtx.doc.hidden) paint(lastCtx);
       }, 60_000);
     } else if (!needTicker && quotaTicker !== null) {
       clearInterval(quotaTicker); quotaTicker = null;

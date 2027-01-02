@@ -75,8 +75,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const dbVersion = db ? db.getMigrationVersion() : 0;
     const dbOk = dbVersion >= 1;
     const localBinDir = env.AGY_OASIS_BIN_DIR || join(userHome, '.local', 'bin');
-    const pathEntries = (env.PATH || '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
-    const normPath = (p: string) => (process.platform === 'win32' ? p.replace(/[\\/]+$/, '').toLowerCase() : p.replace(/\/+$/, ''));
+    const rawPath = process.platform === 'win32' ? (env.PATH ?? env.Path ?? env.path ?? '') : (env.PATH || '');
+    const pathEntries = rawPath.split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
+    const normPath = (p: string) => (process.platform === 'win32' ? p.trim().replace(/^"+|"+$/g, '').replace(/[\\/]+$/, '').toLowerCase() : p.replace(/\/+$/, ''));
     const inPath = pathEntries.some((entry) => normPath(entry) === normPath(localBinDir));
     const pathHint = inPath
       ? null
@@ -122,9 +123,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       (rawQuota?.primary5h && bucketLive(rawQuota.primary5h)) || (rawQuota?.primary7d && bucketLive(rawQuota.primary7d)),
     );
     const cachedQuota = rawQuota && hasLiveBucket ? rawQuota : null;
-    const hooksSockReady = process.platform === 'win32'
-      ? Boolean(live && existsSync(paths.pipeEndpointPath))
-      : existsSync(live?.udsPath || paths.hooksSockPath);
+    const hooksSockReady = Boolean(live && (process.platform === 'win32'
+      ? existsSync(paths.pipeEndpointPath)
+      : existsSync(live.udsPath || paths.hooksSockPath)));
     const updateState = db
       ? new OasisUpdateService({ db, env }).getState()
       : { channel: 'stable' as const, latestVersion: null, updateAvailable: false };

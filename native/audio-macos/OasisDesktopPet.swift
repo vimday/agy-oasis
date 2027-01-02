@@ -95,6 +95,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     var screenWakeObserver: NSObjectProtocol?
     var systemWakeObserver: NSObjectProtocol?
     var sessionActiveObserver: NSObjectProtocol?
+    var sessionResignObserver: NSObjectProtocol?
+    var screenLockObserver: NSObjectProtocol?
+    var screenUnlockObserver: NSObjectProtocol?
     var spaceChangeObserver: NSObjectProtocol?
     var workspaceActivateObserver: NSObjectProtocol?
     var screenParamObserver: NSObjectProtocol?
@@ -384,6 +387,10 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
         let oldPanelOrigin = panel.frame.origin
         let holoStyleFlipped = resolved.character == "joi" && (prev.style == "hologram") != (resolved.style == "hologram")
+        if prev.character != resolved.character && isDraggingPanel {
+            canvas.cancelActiveDrag()
+            isDraggingPanel = false
+        }
         if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged || (holoStyleFlipped && resolved.anchor != "custom")) {
             if anchorChanged || sizeChanged || frameSizeChanged {
                 clearEdgeTuck()

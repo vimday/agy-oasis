@@ -239,7 +239,7 @@ export const CoreRpcSchemaMap = {
   'pet.importCustom': {
     params: z.object({
       fileName: z.string().min(1).max(200),
-      dataBase64: z.string().min(8).max(16_777_344),
+      dataBase64: z.string().min(8).max(22_369_624),
       id: z.string().max(48).optional(),
       name: z.string().max(64).optional(),
       zhName: z.string().max(64).optional(),

@@ -269,20 +269,22 @@ export function renderActorContents(
 }
 
 export interface ActorDragCallbacks {
-  onStart: () => void;
-  onMoveXPct: (xPct: number, emitPaw: boolean) => void;
-  onDrop: (finalXPct: number) => void;
+  onStart: () => void; onMoveXPct: (xPct: number, emitPaw: boolean) => void;
+  onDrop: (finalXPct: number) => void; onCancel?: () => void;
 }
 
 export function attachActorDragSession(stageEl: HTMLElement, actor: HTMLDivElement, downEvent: PointerEvent, cbs: ActorDragCallbacks): () => void {
-  const startX = downEvent.clientX;
+  const startX = downEvent.clientX, pid = downEvent.pointerId;
+  const hostTarget = (stageEl.ownerDocument?.defaultView ?? stageEl.ownerDocument ?? (typeof window !== 'undefined' ? window : null)) as { addEventListener: Window['addEventListener']; removeEventListener: Window['removeEventListener'] } | null;
   let moved = false, lastPawAt = 0;
+  const matchPid = (e: PointerEvent) => typeof pid !== 'number' || typeof e.pointerId !== 'number' || e.pointerId === pid;
   const onMove = (e: PointerEvent) => {
+    if (!matchPid(e)) return;
     if (!moved && Math.abs(e.clientX - startX) < 5) return;
     if (!moved) {
       moved = true;
       actor.setAttribute('data-dragging', '1');
-      try { actor.setPointerCapture?.(downEvent.pointerId); } catch {}
+      try { actor.setPointerCapture?.(pid); } catch {}
       cbs.onStart();
     }
     const rect = stageEl.getBoundingClientRect();
@@ -294,20 +296,15 @@ export function attachActorDragSession(stageEl: HTMLElement, actor: HTMLDivEleme
     cbs.onMoveXPct(xPct, emitPaw);
   };
   const cleanup = () => {
-    try { if (actor.hasPointerCapture?.(downEvent.pointerId)) actor.releasePointerCapture?.(downEvent.pointerId); } catch {}
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-  };
-  const onUp = () => {
-    cleanup();
-    if (!moved) return;
     actor.removeAttribute('data-dragging');
-    cbs.onDrop(Number.parseFloat(actor.getAttribute('data-xpct') || '50') || 50);
+    try { if (actor.hasPointerCapture?.(pid)) actor.releasePointerCapture?.(pid); } catch {}
+    hostTarget?.removeEventListener('pointermove', onMove as EventListener); hostTarget?.removeEventListener('pointerup', onUp as EventListener); hostTarget?.removeEventListener('pointercancel', onCancel as EventListener);
   };
-  window.addEventListener('pointermove', onMove, { passive: true });
-  window.addEventListener('pointerup', onUp, { passive: true });
-  window.addEventListener('pointercancel', onUp, { passive: true });
+  const onUp = (e: PointerEvent) => { if (!matchPid(e)) return; cleanup(); if (!moved) { cbs.onCancel?.(); return; } cbs.onDrop(Number.parseFloat(actor.getAttribute('data-xpct') || '50') || 50); };
+  const onCancel = (e: PointerEvent) => { if (!matchPid(e)) return; cleanup(); cbs.onCancel?.(); };
+  hostTarget?.addEventListener('pointermove', onMove as EventListener, { passive: true });
+  hostTarget?.addEventListener('pointerup', onUp as EventListener, { passive: true });
+  hostTarget?.addEventListener('pointercancel', onCancel as EventListener, { passive: true });
   return cleanup;
 }
 

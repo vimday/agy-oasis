@@ -54,6 +54,8 @@ const TITLE_MAP: Record<string, string> = {
 
 function OasisCardApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
+  const hydratedRef = useRef(false);
+  const busyRef = useRef(false);
   const [data, setData] = useState<Record<string, unknown>>({});
   const [hostLocale, setHostLocale] = useState('');
   const [noteKey, setNoteKey] = useState('');
@@ -75,12 +77,17 @@ function OasisCardApp() {
           setErrorNote(text || '');
           return;
         }
-        setData(sc);
-        setNoteKey('');
-        setErrorNote('');
+        if (Object.keys(sc).length > 0) {
+          hydratedRef.current = true;
+          setData(sc);
+          setNoteKey('');
+          setErrorNote('');
+        } else if (!hydratedRef.current) {
+          setNoteKey('toolFailed'); setErrorNote('');
+        }
       },
       onToolCancelled: () => {
-        setNoteKey((prev) => (prev === 'updating' ? '' : prev));
+        setNoteKey((prev) => (prev === 'standalone' ? prev : hydratedRef.current ? (prev === 'updating' ? '' : prev) : 'toolFailed'));
       },
       onHostContext: (ctx) => { if (ctx.locale) setHostLocale(ctx.locale); },
       onConnected: (hostCaps, ctx) => {
@@ -98,20 +105,21 @@ function OasisCardApp() {
   }, []);
 
   const runTool = async (name: string, args: Record<string, unknown> = {}) => {
-    if (!clientRef.current || !caps.connected || !caps.serverTools || busy) return;
-    setBusy(true);
+    if (!clientRef.current || !caps.connected || !caps.serverTools || busyRef.current) return;
+    busyRef.current = true; setBusy(true);
     try {
       const res = await clientRef.current.callTool(name, args);
-      if (res.ok && res.data) {
+      if (res.ok && res.data && Object.keys(res.data).length > 0) {
+        hydratedRef.current = true;
         setData(res.data);
         setNoteKey('');
         setErrorNote('');
-      } else if (res.error) {
-        setNoteKey('');
-        setErrorNote(res.error);
+      } else {
+        setNoteKey(res.error ? '' : 'toolFailed');
+        setErrorNote(res.error || '');
       }
     } finally {
-      setBusy(false);
+      busyRef.current = false; setBusy(false);
     }
   };
 
@@ -148,31 +156,42 @@ function OasisCardApp() {
   if (isFiniteNum(data.totalCostUsd)) {
     const allUnpriced = isFiniteNum(data.totalRequests) && data.totalRequests > 0 &&
       isFiniteNum(data.unpricedRequests) && data.unpricedRequests >= data.totalRequests;
-    metrics.push({ label: t.cost, val: allUnpriced ? '—' : `$${data.totalCostUsd.toFixed(2)}` });
+    const partUnpriced = isFiniteNum(data.unpricedRequests) && data.unpricedRequests > 0 && !allUnpriced;
+    metrics.push({ label: t.cost, val: allUnpriced ? '—' : `${partUnpriced ? '≥ ' : ''}$${data.totalCostUsd.toFixed(2)}` });
   }
   if (isFiniteNum(data.totalTokens)) metrics.push({ label: t.tokens, val: fmtTokens(data.totalTokens) });
   if (isFiniteNum(data.terrariumStage)) metrics.push({ label: t.terrarium, val: formatStage(data.terrariumStage, lang) });
 
   const handleAttachContext = async () => {
-    if (!clientRef.current) return;
-    const lines = [
-      `Oasis Status (${scene}, owner: ${ownerRaw || 'cli'})`,
-      ...metrics.map((m) => `- ${m.label}: ${m.val}`),
-    ].join('\n');
-    const ok = await clientRef.current.attachContextPill({
-      label: `Oasis · ${sceneLabel}`,
-      description: localizedSummary,
-      text: lines,
-    });
-    if (ok) { setErrorNote(''); setNoteKey('attached'); }
-    else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    if (!clientRef.current || !hasData || busyRef.current) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const lines = [
+        `Oasis Status (${scene}, owner: ${ownerRaw || 'cli'})`,
+        ...metrics.map((m) => `- ${m.label}: ${m.val}`),
+      ].join('\n');
+      const ok = await clientRef.current.attachContextPill({
+        label: `Oasis · ${sceneLabel}`,
+        description: localizedSummary,
+        text: lines,
+      });
+      if (ok) { setErrorNote(''); setNoteKey('attached'); }
+      else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    } finally {
+      busyRef.current = false; setBusy(false);
+    }
   };
 
   const handleCompact = async () => {
-    if (!clientRef.current) return;
-    const ok = await clientRef.current.sendChatMessage('/compact');
-    if (ok) { setErrorNote(''); setNoteKey('sentCompact'); }
-    else { setNoteKey(''); setErrorNote(t.compactFailed); }
+    if (!clientRef.current || busyRef.current) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const ok = await clientRef.current.sendChatMessage('/compact');
+      if (ok) { setErrorNote(''); setNoteKey('sentCompact'); }
+      else { setNoteKey(''); setErrorNote(t.compactFailed); }
+    } finally {
+      busyRef.current = false; setBusy(false);
+    }
   };
 
   return (
@@ -218,11 +237,11 @@ function OasisCardApp() {
             <button type="button" disabled={!caps.serverTools || busy} onClick={() => void runTool('oasis_focus_recap', { days: 7 })}>
               {t.recap}
             </button>
-            {caps.updateContext && (
-              <button type="button" onClick={() => void handleAttachContext()}>{t.attach}</button>
+            {caps.updateContext && hasData && (
+              <button type="button" disabled={busy} onClick={() => void handleAttachContext()}>{t.attach}</button>
             )}
             {caps.message && (
-              <button type="button" onClick={() => void handleCompact()}>{t.compact}</button>
+              <button type="button" disabled={busy} onClick={() => void handleCompact()}>{t.compact}</button>
             )}
           </div>
         </div>

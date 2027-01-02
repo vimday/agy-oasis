@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "3.0.2"
+private let companionVersion = "3.0.3"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -37,6 +37,7 @@ final class NativePianoSampler: @unchecked Sendable {
     private var noteGeneration: [UInt8: UInt64] = [:]
     private var pendingStrikeItems: [UUID: DispatchWorkItem] = [:]
     private var idleSleepItem: DispatchWorkItem?
+    private var idlePauseDeadline: CFAbsoluteTime = 0
     private var deepIdleStopItem: DispatchWorkItem?
     private var lastDirectStrikeAt: CFAbsoluteTime = 0
     private var lastChordStrikeAt: CFAbsoluteTime = 0
@@ -94,6 +95,7 @@ final class NativePianoSampler: @unchecked Sendable {
         reverb = nil
         isSoundBankLoaded = false
         needsEngineRestart = false
+        idlePauseDeadline = 0
     }
 
     private func buildEngineLocked() -> AVAudioUnitSampler? {
@@ -220,11 +222,16 @@ final class NativePianoSampler: @unchecked Sendable {
     }
 
     private func scheduleIdlePauseLocked(afterMs: Int) {
-        idleSleepItem?.cancel()
         deepIdleStopItem?.cancel(); deepIdleStopItem = nil
+        let delayMs = max(3200, afterMs)
+        let target = CFAbsoluteTimeGetCurrent() + Double(delayMs) / 1000.0
+        if idleSleepItem != nil && target <= idlePauseDeadline { return }
+        idleSleepItem?.cancel()
+        idlePauseDeadline = target
         let sleepWork = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.idleSleepItem = nil
+            self.idlePauseDeadline = 0
             if let smp = self.sampler {
                 for note in self.activeNotes { smp.stopNote(note, onChannel: 0) }
             }
@@ -233,11 +240,11 @@ final class NativePianoSampler: @unchecked Sendable {
             self.scheduleDeepIdleStopLocked()
         }
         idleSleepItem = sleepWork
-        audioQueue.asyncAfter(deadline: .now() + .milliseconds(max(3200, afterMs)), execute: sleepWork)
+        audioQueue.asyncAfter(deadline: .now() + .milliseconds(delayMs), execute: sleepWork)
     }
 
     private func stopImmediateLocked() {
-        idleSleepItem?.cancel(); idleSleepItem = nil
+        idleSleepItem?.cancel(); idleSleepItem = nil; idlePauseDeadline = 0
         deepIdleStopItem?.cancel(); deepIdleStopItem = nil
         pendingStrikeItems.values.forEach { $0.cancel() }
         pendingStrikeItems.removeAll()
@@ -467,6 +474,7 @@ final class OasisRelayPanel {
     private var panel: NSPanel?
     private var canvas: RelayPillCanvas?
     private var currentState = RelayState()
+    private var screenAsleep = false
     private var screenObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
@@ -474,7 +482,7 @@ final class OasisRelayPanel {
 
     fileprivate func apply(_ next: RelayState) {
         if next.visible { ensureObservers() }
-        if !next.visible || isAnyDisplayMirrored() { currentState = next; hideAndRelease(); return }
+        if !next.visible || screenAsleep || isAnyDisplayMirrored() { currentState = next; hideAndRelease(); return }
         let needsLayout = panel == nil || panel?.isVisible != true
             || currentState.anchor != next.anchor || currentState.label != next.label || currentState.ctxPct != next.ctxPct
         currentState = next
@@ -503,7 +511,7 @@ final class OasisRelayPanel {
     }
 
     private func restoreVisibleIfNeeded() {
-        guard currentState.visible else { return }
+        guard currentState.visible, !screenAsleep else { return }
         if isAnyDisplayMirrored() { hideAndRelease(); return }
         ensurePanelCreated()
         guard let panel, let canvas else { return }
@@ -520,10 +528,10 @@ final class OasisRelayPanel {
         ) { [weak self] _ in self?.restoreVisibleIfNeeded() }
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.hideAndRelease() }
+        ) { [weak self] _ in self?.screenAsleep = true; self?.hideAndRelease() }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.restoreVisibleIfNeeded() }
+        ) { [weak self] _ in self?.screenAsleep = false; self?.restoreVisibleIfNeeded() }
     }
 
     private func ensurePanelCreated() {

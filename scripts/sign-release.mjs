@@ -108,15 +108,19 @@ function findMatchingBrace(str, openIdx) {
   return -1;
 }
 
-export function parsePinnedSigningKeysFromSource(src) {
+function extractPinnedKeysBody(src) {
   const clean = stripJsComments(src);
   const start = clean.indexOf('OASIS_RELEASE_SIGNING_KEYS');
-  const freezeIdx = start >= 0 ? clean.indexOf('Object.freeze({', start) : -1;
-  if (freezeIdx < 0) return {};
-  const openBrace = clean.indexOf('{', freezeIdx);
+  const freezeMatch = start >= 0 ? /Object\s*\.\s*freeze\s*\(\s*\{/.exec(clean.slice(start)) : null;
+  if (!freezeMatch) return null;
+  const openBrace = start + freezeMatch.index + freezeMatch[0].length - 1;
   const endBrace = findMatchingBrace(clean, openBrace);
-  if (endBrace <= openBrace) return {};
-  const body = clean.slice(openBrace + 1, endBrace);
+  return endBrace > openBrace ? clean.slice(openBrace + 1, endBrace) : null;
+}
+
+export function parsePinnedSigningKeysFromSource(src) {
+  const body = extractPinnedKeysBody(src);
+  if (body === null) return {};
   const out = {};
   const keyHeadRe = /(?:['"]([^'"]+)['"]|([A-Za-z0-9_-]+))\s*:\s*\{/g;
   const decodeStr = (s) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\'/g, '\'').replace(/\\"/g, '"');
@@ -160,7 +164,10 @@ export function parsePinnedSigningKeysFromSource(src) {
 }
 
 async function loadPinnedSigningKeys() {
-  if (fs.existsSync(RELEASE_KEYS_DIST)) {
+  const hasSrc = fs.existsSync(RELEASE_KEYS_SRC);
+  const hasDist = fs.existsSync(RELEASE_KEYS_DIST);
+  const distFresh = hasDist && (!hasSrc || fs.statSync(RELEASE_KEYS_DIST).mtimeMs >= fs.statSync(RELEASE_KEYS_SRC).mtimeMs);
+  if (distFresh) {
     try {
       const mod = await import(pathToFileURL(RELEASE_KEYS_DIST).href);
       if (mod?.OASIS_RELEASE_SIGNING_KEYS && typeof mod.OASIS_RELEASE_SIGNING_KEYS === 'object') {
@@ -168,9 +175,18 @@ async function loadPinnedSigningKeys() {
       }
     } catch {}
   }
-  try {
-    return parsePinnedSigningKeysFromSource(fs.readFileSync(RELEASE_KEYS_SRC, 'utf8'));
-  } catch {}
+  if (hasSrc) {
+    const src = fs.readFileSync(RELEASE_KEYS_SRC, 'utf8');
+    const body = extractPinnedKeysBody(src);
+    if (body === null) {
+      throw new Error('Failed to locate OASIS_RELEASE_SIGNING_KEYS Object.freeze({...}) in release-keys.ts (refusing fail-open).');
+    }
+    const parsed = parsePinnedSigningKeysFromSource(src);
+    if (!Object.keys(parsed).length && /algorithm\s*:\s*['"]ed25519['"]/.test(body)) {
+      throw new Error('Failed to parse pinned Ed25519 keys from release-keys.ts (refusing fail-open).');
+    }
+    return parsed;
+  }
   return {};
 }
 

@@ -161,6 +161,7 @@ export function getExternalWorkerRow(stmt: StmtFn, workerId: string): StoredExte
 export function listExternalWorkerRows(
   stmt: StmtFn, ownerConversationId?: string, status?: string, limit?: number,
 ): StoredExternalWorker[] {
+  if (typeof limit === 'number' && Number.isFinite(limit) && Math.floor(limit) <= 0) return [];
   const limInt = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : 0;
   const hasLimit = limInt > 0;
   const limClause = hasLimit ? ' LIMIT ?' : '';

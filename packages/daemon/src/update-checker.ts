@@ -262,20 +262,14 @@ export class OasisUpdateService {
 
     if (res.status === 404) {
       void res.body?.cancel?.().catch(() => {});
-      return {
-        currentVersion: this.currentVersion, channel, latestVersion: null,
-        updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
-      };
+      return { currentVersion: this.currentVersion, channel, latestVersion: null, updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now() };
     }
     if (res.status === 403 || res.status === 429) {
       void res.body?.cancel?.().catch(() => {});
       const web = await this.fallbackLatestTag(channel);
       if (web) return web;
     }
-    if (!res.ok) {
-      void res.body?.cancel?.().catch(() => {});
-      throw new Error(`GitHub Releases returned HTTP ${res.status}`);
-    }
+    if (!res.ok) { void res.body?.cancel?.().catch(() => {}); throw new Error(`GitHub Releases returned HTTP ${res.status}`); }
 
     const payload = JSON.parse(await res.text()) as GitHubReleaseRecord | GitHubReleaseRecord[];
     const candidates = Array.isArray(payload)
@@ -328,17 +322,20 @@ export class OasisUpdateService {
           return (p.ok || (p.status >= 300 && p.status < 400)) && (!p.url || isAllowedGitHubDownloadUrl(p.url, this.repo));
         } catch { return false; }
       };
-      let name = `${OASIS_PLUGIN_NAME}-v${ver}.bundle.gz`;
+      let name = `${OASIS_PLUGIN_NAME}-v${ver}.bundle.gz`, matchedPlat = false;
       if (PLATFORM_BUNDLE_OS.has(this.platform)) {
         const platName = `${OASIS_PLUGIN_NAME}-v${ver}-${this.platform}.bundle.gz`;
-        if (await headOk(`${base}/${platName}`)) name = platName;
+        if (await headOk(`${base}/${platName}`)) { name = platName; matchedPlat = true; }
       }
-      const sigUrl = (await headOk(`${base}/${name}.sig`)) ? `${base}/${name}.sig` : undefined;
+      const hasBundle = matchedPlat || await headOk(`${base}/${name}`);
+      const hasSha = hasBundle && await headOk(`${base}/${name}.sha256`);
+      const sigUrl = hasSha && (await headOk(`${base}/${name}.sig`)) ? `${base}/${name}.sig` : undefined;
       return {
         currentVersion: this.currentVersion, channel, latestVersion: ver,
         updateAvailable, upToDate: !updateAvailable,
-        canAutoUpdate: updateAvailable && (!hasConfiguredPinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
-        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`, ...(sigUrl ? { sigUrl } : {}),
+        canAutoUpdate: updateAvailable && hasSha && (!hasConfiguredPinnedSigningKeys('release-bundle') || Boolean(sigUrl)),
+        ...(hasSha ? { bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256` } : {}),
+        ...(sigUrl ? { sigUrl } : {}),
         releaseUrl: `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/tag/v${ver}`,
         checkedAt: this.now(),
       };

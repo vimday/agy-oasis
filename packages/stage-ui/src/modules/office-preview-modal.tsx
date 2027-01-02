@@ -214,6 +214,7 @@ export class OfficePreviewModalController {
       this.prevFocus = captureActiveFocus(ctx.doc);
       this.mountHandle = ctx.anchors.mountShadowHost('office-preview-modal', ctx.doc.body, { css: MODAL_CSS });
       ctx.floating.open('officePreviewModal');
+      if (!ctx.floating.isOpen('officePreviewModal')) { this.closeDom(); return; }
       justOpened = true;
     }
     applyShadowScheme(this.mountHandle.host, ctx.isDark());

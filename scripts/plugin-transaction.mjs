@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { request } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 as win32Path } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep, win32 as win32Path } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const win = process.platform === 'win32';
@@ -179,10 +179,14 @@ async function install(agy) {
   for (const dir of [staging, join(state, 'packs'), dirname(plugin), bin]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Keep both renames on the plugin volume and outside the watched plugins directory.
   const pluginsDir = fs.realpathSync(dirname(plugin));
-  const volume = fs.statSync(pluginsDir).dev;
-  const localStage = fs.statSync(staging).dev === volume;
+  const sameVol = (a, b) => {
+    const da = fs.statSync(a).dev, db = fs.statSync(b).dev;
+    if (da && db) return da === db;
+    return parse(fs.realpathSync(a)).root.toLowerCase() === parse(fs.realpathSync(b)).root.toLowerCase();
+  };
+  const localStage = sameVol(staging, pluginsDir);
   const parent = localStage ? staging : dirname(pluginsDir);
-  if (!localStage && fs.statSync(parent).dev !== volume) {
+  if (!localStage && !sameVol(parent, pluginsDir)) {
     throw new Error('Set AGY_OASIS_HOME to a directory on the plugin volume outside ' + pluginsDir);
   }
   const root = fs.mkdtempSync(join(parent, localStage ? 'install-' : '.agy-oasis-install-'));
@@ -244,7 +248,9 @@ async function install(agy) {
   }
   log('Installed ' + plugin);
   log('CLI launcher: ' + wrapper);
-  if (!(env.PATH || '').split(win ? ';' : ':').includes(bin)) log('Add ' + bin + ' to PATH to use the CLI.');
+  const normPath = (p) => { const s = String(p || '').trim().replace(/^"(.*)"$/, '$1').replace(/[\\/]+$/, ''); return win ? s.toLowerCase() : s; };
+  const rawPath = win ? (env.PATH ?? env.Path ?? env.path ?? '') : (env.PATH ?? '');
+  if (!rawPath.split(win ? ';' : ':').some((p) => normPath(p) === normPath(bin))) log('Add ' + bin + ' to PATH to use the CLI.');
   log('Shared data: ' + state);
   log('Optional agy CLI themes: agy-oasis theme cli-sync');
 }

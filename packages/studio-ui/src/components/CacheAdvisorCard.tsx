@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatCompactTokens, formatCurrency } from '@agy-oasis/protocol/browser';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioHostActions } from '../transport.js';
@@ -157,35 +157,42 @@ function useAdvisorActions(
 ) {
   const api = useStudioApi();
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const runCompact = async (cid: string) => {
     const key = `compact:${cid}`;
-    if (busyKey) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusyKey(key);
     try {
       const res = (await api.compact(cid)) as { ok?: boolean } | null | undefined;
-      onStatus?.(res?.ok === false
+      if (mountedRef.current) onStatus?.(res?.ok === false
         ? tx('请先在 Antigravity 窗口中打开该会话再触发 /compact', 'Open this session in Antigravity first before triggering /compact')
         : tx('已为会话发送 /compact 指令', 'Triggered /compact for session'));
     } catch (err) {
-      onStatus?.(err instanceof Error ? err.message : tx('触发 /compact 失败', 'Compact failed'));
+      if (mountedRef.current) onStatus?.(err instanceof Error ? err.message : tx('触发 /compact 失败', 'Compact failed'));
     } finally {
-      setBusyKey(null);
+      busyRef.current = false;
+      if (mountedRef.current) setBusyKey(null);
     }
   };
   const runFork = async (cid: string) => {
     const key = `fork:${cid}`;
-    if (busyKey) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusyKey(key);
     try {
       const res = await api.callRpc<{ ok?: boolean; newConversationId?: string; error?: string }>('session.fork', { conversationId: cid });
       const ok = Boolean(res.ok && res.data?.ok !== false);
-      onStatus?.(ok
+      if (mountedRef.current) onStatus?.(ok
         ? tx('已从该会话创建分支会话', 'Forked clean branch session')
         : (res.data?.error ?? res.error?.message ?? tx('分支会话失败，请确认宿主窗口已连接', 'Fork failed — ensure host window is attached')));
     } catch (err) {
-      onStatus?.(err instanceof Error ? err.message : tx('分支会话失败', 'Fork failed'));
+      if (mountedRef.current) onStatus?.(err instanceof Error ? err.message : tx('分支会话失败', 'Fork failed'));
     } finally {
-      setBusyKey(null);
+      busyRef.current = false;
+      if (mountedRef.current) setBusyKey(null);
     }
   };
   return { busyKey, runCompact, runFork };

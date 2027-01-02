@@ -33,6 +33,7 @@ final class PetPortraitPlayback {
     private var pendingSpeak = false
     private var rewinding = false
     private var sleepFading = false
+    private var playbackSuspended = false
     private var visible = false
     private var volume: Float = 0
     private var appliedAudioVolume: Float = 0
@@ -145,7 +146,7 @@ final class PetPortraitPlayback {
                 returnToIdle(immediate: true)
                 idlePlayer?.pause()
             } else if let idlePlayer {
-                if !speaking && !sleepFading { idlePlayer.play() }
+                if !speaking && !sleepFading && !playbackSuspended { idlePlayer.play() }
                 canvas?.controller?.reconcileTimers()
             } else if loading == nil {
                 let files = self.files
@@ -160,7 +161,7 @@ final class PetPortraitPlayback {
                     }
                 }
             }
-        } else if visible, !speaking, !sleepFading, let idlePlayer, idlePlayer.timeControlStatus == .paused {
+        } else if visible, !speaking, !sleepFading, !playbackSuspended, let idlePlayer, idlePlayer.timeControlStatus == .paused {
             // Recover automatically if macOS Space-switch or AVFoundation silently paused playback.
             idleParked = false
             idlePlayer.play()
@@ -178,8 +179,10 @@ final class PetPortraitPlayback {
     }
 
     func setPlaybackSuspended(_ suspended: Bool) {
+        playbackSuspended = suspended
         guard available, let idlePlayer else { return }
         if suspended {
+            if speaking || pendingSpeak || audioRampTimer != nil { returnToIdle(immediate: true) }
             if idlePlayer.timeControlStatus != .paused { idlePlayer.pause() }
         } else if visible && !speaking && !sleepFading && idlePlayer.timeControlStatus == .paused {
             idleParked = false
@@ -255,7 +258,7 @@ final class PetPortraitPlayback {
             self?.failed()
         })
         notifObservers.append(nc.addObserver(forName: .AVPlayerItemPlaybackStalled, object: nil, queue: .main) { [weak self] note in
-            guard let self, self.available, self.visible, !self.sleepFading else { return }
+            guard let self, self.available, self.visible, !self.sleepFading, !self.playbackSuspended else { return }
             guard let stalledItem = note.object as? AVPlayerItem else { return }
             if stalledItem === self.idlePlayer?.currentItem, !self.speaking {
                 self.idlePlayer?.play()
@@ -264,7 +267,7 @@ final class PetPortraitPlayback {
             }
         })
 
-        if visible && !sleepFading { loop.play() }
+        if visible && !sleepFading && !playbackSuspended { loop.play() }
         canvas?.controller?.renderCurrentFrame()
         canvas?.controller?.reconcileTimers()
     }
@@ -320,7 +323,7 @@ final class PetPortraitPlayback {
 
     private func startTalkPlayback(_ generation: UInt) {
         guard generation == replyGeneration, pendingSpeak, !rewinding,
-              available, visible, !sleepFading, let talkPlayer else { return }
+              available, visible, !sleepFading, !playbackSuspended, let talkPlayer else { return }
         pendingSpeak = false
         speaking = true
         focusSweep = 0.001
@@ -353,7 +356,7 @@ final class PetPortraitPlayback {
         guard speaking || (immediate && audioRampTimer != nil) else { return }
         if immediate { muteAndRewind() }
         speaking = false
-        if available && visible && !sleepFading {
+        if available && visible && !sleepFading && !playbackSuspended {
             idleParked = false
             idlePlayer?.play()
         }
@@ -476,7 +479,7 @@ final class PetPortraitPlayback {
             idleParked = true
             idlePlayer?.pause()
             // Avoid synchronous seek hitch during active talk playback; reset gently once talk ends.
-        } else if crossfadeT < 0.995 && idleParked && visible && !sleepFading {
+        } else if crossfadeT < 0.995 && idleParked && visible && !sleepFading && !playbackSuspended {
             idleParked = false
             idlePlayer?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             idlePlayer?.play()
@@ -662,6 +665,7 @@ final class PetPortraitPlayback {
         pendingSpeak = false
         rewinding = false
         sleepFading = false
+        playbackSuspended = false
         loading?.cancel()
         loading = nil
         idleItemStatusObs = nil

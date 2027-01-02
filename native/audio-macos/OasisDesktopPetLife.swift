@@ -415,8 +415,9 @@ extension OasisDesktopPetPanel {
             let info = ProcessInfo.processInfo
             let thermalHigh = info.thermalState == .serious || info.thermalState == .critical
             let sleepCutoff = info.isLowPowerModeEnabled ? 90.0 : 240.0
-            let userAway = !isHovered && !localClip.hologramNeedsHighRate && Self.safeSecondsSinceLastInput() >= sleepCutoff
-            if !(thermalHigh && !isHovered && !localClip.hologramNeedsHighRate) && !(info.isLowPowerModeEnabled && !isHovered && !localClip.hologramNeedsHighRate) && !userAway {
+            let portraitActive = localClip.hologramNeedsHighRate || localClip.holdingReply
+            let userAway = !isHovered && !portraitActive && Self.safeSecondsSinceLastInput() >= sleepCutoff
+            if !(thermalHigh && !isHovered && !portraitActive) && !(info.isLowPowerModeEnabled && !isHovered && !portraitActive) && !userAway {
                 return (true, localClip.hologramNeedsHighRate)
             }
         }
@@ -433,12 +434,11 @@ extension OasisDesktopPetPanel {
             }
         }()
         let activePhysics = physicsState.isActive(now: now) && (!reduceMotion || physicsState.isDragging)
-        if presentation.waking(now) || presentation.greetingActive(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
-            || activeDirectReaction || hasActiveTarsReaction || longPressActive
-            || (!reduceMotion && (touch.isSettling || touch.isHighFive(now)))
-            || speechEngine.isActive(now: now)
-            || fxState.hasActiveEffects(now: now) || activePhysics || trickState.isActive(now: now)
-            || isEdgePeekSliding() {
+        if presentation.waking(now) || presentation.greetingActive(now) || longPressActive || activePhysics || isEdgePeekSliding()
+            || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil
+                || activeDirectReaction || hasActiveTarsReaction
+                || touch.isSettling || touch.isHighFive(now)
+                || speechEngine.isActive(now: now) || fxState.hasActiveEffects(now: now) || trickState.isActive(now: now))) {
             return (true, true)
         }
         // Calm-rate (24-30Hz) or interactive hover: outer-proximity-only gaze stays calm 30Hz (zero 120Hz outer burn!)

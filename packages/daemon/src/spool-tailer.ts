@@ -114,11 +114,8 @@ export class SpoolTailer {
         }
         const full = join(dir, name);
         try {
-          const st = statSync(full);
-          if (st.size > 0 && st.size <= MAX_READ_BYTES) {
-            const raw = readFileSync(full, 'utf8');
-            if (raw.trim()) appendFileSync(this.spoolPath, raw.endsWith('\n') ? raw : `${raw}\n`, { mode: 0o600 });
-          }
+          const lines = this.readBoundedLines(full);
+          if (lines.length > 0) appendFileSync(`${this.spoolPath}.retry`, `${lines.join('\n')}\n`, { mode: 0o600 });
           unlinkSync(full);
         } catch {}
       }
@@ -133,10 +130,13 @@ export class SpoolTailer {
         try { if (existsSync(rotatedPath)) unlinkSync(rotatedPath); } catch {}
         try { if (existsSync(this.deadLetterPath)) renameSync(this.deadLetterPath, rotatedPath); } catch {}
       }
-      const bounded = payload.byteLength > MAX_DEAD_LETTER_BYTES
-        ? payload.subarray(payload.byteLength - MAX_DEAD_LETTER_BYTES)
-        : payload;
-      appendFileSync(this.deadLetterPath, bounded, { mode: 0o600 });
+      let bounded = payload;
+      if (payload.byteLength > MAX_DEAD_LETTER_BYTES) {
+        const tail = payload.subarray(payload.byteLength - MAX_DEAD_LETTER_BYTES);
+        const nl = tail.indexOf(0x0a);
+        bounded = nl >= 0 ? tail.subarray(nl + 1) : Buffer.alloc(0);
+      }
+      if (bounded.byteLength > 0) appendFileSync(this.deadLetterPath, bounded, { mode: 0o600 });
     } catch {}
   }
 
@@ -149,19 +149,40 @@ export class SpoolTailer {
     }
   }
 
+  private readBoundedLines(filePath: string): string[] {
+    const st = statSync(filePath);
+    if (st.size <= 0) return [];
+    const truncated = st.size > MAX_READ_BYTES;
+    const toRead = truncated ? MAX_READ_BYTES : st.size;
+    const startPos = truncated ? st.size - MAX_READ_BYTES : 0;
+    const buffer = Buffer.allocUnsafe(toRead);
+    const fd = openSync(filePath, 'r');
+    let bytesRead = 0;
+    try { bytesRead = readSync(fd, buffer, 0, toRead, startPos); } finally { closeSync(fd); }
+    if (bytesRead <= 0) return [];
+    let text = buffer.subarray(0, bytesRead).toString('utf8');
+    if (truncated) {
+      const firstNl = text.indexOf('\n');
+      text = firstNl >= 0 ? text.slice(firstNl + 1) : '';
+    }
+    return text.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+  }
+
   drain(): number {
     if (this.draining) return 0;
     if (this.consecutiveFailures > 0 && this.now() < this.nextAllowedDrainAtMs) {
       return 0;
     }
-    if (!existsSync(this.spoolPath)) {
+    const retryPath = `${this.spoolPath}.retry`;
+    const sourcePath = existsSync(retryPath) ? retryPath : existsSync(this.spoolPath) ? this.spoolPath : null;
+    if (!sourcePath) {
       this.pendingLines = 0;
       return 0;
     }
 
     const drainingPath = `${this.spoolPath}.draining.${process.pid}.${this.now()}.${this.seq++}`;
     try {
-      renameSync(this.spoolPath, drainingPath);
+      renameSync(sourcePath, drainingPath);
     } catch {
       // File disappeared or another process claimed it first
       return 0;
@@ -169,37 +190,8 @@ export class SpoolTailer {
 
     this.draining = true;
     try {
-      let st;
-      try {
-        st = statSync(drainingPath);
-      } catch {
-        return 0;
-      }
-      if (st.size <= 0) return 0;
-
-      const truncated = st.size > MAX_READ_BYTES;
-      const toRead = truncated ? MAX_READ_BYTES : st.size;
-      const startPos = truncated ? st.size - MAX_READ_BYTES : 0;
-      const buffer = Buffer.allocUnsafe(toRead);
-      const fd = openSync(drainingPath, 'r');
-      let bytesRead = 0;
-      try {
-        bytesRead = readSync(fd, buffer, 0, toRead, startPos);
-      } finally {
-        closeSync(fd);
-      }
-      if (bytesRead <= 0) return 0;
-
-      const boundedSlice = buffer.subarray(0, bytesRead);
-      let text = boundedSlice.toString('utf8');
-      if (truncated) {
-        const firstNl = text.indexOf('\n');
-        text = firstNl >= 0 ? text.slice(firstNl + 1) : '';
-      }
-      const lines = text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0);
+      let lines: string[];
+      try { lines = this.readBoundedLines(drainingPath); } catch { return 0; }
       if (lines.length === 0) return 0;
 
       this.pendingLines = lines.length;
@@ -210,7 +202,7 @@ export class SpoolTailer {
         return count;
       } catch {
         this.consecutiveFailures += 1;
-        // Re-queue strictly clean, line-aligned JSONL (never partial truncated prefix), or quarantine after N failures.
+        // Re-queue strictly clean, line-aligned JSONL to a priority retry file so older events replay before newer ones.
         const payload = Buffer.from(`${lines.join('\n')}\n`, 'utf8');
         if (this.consecutiveFailures >= this.maxConsecutiveFailures) {
           this.appendDeadLetter(payload);
@@ -218,7 +210,7 @@ export class SpoolTailer {
           this.nextAllowedDrainAtMs = 0;
         } else {
           try {
-            appendFileSync(this.spoolPath, payload, { mode: 0o600 });
+            appendFileSync(retryPath, payload, { mode: 0o600 });
           } catch {}
           const delayMs = Math.min(this.maxBackoffMs, this.baseBackoffMs * 2 ** (this.consecutiveFailures - 1));
           this.nextAllowedDrainAtMs = this.now() + delayMs;

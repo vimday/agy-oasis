@@ -179,10 +179,10 @@ describe('v2.39.0 deep self-audit hardening & screenshot bug fixes', () => {
     assert.equal(sensory.PERIMETER_RING_CSS.includes(':not([data-speed-tier="2"]):not([data-speed-tier="3"])'), false);
     assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit'));
 
-    // 2. Composer stage: soft >=8px / 14px radius from .surface-composer-card, topStack yield check, bottom cometEdge + ringActive
+    // 2. Composer stage: soft >=8px / 14px radius from .surface-composer-card, topStack yield check, serene orbital wave (no erratic jumping dot) + ringActive
     const stageSrc = fs.readFileSync(path.join(process.cwd(), 'packages/stage-ui/src/modules/composer-stage.tsx'), 'utf8');
     assert.match(stageSrc, /rawR >= 1 \? Math\.max\(8, rawR\) : 14/);
-    assert.match(stageSrc, /cometEdge: !visSuppressed && s\.config\.sensory\.pianoMode !== 'off' \? 'bottom' : 'top'/);
+    assert.match(stageSrc, /hideComet: !visSuppressed && \(s\.config\.sensory\.pianoMode !== 'off' \|\| ringMood === 'working' \|\| ringMood === 'waiting'\)/);
     assert.match(stageSrc, /ringActive: showRing && lastLiftPx === 0/);
 
     // 3. AnchorRegistry: findComposerOuterShell refuses to climb into a shared parent containing queued-messages-card even when topExtra <= 68px

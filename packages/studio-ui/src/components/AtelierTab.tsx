@@ -70,7 +70,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     const q = presetQuery.trim().toLowerCase();
     if (!q) return base;
     return base.filter((p) => `${p.id} ${p.name} ${p.zhName} ${t(`oasis.theme.${p.id}`)}`.toLowerCase().includes(q));
-  }, [allPresets, filter, presetQuery]);
+  }, [allPresets, filter, presetQuery, t]);
   useLayoutEffect(() => {
     if (!revealPreset) return;
     const { id } = revealPreset;
@@ -120,18 +120,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
         throw new Error(t('oasis.atelier.themeUpdateFailed'));
       }
       publish(patch);
-      if (action === 'import' && !queue.disposed) onStatus(t('oasis.theme.importedCode'));
-      if (action && action !== 'undo') {
-        setUndo(paletteOf(before));
-        if (comparison) setComparison(null);
+      if (!queue.disposed) {
+        if (action === 'import') onStatus(t('oasis.theme.importedCode'));
+        if (action && action !== 'undo') { setUndo(paletteOf(before)); if (comparison) setComparison(null); }
+        if (action === 'undo') setUndo(null);
       }
-      if (action === 'undo') setUndo(null);
-    }).catch((err) => {
-      if (!queue.disposed) onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
-    }).finally(() => {
-      queue.drafts.delete(patch);
-      setDraft(Object.assign({}, ...queue.drafts));
-    });
+    }).catch((err) => { if (!queue.disposed) onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed')); })
+      .finally(() => { queue.drafts.delete(patch); if (!queue.disposed) setDraft(Object.assign({}, ...queue.drafts)); });
   };
   const commit = () => flush('tune');
   const range = useRangeCommit(commit);

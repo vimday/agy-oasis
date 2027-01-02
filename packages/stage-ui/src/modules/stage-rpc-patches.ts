@@ -99,7 +99,7 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
       ...(typeof tr.intentPredictEnabled === 'boolean' ? { intentPredictorEnabled: tr.intentPredictEnabled } : {}),
       ...(typeof tr.promptEnhanceEnabled === 'boolean' ? { promptEnhancerEnabled: tr.promptEnhanceEnabled } : {}),
     };
-    if (typeof tr.intentPredictEnabled === 'boolean') out.composer = { intentPredictor: tr.intentPredictEnabled };
+    if (typeof tr.intentPredictEnabled === 'boolean') out.composer = { ...(out.composer as Record<string, unknown> | undefined), intentPredictor: tr.intentPredictEnabled };
   }
   if (body.ai && typeof body.ai === 'object') {
     const a = body.ai as Record<string, unknown>;

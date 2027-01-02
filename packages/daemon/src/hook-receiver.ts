@@ -150,11 +150,11 @@ export class HookReceiver {
             this.droppedCount += 1;
             this.opts.onDiagnostic?.('warn', 'HOOK_OVERSIZED_DROP', `Dropped oversized hook line >${MAX_LINE_BYTES}B`);
           } else {
-            this.ingestRawLine(line);
+            this.ingestLiveLine(line);
           }
         }
       });
-      conn.on('end', () => { if (!discarding && buf.trim()) this.ingestRawLine(buf); });
+      conn.on('end', () => { if (!discarding && buf.trim()) this.ingestLiveLine(buf); });
       conn.on('error', () => {});
     });
 
@@ -180,7 +180,7 @@ export class HookReceiver {
 
   private async startUdpListener(): Promise<void> {
     const sock = createSocket('udp4');
-    sock.on('message', (msg) => this.ingestRawLine(msg.toString('utf8')));
+    sock.on('message', (msg) => this.ingestLiveLine(msg.toString('utf8')));
     const desiredPort = this.opts.udpPort ?? (Number(process.env.AGY_OASIS_UDP_PORT || 0) || 0);
     await this.bindHandle(sock, () => sock.bind(desiredPort, '127.0.0.1'), 'HOOK_UDP_BIND_FAILED', `hook UDP 127.0.0.1:${desiredPort}`, () => {
       this.udpSocket = sock;
@@ -213,41 +213,40 @@ export class HookReceiver {
 
   drainSpool(): number { return this.tailer.drain(); }
 
+  private ingestLiveLine(line: string): void {
+    try { this.ingestRawLine(line); } catch (err) {
+      this.droppedCount += 1;
+      this.opts.onDiagnostic?.('warn', 'HOOK_INGEST_ERROR', err instanceof Error ? err.message : String(err));
+    }
+  }
+
   ingestRawLine(line: string, silent = false, telemetry?: TelemetryConfig): HookIngestEvent | null {
     const trimmed = line.trim();
     if (!trimmed) return null;
-    try { return this.ingestObject(JSON.parse(trimmed) as unknown, { silent, telemetry }); } catch { return null; }
+    let parsed: unknown;
+    try { parsed = JSON.parse(trimmed); } catch { return null; }
+    return this.ingestObject(parsed, { silent, telemetry });
   }
 
-  /**
-   * Atomically ingests a batch of spooled JSONL lines inside a single SQLite transaction,
-   * avoiding per-line broadcast/rule storms and firing at most one coalesced notification.
-   */
+  /** Atomically ingests spooled JSONL lines inside one SQLite transaction with a single coalesced notification. */
   ingestBatchLines(lines: readonly string[]): number {
     if (lines.length === 0) return 0;
     const telemetry = this.opts.settings.getConfig().telemetry;
     const prevSessions = new Map(this.sessions), prevIngested = this.ingestedCount;
+    const restoreSnapshot = () => { this.sessions.clear(); for (const [k, v] of prevSessions) this.sessions.set(k, v); this.ingestedCount = prevIngested; };
     let ingested = 0, lastEvent: HookIngestEvent | null = null;
     const accepted: HookIngestEvent[] = [];
     try {
       this.opts.db.transaction(() => {
+        restoreSnapshot(); ingested = 0; lastEvent = null; accepted.length = 0;
         for (const line of lines) {
-          const rec = this.ingestRawLine(line, true, telemetry);
-          if (rec) {
-            ingested += 1;
-            if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) {
-              lastEvent = rec;
-              accepted.push(rec);
-            }
-          }
+          const before = this.ingestedCount, rec = this.ingestRawLine(line, true, telemetry);
+          if (!rec) continue;
+          ingested += 1;
+          if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && this.ingestedCount > before) { lastEvent = rec; accepted.push(rec); }
         }
       });
-    } catch (err) {
-      this.sessions.clear();
-      for (const [k, v] of prevSessions) this.sessions.set(k, v);
-      this.ingestedCount = prevIngested;
-      throw err;
-    }
+    } catch (err) { restoreSnapshot(); throw err; }
     if (this.opts.onBatchDrained) { if (lastEvent) this.opts.onBatchDrained(ingested, lastEvent, accepted); }
     else if (lastEvent) this.opts.onEvent?.(lastEvent);
     return ingested;
@@ -275,7 +274,7 @@ export class HookReceiver {
       Boolean(prev && (prevInactive || prev.orbMode === 'breathing')) && !sameTurnPostInv;
     // Guard delayed spool, cold-start/breathing same-turn PostInvocation races (Antigravity resets invocationNum to 0 each turn).
     if (prev && (env.tsMs < prev.updatedAt || sameTurnPostInv ||
-      (env.tsMs === prev.updatedAt && prevInactive && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart')
+      (env.tsMs === prev.updatedAt && (prevInactive || prev.orbMode === 'breathing') && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart')
     )) return { envelope: env, session: prev, actions: [] };
     if (track) {
       this.opts.db.insertHookEvent({

@@ -1,17 +1,12 @@
 import { SidebarBeamController } from '@agy-oasis/sensory-engine';
 import { isOasisInternalNode } from '../anchor-registry.js';
-import {
-  readUserStepFiber,
-  resolveActiveConversationId,
-  triggerNativeEditResend,
-  triggerNativeFork,
-} from '../native-session-ops.js';
+import { readUserStepFiber, resolveActiveConversationId, triggerNativeEditResend, triggerNativeFork } from '../native-session-ops.js';
 import type { StageHostModule, StageRuntimeContext, StageState } from '../types.js';
 import { AutoAllowGuard } from './auto-allow-guard.js';
 import { EditResendModalController } from './edit-resend-modal.js';
 import { OfficePreviewModalController } from './office-preview-modal.js';
 import {
-  buildActionIconSvg, createSidebarRowTracker, extractSidebarConversationId, formatShortDate,
+  buildActionIconSvg, createSidebarRowTracker, detectSidebarRowSection, extractSidebarConversationId, formatShortDate,
   resolveQuotaTone, resolveSidebarRowState,
 } from './sidebar-row-state.js';
 import { clearShikiHarmonizer, syncShikiHarmonizer } from './shiki-harmonizer.js';
@@ -40,9 +35,12 @@ export function createSidebarSessionOpsModule(): StageHostModule {
   let officeClickListener: ((e: MouseEvent) => void) | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   const rowTracker = createSidebarRowTracker();
+  const rowHold = new Map<HTMLElement, { cid: string | null; state: 'running' | 'waiting'; until: number }>();
+  let rowHoldTimer: ReturnType<typeof setTimeout> | null = null;
   let sidebarMO: MutationObserver | null = null;
   let observedSidebar: HTMLElement | null = null;
   let sidebarMoTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearRowHoldTimer = () => { if (rowHoldTimer !== null) { clearTimeout(rowHoldTimer); rowHoldTimer = null; } };
 
   const stopSidebarObserver = () => {
     if (sidebarMoTimer !== null) { clearTimeout(sidebarMoTimer); sidebarMoTimer = null; }
@@ -73,16 +71,11 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota), isDark: ctx.isDark(),
       });
     } else if (beamCtrl) {
-      beamCtrl.dispose();
-      beamCtrl = null;
+      beamCtrl.dispose(); beamCtrl = null; rowHold.clear(); clearRowHoldTimer();
     }
 
     const sidebar = ctx.anchors.findSidebar();
-    if (!sidebar) {
-      stopSidebarObserver();
-      beamCtrl?.reconcile(new Map());
-      return;
-    }
+    if (!sidebar) { stopSidebarObserver(); rowHold.clear(); clearRowHoldTimer(); beamCtrl?.reconcile(new Map()); return; }
     const wantObserver = wantBeam || Boolean(s.config.telemetry.sidebarShowCreationDate);
     if (wantObserver && typeof MutationObserver === 'function' && observedSidebar !== sidebar) {
       stopSidebarObserver();
@@ -100,6 +93,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     const stateMap = s.sidebarStates ?? {};
     const activeRows = new Map<HTMLElement, 'running' | 'waiting'>();
     const nowMs = Date.now();
+    let minHoldUntil = Infinity;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!(row instanceof HTMLElement) || isOasisInternalNode(row)) continue;
@@ -108,7 +102,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
 
       if (beamCtrl) {
         const visual = resolveSidebarRowState(row, cid, s, rowTracker, nowMs);
-        if (visual !== 'idle') activeRows.set(row, visual);
+        if (visual !== 'idle') { activeRows.set(row, visual); rowHold.set(row, { cid, state: visual, until: nowMs + 450 }); }
+        else { const held = rowHold.get(row); if (held && held.cid === cid && held.until > nowMs && detectSidebarRowSection(row) !== 'idle') { activeRows.set(row, held.state); if (held.until < minHoldUntil) minHoldUntil = held.until; } else rowHold.delete(row); }
       }
 
       const existingPrefix = row.querySelector(`[${DATE_PREFIX_ATTR}="1"]`) as HTMLElement | null;
@@ -132,6 +127,11 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         existingPrefix.remove();
         decoratedPrefixEls.delete(existingPrefix);
       }
+    }
+    for (const r of rowHold.keys()) if (!r.isConnected) rowHold.delete(r);
+    clearRowHoldTimer();
+    if (minHoldUntil < Infinity) {
+      rowHoldTimer = setTimeout(() => { rowHoldTimer = null; if (lastCtx) syncSidebarRows(lastCtx); }, Math.max(16, minHoldUntil - nowMs + 12));
     }
     beamCtrl?.reconcile(activeRows);
   };
@@ -334,8 +334,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     update: syncAll,
     onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); const cv = ctx.anchors.findConversationView(); const s = ctx.getState(); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s), cv); syncShikiHarmonizer(ctx.doc, Boolean(s.config.theme.enabled && s.config.theme.applyToHost), cv); autoAllow?.scan(); },
     dispose() {
-      stopSidebarObserver();
-      rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();
+      stopSidebarObserver(); clearRowHoldTimer();
+      rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear(); rowHold.clear();
       beamCtrl?.dispose(); beamCtrl = null; autoAllow = null; officeModal.dispose(); editModal.dispose();
       for (const el of decoratedPrefixEls) el.remove();
       decoratedPrefixEls.clear(); clearTurnButtons(); busyForkTurns.clear();

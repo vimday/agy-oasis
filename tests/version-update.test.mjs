@@ -206,7 +206,7 @@ test('OasisUpdateService handles channels, rate-limit redirect fallback, URL all
   assert.equal(daemon.isAllowedGitHubDownloadUrl('http://github.com/vimday/agy-oasis/releases/download/v1.0.2/a.gz', { owner: 'vimday', repo: 'agy-oasis' }), false);
   assert.equal(daemon.isAllowedGitHubDownloadUrl('https://objects.githubusercontent.com/release/a.gz', { owner: 'vimday', repo: 'agy-oasis' }), true);
 
-  // Rate-limit (403) falls back to web /releases/latest redirect header
+  // Rate-limit (403) falls back to web /releases/latest redirect header and verifies universal bundle + .sha256
   const rateLimitedSvc = new daemon.OasisUpdateService({
     db,
     currentVersion: '1.0.0',
@@ -214,6 +214,9 @@ test('OasisUpdateService handles channels, rate-limit redirect fallback, URL all
       if (url.includes('api.github.com')) return makeMockResponse({ message: 'rate limit' }, { status: 403 });
       if (url === 'https://github.com/vimday/agy-oasis/releases/latest') {
         return makeMockResponse('', { status: 302, headers: { location: 'https://github.com/vimday/agy-oasis/releases/tag/v1.0.9' } });
+      }
+      if (url.endsWith('/agy-oasis-v1.0.9.bundle.gz') || url.endsWith('/agy-oasis-v1.0.9.bundle.gz.sha256')) {
+        return makeMockResponse('', { status: 200 });
       }
       return makeMockResponse('', { status: 404 });
     },
@@ -223,6 +226,23 @@ test('OasisUpdateService handles channels, rate-limit redirect fallback, URL all
   assert.equal(fallback.updateAvailable, true);
   assert.equal(fallback.canAutoUpdate, true);
   assert.match(fallback.bundleUrl ?? '', /agy-oasis-v1\.0\.9\.bundle\.gz$/);
+
+  // Missing .sha256 on rate-limit fallback disables auto-update and omits bundleUrl
+  const noShaSvc = new daemon.OasisUpdateService({
+    db,
+    currentVersion: '1.0.0',
+    fetchFn: async (url) => {
+      if (url.includes('api.github.com')) return makeMockResponse({ message: 'rate limit' }, { status: 403 });
+      if (url === 'https://github.com/vimday/agy-oasis/releases/latest') {
+        return makeMockResponse('', { status: 302, headers: { location: 'https://github.com/vimday/agy-oasis/releases/tag/v1.0.10' } });
+      }
+      return makeMockResponse('', { status: 404 });
+    },
+  });
+  const noSha = await noShaSvc.check({ force: true, channel: 'stable' });
+  assert.equal(noSha.latestVersion, '1.0.10');
+  assert.equal(noSha.canAutoUpdate, false);
+  assert.equal(noSha.bundleUrl, undefined);
 });
 
 test('applyPluginUpdate performs atomic swap, refreshes CLI launcher, and rolls back / preserves state on failure', async (t) => {

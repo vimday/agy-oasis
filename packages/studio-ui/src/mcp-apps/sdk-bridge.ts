@@ -71,8 +71,25 @@ export function fmtTokens(n: number): string {
 function applyContextStyles(ctx: OasisHostContext | undefined): void {
   if (!ctx) return;
   if (ctx.theme) applyDocumentTheme(ctx.theme);
-  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (ctx.styles?.variables) {
+    const present: Record<string, string> = {};
+    for (const [k, v] of Object.entries(ctx.styles.variables)) {
+      if (v == null) document.documentElement.style.removeProperty(k);
+      else present[k] = v;
+    }
+    if (Object.keys(present).length > 0) applyHostStyleVariables(present);
+  }
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const tid = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+    promise.then(
+      (v) => { clearTimeout(tid); resolve(v); },
+      (e) => { clearTimeout(tid); reject(e); },
+    );
+  });
 }
 
 function extractToolText(result: { content?: Array<{ type?: string; text?: string }> }): string {
@@ -84,13 +101,19 @@ function extractToolText(result: { content?: Array<{ type?: string; text?: strin
 }
 
 function mergeHostContext(prev: OasisHostContext, delta: OasisHostContext): OasisHostContext {
+  let mergedVars: Record<string, string | undefined> | undefined;
+  if (prev.styles?.variables || delta.styles?.variables) {
+    mergedVars = { ...(prev.styles?.variables ?? {}) };
+    for (const [k, v] of Object.entries(delta.styles?.variables ?? {})) {
+      if (v === undefined) delete mergedVars[k];
+      else mergedVars[k] = v;
+    }
+  }
   const mergedStyles = prev.styles || delta.styles
     ? {
         ...(prev.styles ?? {}),
         ...(delta.styles ?? {}),
-        ...(prev.styles?.variables || delta.styles?.variables
-          ? { variables: { ...(prev.styles?.variables ?? {}), ...(delta.styles?.variables ?? {}) } }
-          : {}),
+        ...(mergedVars ? { variables: mergedVars } : {}),
         ...(prev.styles?.css || delta.styles?.css
           ? { css: { ...(prev.styles?.css ?? {}), ...(delta.styles?.css ?? {}) } }
           : {}),
@@ -138,15 +161,19 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
   if (typeof window === 'undefined' || !window.parent || window.parent === window) {
     queueMicrotask(() => callbacks.onStandalone?.());
   } else {
-    void app
-      .connect()
+    void withTimeout(app.connect(), 8000, 'MCP App connect')
       .then(() => {
         cachedCaps = (app.getHostCapabilities() as OasisHostCapabilities | undefined) ?? {};
-        cachedCtx = (app.getHostContext() as OasisHostContext | undefined) ?? {};
+        const initialCtx = (app.getHostContext() as OasisHostContext | undefined) ?? {};
+        cachedCtx = mergeHostContext(initialCtx, cachedCtx);
         applyContextStyles(cachedCtx);
         callbacks.onConnected?.(cachedCaps, cachedCtx);
       })
       .catch(() => {
+        app.ontoolinput = undefined;
+        app.ontoolresult = undefined;
+        app.ontoolcancelled = undefined;
+        app.onhostcontextchanged = undefined;
         callbacks.onStandalone?.();
       });
   }
@@ -157,7 +184,7 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
     getContext: () => cachedCtx,
     async callTool<T = Record<string, unknown>>(name: string, args: Record<string, unknown> = {}) {
       try {
-        const res = await app.callServerTool({ name, arguments: args });
+        const res = await withTimeout(app.callServerTool({ name, arguments: args }), 20_000, `Tool ${name}`);
         const text = extractToolText(res as { content?: Array<{ type?: string; text?: string }> });
         if (res.isError) return { ok: false, error: text || `Tool ${name} failed` };
         const data = (res.structuredContent && typeof res.structuredContent === 'object'
@@ -165,13 +192,14 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
           : {}) as T;
         return { ok: true, data, text };
       } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        const msg = err instanceof Error ? err.message : String(err || '');
+        return { ok: false, error: msg || `Tool ${name} failed` };
       }
     },
     async sendChatMessage(text: string): Promise<boolean> {
       if (!cachedCaps.message) return false;
       try {
-        const res = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
+        const res = await withTimeout(app.sendMessage({ role: 'user', content: [{ type: 'text', text }] }), 15_000, 'sendMessage');
         return !res.isError;
       } catch {
         return false;
@@ -180,7 +208,7 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
     async attachContextPill(opts: { label: string; description?: string; text: string }): Promise<boolean> {
       if (!cachedCaps.updateModelContext) return false;
       try {
-        await app.updateModelContext({
+        await withTimeout(app.updateModelContext({
           content: [
             {
               type: 'text',
@@ -193,7 +221,7 @@ export function connectOasisMcpApp(appName: string, callbacks: OasisAppCallbacks
               },
             },
           ],
-        });
+        }), 15_000, 'updateModelContext');
         return true;
       } catch {
         return false;

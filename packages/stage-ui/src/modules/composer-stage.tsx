@@ -200,10 +200,11 @@ export function createComposerStageModule(
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
         const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0', max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
-        const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle', contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
+        const ringMood = !domRunning && s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle', contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
         composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, cometEdge: !visSuppressed && s.config.sensory.pianoMode !== 'off' ? 'bottom' : 'top', flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
+        const ringStops = tokens ? ([tokens.beamOrb.stops[0], tokens.beamOrb.stops[1], tokens.syntax.keyword, tokens.syntax.string] as const) : undefined;
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: ringStops, pianoActive: pianoInteractive, hideComet: !visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringMood === 'working' || ringMood === 'waiting'), flat, focused: composerFocused, mood: ringMood, tokensPerSec: ringMood === 'working' ? bandTel.tokensPerSec : 0 });
       }
     }
 
@@ -213,7 +214,7 @@ export function createComposerStageModule(
       companions: s.companions ?? [], spriteTier: s.config.sensory.spriteTier, petScale: s.petScale ?? 2,
       formation: s.formation ?? 'topPlayground', visualizerMode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
       contextPct: pct, orbMode, muted: visSuppressed, isDark, accentHex, accentRgb: hexToRgb255(orbCoreHex),
-      status: s.activeConversation?.isWaitingUser || orbMode === 'breathing' ? 'waiting'
+      status: (!domRunning && s.activeConversation?.isWaitingUser) || orbMode === 'breathing' ? 'waiting'
         : orbMode === 'error' ? 'error' : orbMode === 'done' ? 'complete'
         : orbMode === 'searching' ? 'reading' : isWorking ? 'working' : 'idle',
       socialTheater: s.config.sensory.socialTheater, terrariumProps: s.config.sensory.terrariumProps,
@@ -273,9 +274,7 @@ export function createComposerStageModule(
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (now - lastUserKeyAt < 560) return;
         const st = lastCtx.getState();
-        if (st.config.sensory.pianoMode !== 'band' || isStageVisualSuppressed(st)) return;
-        ringCtrl?.pulseBeat(beat.xRatio);
-        if (isAudioSuppressed(st.config.sensory, st.isScreenMirrored) || awaitingSound(lastCtx)) return;
+        if (st.config.sensory.pianoMode !== 'band' || isStageVisualSuppressed(st) || isAudioSuppressed(st.config.sensory, st.isScreenMirrored) || awaitingSound(lastCtx)) return;
         if (typeof lastCtx.doc.hasFocus === 'function' && lastCtx.doc.hasFocus() === false) return;
         const notes = beat.bonusMidi !== undefined
           ? [{ midi: beat.midi, durationMs: beat.durationMs, vel: beat.intensity }, { midi: beat.bonusMidi, durationMs: beat.durationMs + 60, vel: beat.intensity * 0.78 }]
@@ -326,7 +325,11 @@ export function createComposerStageModule(
       if (card && card === observedCard && mountHandle?.host.isConnected && mountHandle.host.style.display !== 'none') {
         alignOverlayToCard(card, ctx, Boolean(meta?.obstructionChanged));
         const st = ctx.getState(), pm = st.config.sensory.pianoMode, act = resolveComposerLiveActivity(ctx, st, ctx.anchors.findOuterComposerCard?.() ?? card);
-        const wake = act.isWorking && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (!ctx.clock.isRunning() || ((pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm)) && pianoEngine && !pianoEngine.isAnimating()));
+        const reduced = Boolean(ctx.win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches), hasFocus = typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus();
+        const cr = card.getBoundingClientRect?.(), inView = !cr || (cr.bottom > 0 && cr.top < (ctx.win.innerHeight || 9999));
+        const loopVis = pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm);
+        const needsClock = loopVis || (st.config.theme.borderBeamEnabled && beamAttached) || (hasFocus && st.config.sensory.entityMode === 'instrument' && st.config.sensory.instrumentArchetype === 'progress-orb');
+        const wake = act.isWorking && !reduced && inView && needsClock && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (!ctx.clock.isRunning() || (loopVis && pianoEngine && !pianoEngine.isAnimating()));
         if (act.domRunning !== lastDomRunning || act.domTaskCount !== lastDomTaskCount || wake) syncEngines(ctx);
         return;
       }

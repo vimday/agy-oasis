@@ -168,8 +168,13 @@ export class ThinMcpBridge {
       }
       if (res) {
         if (res.ok) {
-          const body = (await res.json()) as McpToolCallResult;
-          return { result: body, relayed: true };
+          try {
+            const body = (await res.json()) as Partial<McpToolCallResult>;
+            if (body && typeof body === 'object' && Array.isArray(body.content)) {
+              return { result: body as McpToolCallResult, relayed: true };
+            }
+          } catch {}
+          return { result: { content: [{ type: 'text', text: `Invalid JSON response from Sidecar MCP for ${name}` }], isError: true }, relayed: true };
         }
         const errText = await res.text().catch(() => `HTTP ${res!.status}`);
         return { result: { content: [{ type: 'text', text: errText || `Sidecar MCP error (${res.status})` }], isError: true }, relayed: true };

@@ -53,20 +53,24 @@ export function createCommandPaletteModule(
   let previewBaseDark = false;
   let previewActive = false;
 
-  const clearThemePreview = () => {
+  const clearThemePreview = (resync = false) => {
     if (!previewActive) return;
+    const clearedExternally = previewStyleEl?.isConnected === false;
     previewActive = false;
     previewStyleEl?.remove();
     previewStyleEl = null;
     const html = lastCtx?.doc?.documentElement;
     if (html) {
-      if (html.getAttribute('data-oasis-theme') === previewAppliedTheme) {
-        if (previewPrevThemeAttr !== null) html.setAttribute('data-oasis-theme', previewPrevThemeAttr);
-        else html.removeAttribute('data-oasis-theme');
-      }
-      if (html.getAttribute('data-oasis-scheme') === previewAppliedScheme) {
-        if (previewPrevSchemeAttr !== null) html.setAttribute('data-oasis-scheme', previewPrevSchemeAttr);
-        else html.removeAttribute('data-oasis-scheme');
+      html.removeAttribute('data-oasis-preview');
+      if (!clearedExternally) {
+        if (html.getAttribute('data-oasis-theme') === previewAppliedTheme) {
+          if (previewPrevThemeAttr !== null) html.setAttribute('data-oasis-theme', previewPrevThemeAttr);
+          else html.removeAttribute('data-oasis-theme');
+        }
+        if (html.getAttribute('data-oasis-scheme') === previewAppliedScheme) {
+          if (previewPrevSchemeAttr !== null) html.setAttribute('data-oasis-scheme', previewPrevSchemeAttr);
+          else html.removeAttribute('data-oasis-scheme');
+        }
       }
     }
     if (mountHandle && lastCtx) applyShadowScheme(mountHandle.host, lastCtx.isDark());
@@ -74,14 +78,16 @@ export function createCommandPaletteModule(
     previewPrevSchemeAttr = null;
     previewAppliedTheme = null;
     previewAppliedScheme = null;
+    if (resync && lastCtx) lastCtx.syncPartial({});
   };
 
   const previewThemeItem = (ctx: StageRuntimeContext, item: CommandPaletteItem | null | undefined) => {
-    if (!item || !item.id.startsWith('theme:') || item.id === 'theme:native') { clearThemePreview(); return; }
+    if (!item || !item.id.startsWith('theme:') || item.id === 'theme:native') { clearThemePreview(true); return; }
     const presetId = item.id.slice(6);
     const html = ctx.doc?.documentElement;
     if (!html || !ctx.doc?.head) return;
-    if (!previewActive) {
+    if (!previewActive || previewStyleEl?.isConnected === false) {
+      if (previewStyleEl?.isConnected === false) previewStyleEl = null;
       previewBaseDark = ctx.isDark();
       previewPrevThemeAttr = html.getAttribute('data-oasis-theme');
       previewPrevSchemeAttr = html.getAttribute('data-oasis-scheme');
@@ -106,6 +112,7 @@ export function createCommandPaletteModule(
     previewStyleEl.textContent = compiled.css;
     previewAppliedTheme = presetId;
     previewAppliedScheme = compiled.tokens.mode;
+    html.setAttribute('data-oasis-preview', '1');
     html.setAttribute('data-oasis-theme', presetId);
     html.setAttribute('data-oasis-scheme', compiled.tokens.mode);
     if (mountHandle) applyShadowScheme(mountHandle.host, compiled.tokens.mode === 'dark');
@@ -127,7 +134,7 @@ export function createCommandPaletteModule(
     sessions = undefined;
     request = undefined;
     cancelFocusRaf();
-    clearThemePreview();
+    clearThemePreview(true);
     if (mountHandle) {
       render(null, mountHandle.container);
       mountHandle.dispose();
@@ -170,6 +177,7 @@ export function createCommandPaletteModule(
     const previous = selected;
     const selectedIdx = previous === undefined ? 0 : items.findIndex((item) => previous && sameAction(item, previous));
     selected = items[selectedIdx] ?? null;
+    if (previewActive && (!selected || !selected.id.startsWith('theme:') || selected.id === 'theme:native')) clearThemePreview(true);
 
     render(
       <CommandPaletteView
@@ -178,8 +186,8 @@ export function createCommandPaletteModule(
         selectedIdx={selectedIdx}
         ctx={ctx}
         inputRef={(el) => { inputEl = el; }}
-        onQuery={(next) => { cancelFocusRaf(); clearThemePreview(); query = next; selected = undefined; paint(ctx, true); }}
-        onSelectIdx={(idx, scroll) => { selected = items[idx]; if (selected?.id.startsWith('theme:')) previewThemeItem(ctx, selected); else clearThemePreview(); paint(ctx, scroll, items); }}
+        onQuery={(next) => { cancelFocusRaf(); clearThemePreview(true); query = next; selected = undefined; paint(ctx, true); }}
+        onSelectIdx={(idx, scroll) => { selected = items[idx]; if (selected?.id.startsWith('theme:')) previewThemeItem(ctx, selected); else clearThemePreview(true); paint(ctx, scroll, items); }}
         onRun={(item) => {
           if (owner !== mountHandle || !lastCtx) return;
           const fresh = filterItems(lastCtx).find((other) => sameAction(item, other));
@@ -188,7 +196,7 @@ export function createCommandPaletteModule(
           if (fresh.id.startsWith('tab:')) {
             recent = [fresh.id, ...recent.filter((id) => id !== fresh.id)].slice(0, 3);
           }
-          clearThemePreview();
+          clearThemePreview(!fresh.id.startsWith('theme:'));
           lastCtx.floating.close('commandPalette');
           fresh.run();
         }}
@@ -217,6 +225,7 @@ export function createCommandPaletteModule(
       });
       lastCtx.floating.open('commandPalette');
     }
+    clearThemePreview(true);
     query = initialQuery ?? '';
     selected = undefined;
     paint(lastCtx, true);

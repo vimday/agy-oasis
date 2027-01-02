@@ -177,7 +177,7 @@ function buildCockpitPayload(deps: McpAppHandlerDeps, includeUsageDetails: boole
     usage7d,
     externalWorkers: {
       enabled: cfg.externalAgents.enabled,
-      runningCount: workers.filter((w) => w.status === 'running').length,
+      runningCount: deps.db.listExternalWorkers(undefined, 'running').length,
       items: workers,
     },
     summary,

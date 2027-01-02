@@ -3,7 +3,7 @@ const A_FEATHER = 'data-oasis-scroll-feather', A_AT_TOP = 'data-oasis-at-top', A
 const A_STAGE_VP = 'data-oasis-stage-vp', A_STAGE_SPACER = 'data-oasis-stage-spacer', STAGE_RESERVE_STYLE = 'style[data-oasis-stage-reserve="1"]';
 interface FeatherHandle { cleanup: () => void; ro: ResizeObserver | null; child: Element | null; }
 const featherCleanupByEl = new WeakMap<Element, FeatherHandle>();
-const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; spacer: Element | null; px: number; rev: boolean }>();
+const stageReserveByDoc = new WeakMap<Document, { vp: Element | null; spacer: Element | null; styleEl: Element | null; px: number; rev: boolean }>();
 const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
 const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
 const MSG_SEL = '[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
@@ -164,10 +164,9 @@ export function clearStageBottomReserve(doc?: Document | null): void {
 
 export function hasActiveStageBottomReserve(doc?: Document | null): boolean {
   const prev = doc ? stageReserveByDoc.get(doc) : undefined;
-  if (!prev?.vp || (prev.vp as { isConnected?: boolean }).isConnected === false) return false;
+  if (!prev?.vp || (prev.vp as { isConnected?: boolean }).isConnected === false || (prev.styleEl && (prev.styleEl as { isConnected?: boolean }).isConnected === false)) return false;
   const vpAttr = prev.spacer !== prev.vp ? 'pad' : (prev.rev ? 'rev' : '1');
-  if (prev.vp.getAttribute(A_STAGE_VP) !== vpAttr) return false;
-  return prev.spacer === prev.vp || prev.spacer?.getAttribute(A_STAGE_SPACER) === (prev.rev ? 'rev' : '1');
+  return prev.vp.getAttribute(A_STAGE_VP) === vpAttr && (prev.spacer === prev.vp || prev.spacer?.getAttribute(A_STAGE_SPACER) === (prev.rev ? 'rev' : '1'));
 }
 
 /**
@@ -199,8 +198,8 @@ export function syncStageBottomReserve(
   const spacer = rowOrGrid && singleKid ? singleKid : vp;
   const rev = (spacer === vp ? cs?.flexDirection : win?.getComputedStyle?.(spacer)?.flexDirection) === 'column-reverse';
   const vpAttr = spacer !== vp ? 'pad' : (rev ? 'rev' : '1'), spacerAttr = rev ? 'rev' : '1';
-  const prev = stageReserveByDoc.get(doc);
-  if (prev && prev.vp === vp && prev.spacer === spacer && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === vpAttr && (spacer === vp || spacer.getAttribute(A_STAGE_SPACER) === spacerAttr)) return true;
+  const prev = stageReserveByDoc.get(doc), styleAlive = !prev?.styleEl || (prev.styleEl as { isConnected?: boolean }).isConnected !== false;
+  if (prev && styleAlive && prev.vp === vp && prev.spacer === spacer && prev.px === pad && prev.rev === rev && vp.getAttribute(A_STAGE_VP) === vpAttr && (spacer === vp || spacer.getAttribute(A_STAGE_SPACER) === spacerAttr)) return true;
   if (prev?.vp && prev.vp !== vp) prev.vp.removeAttribute(A_STAGE_VP);
   if (prev?.spacer && prev.spacer !== spacer) prev.spacer.removeAttribute(A_STAGE_SPACER);
   const h = vp as HTMLElement, sh = Number(h.scrollHeight) || 0, ch = Number(h.clientHeight) || 0, st = Number(h.scrollTop) || 0;
@@ -214,7 +213,7 @@ export function syncStageBottomReserve(
     (doc.head ?? doc.documentElement ?? doc.body).appendChild(styleEl);
   }
   if (styleEl && styleEl.textContent !== css) styleEl.textContent = css;
-  stageReserveByDoc.set(doc, { vp, spacer, px: pad, rev });
+  stageReserveByDoc.set(doc, { vp, spacer, styleEl, px: pad, rev });
   if (wasPinnedBottom && pad > prevPx && typeof h.scrollTop === 'number') h.scrollTop += pad - prevPx;
   return true;
 }
@@ -234,11 +233,13 @@ export function clearFlatShellSeamMarkers(doc?: Document | null): void {
   }
 }
 
-/**
- * Tags the conversation message scroll viewport with `data-oasis-scroll-feather="1"`
- * and tracks `data-oasis-at-top` / `data-oasis-at-bottom` so native CSS `mask-image`
- * only feathers edges where content actually scrolls off-screen.
- */
+function clearFlatSeamAttrsOnly(doc: Document): void {
+  const hadGeo = seamGeoByDoc.delete(doc);
+  if (!hadGeo && !doc.querySelector?.(TAGGED)) return;
+  for (const node of Array.from(doc.querySelectorAll(TAGGED))) for (const a of ATTRS) node.removeAttribute(a);
+}
+
+/** Tags the conversation scroll viewport with `data-oasis-scroll-feather="1"` for native CSS edge feathering. */
 export function syncScrollFeatherMarker(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
   const prev = new Set<Element>(doc.querySelectorAll(`[${A_FEATHER}]`));
@@ -255,7 +256,7 @@ export function syncScrollFeatherMarker(doc: Document | null | undefined, win: W
 
 export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean, force = false): void {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
-  if (!enabled) { clearFlatShellSeamMarkers(doc); return; }
+  if (!enabled) { clearFlatSeamAttrsOnly(doc); return; }
 
   const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
   const anchors = new Set<Element>();

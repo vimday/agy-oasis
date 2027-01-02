@@ -34,13 +34,13 @@ extension OasisDesktopPetPanel {
             self.renderCurrentFrame()
             self.reconcileTimers()
         }
-        screenSleepObserver = nc.addObserver(
-            forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
-        ) { [weak self] _ in
+        let sleepOrLock: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             self.screenAsleep = true
             self.hideAndRelease()
         }
+        screenSleepObserver = nc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: sleepOrLock)
+        sessionResignObserver = nc.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main, using: sleepOrLock)
         let wakeRestore: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             self.screenAsleep = false
@@ -56,6 +56,9 @@ extension OasisDesktopPetPanel {
         screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
         systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)
         sessionActiveObserver = nc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main, using: wakeRestore)
+        let dnc = DistributedNotificationCenter.default()
+        screenLockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: sleepOrLock)
+        screenUnlockObserver = dnc.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: wakeRestore)
         spaceChangeObserver = nc.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -132,7 +135,7 @@ extension OasisDesktopPetPanel {
     func removeDisplaySleepObservers() {
         let ws = NSWorkspace.shared.notificationCenter
         for obs in [motionPreferenceObserver, screenSleepObserver, screenWakeObserver, systemWakeObserver,
-                    sessionActiveObserver, spaceChangeObserver, workspaceActivateObserver] {
+                    sessionActiveObserver, sessionResignObserver, spaceChangeObserver, workspaceActivateObserver] {
             if let obs { ws.removeObserver(obs) }
         }
         motionPreferenceObserver = nil
@@ -140,8 +143,12 @@ extension OasisDesktopPetPanel {
         screenWakeObserver = nil
         systemWakeObserver = nil
         sessionActiveObserver = nil
+        sessionResignObserver = nil
         spaceChangeObserver = nil
         workspaceActivateObserver = nil
+        let dnc = DistributedNotificationCenter.default()
+        if let obs = screenLockObserver { dnc.removeObserver(obs); screenLockObserver = nil }
+        if let obs = screenUnlockObserver { dnc.removeObserver(obs); screenUnlockObserver = nil }
         if let obs = screenParamObserver { NotificationCenter.default.removeObserver(obs); screenParamObserver = nil }
         if let obs = appResignObserver { NotificationCenter.default.removeObserver(obs); appResignObserver = nil }
         if let obs = powerStateObserver { NotificationCenter.default.removeObserver(obs); powerStateObserver = nil }

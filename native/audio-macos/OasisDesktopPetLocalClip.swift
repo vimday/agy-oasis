@@ -148,7 +148,8 @@ final class PetLocalClip {
     var portraitIdlePlayer: AVQueuePlayer? { portrait?.idlePlayer }
     var portraitTalkPlayer: AVPlayer? { portrait?.talkPlayer }
     var portraitIdleFrameCount: Int { portrait?.idleFrameCount ?? 0 }
-    func setPortraitPlaybackSuspended(_ suspended: Bool) { portrait?.setPlaybackSuspended(suspended) }
+    private var portraitPlaybackSuspended = false
+    func setPortraitPlaybackSuspended(_ suspended: Bool) { portraitPlaybackSuspended = suspended; portrait?.setPlaybackSuspended(suspended) }
     var portraitTalkFrameCount: Int { portrait?.talkFrameCount ?? 0 }
     var isPortraitInteractiveResting: Bool { portrait?.isInteractiveResting ?? true }
     var holdingReply: Bool { portrait?.holdingReply == true }
@@ -508,7 +509,11 @@ final class PetLocalClip {
             portraitSignature = choice.portraitSignature
             pendingPortraitSig = nil
             pendingPortraitSince = 0
-            if let files = choice.portrait { portrait = PetPortraitPlayback(files, on: canvas) }
+            if let files = choice.portrait {
+                let p = PetPortraitPlayback(files, on: canvas)
+                p.setPlaybackSuspended(portraitPlaybackSuspended)
+                portrait = p
+            }
         }
         if let portrait {
             portrait.update(rect: rect, state: snap.state, visible: !occluded)

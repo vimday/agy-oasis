@@ -489,7 +489,8 @@ final class PetCanvasView: NSView {
                 hoveredId: snap.hoveredSatellite?.id,
                 allowPulse: allowSatPulse,
                 mirrorLeft: nearRightEdge,
-                accentHex: snap.state.accentHex
+                accentHex: snap.state.accentHex,
+                scale: window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
             )
             CATransaction.begin()
             CATransaction.setDisableActions(true)

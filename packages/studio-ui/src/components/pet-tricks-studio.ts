@@ -81,11 +81,15 @@ export function usePetSignatureTricks(opts: {
   const pupCountRef = useRef(0);
   const whaleCountRef = useRef(0);
 
-  const clearTimers = useCallback(() => {
+  const clearTrickTimers = useCallback(() => {
     if (trickTimerRef.current) { clearTimeout(trickTimerRef.current); trickTimerRef.current = null; }
     if (joiStepRef.current) { clearTimeout(joiStepRef.current); joiStepRef.current = null; }
-    if (lvUpTimerRef.current) { clearTimeout(lvUpTimerRef.current); lvUpTimerRef.current = null; }
   }, []);
+
+  const clearTimers = useCallback(() => {
+    clearTrickTimers();
+    if (lvUpTimerRef.current) { clearTimeout(lvUpTimerRef.current); lvUpTimerRef.current = null; }
+  }, [clearTrickTimers]);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
   useEffect(() => { clearTimers(); setActiveTrick('none'); setBondLevelUp(false); }, [rawChar, clearTimers, opts.resting]);
@@ -109,11 +113,11 @@ export function usePetSignatureTricks(opts: {
   }, [rawChar]);
 
   const setTimedTrick = useCallback((kind: StudioPetTrickKind, ms: number) => {
-    clearTimers();
+    clearTrickTimers();
     setActiveTrick(kind);
     trickTimerRef.current = setTimeout(() => { trickTimerRef.current = null; setActiveTrick('none'); }, ms);
     (trickTimerRef.current as unknown as { unref?: () => void }).unref?.();
-  }, [clearTimers]);
+  }, [clearTrickTimers]);
 
   const triggerSignatureTrick = useCallback(() => {
     clearPokeTimers();

@@ -212,7 +212,8 @@ export async function applyPluginUpdate(opts: {
     let sigUrl = opts.sigUrl;
     if (!bundleUrl || (!expectedSha && !sha256Url)) {
       const checked = await opts.updateService.check({ force: true, channel: opts.channel ?? opts.updateService.getState().channel });
-      if (!checked.updateAvailable || !checked.bundleUrl || !checked.sha256Url) {
+      if (checked.error) throw new Error(checked.error);
+      if (!checked.updateAvailable || !checked.canAutoUpdate || !checked.bundleUrl || !checked.sha256Url) {
         return { ok: false, status: 'idle', error: checked.updateAvailable ? 'Release has no auto-update bundle; please update manually.' : 'Already up to date.' };
       }
       if (pinnedVersion && checked.latestVersion && checked.latestVersion !== pinnedVersion) {

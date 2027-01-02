@@ -141,14 +141,14 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   };
 
   const isChildRunning = (): boolean => deps.audioBridge.getState ? deps.audioBridge.getState().running : true;
-  const flush = (overrideSession?: LiveSessionTrack | null): void => {
+  const flush = (overrideSession?: LiveSessionTrack | null, allowRespawn = false): void => {
     if (closed || !deps.audioBridge.isAvailable()) return;
     const petEnabled = deps.settings.getConfig().desktopPet.enabled;
     if (petEnabled) deps.audioBridge.setPetEnabled?.(true);
     if (flushInFlight) { flushDirty = true; if (overrideSession !== undefined) pendingOverride = overrideSession; return; }
     const seq = ++flushSeq;
     const { visible, payload } = buildPayload(overrideSession);
-    if (visible && !isChildRunning()) lastSentKey = null;
+    if (visible && !isChildRunning()) { if (!allowRespawn && respawnRetries >= MAX_RESPAWN_RETRIES) return; lastSentKey = null; }
     const key = JSON.stringify(payload);
     if (key === lastSentKey) { if (!petEnabled && !deps.settings.getConfig().desktopPet.enabled) deps.audioBridge.setPetEnabled?.(false); return; }
     lastSentKey = key; flushInFlight = true;
@@ -223,7 +223,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       respawnRetries += 1;
       if (respawnRetries >= MAX_RESPAWN_RETRIES) lastRespawnResetAt = Date.now();
       if (resyncTimer !== null) clearTimeout(resyncTimer);
-      resyncTimer = setTimeout(() => { resyncTimer = null; if (!closed && deps.settings.getConfig().desktopPet.enabled) flush(); }, delayMs);
+      resyncTimer = setTimeout(() => { resyncTimer = null; if (!closed && deps.settings.getConfig().desktopPet.enabled) flush(undefined, true); }, delayMs);
       resyncTimer.unref?.();
     },
 

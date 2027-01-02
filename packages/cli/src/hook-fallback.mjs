@@ -11,7 +11,7 @@ import { request as httpRequest } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const HOOK_VERSION = '3.0.2';
+const HOOK_VERSION = '3.0.3';
 const MAX_STDIN_BYTES = 512 * 1024;
 const VALID_EVENTS = new Set(['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'PostInvocation', 'Stop']);
 
@@ -20,9 +20,14 @@ if (process.argv.includes('--probe')) {
   process.exit(0);
 }
 
+function userHome() {
+  const primary = process.platform === 'win32' ? (process.env.USERPROFILE || process.env.HOME) : (process.env.HOME || process.env.USERPROFILE);
+  return (primary || '').trim() || homedir();
+}
+
 function oasisHome() {
   const custom = (process.env.AGY_OASIS_HOME || '').trim();
-  return custom || join(homedir(), '.gemini', 'oasis');
+  return custom || join(userHome(), '.gemini', 'oasis');
 }
 
 function readTopLevelError(raw) {
@@ -184,8 +189,8 @@ function readLiveServerInfo(homeDir) {
       ].filter(Boolean)
     : [
         process.env.PLUGIN_DATA && join(process.env.PLUGIN_DATA, 'server_info.json'),
-        join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
-        join(homedir(), '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
+        join(userHome(), '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
+        join(userHome(), '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
         join(homeDir, 'server_info.json'),
       ].filter(Boolean);
 
@@ -290,31 +295,23 @@ async function deliver(envelope) {
 }
 
 const chunks = [];
-let totalBytes = 0;
+let totalBytes = 0, finished = false;
+const finish = (rawText) => {
+  if (finished) return;
+  finished = true;
+  clearTimeout(stdinTimer);
+  const eventArg = process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : '';
+  const envelope = extractEnvelope(rawText, eventArg);
+  if (!envelope) { process.stdout.write('{}\n'); process.exit(0); return; }
+  void deliver(envelope).finally(() => { process.stdout.write('{}\n'); process.exit(0); });
+};
+const stdinTimer = setTimeout(() => finish(Buffer.concat(chunks).toString('utf8')), 1500);
 process.stdin.on('data', (chunk) => {
-  if (totalBytes >= MAX_STDIN_BYTES) return;
+  if (finished || totalBytes >= MAX_STDIN_BYTES) return;
   const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
   const remain = MAX_STDIN_BYTES - totalBytes;
   chunks.push(buf.length > remain ? buf.subarray(0, remain) : buf);
   totalBytes += Math.min(buf.length, remain);
 });
-
-process.stdin.on('end', () => {
-  const rawText = Buffer.concat(chunks).toString('utf8');
-  const eventArg = process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : '';
-  const envelope = extractEnvelope(rawText, eventArg);
-  if (!envelope) {
-    process.stdout.write('{}\n');
-    process.exit(0);
-    return;
-  }
-  void deliver(envelope).finally(() => {
-    process.stdout.write('{}\n');
-    process.exit(0);
-  });
-});
-
-process.stdin.on('error', () => {
-  process.stdout.write('{}\n');
-  process.exit(0);
-});
+process.stdin.on('end', () => finish(Buffer.concat(chunks).toString('utf8')));
+process.stdin.on('error', () => { clearTimeout(stdinTimer); if (!finished) { finished = true; process.stdout.write('{}\n'); process.exit(0); } });

@@ -16,6 +16,9 @@ import { barTone, COCKPIT_I18N, type CockpitData } from './cockpit-i18n.js';
 function OasisCockpitApp() {
   const clientRef = useRef<OasisAppClient | null>(null);
   const hydratedRef = useRef(false);
+  const busyRef = useRef(false);
+  const actionSeqRef = useRef(0);
+  const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [data, setData] = useState<CockpitData>({});
   const [hostLocale, setHostLocale] = useState('');
   const [noteKey, setNoteKey] = useState('');
@@ -27,77 +30,90 @@ function OasisCockpitApp() {
   const t = COCKPIT_I18N[lang];
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
+  const cancelFallback = () => {
+    if (fallbackRef.current) { clearTimeout(fallbackRef.current); fallbackRef.current = null; }
+  };
+
   const refresh = async (client?: OasisAppClient | null) => {
     const c = client ?? clientRef.current;
-    if (!c) return;
-    setBusy(true);
+    if (!c || busyRef.current) return;
+    cancelFallback();
+    busyRef.current = true; setBusy(true);
+    const seq = ++actionSeqRef.current;
     try {
       const res = await c.callTool<CockpitData>('oasis_app_snapshot');
-      if (res.ok && res.data) {
+      if (seq !== actionSeqRef.current) return;
+      if (res.ok && res.data && Object.keys(res.data).length > 0) {
         hydratedRef.current = true;
         setData(res.data);
         setNoteKey('');
         setErrorNote('');
-      } else if (res.error) {
-        setNoteKey('');
-        setErrorNote(res.error);
+      } else {
+        setNoteKey(res.error ? '' : 'loadFailed');
+        setErrorNote(res.error || '');
       }
     } finally {
-      setBusy(false);
+      busyRef.current = false; setBusy(false);
     }
   };
 
   useEffect(() => {
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let initialSettled = false;
-    const clearFallback = () => {
-      initialSettled = true;
-      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
-    };
+    const settleInitial = () => { initialSettled = true; cancelFallback(); };
     const client = connectOasisMcpApp('Oasis Cockpit', {
       autoResize: false,
       onToolResult: (sc, text, isError) => {
-        clearFallback();
+        settleInitial();
         if (isError) { setNoteKey(text ? '' : 'loadFailed'); setErrorNote(text || ''); return; }
         if (Object.keys(sc).length > 0) {
+          actionSeqRef.current += 1;
           hydratedRef.current = true;
           setData(sc as CockpitData);
           setNoteKey('');
           setErrorNote('');
+        } else if (!hydratedRef.current) {
+          setNoteKey('loadFailed'); setErrorNote('');
         }
       },
-      onToolCancelled: () => { clearFallback(); },
+      onToolCancelled: () => {
+        settleInitial();
+        if (!hydratedRef.current) setNoteKey((prev) => (prev === 'standalone' ? prev : 'loadFailed'));
+      },
       onHostContext: (ctx) => { if (ctx.locale) setHostLocale(ctx.locale); },
       onConnected: (hostCaps, ctx) => {
         if (ctx.locale) setHostLocale(ctx.locale);
         const canTools = Boolean(hostCaps.serverTools);
         setCaps({ connected: true, serverTools: canTools, attach: Boolean(hostCaps.updateModelContext) });
-        if (canTools && !hydratedRef.current && !initialSettled) {
-          // Wait briefly for initial ontoolresult from oasis_open_cockpit to avoid double-fetching SQLite.
-          fallbackTimer = setTimeout(() => {
-            if (!hydratedRef.current && !initialSettled) void refresh(client);
+        if (canTools && !hydratedRef.current && !initialSettled && !busyRef.current) {
+          fallbackRef.current = setTimeout(() => {
+            fallbackRef.current = null;
+            if (!hydratedRef.current && !initialSettled && !busyRef.current) void refresh(client);
           }, 120);
         }
       },
-      onStandalone: () => setNoteKey('standalone'),
+      onStandalone: () => { settleInitial(); setNoteKey('standalone'); },
     });
     clientRef.current = client;
-    return () => { if (fallbackTimer) clearTimeout(fallbackTimer); };
+    return () => cancelFallback();
   }, []);
 
   const switchScene = async (nextScene: 'zen' | 'studio' | 'stage', nextMuted?: boolean) => {
-    if (!clientRef.current || !caps.connected || !caps.serverTools || busy) return;
-    setBusy(true);
+    if (!clientRef.current || !caps.connected || !caps.serverTools || busyRef.current) return;
+    cancelFallback();
+    busyRef.current = true; setBusy(true);
+    const seq = ++actionSeqRef.current;
     try {
       const res = await clientRef.current.callTool<{ scene?: string; muted?: boolean; activeSessions?: number }>(
         'oasis_set_scene',
         { scene: nextScene, ...(typeof nextMuted === 'boolean' ? { muted: nextMuted } : {}) },
       );
+      if (seq !== actionSeqRef.current) return;
       if (!res.ok) {
         setNoteKey('');
         setErrorNote(res.error || t.sceneFailed);
         return;
       }
+      hydratedRef.current = true;
       setData((prev) => ({
         ...prev,
         scene: res.data?.scene ?? nextScene,
@@ -108,28 +124,33 @@ function OasisCockpitApp() {
       setNoteKey('');
       setErrorNote('');
     } finally {
-      setBusy(false);
+      busyRef.current = false; setBusy(false);
     }
   };
 
   const attachBriefing = async () => {
-    if (!clientRef.current) return;
-    const q = data.quota;
-    const f = data.focus;
-    const text = [
-      `Oasis Cockpit Briefing (${data.scene ?? 'studio'})`,
-      `- Active sessions: ${data.activeSessions ?? 0}`,
-      `- Quota: 5h=${q?.quota5hRemainingPct ?? 'n/a'}%, 7d=${q?.quota7dRemainingPct ?? 'n/a'}%`,
-      `- Focus today: ${f?.todayMinutes ?? 0}/${f?.dailyGoalMinutes ?? 60}m (streak ${f?.streakDays ?? 0}d, Stage ${f?.terrariumStage ?? 1})`,
-      ...(data.usage7d ? [`- 7d usage: ${data.usage7d.totalRequests} reqs, ${fmtTokens(data.usage7d.totalTokens)} tokens, ${data.usage7d.cacheHitPct}% cache`] : []),
-    ].join('\n');
-    const ok = await clientRef.current.attachContextPill({
-      label: `${t.title} · ${t[data.scene ?? 'studio'] ?? (data.scene ?? 'studio')}`,
-      description: localizedSummary,
-      text,
-    });
-    if (ok) { setErrorNote(''); setNoteKey('attached'); }
-    else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    if (!clientRef.current || busyRef.current) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const q = data.quota, f = data.focus;
+      const fmtQ = (v: number | null | undefined) => (isFiniteNum(v) ? `${v}%` : 'n/a');
+      const text = [
+        `Oasis Cockpit Briefing (${data.scene ?? 'studio'})`,
+        `- Active sessions: ${data.activeSessions ?? 0}`,
+        `- Quota: 5h=${fmtQ(q?.quota5hRemainingPct)}, 7d=${fmtQ(q?.quota7dRemainingPct)}`,
+        `- Focus today: ${f?.enabled === false ? 'off' : `${Math.round(f?.todayMinutes ?? 0)}/${f?.dailyGoalMinutes ?? 60}m (streak ${f?.streakDays ?? 0}d, Stage ${f?.terrariumStage ?? 1})`}`,
+        ...(data.usage7d ? [`- 7d usage: ${data.usage7d.totalRequests} reqs, ${fmtTokens(data.usage7d.totalTokens)} tokens, ${data.usage7d.cacheHitPct}% cache`] : []),
+      ].join('\n');
+      const ok = await clientRef.current.attachContextPill({
+        label: `${t.title} · ${t[data.scene ?? 'studio'] ?? (data.scene ?? 'studio')}`,
+        description: localizedSummary,
+        text,
+      });
+      if (ok) { setErrorNote(''); setNoteKey('attached'); }
+      else { setNoteKey(''); setErrorNote(t.attachFailed); }
+    } finally {
+      busyRef.current = false; setBusy(false);
+    }
   };
 
   const loaded = Boolean(data.version || data.scene || data.quota || data.focus);
@@ -167,7 +188,7 @@ function OasisCockpitApp() {
           {data.version && <span class="pill mono">v{data.version}</span>}
         </div>
         <div class="actions">
-          {caps.attach && loaded && <button type="button" onClick={() => void attachBriefing()}>{t.attach}</button>}
+          {caps.attach && loaded && <button type="button" disabled={busy} onClick={() => void attachBriefing()}>{t.attach}</button>}
           <button type="button" disabled={toolsDisabled} onClick={() => void refresh()}>{t.refresh}</button>
         </div>
       </div>
@@ -212,7 +233,7 @@ function OasisCockpitApp() {
             </div>
             <div class="metric">
               <div class="metric-label">{t.focus}</div>
-              <div class="metric-val">{focus?.enabled === false ? t.off : `${focus?.todayMinutes ?? 0}/${formatMinutes(focus?.dailyGoalMinutes ?? 60, lang)}`}</div>
+              <div class="metric-val">{focus?.enabled === false ? t.off : `${Math.round(focus?.todayMinutes ?? 0)}/${formatMinutes(focus?.dailyGoalMinutes ?? 60, lang)}`}</div>
               {focus?.enabled !== false && <div class="bar-track"><div class="bar-fill" style={{ width: `${focusPct}%` }} /></div>}
             </div>
             <div class="metric">
@@ -232,7 +253,7 @@ function OasisCockpitApp() {
             <div class="metric"><div class="metric-label">{t.cache}</div><div class="metric-val">{usage.cacheHitPct}%</div></div>
             <div class="metric">
               <div class="metric-label">{t.cost}</div>
-              <div class="metric-val">{usage.totalRequests > 0 && usage.unpricedRequests >= usage.totalRequests ? '—' : `$${usage.totalCostUsd.toFixed(2)}`}</div>
+              <div class="metric-val">{usage.totalRequests > 0 && usage.unpricedRequests >= usage.totalRequests ? '—' : `${usage.unpricedRequests > 0 ? '≥ ' : ''}$${usage.totalCostUsd.toFixed(2)}`}</div>
             </div>
           </div>
           {topModels.length > 0 && (

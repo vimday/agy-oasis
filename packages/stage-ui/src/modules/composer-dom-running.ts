@@ -1,8 +1,9 @@
 import type { StageRuntimeContext, StageState } from '../types.js';
 import { isOasisInternalNode, isVisibleHostElement } from '../anchor-registry.js';
-import { detectSidebarRowDomState, extractSidebarConversationId } from './sidebar-row-state.js';
+import { detectSidebarRowDomState, detectSidebarRowSection, extractSidebarConversationId } from './sidebar-row-state.js';
 
 const STOP_LABEL_RE = /\b(?:stop|cancel|abort|interrupt)\b|停止|取消|中断/i;
+const NON_STOP_LABEL_RE = /\b(?:send|submit|attach|upload|mic|voice|record|enhance)\b|发送|發送|提交/i;
 const IGNORE_LABEL_RE = /stop[-_\s]?preview|preview|mute|audio|voice|sound/i;
 const RUNNING_TASKS_TEXT_RE = /^\s*(?:(\d+)\s+(?:tasks?\s+running|项任务执行中|項任務執行中|件のタスクが実行中|tâches?\s+en\s+cours|Aufgaben?\s+aktiv|tareas?\s+en\s+ejecución|tarefas?\s+em\s+execução|görev\s+çalışıyor|tác\s+vụ\s+đang\s+chạy)|(?:작업\s*(\d+)개\s*실행\s*중|Активно\s*(\d+)\s*задач[аи]?|กำลังทำงาน\s*(\d+)\s*งาน))(?:\s*[›>»])?\s*$/i;
 const TASK_STRIP_EXCLUDED = '.prose, .markdown-body, pre, code, textarea, [contenteditable="true"], [data-testid="planner-response-text"], [data-testid="user-input-step"], [data-testid="user-message-bubble"]';
@@ -121,12 +122,23 @@ export function detectComposerRunningTaskCount(
   return 0;
 }
 
-function isRedIndicatorColor(raw: string | null | undefined): boolean {
-  if (!raw || raw === 'transparent' || raw === 'none') return false;
-  const m = RGB_RE.exec(raw);
-  if (!m) return false;
-  const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
-  const a = m[4] === undefined ? 1 : Number(m[4]);
+function parseRgbColor(raw: string | null | undefined): [number, number, number, number] | null {
+  if (!raw || raw === 'transparent' || raw === 'none') return null;
+  const s = raw.trim();
+  if (s.startsWith('#')) {
+    const h = s.length === 4 ? s[1]! + s[1]! + s[2]! + s[2]! + s[3]! + s[3]! : s.length >= 7 ? s.slice(1, 7) : '';
+    if (h.length === 6 && /^[0-9a-f]{6}$/i.test(h)) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 1];
+  }
+  const m = RGB_RE.exec(s);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+}
+
+function isRedIndicatorColor(raw: string | null | undefined, primaryRgb?: [number, number, number, number] | null): boolean {
+  const c = parseRgbColor(raw);
+  if (!c) return false;
+  const [r, g, b, a] = c;
+  if (primaryRgb && Math.abs(r - primaryRgb[0]) <= 4 && Math.abs(g - primaryRgb[1]) <= 4 && Math.abs(b - primaryRgb[2]) <= 4) return false;
   return a >= 0.45 && r >= 175 && r - g >= 58 && r - b >= 48;
 }
 
@@ -136,23 +148,27 @@ function isStopButton(btn: HTMLElement, toolbarRect: DOMRect | null, win: Window
 
   const meta = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''} ${btn.getAttribute('data-testid') || ''}`.trim();
   if (meta && !IGNORE_LABEL_RE.test(meta) && STOP_LABEL_RE.test(meta)) return true;
+  if (btn.getAttribute('type') === 'submit' || (meta && NON_STOP_LABEL_RE.test(meta))) return false;
+  if (/\bbg-primary\b|\btext-primary\b/.test(btn.getAttribute('class') || '')) return false;
 
   if (btn.hasAttribute('aria-haspopup')) return false;
   const rect = btn.getBoundingClientRect();
   if (rect.width < 14 || rect.width > 48 || rect.height < 14 || rect.height > 48) return false;
   if (toolbarRect && toolbarRect.width > 0 && rect.left < toolbarRect.left + toolbarRect.width * 0.55) return false;
 
+  const rootEl = btn.ownerDocument?.documentElement;
+  const primaryRgb = rootEl && typeof win.getComputedStyle === 'function' ? parseRgbColor(win.getComputedStyle(rootEl)?.getPropertyValue?.('--primary')) : null;
   const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(btn) : null;
-  if (isRedIndicatorColor(cs?.backgroundColor) || isRedIndicatorColor(cs?.color)) return true;
+  if (isRedIndicatorColor(cs?.backgroundColor, primaryRgb) || isRedIndicatorColor(cs?.color, primaryRgb)) return true;
 
   const shapes = btn.querySelectorAll('svg, rect, span, div');
   for (let i = 0; i < shapes.length; i++) {
     const el = shapes[i]!;
     const scs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null;
     if (
-      isRedIndicatorColor(scs?.backgroundColor) ||
-      isRedIndicatorColor(scs?.fill) ||
-      isRedIndicatorColor(el.getAttribute('fill'))
+      isRedIndicatorColor(scs?.backgroundColor, primaryRgb) ||
+      isRedIndicatorColor(scs?.fill, primaryRgb) ||
+      isRedIndicatorColor(el.getAttribute('fill'), primaryRgb)
     ) {
       return true;
     }
@@ -205,7 +221,8 @@ export function detectComposerDomRunning(
         ? extractSidebarConversationId(row) === activeCid
         : row.getAttribute('aria-current') === 'page' || row.getAttribute('aria-selected') === 'true' || row.getAttribute('data-selected') === 'true' || row.getAttribute('data-active') === 'true';
       const scopeRow = row.closest?.('[data-testid="conversation-row-sidebar"], .agy-sidebar-row') ?? row;
-      if (isMatch && detectSidebarRowDomState(scopeRow) === 'running') return true;
+      const sec = isMatch ? detectSidebarRowSection(scopeRow) : null;
+      if (isMatch && sec !== 'waiting' && detectSidebarRowDomState(scopeRow, sec !== 'idle') === 'running') return true;
     }
   }
   if (!skipTaskStrip && detectComposerRunningTaskCount(doc, card, win) > 0) return true;

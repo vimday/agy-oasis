@@ -516,7 +516,7 @@ describe('Track 3: Daemon Security, Reliability, Hot-Path Perf & 350-LOC Refacto
       { baseBackoffMs: 100, maxConsecutiveFailures: 2, now: () => clock },
     );
     failingTailer.drain();
-    const requeued = fs.readFileSync(retrySpool, 'utf8').trim().split('\n');
+    const requeued = fs.readFileSync(`${retrySpool}.retry`, 'utf8').trim().split('\n');
     assert.ok(requeued.length > 0);
     assert.doesNotThrow(() => JSON.parse(requeued[0]), 'First re-queued line after truncation must be valid JSON');
 

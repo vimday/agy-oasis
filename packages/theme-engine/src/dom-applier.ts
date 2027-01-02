@@ -116,6 +116,7 @@ export function hashCss(css: string): string {
 const OASIS_STYLE_SELECTOR = `style[${OASIS_STYLE_ATTR}="1"]`;
 const OASIS_ALWAYS_CLEAR_ATTRS = [
   'data-oasis-theme',
+  'data-oasis-preview',
   'data-oasis-cards',
   'data-oasis-compact',
   'data-oasis-ring',
@@ -135,6 +136,8 @@ export function clearThemeFromDocument(doc?: Document | null): void {
       const el = styles[i];
       if (el?.parentNode) el.parentNode.removeChild(el);
     }
+    const previewStyle = typeof d.getElementById === 'function' ? d.getElementById('oasis-cp-live-preview') : null;
+    if (previewStyle?.parentNode) previewStyle.parentNode.removeChild(previewStyle);
     const flatTagged = d.querySelectorAll('[data-oasis-flat-shell],[data-oasis-flat-bg],[data-oasis-flat-rim],[data-oasis-scroll-feather],[data-oasis-at-top],[data-oasis-at-bottom]');
     for (let i = 0; i < flatTagged.length; i++) {
       const el = flatTagged[i];
@@ -219,6 +222,9 @@ export function applyThemeToDocument(
 
   return {
     isAlive(): boolean {
+      if (typeof html.getAttribute === 'function' && html.getAttribute('data-oasis-preview') === '1') {
+        return Boolean(styleEl && styleEl.isConnected !== false);
+      }
       const hasAttr = typeof html.getAttribute === 'function'
         ? html.getAttribute('data-oasis-theme') === mountedThemeId
         : (typeof html.hasAttribute !== 'function' || html.hasAttribute('data-oasis-theme'));

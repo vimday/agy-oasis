@@ -301,37 +301,44 @@ export function renderOasisMcpAppHtml(): string {
       }
     });
 
+    let cardBusy = false;
+    const readErr = (r) => (Array.isArray(r && r.content) ? r.content.filter((c) => c && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\\n') : '') || 'Tool execution failed.';
+    const runAction = async (fn) => {
+      if (cardBusy) return;
+      cardBusy = true;
+      try { const r = await fn(); if (r && r.isError) document.getElementById('summary').textContent = readErr(r); else if (r && r.structuredContent) renderData(r.structuredContent); }
+      catch (err) { document.getElementById('summary').textContent = String((err && err.message) || err || 'Tool execution failed.'); }
+      finally { cardBusy = false; }
+    };
     for (const btn of document.querySelectorAll('button[data-scene]')) {
-      btn.addEventListener('click', async () => {
-        try {
-          const res = await app.callServerTool('oasis_set_scene', { scene: btn.getAttribute('data-scene') });
-          if (res && res.structuredContent) renderData(res.structuredContent);
-        } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
-      });
+      btn.addEventListener('click', () => runAction(() => app.callServerTool('oasis_set_scene', { scene: btn.getAttribute('data-scene') })));
     }
-    const wireBtn = (id, fn) => document.getElementById(id).addEventListener('click', async () => {
-      try { await fn(); } catch (err) { document.getElementById('summary').textContent = String(err.message || err); }
-    });
-    wireBtn('btn-refresh', async () => { const r = await app.callServerTool('oasis_status', {}); if (r && r.structuredContent) renderData(r.structuredContent); });
-    wireBtn('btn-recap', async () => { const r = await app.callServerTool('oasis_focus_recap', { days: 7 }); if (r && r.structuredContent) renderData(r.structuredContent); });
-    wireBtn('btn-compact', async () => { await app.sendMessage('/compact'); document.getElementById('summary').textContent = L().sentCompact; });
+    const wireBtn = (id, fn) => document.getElementById(id).addEventListener('click', () => runAction(fn));
+    wireBtn('btn-refresh', () => app.callServerTool('oasis_status', {}));
+    wireBtn('btn-recap', () => app.callServerTool('oasis_focus_recap', { days: 7 }));
+    wireBtn('btn-compact', async () => { const r = await app.sendMessage('/compact'); if (r && r.isError) return r; document.getElementById('summary').textContent = L().sentCompact; });
 
     applyChromeLocale();
-    request('ui/initialize', {
-      appInfo: { name: 'Oasis', version: ${JSON.stringify(OASIS_PROTOCOL_VERSION)} },
-      appCapabilities: {},
-      protocolVersion: '2026-01-26'
-    }).then((init) => {
-      hostCapabilities = (init && init.hostCapabilities) || {};
-      const ctx = (init && init.hostContext) || {};
-      if (ctx.theme) applyDocumentTheme(ctx.theme);
-      if (ctx.locale) setLocale(ctx.locale);
-      if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
-      syncHostMaxHeight(ctx);
+    if (!window.parent || window.parent === window) {
       applyCapabilities();
-      postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
-      app.notifySize();
-    }).catch(() => { document.getElementById('summary').textContent = L().standalone; });
+      document.getElementById('summary').textContent = L().standalone;
+    } else {
+      request('ui/initialize', {
+        appInfo: { name: 'Oasis', version: ${JSON.stringify(OASIS_PROTOCOL_VERSION)} },
+        appCapabilities: {},
+        protocolVersion: '2026-01-26'
+      }).then((init) => {
+        hostCapabilities = (init && init.hostCapabilities) || {};
+        const ctx = (init && init.hostContext) || {};
+        if (ctx.theme) applyDocumentTheme(ctx.theme);
+        if (ctx.locale) setLocale(ctx.locale);
+        if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+        syncHostMaxHeight(ctx);
+        applyCapabilities();
+        postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+        app.notifySize();
+      }).catch(() => { applyCapabilities(); document.getElementById('summary').textContent = L().standalone; });
+    }
   })();
   </script>
 </body>

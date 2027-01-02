@@ -122,15 +122,9 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     }
   };
 
-  const setCurrency = async (currency: string) => {
-    try {
-      checkResult(await studioApi.setCurrency(currency), t('oasis.health.settingUpdateFailed'));
-      onLocalPatch({ currency });
-    } catch (err) {
-      onLocalPatch({ currency: snapshot.currency });
-      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed'));
-    }
-  };
+  const setCurrency = (currency: string) => runToggle(
+    'currency', { currency }, { currency: snapshot.currency }, () => studioApi.setCurrency(currency),
+  );
 
   return (
     <>
