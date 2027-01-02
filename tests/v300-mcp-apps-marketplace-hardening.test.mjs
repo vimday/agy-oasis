@@ -658,23 +658,59 @@ describe('v3.0.0: Joi slimming, Windows pipe 3-layer isolation, Ed25519 Stage 1,
     sbCtrl.mount({ style: 'orbit', palette: 'monochrome', speedPct: 100, isDark: false });
     sbCtrl.dispose();
     assert.ok(sbCss.includes(':not([data-oasis-sb-state="waiting"])'), 'light monochrome override must preserve waiting amber cue');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] :is(.oasis-pr-sheen,.oasis-pr-spark)'), 'speed-tier spark must scope to working mood');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit-rev{0%{stroke-dashoffset:-50}100%{stroke-dashoffset:-150}}'), 'secondary perimeter wave must also travel clockwise');
-    assert.ok(!/(?:^|[{;\s])filter:blur\(/.test(sensory.PERIMETER_RING_CSS), 'animated SVG perimeter rects avoid per-frame CSS blur clipping');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-ripple{') && sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-ripple{'), 'seamless 360-degree conic water-ripple ring CSS is present');
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-ripple,.oasis-pr-sheen,.oasis-pr-spark{opacity:0!important}'), 'reduced-motion hides ripple & arc layers');
-    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]::before{content:"";position:absolute;inset:0;z-index:-1;') && sbCss.includes('box-shadow:none;opacity:.46;'), 'sidebar running ::before paints behind row text without 4-sided box border');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-mood="working"][data-speed-tier="3"] .oasis-pr-veil{opacity:.96}'), 'speed-tier liquid veil must scope to working mood');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-veil{opacity:1}'), 'spotlight (0,4,0) specificity beats working speed-tier overrides');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('@keyframes oasis-pr-orbit{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}'), 'dual liquid ripple waves glide smoothly clockwise with zero hard dash cutoff');
+    assert.ok(!/(?:^|[{;\s])filter:blur\(/.test(sensory.PERIMETER_RING_CSS), 'perimeter ring avoids per-frame CSS blur clipping');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-veil-wrap') && sensory.PERIMETER_RING_CSS.includes('.oasis-pr-squish') && sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wave-a') && sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wave-b') && sensory.PERIMETER_RING_CSS.includes('animation-duration:8.4s'), 'aspect-compensated dual-wave C1 smooth liquid ripple with wave-only crest bloom is present');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-veil{opacity:0!important}'), 'reduced-motion hides liquid ripple veil completely');
+    // Perimeter ring optics & geometry hardening (v3.0.5): waiting amber glow, pure gray monochrome, Light crest >= 0.90 alpha, NaN-safe resize & square aspect
+    const waitStops = sensory.resolvePerimeterStops('prism', true, 40, '#00B6E3', 'waiting', ['#D97706', '#F59E0B', '#D97706', '#7BB3FF'], 0);
+    assert.ok(waitStops.glow.startsWith('rgba(217,119,6,'), 'waiting mood derives glow from amber beamStops[0] instead of cyan accentHex');
+    const grayStops = sensory.resolvePerimeterStops('monolith', true, 40, '#808080', 'working', undefined, 200);
+    assert.notEqual(grayStops.c2.toLowerCase(), '#00b6e3', 'pure achromatic gray stays monochrome instead of exploding into rainbow chroma');
+    assert.ok(Number.parseInt(grayStops.c3.slice(1, 3), 16) - Number.parseInt(grayStops.c3.slice(3, 5), 16) < 40, 'pure neutral gray keeps near-neutral channel spread');
+    const lightStops = sensory.resolvePerimeterStops('prism', false, 40, '#1B5DAF', 'working', undefined, 100);
+    const lightSheenAlpha = Number(lightStops.sheen.match(/,([0-9.]+)\)$/)?.[1] ?? 0);
+    assert.ok(lightSheenAlpha >= 0.90, `light mode crest pearl should stay rich >=0.90 alpha (got ${lightStops.sheen})`);
+    const ringStyleMap = new Map();
+    const mkNode = () => ({ className: '', style: { setProperty: (k, v) => ringStyleMap.set(k, v) }, setAttribute: () => {}, getAttribute: () => null, removeAttribute: () => {}, append: () => {}, appendChild: () => {}, remove: () => {} });
+    const ringCtrl = new sensory.PerimeterRingController({ createElement: mkNode, createElementNS: mkNode }, 'v305');
+    ringCtrl.resize(200, 200, 12, false);
+    assert.equal(ringStyleMap.get('--oasis-pr-sy'), '1.000', 'square box uses 1.000 aspect ratio');
+    ringCtrl.resize(Number.NaN, Number.NaN, Number.NaN, false);
+    assert.ok(![...ringStyleMap.values()].some((v) => String(v).includes('NaN')), 'NaN resize inputs never leak NaN into CSS vars');
+    ringCtrl.dispose();
+    assert.ok(sbCss.includes('[data-oasis-sb-running="true"]::before{content:"";position:absolute;inset:0;z-index:-1;') && sbCss.includes('box-shadow:none;opacity:.62;'), 'sidebar running ::before paints behind row text without 4-sided box border');
     assert.ok(sbCss.includes('.oasis-sb-orbit{position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;opacity:0}'), 'unselected running sidebar rows hide 4-sided orbit box border');
-    assert.ok(sbCss.includes(') .oasis-sb-orbit{opacity:.24}'), 'selected+running sidebar row keeps restrained orbit accent');
-    assert.ok(sbCss.includes('.oasis-sb-sheen-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:.035}') && sbCss.includes('.dark .oasis-sb-sheen-wrap,html[data-oasis-sb-scheme="dark"] .oasis-sb-sheen-wrap{opacity:.045}'), 'sheen wrapper caps animated sheen opacity so keyframes never blast glare over row titles');
+    assert.ok(sbCss.includes(') .oasis-sb-orbit{opacity:.28}') && sbCss.includes(') .oasis-sb-orbit-ring{animation:oasis-sb-rot') && sbCss.includes('.oasis-sb-slide{position:absolute;inset:0;pointer-events:none;transform:translate3d(22%,0,0);opacity:.78;will-change:auto;animation:none}'), 'hidden unselected sidebar beam layers stay animation:none and activate GPU animations only when selected');
+    assert.ok(sbCss.includes('.oasis-sb-sheen-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:0}') && sbCss.includes('.oasis-sb-edge{bottom:0;width:60%;min-width:104px;max-width:176px;height:1.4px;filter:blur(.2px);opacity:0}'), 'unselected running sidebar rows hide top/bottom edge & sheen clutter, keeping only calm left rail + mist');
     assert.ok(sbCss.includes('[data-oasis-sb-running="true"]:is([data-selected="true"],[aria-selected="true"],[aria-current="page"],[data-active="true"])::before{opacity:0!important;animation:none!important}'), 'selected+running sidebar row hushes duplicate running wash');
-    // Non-selected running sidebar rows with custom CSS/WAAPI infinite dot spinners (e.g. 2x2 dot grid) are detected while Oasis's own nodes are ignored
+    // Non-selected running sidebar rows: WAAPI getAnimations({subtree:true}) detects infinite dot spinners, skips Oasis ::before/beam-layer/idle/one-shot fade, and skips redundant getComputedStyle
     const dotChild = { getAttribute: () => '', closest: () => null };
     const oasisChild = { getAttribute: () => 'animate-pulse', closest: (s) => (s.includes('oasis-sb-beam-layer') ? {} : null) };
+    const fadeChild = { getAttribute: (k) => (k === 'class' ? 'animate-fade-in' : 'animation: fadeIn 180ms ease-out'), closest: () => null };
     const dotRow = { matches: () => false, querySelector: () => null, querySelectorAll: (sel) => (sel === '*' ? [oasisChild, dotChild] : [oasisChild]) };
-    const dotWin = { getComputedStyle: (el) => (el === dotChild ? { animationName: 'agy-dots', animationPlayState: 'running', animationIterationCount: 'infinite' } : { animationName: 'none', animationPlayState: 'running', animationIterationCount: '1' }) };
-    assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, true, dotWin), 'running', 'detects non-Tailwind infinite CSS spinner in Pinned/unselected running rows');
+    const dotWin = { getComputedStyle: (el) => (el === dotChild ? { display: 'block', visibility: 'visible', opacity: '1', animationName: 'agy-dots', animationPlayState: 'running', animationIterationCount: 'infinite' } : { animationName: 'none', animationPlayState: 'running', animationIterationCount: '1' }) };
+    assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, true, dotWin), 'running', 'detects non-Tailwind infinite CSS spinner in fallback mode');
     assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, false, dotWin), 'idle', 'suppresses pulse/dot spinner under Idle/Waiting sections');
+    const hiddenWin = { getComputedStyle: () => ({ display: 'none', visibility: 'visible', opacity: '1', animationName: 'agy-dots', animationPlayState: 'running', animationIterationCount: 'infinite' }) };
+    assert.equal(sidebarRowState.detectSidebarRowDomState(dotRow, true, hiddenWin), 'idle', 'ignores display:none spinners in fallback scan');
+    const fadeRow = { matches: () => false, querySelector: () => null, querySelectorAll: () => [fadeChild] };
+    assert.equal(sidebarRowState.detectSidebarRowDomState(fadeRow, true, null), 'idle', 'ignores finished one-shot animate-fade-in and non-infinite inline animation');
+    let csCalls = 0;
+    const waapiRow = {
+      matches: () => false, querySelector: () => null, querySelectorAll: () => [], getAttribute: (k) => (k === 'data-oasis-sb-running' ? 'true' : null),
+      getAnimations: () => [
+        { playState: 'running', animationName: 'oasis-sb-breath', effect: { target: waapiRow, pseudoElement: '::before', getTiming: () => ({ iterations: Infinity }) } },
+        { playState: 'idle', animationName: 'agy-dots', effect: { target: dotChild, getTiming: () => ({ iterations: Infinity }) } },
+      ],
+    };
+    const spyWin = { getComputedStyle: () => { csCalls++; return { animationName: 'agy-dots', animationPlayState: 'running', animationIterationCount: 'infinite' }; } };
+    assert.equal(sidebarRowState.detectSidebarRowDomState(waapiRow, true, spyWin), 'idle', 'WAAPI skips Oasis row::before and idle animations without falling through to getComputedStyle');
+    assert.equal(csCalls, 0, 'WAAPI path skips redundant getComputedStyle scan on idle rows');
+    waapiRow.getAnimations = () => [{ playState: 'running', animationName: 'agy-dots', effect: { target: dotChild, getComputedTiming: () => ({ iterations: Infinity }) } }];
+    assert.equal(sidebarRowState.detectSidebarRowDomState(waapiRow, true, spyWin), 'running', 'WAAPI detects running infinite dot spinner');
     assert.equal(protocol.isSafePackId('constructor'), false, 'isSafePackId blocks prototype keys');
     assert.equal(protocol.isSafePackId('toString'), false, 'isSafePackId blocks toString');
     const [sidecarHttpMod, proxyRedirectMod, vaultPlatformMod] = await Promise.all([

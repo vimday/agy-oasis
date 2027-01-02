@@ -134,6 +134,26 @@ function isOasisOwned(el: Element): boolean {
 }
 
 function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
+  const rowGetAnims = (row as Element & {
+    getAnimations?: (opts?: { subtree?: boolean }) => Array<{
+      playState?: string; animationName?: string;
+      effect?: { target?: Element | null; pseudoElement?: string | null; getTiming?: () => { iterations?: number }; getComputedTiming?: () => { iterations?: number } };
+    }>;
+  }).getAnimations;
+  if (typeof rowGetAnims === 'function') {
+    const anims = rowGetAnims.call(row, { subtree: true });
+    for (let i = 0; i < anims.length; i++) {
+      const a = anims[i];
+      const tgt = a?.effect?.target;
+      if (tgt && isOasisOwned(tgt)) continue;
+      if (tgt === row && a?.effect?.pseudoElement === '::before' && row.getAttribute?.('data-oasis-sb-running') === 'true') continue;
+      const iters = a?.effect?.getTiming?.()?.iterations ?? a?.effect?.getComputedTiming?.()?.iterations;
+      if (a && a.playState === 'running' && (!a.animationName || !a.animationName.startsWith('oasis-')) && iters === Infinity) {
+        return true;
+      }
+    }
+    return false;
+  }
   const candidates = row.querySelectorAll?.('[class*="animate-"], [style*="animation"]');
   if (candidates) {
     for (let i = 0; i < candidates.length; i++) {
@@ -142,32 +162,21 @@ function hasAnimatedIndicator(row: Element, win?: Window | null): boolean {
       const cls = el.getAttribute?.('class') || '';
       if (/(?:^|\s)animate-(?!none\b|in\b|out\b|fade|slide|zoom|collapse|expand)\S+/.test(cls)) return true;
       const st = el.getAttribute?.('style') || '';
-      if (/animation(?:-name)?\s*:\s*(?!none\b)/i.test(st)) return true;
+      if (/(?:^|;)\s*animation(?:-name)?\s*:\s*(?!none\b)[^;]*\binfinite\b/i.test(st) && !/\bpaused\b/i.test(st)) return true;
     }
   }
   const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  if (!getCS) return false;
   const nodes = row.querySelectorAll?.('*');
   if (!nodes) return false;
   const limit = Math.min(nodes.length, 32);
   for (let i = 0; i < limit; i++) {
     const el = nodes[i];
     if (isOasisOwned(el)) continue;
-    const getAnims = (el as Element & { getAnimations?: () => Array<{ playState?: string; animationName?: string; effect?: { getTiming?: () => { iterations?: number } } }> }).getAnimations;
-    if (typeof getAnims === 'function') {
-      const anims = getAnims.call(el);
-      for (let j = 0; j < anims.length; j++) {
-        const a = anims[j];
-        if (a?.playState === 'running' && (!a.animationName || !a.animationName.startsWith('oasis-')) && a.effect?.getTiming?.()?.iterations === Infinity) {
-          return true;
-        }
-      }
-      continue;
-    }
-    if (getCS) {
-      const cs = getCS(el);
-      if (cs?.animationName && cs.animationName !== 'none' && !cs.animationName.startsWith('oasis-') && cs.animationPlayState !== 'paused' && cs.animationIterationCount === 'infinite') {
-        return true;
-      }
+    const cs = getCS(el);
+    if (cs?.display === 'none' || cs?.visibility === 'hidden' || cs?.opacity === '0') continue;
+    if (cs?.animationName && cs.animationName !== 'none' && !cs.animationName.startsWith('oasis-') && cs.animationPlayState !== 'paused' && cs.animationIterationCount === 'infinite') {
+      return true;
     }
   }
   return false;

@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.5 (2027-01-02)
+
+## English
+
+### Seamless C¹ Liquid-Ripple Composer Ring, Zero-Waste Borderless Sidebar & Dual-Track Audit Hardening
+- **Aspect-Compensated C¹ Liquid-Ripple Composer Ring (`perimeter-ring.ts`):**
+  - Replaced SVG dashed segments (which showed hard endpoint cutoffs) with a dual-wave raised-cosine `conic-gradient` liquid veil inside a `1.7px` precision hairline mask (`scaleY(pow(h/w, 0.68))` elliptical aspect compensation), gliding clockwise across all 4 edges with zero cutoffs, calibrated `1.10–1.30px / 0.30–0.42` static hairline clarity, wave-crest-only refraction bloom (`.oasis-pr-veil-wrap`), constant `12.5s / 17.0s` typing cadence (zero keystroke flashing or phase jumps), and `0 fps` at rest / `prefers-reduced-motion: reduce`.
+  - Closed 4 optics & geometry audit findings: elevated `[data-spotlight="1"]` specificity to `(0,4,0)` so spotlight overrides tier-2/3 streaming; derived `waiting` mood glow & pearl crest from amber `beamStops[0]` rather than cyan `accentHex`; boosted Light-mode crest pearl opacity (`>= 0.90` deep jewel ink); fixed pure achromatic gray (`#808080`) monochrome guard (`s = 0`); shortened idle veil fade-out (`0.18s`) to avoid exit snaps; and added `Number.isFinite` + `rw / 2` corner-radius guards to `resize()`.
+- **Minimal Left-Spine Sidebar Running Optics & Zero-Waste Detection (`sidebar-beam.ts` / `sidebar-row-state.ts`):**
+  - Removed top/bottom horizontal sweep & sheen clutter on unselected running sidebar rows, keeping only a clean flush `left: 0` `2px` breathing vertical spine + subtle left-edge mist while the active conversation remains the sole `8px` pill; gated hidden `.oasis-sb-orbit-ring`, `.oasis-sb-sheen`, and `.oasis-sb-slide` animations/compositor layers strictly to selected+running rows (`animation: none; will-change: auto` otherwise) to eliminate wasted GPU ticks.
+  - Made `row.getAnimations({ subtree: true })` authoritative in Chromium (catching Antigravity's `::` 4-dot infinite spinners with `playState === 'running'`, skipping `row::before` self-latching, and eliminating redundant `getComputedStyle()` scans on idle rows), restored one-shot `animate-fade*` / non-infinite inline animation exclusions, and ignored `display: none` / `visibility: hidden` / `opacity: 0` nodes in fallback mode.
+
+## 简体中文
+
+### 无硬切口 C¹ 液态水波纹输入框、极简零冗余侧栏与双路自查加固
+- **自适应宽扁比 C¹ 液态水波纹输入框外环（`perimeter-ring.ts`）：**
+  - 彻底移除带有硬断口的 SVG 虚线切段，改为椭圆宽扁比补偿（`scaleY(pow(h/w, 0.68))`）的双层顺时针升余弦液态水波面纱（`1.7px` 精准发丝遮罩 + `1.10–1.30px / 0.30–0.42` 清晰静态底线 + 仅随波峰亮起的 `.oasis-pr-veil-wrap` 柔和折光微晕），消除全框厚重光环与端点切口；聚焦与打字保持恒定 `12.5s / 17.0s` 缓流（敲键零闪烁、零相位跳变），失焦静息与减动效严守 `0 fps`。
+  - 关闭 4 项光学与几何自查缺陷：将 `[data-spotlight="1"]` 优先级提至 `(0,4,0)` 避免被 2/3 档高速运行态覆盖；修复 `waiting` 态光晕与波峰误用主题青色改为严格继承琥珀色 `beamStops[0]`；提升浅色模式波峰墨石不透明度至 `>= 0.90` 消除发白凹陷；修复纯中性灰（`#808080`）误判彩色问题（`s = 0`）；收紧退场淡出至 `0.18s` 避免收尾回跳，并为 `resize()` 补齐 `Number.isFinite` 与 `rw / 2` 圆角钳制。
+- **极简左侧细呼吸轨侧栏与零空转动画探测（`sidebar-beam.ts` / `sidebar-row-state.ts`）：**
+  - 移除未选中运行会话的上下横扫与扫光干扰，仅保留贴左 `2px` 矿石珠光呼吸细轨与极淡左缘微雾，让选中会话成为唯一清晰圆角卡片；将隐藏状态下的 `.oasis-sb-orbit-ring` / `.oasis-sb-sheen` / `.oasis-sb-slide` 统一收敛为 `animation: none; will-change: auto`（仅选中且运行态启用），消除未选中运行行的后台 GPU 空转。
+  - 在 Chromium 中以 `row.getAnimations({ subtree: true })` 作为权威探测（严判 `playState === 'running'` 与无限循环，覆盖 `Pinned` 四点 `::` 指示器，显式跳过 `row::before` 防止自锁，且空闲行不再回落触发多余 `getComputedStyle()`），恢复一次性 `animate-fade*` 与非无限行内动画过滤，并在降级分支屏蔽 `display: none` / `visibility: hidden` / `opacity: 0` 隐藏节点。
+
 ## 3.0.4 (2027-01-02)
 
 ## English
